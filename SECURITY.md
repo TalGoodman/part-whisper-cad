@@ -33,8 +33,8 @@ or on the internet.
   against a strict format. Formulas are read by a small reader that does not use `eval`.
 - The 3D and stress calculations run in separate processes with a time limit and a memory limit.
 - API keys are kept in the password store of your computer, or read from environment variables. They
-  are never sent back to the browser. A key is not sent over plain `http` to an address on the
-  internet.
+  are never sent back to the browser. A key is stored together with the address of its service and
+  only sent there, and never over plain `http` to an address on the internet.
 
 ## What it does not protect against
 

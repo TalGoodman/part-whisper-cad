@@ -262,6 +262,7 @@ export interface Job {
 }
 
 export interface KeyInput {
+  address: string
   key: string
 }
 
@@ -584,7 +585,7 @@ export interface ScrewRequirement {
   size: "M2" | "M2.5" | "M3" | "M4" | "M5" | "M6" | "M8" | "M10"
 }
 
-/** What the browser may see. Keys are never sent back, only whether one is stored. */
+/** What the browser may see. Keys are never sent back, only whether one is stored that will be used with these settings. */
 export interface SettingsView {
   ask_above_usd: number
   base_url: string

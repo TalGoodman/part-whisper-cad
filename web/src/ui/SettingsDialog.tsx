@@ -62,6 +62,15 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   return <Form start={settings} onClose={onClose} />
 }
 
+/** The part of an address that decides who receives a key. */
+function site(address: string): string {
+  try {
+    return new URL(address).origin
+  } catch {
+    return ''
+  }
+}
+
 function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) {
   const session = useSession()
   const [draft, setDraft] = useState<AppSettings>(() => ({
@@ -74,12 +83,16 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
     checks: start.checks,
   }))
   const [hasKey, setHasKey] = useState(start.has_key)
+  const [keyFor, setKeyFor] = useState(start.base_url)
   const [key, setKey] = useState('')
   const [status, setStatus] = useState<ProviderStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { provider } = draft
   const paid = provider === 'anthropic' || provider === 'openai_compatible'
+  // A key belongs to one address. For another one it is not used, so it does not count as stored.
+  const moved = provider === 'openai_compatible' && site(draft.base_url) !== site(keyFor)
+  const keyIsStored = hasKey[provider] && !moved
   const { checks } = draft
   const { printer } = checks
 
@@ -100,9 +113,10 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
 
   const store = async () => {
     if (paid && key.trim()) {
-      await api.saveKey(provider as KeyProvider, key.trim())
+      await api.saveKey(provider as KeyProvider, key.trim(), provider === 'openai_compatible' ? draft.base_url : '')
       setKey('')
       setHasKey({ ...hasKey, [provider]: true })
+      if (provider === 'openai_compatible') setKeyFor(draft.base_url)
     }
     await session.saveSettings(draft)
     await session.refreshSettings()
@@ -180,10 +194,10 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
                     spellCheck={false}
                     minLength={8}
                     value={key}
-                    placeholder={hasKey[provider] ? 'A key is stored. Type a new one to replace it.' : ''}
+                    placeholder={keyIsStored ? 'A key is stored. Type a new one to replace it.' : ''}
                     onChange={(event) => setKey(event.target.value)}
                   />
-                  {hasKey[provider] && (
+                  {keyIsStored && (
                     <button
                       type="button"
                       disabled={busy}
@@ -200,6 +214,7 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
                     </button>
                   )}
                 </span>
+                {moved && hasKey[provider] && <span className="small">The stored key belongs to the old address and is not sent to this one. Enter the key for this address.</span>}
                 <span className="muted small">It is kept in the password store of this computer, never in the browser, and is not shown again.</span>
               </div>
             )}

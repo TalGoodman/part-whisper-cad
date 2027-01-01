@@ -209,10 +209,13 @@ class PrintResult(Contract):
     problems: list[Problem] = Field(default_factory=list)
 
 
+Length = Annotated[float, Field(gt=0, le=10_000)]
+
+
 class PrinterSettings(Contract):
     nozzle_mm: Annotated[float, Field(gt=0, le=2)] = 0.4
     min_wall_mm: Annotated[float, Field(gt=0, le=20)] = 1.2
-    bed_mm: tuple[float, float, float] = (220.0, 220.0, 250.0)
+    bed_mm: tuple[Length, Length, Length] = (220.0, 220.0, 250.0)
     overhang_deg: Annotated[float, Field(ge=20, le=80)] = 45.0
     unsupported_hole_mm: Annotated[float, Field(ge=0, le=50)] = 8.0
     bridge_mm: Annotated[float, Field(ge=0, le=100)] = 10.0

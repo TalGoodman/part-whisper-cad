@@ -30,7 +30,18 @@ _SYMBOLS = frozenset("+-*/(),")
 _FUNCTIONS: dict[str, Callable[[list[float]], float]] = {"min": min, "max": max}
 
 _SCRIPT_NAMES = frozenset(
-    {"cq", "math", "cached_property", "annotations", "part", "result", "make_part", "show_object"}
+    {
+        "annotations",
+        "cached_property",
+        "cq",
+        "feature",
+        "make_part",
+        "math",
+        "note",
+        "part",
+        "result",
+        "show_object",
+    }
 )
 """Names that the exported script uses itself."""
 _RESERVED = frozenset(keyword.kwlist) | frozenset(dir(builtins)) | _SCRIPT_NAMES

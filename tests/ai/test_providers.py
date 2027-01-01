@@ -353,6 +353,58 @@ def test_a_key_from_the_environment(
     assert not keys.exists("openai_compatible")
 
 
+def test_a_key_is_only_given_out_for_its_address(
+    store: dict[tuple[str, str], str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keys.save("openai_compatible", KEY, "https://AI.example.com/v1")
+    for same in (REMOTE, "https://ai.example.com:443/v2", " https://ai.example.com "):
+        assert keys.get("openai_compatible", same) == KEY
+    for other in (
+        "https://other.example.com/v1",
+        "http://ai.example.com/v1",
+        "https://ai.example.com:8443/v1",
+        "https://ai.example.com.other.example/v1",
+        "https://ai.example.com@other.example/v1",
+        "https://[broken",
+        "",
+    ):
+        assert keys.get("openai_compatible", other) is None, other
+    monkeypatch.setenv(keys.VARIABLES["openai_compatible"], KEY)
+    assert keys.get("openai_compatible", "https://other.example.com/v1") is None
+    monkeypatch.setenv(keys.ADDRESS_VARIABLE, "https://other.example.com/v1")
+    assert keys.get("openai_compatible", "https://other.example.com/v1") == KEY
+    monkeypatch.setenv(keys.VARIABLES["openai_compatible"], "ключ")
+    assert keys.get("openai_compatible", "https://other.example.com/v1") is None
+    with pytest.raises(keys.KeyStoreError, match="address"):
+        keys.save("openai_compatible", KEY)
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai_compatible"])
+def test_a_changed_address_gets_no_key(
+    provider: Any, store: dict[tuple[str, str], str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """By a change in the settings, or by a variable that the package of Anthropic reads itself."""
+    seen: list[tuple[str, bool]] = []
+
+    async def answer(self: Any, request: Any) -> Any:
+        seen.append((request.url.host, KEY in str(request.headers.raw)))
+        module = httpx2 if provider == "anthropic" else httpx
+        return module.Response(200, json={"data": []}, request=request)
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", answer)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", answer)
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://other.example.com")
+    keys.save(provider, KEY, REMOTE)
+    other = "https://other.example.com/v1"
+    for address in (REMOTE, other):
+        settings = AppSettings(provider=provider, model="m", base_url=address)
+        asyncio.run(provider_status(settings))
+    if provider == "anthropic":
+        assert seen == [("api.anthropic.com", True)] * 2
+    else:
+        assert seen == [("ai.example.com", True), ("other.example.com", False)]
+
+
 def test_a_broken_store_does_not_repeat_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
     def broken(*values: str) -> None:
         raise keys.KeyringError(f"can't write {values}")
@@ -379,7 +431,7 @@ def test_no_key_in_logs_and_results(
 
     monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", refuse)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", refuse)
-    keys.save(provider, KEY)
+    keys.save(provider, KEY, REMOTE)
     caplog.set_level(logging.DEBUG)
     settings = AppSettings(provider=provider, model="m", base_url=REMOTE, ask_above_usd=9)
     request = ChatRequest(message="a plate", cost_confirmed=True)

@@ -10,9 +10,12 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from part_whisper.export.script import script_text
 from part_whisper.geometry import kernel
 from part_whisper.recipe import formula
 from part_whisper.recipe.formula import FormulaError, evaluate, names_in, python_name, to_python
+from part_whisper.recipe.schema import Recipe
+from tests.geometry.parts import BLOCK, recipe
 
 VALUES = {"width": 60.0, "wall": 3.0, "a": 2.0, "b_2": 0.5}
 
@@ -188,3 +191,18 @@ def test_sliders_can_not_replace_a_function_of_the_script() -> None:
     for name in vars(kernel):
         if name.islower() and name[0].isalpha():
             assert python_name(name) != name, name
+
+
+def test_sliders_can_not_hide_a_name_inside_the_steps() -> None:
+    """A name that the function with the steps sets itself would be empty when a step uses it."""
+    text = script_text(Recipe.model_validate(recipe(BLOCK)))
+    steps = next(
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == "make_part"
+    )
+    own = {
+        n.id for n in ast.walk(steps) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+    }
+    assert own == {"part", "feature", "note"}
+    assert all(python_name(name) != name for name in own)

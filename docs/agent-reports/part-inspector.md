@@ -40,3 +40,25 @@ exported files and pictures, never a recipe or code.
 
 - Strength, real prints, and the fit on real shafts, pipes, phones and boards.
 - Sizes of plugs, screw heads, tools and boards are common values from the agent's own knowledge.
+
+## 2027-01-01: five changed example parts, second inspection
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), high effort
+- **Inspected state:** the examples of commit `e0b5e2a`
+- **Result:** all five match. No high finding is left. STL and STEP agree.
+
+| Part | Verdict | Main measured numbers (mm) |
+| --- | --- | --- |
+| Pegboard hook | matches | goes into 6.35 holes in boards of 3, 4.8 and 6.35, and does not come out when the load is lifted by up to 14 |
+| Phone stand | matches | 34 free under the phone along the plug |
+| Pipe clamp | matches | channel 25.4 wide and 24.6 high |
+| Shelf support | matches | screw axis 17 from the rib |
+| Electronics box | matches | post holes 5.0 deep |
+
+| # | Severity | Finding | What the main session did |
+| --- | --- | --- | --- |
+| 1 | low to medium | A push of about 0.5 N at the top of a phone tips the stand backward | The base is 25 mm longer at the back |
+| 2 | low | The hook leans forward by 5.5 degrees in a 3 mm board | Left as it is. The assumptions name the board and the free space behind it |
+| 3 | low | The arm of the shelf support is wider, with the rib still at one edge | The strength check covers it: 6.7 times the needed strength |
+
+Not checked: strength, real prints, and real boards, phones and plugs.

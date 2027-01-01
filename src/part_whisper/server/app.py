@@ -115,7 +115,9 @@ def create_app(
 
     def view(settings: AppSettings) -> SettingsView:
         names: tuple[KeyProvider, ...] = get_args(KeyProvider)
-        has_key = {name: backend.has_key(name) if backend else False for name in names}
+        has_key = {
+            name: backend.has_key(name, settings.base_url) if backend else False for name in names
+        }
         return SettingsView(**settings.model_dump(), has_key=has_key)
 
     async def start_backend(chosen: Backend) -> None:
@@ -151,8 +153,14 @@ def create_app(
     async def only_local(request: Request, call_next: RequestResponseEndpoint) -> Response:
         if not is_local_request(request):
             return _error(403, "Only this computer may use PartWhisper.", "not_local")
+        # Without a length ("chunked") the size is only known when it is too late. No browser page
+        # of ours sends such a request.
         size = request.headers.get("content-length", "0")
-        if not size.isdigit() or int(size) > MAX_BODY:
+        if (
+            not (size.isascii() and size.isdigit() and len(size) < 12)
+            or int(size) > MAX_BODY
+            or "transfer-encoding" in request.headers
+        ):
             return _error(413, "This request is too large.", "too_large")
         if request.method in {"POST", "PUT"} and not request.headers.get(
             "content-type", ""
@@ -293,7 +301,7 @@ def create_app(
     @app.put("/api/keys/{provider}", status_code=204)
     async def save_key(provider: KeyProvider, body: KeyInput) -> None:
         """Store a key in the credential store of this computer. It is never sent back."""
-        work().save_key(provider, body.key)
+        work().save_key(provider, body.key, body.address)
 
     @app.delete("/api/keys/{provider}", status_code=204)
     async def delete_key(provider: KeyProvider) -> None:

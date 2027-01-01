@@ -1798,6 +1798,12 @@
    "KeyInput": {
     "additionalProperties": false,
     "properties": {
+     "address": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Address",
+      "type": "string"
+     },
      "key": {
       "maxLength": 500,
       "minLength": 8,
@@ -3080,12 +3086,18 @@
       "minItems": 3,
       "prefixItems": [
        {
+        "exclusiveMinimum": 0.0,
+        "maximum": 10000.0,
         "type": "number"
        },
        {
+        "exclusiveMinimum": 0.0,
+        "maximum": 10000.0,
         "type": "number"
        },
        {
+        "exclusiveMinimum": 0.0,
+        "maximum": 10000.0,
         "type": "number"
        }
       ],
@@ -3980,7 +3992,7 @@
    },
    "SettingsView": {
     "additionalProperties": false,
-    "description": "What the browser may see. Keys are never sent back, only whether one is stored.",
+    "description": "What the browser may see. Keys are never sent back, only whether one is stored that will be\nused with these settings.",
     "properties": {
      "ask_above_usd": {
       "default": 0.15,

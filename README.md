@@ -160,7 +160,7 @@ message.
 1. In PartWhisper, press **Settings**.
 2. Choose **Claude, with your own key**, or **Another service, with your own key** for any service
    with an OpenAI-compatible address (a common way for programs to talk to AI services). For the
-   second, also enter the address.
+   second, also enter the address. The key is stored for this address and sent nowhere else.
 3. Paste your key, press **Save and test**, then **Save**.
 
 The key is kept in the password store of your computer. It is never kept in the browser. The app

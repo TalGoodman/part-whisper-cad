@@ -23,6 +23,8 @@ from part_whisper.ai.providers.base import (
 )
 from part_whisper.ai.schemas import strict
 
+ADDRESS = "https://api.anthropic.com"
+"""Given on purpose: the package would otherwise follow ANTHROPIC_BASE_URL with the user's key."""
 DEFAULT_MODEL = "claude-opus-5-6"
 SUGGESTED = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
 WITHOUT_EFFORT = {"claude-haiku-4-5"}
@@ -37,7 +39,7 @@ class Anthropic:
         self.model = model or DEFAULT_MODEL
         self.price: Price | None = ANTHROPIC.get(self.model)
         self._client = anthropic.AsyncAnthropic(
-            api_key=key, timeout=180.0, max_retries=2, http_client=http_client
+            api_key=key, base_url=ADDRESS, timeout=180.0, max_retries=2, http_client=http_client
         )
 
     async def ask(self, ask: Ask) -> Reply:

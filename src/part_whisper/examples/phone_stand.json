@@ -135,10 +135,10 @@
    {
     "id": "base_behind",
     "label": "Base behind the phone",
-    "value": 60,
+    "value": 85,
     "unit": "mm",
-    "min": 50,
-    "max": 90,
+    "min": 60,
+    "max": 120,
     "step": 1,
     "group": "Size",
     "source": "assumed",

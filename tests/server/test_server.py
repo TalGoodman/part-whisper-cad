@@ -89,7 +89,7 @@ class StandIn:
     async def provider_status(self, settings: Any) -> ProviderStatus:
         return ProviderStatus(provider="none", reachable=False, message="No AI chosen.")
 
-    def save_key(self, provider: str, key: str) -> None:
+    def save_key(self, provider: str, key: str, address: str) -> None:
         if " " in key:
             raise KeyStoreError("This does not look like a key.")
         self.keys[provider] = key
@@ -97,7 +97,7 @@ class StandIn:
     def delete_key(self, provider: str) -> None:
         self.keys.pop(provider, None)
 
-    def has_key(self, provider: str) -> bool:
+    def has_key(self, provider: str, address: str) -> bool:
         return provider in self.keys
 
 
@@ -256,6 +256,25 @@ def test_an_error_never_repeats_a_key(client: TestClient) -> None:
     answer = client.put("/api/keys/anthropic", json={"key": KEY, "extra": KEY})
     assert answer.status_code == 400
     assert KEY not in answer.text
+
+
+def test_a_request_without_a_length_is_refused(client: TestClient) -> None:
+    def pieces() -> Iterator[bytes]:
+        yield b'{"recipe": '
+        yield b"1}"
+
+    headers = {"content-type": "application/json"}
+    answer = client.post("/api/build", content=pieces(), headers=headers)
+    assert answer.status_code == 413
+
+
+@pytest.mark.parametrize("bed", ["1e999", "-5", "NaN", "0"])
+def test_a_printer_without_a_real_size_is_refused(client: TestClient, bed: str) -> None:
+    before = client.get("/api/settings").json()
+    text = '{"checks": {"printer": {"bed_mm": [220, 220, SIZE]}}}'.replace("SIZE", bed)
+    headers = {"content-type": "application/json"}
+    assert client.put("/api/settings", content=text, headers=headers).status_code == 400
+    assert client.get("/api/settings").json() == before
 
 
 def test_forms_from_other_pages_are_refused(client: TestClient) -> None:

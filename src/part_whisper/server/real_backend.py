@@ -62,11 +62,11 @@ class RealBackend:
     async def provider_status(self, settings: AppSettings) -> ProviderStatus:
         return await self._ai.provider_status(settings)
 
-    def save_key(self, provider: KeyProvider, key: str) -> None:
-        self._keys.save(provider, key)
+    def save_key(self, provider: KeyProvider, key: str, address: str) -> None:
+        self._keys.save(provider, key, address)
 
     def delete_key(self, provider: KeyProvider) -> None:
         self._keys.delete(provider)
 
-    def has_key(self, provider: KeyProvider) -> bool:
-        return bool(self._keys.exists(provider))
+    def has_key(self, provider: KeyProvider, address: str) -> bool:
+        return bool(self._keys.exists(provider, address))
