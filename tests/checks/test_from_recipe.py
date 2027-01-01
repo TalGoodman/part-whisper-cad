@@ -6,6 +6,7 @@ Most of these parts were found by a review. The app said "Looks OK" although the
 from __future__ import annotations
 
 import sys
+from html import escape
 from types import ModuleType
 from typing import Any
 
@@ -14,6 +15,7 @@ import pytest
 
 import part_whisper.geometry as real_geometry
 from part_whisper.checks import fem, lighter, make_lighter, run, run_checks, stress, words
+from part_whisper.checks.printing import DIRECTIONS
 from part_whisper.checks.run import stress_case
 from part_whisper.checks.shared import shares_of_load
 from part_whisper.checks.solid import read_surface
@@ -21,6 +23,7 @@ from part_whisper.checks.stress import StressCase
 from part_whisper.contracts import CheckSettings, ChecksResult
 from part_whisper.geometry import build_part
 from part_whisper.recipe.schema import Recipe
+from part_whisper.server.report import make_report
 from tests.checks.parts import change, example_recipe
 
 DOWN, RIGHT = (0, 0, -1), (1, 0, 0)
@@ -677,3 +680,48 @@ def test_a_step_far_below_one_layer_does_not_change_the_print_direction() -> Non
     assert flush.printing.chosen == higher.printing.chosen == "z+"
     assert higher.stress.verdict == flush.stress.verdict == "looks_ok"
     assert higher.stress.safety_factor == pytest.approx(flush.stress.safety_factor, rel=0.05)
+
+
+# ---------------------------------------------------------------------- falling over
+
+
+@pytest.mark.parametrize(
+    ("name", "direction"),
+    [
+        ("cable_clip", "y+"),
+        ("drawer_handle", "z+"),
+        ("electronics_box", "z+"),
+        ("hook", "x+"),
+        ("knob", "z+"),
+        ("pegboard_hook", "x+"),
+        ("phone_stand", "z+"),
+        ("pipe_clamp", "y+"),
+        ("shelf_support", "x+"),
+        ("spacer", "z+"),
+        ("wall_bracket", "x+"),
+    ],
+)
+def test_the_printed_examples_stand_firmly_in_their_print_direction(
+    name: str, direction: str
+) -> None:
+    """The direction that the whole check chooses. The flange is metal and is not printed."""
+    view = run.look_at_printing(build_part(example_recipe(name)), None, CheckSettings())
+    number = [known for known, _, _ in DIRECTIONS].index(direction)
+    stand = view.views[number].stand
+    assert not stand.could_fall
+    assert stand.brim < 1  # far from the limit of 5
+
+
+def test_the_warning_reaches_the_app_and_the_report() -> None:
+    """A pin of 8 x 90 mm. The app shows the same headline and reason as the report."""
+    recipe = pulled([{"id": "a", "type": "cylinder", "diameter": 8, "length": 90}], 1)
+    recipe = change(recipe, load=None, material="PETG")
+    part = build_part(recipe)
+    checks = run_checks(part, CheckSettings(), lambda share, text: None)
+    assert checks.printing.headline == "Could fall over"
+    reason = checks.printing.reason or ""
+    assert "90 mm high" in reason
+    assert "8 mm wide" in reason
+    page = make_report(recipe, real_geometry.describe(part), checks, [])
+    assert "Printing: Could fall over" in page
+    assert escape(reason) in page

@@ -131,6 +131,56 @@ def _amount(value: float) -> str:
     return f"{value:.2g}" if value < 0.01 else f"{round(value, 2):.10g}"
 
 
+def falls_over_text(
+    recipe: Recipe,
+    *,
+    height: float,
+    width: float,
+    area: float,
+    brim: float,
+    tall: bool,
+    leans: bool,
+    brim_is_enough: bool,
+) -> str:
+    """Why the part could fall over while it is printed, and what helps.
+
+    `width` and `area` belong to the foot, and `brim` is the width of a useful brim.
+    """
+    foot = f"{length_text(width, recipe)} wide ({_short(area)} mm²)"
+    if tall:
+        text = (
+            f"Printed this way, the part is {length_text(height, recipe)} high, but the area it "
+            f"stands on is only {foot}. If the nozzle bumps against its top, the part can come "
+            "loose and fall over."
+        )
+        if leans:
+            text += " It also leans out over this area, so its own weight pulls it down."
+    else:
+        text = (
+            f"The part leans out over the area it stands on, which is {foot}. Its own weight pulls "
+            "it down, and only the grip on the print bed holds it."
+        )
+    text += (
+        f" Use a brim of about {length_text(brim, recipe)}. That is a thin, wide edge that the "
+        "slicer (the program that prepares the print) adds around the foot. You cut it off later."
+    )
+    if not brim_is_enough:
+        text += " For this shape a brim may not be enough, so let supports hold it higher up too."
+    return text
+
+
+def firmer_text(label: str, factors: tuple[float, float] | None) -> str:
+    """Another print direction that helps. `factors` are the safety factors there and here."""
+    text = f"Or print it {label}. It stands firmly there and needs no supports."
+    if factors is None:
+        return text
+    there, here = map(times, factors)
+    return (
+        f"{text} Its strength still looks OK there, with {there} instead of {here} times what it "
+        "needs."
+    )
+
+
 def length_text(value: float, recipe: Recipe) -> str:
     """A length in the unit that the user works in, for example "4.5 mm" or "0.18 in"."""
     unit, digits = recipe.display_unit, 2

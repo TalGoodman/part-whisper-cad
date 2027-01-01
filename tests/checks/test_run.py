@@ -8,6 +8,7 @@ import time
 from types import ModuleType
 from typing import Any
 
+import cadquery as cq
 import numpy as np
 import pytest
 
@@ -15,7 +16,7 @@ from part_whisper.checks import fem, run_checks, stress, weight_g, words
 from part_whisper.checks.materials import MATERIALS
 from part_whisper.checks.stress import verdict_for
 from part_whisper.contracts import CheckSettings, ChecksResult, PrinterSettings
-from part_whisper.recipe.schema import LoadRequirement, SpecialUse
+from part_whisper.recipe.schema import LoadRequirement, Recipe, SpecialUse
 from tests.checks.parts import (
     BuiltPart,
     block,
@@ -365,6 +366,105 @@ def test_overhangs_are_numbers_of_the_triangles_in_the_view(geometry: ModuleType
     a, b, c = (mesh.vertices[mesh.triangles[numbers][:, i]] for i in range(3))
     areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
     assert areas.sum() == pytest.approx(chosen.overhang_mm2, abs=0.01)
+
+
+def solid_part(solid: Any, **requirements: Any) -> BuiltPart:
+    """A part without a load, only for the print check."""
+    recipe = change(simple_recipe("Part", SIZE), load=None, **requirements)
+    return built(recipe, solid, {})
+
+
+def test_a_tall_rod_is_warned_about_with_numbers_and_a_remedy() -> None:
+    """A round rod needs supports on its side, so it is printed standing."""
+    rod = cq.Workplane("XY").circle(5).extrude(70).val()
+    result = check(solid_part(rod, no_supports=True))
+    printing, reason = result.printing, result.printing.reason or ""
+    assert (printing.status, printing.headline) == ("warning", "Could fall over")
+    assert printing.chosen in ("z+", "z-")
+    assert "70 mm high" in reason
+    assert "10 mm wide" in reason
+    assert "brim of about 16 mm" in reason
+    assert "nozzle bumps against its top" in reason
+    assert "may not be enough" not in reason
+    assert "lies well" not in (printing.explanation or "")
+    assert [text for text in texts(result.model_dump()) if BANNED.search(text)] == []
+    # It is a warning only. The wish for no supports is still met.
+    assert [(row.id, row.status) for row in result.rows] == [("no_supports", "met")]
+    longer = cq.Workplane("XY").circle(5).extrude(150).val()
+    text = check(solid_part(longer)).printing.reason or ""
+    assert "brim of about 18 mm" in text
+    assert "may not be enough" in text
+
+
+def test_a_flat_plate_gets_no_such_warning() -> None:
+    printing = check(solid_part(block((100, 60, 4)).val())).printing
+    assert (printing.status, printing.headline) == ("ok", "Prints without supports")
+    assert printing.reason is None
+
+
+def test_supports_and_falling_over_are_both_named() -> None:
+    """Three crossed bars: in every direction one of them stands up and two hang over."""
+    bars = [block(size).translate((0, 0, -size[2] / 2)) for size in ((110, 6, 6), (6, 110, 6))]
+    jack = block((6, 6, 110)).translate((0, 0, -55)).union(bars[0]).union(bars[1]).val()
+    printing = check(solid_part(jack)).printing
+    assert (printing.status, printing.headline) == ("warning", "Needs supports")
+    assert "lean over by more than 45 degrees" in (printing.reason or "")
+    assert "110 mm high" in (printing.reason or "")
+
+
+def test_a_part_that_is_too_large_is_only_called_too_large() -> None:
+    rod = cq.Workplane("XY").circle(5).extrude(300).val()
+    printing = check(solid_part(rod)).printing
+    assert printing.status == "not_possible"
+    assert "does not fit" in (printing.reason or "")
+    assert "brim" not in (printing.reason or "")
+
+
+@pytest.mark.slow
+def test_strength_comes_before_standing_firmly() -> None:
+    """A plate that is pulled apart through its thickness. Lying flat, the load pulls at the joints
+    between the layers. On its edge it is much stronger, but could fall over."""
+    size = (60.0, 60.0, 4.0)
+    load = {"force_n": 11000, "direction": [0, 0, 1], "area": "whole_face", "constant": False}
+    data = simple_recipe("Plate", size, load=load).model_dump(mode="json")
+    data["faces"] = {"fixed": ["body.bottom"], "load": ["body.top"]}
+    part = built(Recipe.model_validate(data), block(size).val(), block_faces(size))
+    result = check(part)
+    printing, reason = result.printing, result.printing.reason or ""
+    factors = {d.id: d.strength_factor or 0 for d in printing.directions}
+    assert result.stress.verdict == "looks_ok"
+    assert printing.chosen in ("x+", "x-", "y+", "y-")
+    assert factors["z+"] >= 3
+    assert result.stress.safety_factor == pytest.approx(factors[printing.chosen], abs=1e-3)
+    assert printing.headline == "Could fall over"
+    assert "4 mm wide" in reason
+    there, here = words.times(factors["z+"]), words.times(factors[printing.chosen])
+    assert "Or print it standing as drawn" in reason
+    assert f"with {there} instead of {here} times" in reason
+
+
+def test_the_warning_uses_the_unit_of_the_user_and_names_a_leaning_part() -> None:
+    def text(unit: str, tall: bool = True, leans: bool = False) -> str:
+        recipe = simple_recipe("Part", SIZE).model_copy(update={"display_unit": unit})
+        return words.falls_over_text(
+            recipe,
+            height=127,
+            width=12.7,
+            area=100,
+            brim=8,
+            tall=tall,
+            leans=leans,
+            brim_is_enough=True,
+        )
+
+    assert "5 in high" in text("in")
+    assert "0.5 in wide" in text("in")
+    assert "127 mm high" in text("mm")
+    assert "weight" not in text("mm")
+    assert "own weight pulls it down" in text("mm", leans=True)
+    low = text("mm", tall=False, leans=True)
+    assert "nozzle" not in low
+    assert "leans out over the area it stands on" in low
 
 
 # --------------------------------------------------------------------------- the bracket
