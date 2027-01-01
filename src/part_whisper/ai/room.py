@@ -264,6 +264,8 @@ class _Room:
     def shrink(self, piece: Piece, axis: int, needed: float) -> None:
         """A plate that is several times as long as its row of holes is a waste of material."""
         alone = len(self.plan.pieces) == 1 and len(self.plan.cuts) == 1
+        # Slots in the bottom let water out, and have nothing to do with the size of the part.
+        alone = alone and self.plan.cuts[0].side != "bottom" and piece.inside == "solid"
         now = dims(piece)[axis]
         if alone and piece.shape == "block" and now > 1.7 * needed and not self.named(now):
             set_dim(piece, axis, math.ceil(1.15 * needed))
@@ -445,6 +447,14 @@ class _Room:
         wide = max(each)
         why = f"the {number} {cut.id}" if number > 1 else cut.id
         if cut.kind == "groove":
+            thick = dims(piece)[normal]
+            if (
+                cut.depth
+                and cut.depth > thick - 2
+                and self.named(cut.depth)
+                and not self.named(thick)
+            ):
+                self.grow(piece, normal, cut.depth + 4, None, why)
             if piece.shape == "block" and min(dims(piece)[a], dims(piece)[b]) <= wide:
                 axis = slot_axis(piece, cut)
                 across = a + b - axis

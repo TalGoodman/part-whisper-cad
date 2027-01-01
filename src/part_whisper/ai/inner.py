@@ -92,7 +92,7 @@ def channel(plan: Plan, facts: Understanding, text: str) -> None:
         return
     named: dict[str, float] = {}
     for size in checked_sizes(facts, text):
-        for key, words in _NAMES.items():
+        for key, words in NAMES_OF_SIZES.items():
             if words.search(size.of) and key not in named:
                 named[key] = size.mm
                 break
@@ -126,7 +126,7 @@ def channel(plan: Plan, facts: Understanding, text: str) -> None:
     rename_needs(plan, gone, "floor")
 
 
-_NAMES = {
+NAMES_OF_SIZES = {
     "wall": re.compile(r"wall|thick|wand|dick|stärke|עובי", re.IGNORECASE),
     "length": re.compile(r"length|long|läng|lang|אורך", re.IGNORECASE),
     "width": re.compile(r"width|wide|breit|across|רוחב", re.IGNORECASE),
@@ -224,7 +224,8 @@ def connector(plan: Plan, text: str) -> None:
         sizes = [outer, outer, outer]
         sizes[AXIS_OF[side]] = deep + 2  # a stop at the end of the socket
         plan.pieces.append(piece(f"{side}_arm", "block", sizes, on="hub", side=side))
-        cut = {"id": f"{side}_socket", "into": f"{side}_arm", "side": side, "widths": [size], "depth": deep,
+        cut = {"id": f"{side}_socket", "into": f"{side}_arm", "side": side, "widths": [size],
+               "depth": deep,
                "kind": "rectangle" if square else "round_hole", "for_thing": True,
                "length": size if square else None}  # fmt: skip
         plan.cuts.append(Cut.model_validate(cut))
@@ -252,6 +253,7 @@ def takes(plan: Plan, size: float) -> bool:
 
 
 __all__ = [
+    "NAMES_OF_SIZES",
     "channel",
     "connector",
     "inner_sizes",

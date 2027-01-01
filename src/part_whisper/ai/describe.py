@@ -169,9 +169,13 @@ def _hollow(recipe: Recipe, built: BuildResult | None) -> str:
     ends = look_along(built, 2) if built and carved else None
     if ends is None:
         return ""
-    if ends.open > 0.05 or _middle_is_free(built):
+    # Slots in the floor let light through, but the part has a floor.
+    floor = any(
+        getattr(f, "on", "").endswith(".bottom") and isinstance(f, Slot) for f in recipe.features
+    )
+    if not floor and (ends.open > 0.05 or _middle_is_free(built)):
         return "open from end to end"
-    return "hollow" if ends.hollow else ""
+    return "hollow" if ends.hollow or floor else ""
 
 
 def _middle_is_free(built: BuildResult | None) -> bool:

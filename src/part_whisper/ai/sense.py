@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from part_whisper.ai import inner, intent, said
+from part_whisper.ai import forms, inner, intent, said
 from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.intent import letter_of
 from part_whisper.ai.plan import MOST_CUTS, MOST_PIECES, Cut, Piece, Plan
@@ -84,6 +84,13 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     _without_hole_of_thing(plan, text)
     for one in plan.pieces:
         inner.long_round(one, text)
+    forms.both_sides(plan, text)
+    forms.solid_around_bore(plan)
+    forms.groove_around(plan, text)
+    forms.dish(plan, text)
+    forms.angle(plan, facts, text)
+    if forms.legs_below(plan, text):
+        _height_from_legs(plan, text)
     inner.channel(plan, facts, text)
     inner.inside_first(plan, text)
     inner.notch_at_the_rim(plan, text)
@@ -153,6 +160,17 @@ def hole_of_thing(text: str) -> float | None:
     return None
 
 
+def _height_from_legs(plan: Plan, text: str) -> None:
+    """ "45 mm high" is the height of the whole table, so the legs take what is left."""
+    heights = {mm for name, mm in said.named_sizes(text) if name == "height"}
+    legs = [p for p in plan.pieces if p.side == "bottom" and p.count > 2]
+    if len(heights) != 1 or len(legs) != 1:
+        return
+    more = heights.pop() - extent(plan)[2]
+    if more and legs[0].height + more >= 2 and not said.said_length(legs[0].height, text):
+        legs[0].height = round(legs[0].height + more, 2)
+
+
 _ROUND_ONES = re.compile(r"\bholes?\b|\blöcher\b|\bloch\b|\bbohrung(?:en)?\b|חורים?", re.I)
 _LONG_ONES = re.compile(
     r"slot|slit|notch|groove|\bopen\b|cut-?out|comb|\brest\b|schlitz|nut\b|kerbe|חריץ|square|rectang|oval"
@@ -166,6 +184,8 @@ def _round_as_said(plan: Plan, text: str) -> None:
     if not _ROUND_ONES.search(text) or _LONG_ONES.search(text):
         return
     for cut in plan.cuts:
+        if cut.length and re.search(rf"\b{cut.length:g} ?mm deep|\b{cut.length:g} ?mm tief", text):
+            cut.depth, cut.length = cut.depth or cut.length, None
         short = not cut.length or cut.length < 1.3 * cut.widths[0]
         if cut.kind in {"slot", "rectangle"} and short and cut.widths[0] < 60:
             cut.kind, cut.length = "round_hole", None
@@ -728,6 +748,11 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
     if _V_SHAPE.search(text) and pointed:
         # Nothing that the AI could do better: our cuts have straight sides.
         gaps.append(Gap("", "the V shape of the notch (its sides are straight)"))
+    bent = any(c.kind == "round_hole" for c in plan.cuts) or any(
+        p.inside != "solid" and p.shape == "round" for p in plan.pieces
+    )
+    if _HALF_ROUND.search(text) and not bent:
+        gaps.append(Gap("", "the half round shape"))
     gaps += _too_high(plan, text)
     gaps += [
         Gap(f"nothing takes the {size:g} mm {thing}. Plan an opening or a hollow piece for each of "
@@ -756,6 +781,9 @@ _PIECE_WORD = re.compile(
 )
 
 
+_HALF_ROUND = re.compile(
+    r"\bhalf[- ]?(?:round|circle)|\bsemi-?circ|\bhalbrund|\bhalbkreis", re.IGNORECASE
+)
 _V_SHAPE = re.compile(
     r"\bv[- ]?(?:shaped?|form\w*|förmig\w*|notch\w*|grooves?|cuts?|slots?|nut|kerbe)\b",
     re.IGNORECASE,
@@ -954,10 +982,17 @@ def _unnamed_pieces(plan: Plan, text: str) -> list[Gap]:
     gaps = []
     for match in _ASKED_PIECE.finditer(text):
         piece = match["piece"].lower()
-        if any(re.search(_PIECES[piece], name) for name in names):
+        # "A groove around its edge" wants no further edge.
+        own = re.search(
+            r"\b(?:its|the|ihren|den) \w*$", text[: match.start("piece")], re.IGNORECASE
+        )
+        if own or any(re.search(_PIECES[piece], name) for name in names):
             continue
         gaps.append(
-            Gap(f"the text wants a {piece}. Plan a piece for it and call it {piece}", f"a {piece}")
+            Gap(
+                f"the text wants a {piece}. Plan a piece for it and call it {piece}",
+                f"{'an' if piece[0] in 'aeiou' else 'a'} {piece}",
+            )
         )
     return gaps
 

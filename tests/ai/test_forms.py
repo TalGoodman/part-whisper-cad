@@ -1,0 +1,143 @@
+"""Forms that small models describe almost right: bores, pulleys, dishes, angles, tables, plates."""
+
+from __future__ import annotations
+
+import pytest
+
+from part_whisper.ai.facts import SaidScrews, said_count
+from part_whisper.ai.usual import name_from
+from part_whisper.contracts import BuildResult
+from tests.ai.test_by_pieces import cut, made, piece, plan, size_of, solid, widths
+from tests.ai.test_usual import size as said_size
+
+
+def volume(built: BuildResult) -> float:
+    assert built.measurements is not None
+    return built.measurements.volume_mm3
+
+
+def test_a_small_bore_makes_a_disc_and_no_thin_ring() -> None:
+    answer = plan(
+        piece("disc", "round", (50, 50, 8), inside="open_both", wall=3),
+        cuts=(cut("bore", "disc", "top", "round_hole", 6),),
+    )
+    found = solid(made("a round disc of 50 mm with a 6 mm bore", answer))
+    assert widths(found) == pytest.approx([6], abs=0.1)
+    assert volume(found) > 0.9 * 3.1416 * 25**2 * 8
+
+
+def test_a_groove_around_the_edge_makes_a_pulley() -> None:
+    answer = plan(
+        piece("disc", "round", (50, 50, 4)),
+        cuts=(
+            cut("bore", "disc", "top", "round_hole", 6),
+            cut("groove", "disc", "top", "groove", 4, arrange="circle"),
+        ),
+    )
+    result = made("a disc of 50 mm with a 6 mm bore and a groove around its edge", answer)
+    found = solid(result)
+    assert size_of(found) == [50, 50, 7]
+    assert volume(found) < 0.9 * 3.1416 * 25**2 * 7
+    assert "Not done" not in result.message
+
+
+def test_a_dish_has_a_rim_and_a_floor() -> None:
+    answer = plan(
+        piece("base", "block", (150, 100, 20)),
+        cuts=(cut("slots", "base", "bottom", "slot", 8, count=4, arrange="row", open_at="front"),),
+    )
+    result = made("a soap dish with slots at the bottom so that water runs out", answer)
+    found = solid(result)
+    assert size_of(found) == [150, 100, 20]
+    assert volume(found) < 0.4 * 150 * 100 * 20
+    assert "open from end to end" not in result.message
+
+
+def test_a_stand_for_a_bowl_is_no_bowl() -> None:
+    answer = plan(piece("base", "block", (100, 100, 20)))
+    assert volume(solid(made("a stand for a bowl", answer))) == pytest.approx(200000, rel=0.02)
+
+
+@pytest.mark.parametrize(
+    ("text", "holes"),
+    [
+        (
+            "A corner bracket, two legs of 50 mm, 30 mm wide, 4 mm thick, two M5 holes in each leg",
+            4,
+        ),
+        ("Ein Eckwinkel, zwei Schenkel von 50 mm, 30 mm breit, 4 mm dick, je zwei Löcher M5", 4),
+    ],
+)
+def test_an_angle_stands_up(text: str, holes: int) -> None:
+    answer = plan(
+        piece("leg_left", "block", (30, 50, 4)),
+        piece("leg_right", "block", (30, 50, 4), on="leg_left", side="right"),
+        cuts=(
+            cut("holes_left", "leg_left", "top", "screw_hole", 5, count=2, arrange="row"),
+            cut("holes_right", "leg_right", "top", "screw_hole", 5, count=2, arrange="row"),
+        ),
+    )
+    sizes = [said_size("length", 50), said_size("width", 30), said_size("thickness", 4)]
+    found = solid(made(text, answer, sizes=sizes))
+    assert size_of(found) == [30, 50, 50]
+    assert len(widths(found)) == holes
+
+
+def test_a_flat_angle_stays_flat() -> None:
+    answer = plan(
+        piece("one", "block", (20, 60, 4)),
+        piece("two", "block", (40, 20, 4), on="one", side="right"),
+    )
+    assert size_of(solid(made("a flat corner bracket", answer)))[2] == 4
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("two legs with two holes in each leg", 4),
+        ("zwei Schenkel, je zwei Löcher für M5", 4),
+        ("two legs and two holes", 2),
+        ("a plate with two holes", 2),
+    ],
+)
+def test_holes_in_each_leg_are_counted_together(text: str, count: int) -> None:
+    assert said_count(SaidScrews(said="", size="M5", count=2), text) == count
+
+
+def test_a_table_stands_on_its_legs() -> None:
+    answer = plan(
+        piece("top", "block", (80, 50, 4)),
+        piece("legs", "round", (6, 6, 38), on="top", side="top", count=4, arrange="corners"),
+    )
+    result = made("a small table with four legs, 80 x 50 mm, 45 mm high", answer)
+    found = solid(result)
+    assert size_of(found) == [80, 50, 45]
+    assert "Not done" not in result.message
+
+
+def test_a_plate_gets_both_sides_that_were_said() -> None:
+    answer = plan(piece("plate", "block", (120, 8, 4)))
+    assert size_of(solid(made("a sign, 120 x 40 mm", answer))) == [120, 40, 4]
+    square = plan(piece("plate", "block", (80, 5, 18)))
+    assert size_of(solid(made("a cover, 80 x 80 mm", square))) == [80, 5, 80]
+
+
+def test_a_deep_groove_makes_the_part_high_enough() -> None:
+    answer = plan(
+        piece("foot", "round", (140, 140, 15)),
+        cuts=(cut("groove", "foot", "bottom", "groove", 8, depth=20),),
+    )
+    found = solid(made("a round lamp foot, 140 mm wide, with a 20 mm deep groove", answer))
+    assert size_of(found) == [140, 140, 24]
+
+
+@pytest.mark.parametrize(
+    ("task", "name"),
+    [
+        ("A round disc of 50 mm diameter with a bore.", "Round disc"),
+        ("A rectangular washer of 40 x 20 mm, 2 mm in thickness.", "Rectangular washer"),
+        ("A cap for a 25 mm tube.", "Cap for a tube"),
+    ],
+)
+def test_sizes_leave_no_loose_words_in_the_name(task: str, name: str) -> None:
+    assert name_from(task) == name

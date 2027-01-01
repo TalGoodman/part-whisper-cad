@@ -809,6 +809,14 @@ def _number_left(data: dict[str, Any], facts: Understanding, text: str) -> bool:
 def name_from(task: str) -> str:
     """ "A cap for a chair leg with an outer diameter of 25 mm." -> "Cap for a chair leg" """
     text = re.sub(r"^(?:make |create |design )?(?:an?|the) ", "", task.strip(), flags=re.IGNORECASE)
+    # "A disc of 50 mm diameter" and "a washer, 2 mm in thickness"
+    text = re.sub(
+        r"\s(?:of |, ?)?\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)* ?(?:mm|cm) (?:in )?"
+        r"(?:diameter|thickness|width|height|length|depth)\b",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
     # "Screw cap for a 30 mm bottle": without its size, the name keeps the bottle.
     text = re.sub(
         r"\s\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)*[ -]?(?:mm|cm|inch|in)\b"

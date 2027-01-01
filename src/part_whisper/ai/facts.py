@@ -443,11 +443,40 @@ def asks_no_supports(text: str) -> bool:
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
     groups = said.screw_groups(text)
+    times = _times(text) if len(groups) < 2 else 1
+    if times > 1:
+        one = groups[0].count if groups else screws.count
+        if said.said_plain(one, text):
+            return one * times
+        return one if one % times == 0 and said.said_plain(one // times, text) else None
     if groups:
         return _count_of(screws, groups)
     # The one of "a grip for one drawer" counts no screws.
     named = screws.count > 1 and said.said_plain(screws.count, text)
     return screws.count if named else None
+
+
+_PARTS_WITH_HOLES = re.compile(
+    r"\b(two|three|four|zwei|drei|vier|[234]) (?:[\w-]+ ){0,2}?"
+    r"(?:legs|arms|flanges|wings|sides|schenkel|arme|flügel|seiten)\b",
+    re.IGNORECASE,
+)
+_HOLES_EACH = re.compile(
+    r"\b(?:holes?|screws?)\b[^.;,]{0,25}\b(?:in|on|per|for) (?:each|every)\b"
+    r"|\beach (?:with|has|having)\b[^.;,]{0,25}\b(?:holes?|screws?)\b|\bholes? each\b"
+    r"|\b(?:je|jeweils) \w+ (?:\w+ )?(?:löcher\w*|bohrung\w*|schrauben\w*)",
+    re.IGNORECASE,
+)
+_SPELLED = {"two": 2, "zwei": 2, "three": 3, "drei": 3, "four": 4, "vier": 4}
+
+
+def _times(text: str) -> int:
+    """ "Two legs, each with two holes" wants four holes."""
+    parts = _PARTS_WITH_HOLES.search(text)
+    if not parts or not _HOLES_EACH.search(text):
+        return 1
+    word = parts[1].lower()
+    return _SPELLED.get(word) or int(word)
 
 
 def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup]) -> int | None:

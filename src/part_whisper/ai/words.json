@@ -28,8 +28,8 @@
  "wishes": [
   [
    "a handle",
-   "(?<!door )(?<!broom )\\bhandles?\\b|\\bgriff|henkel|ידית",
-   "handle|grip|griff|henkel|bail"
+   "(?<!door )(?<!broom )\\bhandles?\\b|\\bgriff|(?<!sc)henkel|ידית",
+   "handle|grip|griff|(?<!sc)henkel|bail"
   ],
   [
    "feet",
