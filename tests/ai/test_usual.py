@@ -9,8 +9,9 @@ import pytest
 
 from part_whisper.ai import chat
 from part_whisper.ai.facts import Shape, Understanding
+from part_whisper.ai.said import area
 from part_whisper.ai.scan import Scan, look_along
-from part_whisper.ai.tidy import sharper_facts
+from part_whisper.ai.tidy import asks_hole, sharper_facts
 from part_whisper.ai.usual import kind_of, name_from, usual_design
 from part_whisper.contracts import BuildResult, ChatRequest
 from part_whisper.recipe.schema import Recipe
@@ -100,6 +101,22 @@ CASES: list[tuple[str, dict[str, Any]]] = [
         facts(shape="foot", sizes=[size("width", 60), size("height", 30)]),
     ),
     ("an egg cup", facts(shape="cup")),
+    (
+        'open box, inside 3" by 2" and 1.5" deep, walls 2 mm',
+        facts(
+            shape="box",
+            sizes=[
+                size("width", 3, "in"),
+                size("height", 2, "in"),
+                size("depth", 1.5, "in"),
+                size("wall thickness", 2),
+            ],
+        ),
+    ),
+    (
+        "Wandhaken, 25 mm breit, mit zwei Löchern für M4-Schrauben",
+        facts(shape="hook", sizes=[size("width", 25)], screws=screws(2)),
+    ),
     ("holder for 4 AA batteries", facts(shape="rack")),
 ]  # fmt: skip
 
@@ -115,7 +132,9 @@ def test_usual_things_need_no_design_by_the_ai(text: str, understood: dict[str, 
     bad = [(row.asked, row.status, row.detail) for row in part.rows if row.status != "met"]
     # The gap of a stand lies between two slopes of one outline. That can't be measured yet.
     assert understood["shape"] == "stand" or not bad
-    named = {s["value"] * (10 if s["unit"] == "cm" else 1) for s in understood["sizes"]}
+    named = {
+        round(s["value"] * {"cm": 10, "in": 25.4}.get(s["unit"], 1), 4) for s in understood["sizes"]
+    }
     locked = {p.value for p in result.recipe.parameters if p.locked}
     assert locked <= named | {18, 5.3, 7}
     assert part.measurements
@@ -295,3 +314,34 @@ def test_a_knob_for_a_screw_does_not_name_a_shaft() -> None:
     assert recipe
     assert "screw" in recipe.summary
     assert "shaft" not in recipe.summary
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("tray 12 x 9 cm", (120, 90)),
+        ('3" by 2" and 1.5" deep', (76.2, 50.8)),
+        ('מגש 12 על 9 ס"מ', (120, 90)),
+        ("Schale 80 mal 60", (80, 60)),
+        ("ring 20x10x3", None),
+        ("a tray", None),
+    ],
+)
+def test_a_pair_of_sizes_is_read(text: str, expected: tuple[float, float] | None) -> None:
+    found = area(text)
+    assert found == (None if expected is None else pytest.approx(expected))
+
+
+def test_a_deep_box_is_as_high_as_it_is_deep() -> None:
+    text, understood = next(case for case in CASES if "1.5" in case[0])
+    recipe = ask(text, understood).recipe
+    assert recipe
+    part = asyncio.run(build(recipe))
+    assert part.measurements
+    assert part.measurements.size == pytest.approx((80.2, 54.8, 40.1), abs=0.01)
+
+
+def test_screw_holes_are_no_other_holes() -> None:
+    assert not asks_hole("mit zwei Löchern für M4-Schrauben")
+    assert not asks_hole("with two screw holes")
+    assert asks_hole("with two screw holes and a hole for a cable")

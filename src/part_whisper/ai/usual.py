@@ -444,8 +444,10 @@ def _cup(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
 
 
 def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
-    if re.search(r"inner|inside|fits|for (?:\w+ ){0,3}\d", text, re.IGNORECASE):
-        return None
+    if re.search(r"fits?\b|passt|passen|for (?:\w+ ){0,3}\d", text, re.IGNORECASE):
+        return None  # room for a thing, which the AI must think about
+    within = re.search(r"\binner|\binside|\binnen|פנימי|מבפנים", text, re.IGNORECASE)
+    wall = sizes.take(r"wall")
     height = sizes.take(r"height|high|tall")
     one, two = sizes.take("", first=True), sizes.take("", first=True)
     height = height or sizes.take("", first=True)
@@ -460,11 +462,18 @@ def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     design.add("height", "Height", 25)
     design.put("height", height, 25)
     design.add("wall", "Wall thickness", 2.5)
+    design.put("wall", wall, 2.5)
     design.data["features"] = [
         {"type": "block", "id": "body", "size": ["width", "depth", "height"]},
         {"type": "hollow", "id": "inside", "wall": "wall", "open": ["body.top"]},
     ]
     design.data["assumptions"] = ["The sizes are measured outside."]
+    if within:
+        outside = ["width + 2 * wall", "depth + 2 * wall", "height + wall"]
+        design.data["features"][0]["size"] = outside
+        for parameter in design.data["parameters"][:3]:
+            parameter["label"] += " inside"
+        design.data["assumptions"] = ["The sizes are measured inside."]
     if asks_hole(text):
         design.add("drain_diameter", "Drain holes", 5)
         design.add("drain_spacing", "Distance of the drain holes", _round_up(min(one, two) / 4))

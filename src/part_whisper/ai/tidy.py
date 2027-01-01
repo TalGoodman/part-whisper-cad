@@ -16,7 +16,7 @@ from part_whisper.ai.facts import (
     checked_sizes,
     largest_size,
 )
-from part_whisper.ai.said import SCREWS, count_before, named_sizes, size_list
+from part_whisper.ai.said import SCREWS, area, count_before, named_sizes, size_list
 from part_whisper.recipe.formula import FormulaError, evaluate
 from part_whisper.recipe.schema import (
     Block,
@@ -67,9 +67,17 @@ def asks_sunk(text: str) -> bool:
     return bool(_SUNK.search(text))
 
 
+_SCREW_HOLES = re.compile(
+    r"\bscrew[- ]?holes?\b|\bholes? for (?:\w+ ){0,2}?(?:M ?\d+\b|screws?)|schraub\w*löcher\w*"
+    r"|(?:löcher\w*|loch|bohrung\w*) für (?:\w+ ){0,2}?(?:M ?\d+\b|schraub\w*)"
+    r"|(?:חורים|חור) ל(?:ברגי|בורג|ברגים|[- ]?M ?\d)",
+    re.IGNORECASE,
+)
+
+
 def asks_hole(text: str) -> bool:
-    """A hole in the part itself. "A plug for a hole" does not ask for one."""
-    return bool(_WITH_HOLE.search(text))
+    """A hole in the part itself. "A plug for a hole" does not ask for one, and screws are named."""
+    return bool(_WITH_HOLE.search(_SCREW_HOLES.sub("screws", text)))
 
 
 def without_decoration(
@@ -169,6 +177,27 @@ def _right_name(size: SaidSize, found: list[tuple[str, float]]) -> SaidSize:
     return size.model_copy(update={"of": name})
 
 
+def _box_names(facts: Understanding, text: str) -> Understanding:
+    """ "3 by 2 inches and 1.5 deep" is a width, a depth and a height, whatever the AI says."""
+    flat = area(text)
+    if facts.shape not in {"box", "lid"} or flat is None:
+        return facts
+    left = list(facts.sizes)
+    named: list[SaidSize] = []
+    for name, mm in zip(("width", "depth"), flat, strict=True):
+        size = next((s for s in left if abs(s.mm - mm) < 1e-3), None)
+        if size is None:
+            size = SaidSize(said="", of=name, value=mm, unit="mm")
+        else:
+            left.remove(size)
+        named.append(size.model_copy(update={"of": name}))
+    plain = re.compile(r"^(?:inner |inside |outer )?(?:depth|width|length|height)$", re.IGNORECASE)
+    others = [s for s in left if plain.match(s.of.replace("_", " "))]
+    if len(others) == 1:
+        left = [s.model_copy(update={"of": "height"}) if s is others[0] else s for s in left]
+    return facts.model_copy(update={"sizes": [*named, *left]})
+
+
 def sharper_facts(facts: Understanding, text: str) -> Understanding:
     """What plain rules read more surely than an AI: lists of sizes, and how many screws."""
     changes: dict[str, Any] = {}
@@ -189,9 +218,10 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
         )
     elif facts.wish == "part" and facts.sizes:
         # Small models overlook one of three sizes.
-        found = named_sizes(text)
+        facts = _box_names(facts, text)
+        found = [] if facts.shape in {"box", "lid"} and area(text) else named_sizes(text)
         known = {round(size.mm, 4) for size in facts.sizes}
-        new = [(name, mm) for name, mm in found if round(mm, 4) not in known]
+        new = [(name, mm) for name, mm in named_sizes(text) if round(mm, 4) not in known]
         renamed = [_right_name(size, found) for size in facts.sizes]
         if renamed != facts.sizes:
             changes["sizes"] = renamed

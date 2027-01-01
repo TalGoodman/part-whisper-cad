@@ -159,9 +159,25 @@ def size_list(text: str) -> tuple[float, float, float] | None:
     return (outer, inner, height) if 0 < inner < outer and height > 0 else None
 
 
-def only_a_list(text: str) -> bool:
-    """True when there is hardly more than the name of the part and its list of sizes."""
-    return len(_WORD.findall(_LIST.sub(" ", text))) <= 4
+_ANY_UNIT = re.sub(r"\?P<\w+>", "?:", _UNIT.pattern)
+_AREA = re.compile(
+    rf"(?<![\w.,/])(\d+(?:[.,]\d+)?)\s*(?P<one>{_ANY_UNIT})?\s*(?:x|×|\*|by|mal|auf|על)\s*"
+    rf"(\d+(?:[.,]\d+)?)(?![\d.,]*\d)\s*(?P<two>{_ANY_UNIT})?(?!\s*(?:x|×|\*|by|mal|auf|על)\s*\d)",
+    re.IGNORECASE,
+)
+
+
+def area(text: str) -> tuple[float, float] | None:
+    """Length and width in mm from "12 x 9 cm" or "3 by 2 inches", when there is one such pair."""
+    found = list(_AREA.finditer(text))
+    if len(found) != 1:
+        return None
+    match = found[0]
+    units = [_UNIT.fullmatch(u) if u else None for u in (match["one"], match["two"])]
+    mm = [MM_PER[unit.lastgroup or "mm"] if unit else 0.0 for unit in units]
+    one, two = (mm[0] or mm[1] or 1.0), (mm[1] or mm[0] or 1.0)
+    numbers = [float(match[i].replace(",", ".")) for i in (1, 3)]
+    return round(numbers[0] * one, 4), round(numbers[1] * two, 4)
 
 
 def count_before(text: str, things: str) -> int | None:
