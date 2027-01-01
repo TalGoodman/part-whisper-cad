@@ -65,6 +65,7 @@ export interface ChatMessage {
 
 export interface ChatRequest {
   answers: Record<string, string>
+  confirmed_usd: number | null
   cost_confirmed: boolean
   history: ChatMessage[]
   message: string
@@ -76,6 +77,7 @@ export interface ChatResult {
   action: "none" | "make_lighter"
   alternative: string | null
   changed_parameters: string[]
+  changed_requirements: string[]
   kind: "recipe" | "questions" | "not_understood" | "out_of_scope" | "confirm_cost" | "error"
   message: string
   questions: Question[]

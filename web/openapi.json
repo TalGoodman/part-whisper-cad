@@ -489,10 +489,28 @@
     "properties": {
      "answers": {
       "additionalProperties": {
+       "maxLength": 500,
        "type": "string"
+      },
+      "maxProperties": 8,
+      "propertyNames": {
+       "maxLength": 100
       },
       "title": "Answers",
       "type": "object"
+     },
+     "confirmed_usd": {
+      "anyOf": [
+       {
+        "maximum": 1000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confirmed Usd"
      },
      "cost_confirmed": {
       "default": false,
@@ -559,6 +577,13 @@
        "type": "string"
       },
       "title": "Changed Parameters",
+      "type": "array"
+     },
+     "changed_requirements": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed Requirements",
       "type": "array"
      },
      "kind": {

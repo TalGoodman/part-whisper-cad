@@ -7,6 +7,7 @@ value exists it is used, otherwise the value is worked out from the recipe. A ch
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import permutations
@@ -294,6 +295,21 @@ def grips(result: ChatResult, built: BuildResult | None, diameter: float) -> Out
         return Outcome("failed", f"nothing goes around a pipe of {diameter:g} mm")
     share = max(fit.grip(built, hole) for hole in fitting)
     return verdict(share >= 0.55, f"only {share:.0%} of the circle holds the pipe")
+
+
+@check
+def done_or_named(
+    result: ChatResult, built: BuildResult | None, feature: str, words: list[str]
+) -> Outcome:
+    """A feature does what was asked, or for a count so many holes do, or the chat says that it is
+    not done."""
+    _, _, missing = result.message.partition("Not done")
+    if all(word in missing for word in words):
+        return PASSED
+    found = [f.id for f in _recipe(result).features if re.search(feature, f.id)]
+    layout = _layout(result)
+    counted = any(word.isdecimal() and int(word) in layout.copies.values() for word in words)
+    return verdict(bool(found) or counted, f"{' and '.join(words)}: neither done nor named")
 
 
 @check

@@ -395,3 +395,22 @@ def test_too_few_hooks_are_named() -> None:
     understood = facts(shape="hook", sizes=[size("width", 18)])
     result = ask("rail with 30 hooks, 18 mm wide", understood, answer, answer, answer)
     assert "30 hooks" in result.message
+
+
+@pytest.mark.parametrize(
+    ("text", "task"),
+    [
+        ("a cup 6 cm wide with a rubber strip", "A cup."),
+        ("Becher, 6 cm breit, mit Gummistreifen", "A cup with a rubber strip."),
+    ],
+)
+def test_an_unknown_extra_is_named_for_a_look(text: str, task: str) -> None:
+    understood = facts(shape="cup", sizes=[size("width", 6, "cm")], task=task)
+    result = ask(text, understood, cup(), cup(), cup())
+    assert "Please check yourself: rubber strip." in result.message
+
+
+def test_a_known_extra_needs_no_look() -> None:
+    understood = facts(shape="cup", sizes=[size("width", 6, "cm")])
+    result = ask("a cup 6 cm wide with a wall of 2.5 mm", understood, cup(), cup(), cup())
+    assert "check yourself" not in result.message

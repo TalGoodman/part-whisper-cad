@@ -205,6 +205,39 @@ def left_out(
     return missing
 
 
+_WITH = re.compile(
+    r"\b(?:with|plus|including)\s+(?:an? |the |its |some |\d+ |two |three |four |five |six )?"
+    r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are)\b)[a-z]+[ -]?){1,4})",
+    re.IGNORECASE,
+)
+_PLAIN_ENGLISH = re.compile(r"[\x00-\x7f°²³½¼¾”“’″×±–-]*")
+_OTHER_WORDS = re.compile(r"\b(?:mit|ein|eine|einen|für|und|der|die|das)\b", re.IGNORECASE)
+_SAID_ELSEWHERE = re.compile(
+    r"screw|bolt|hole|thread|width|height|depth|length|diameter|radius|thick|size|side|wall|room"
+    r"|edge|corner|shape|space|load|weight|support|material|plastic|metal|steel|alumin",
+    re.IGNORECASE,
+)
+
+
+def unsure(recipe: Recipe, facts: Understanding, text: str) -> list[str]:
+    """ "With a rubber strip": an extra of which no name in the part tells anything. Our own rules
+    don't know such a word, so the user hears that it needs a look."""
+    english = _PLAIN_ENGLISH.fullmatch(text) and not _OTHER_WORDS.search(text)
+    names = " ".join(
+        [recipe.summary, *(f"{f.id} {f.type}" for f in recipe.features)]
+        + [f"{p.id} {p.label}" for p in recipe.parameters]
+    ).lower()
+    found: list[str] = []
+    for match in _WITH.finditer(text if english else facts.task):
+        words = match[1].strip(" -").split()
+        head = words[-1].lower()
+        ours = any(re.search(wish, match[1], re.IGNORECASE) for _, wish, _ in _WISHES)
+        known = _SAID_ELSEWHERE.search(match[1]) or ours or head in _FILL
+        if not known and head[: max(3, len(head) - 2)] not in names:
+            found.append(" ".join(words))
+    return list(dict.fromkeys(found))[:4]
+
+
 def _closed(built: BuildResult) -> bool:
     ends = look_along(built, 2)
     return ends is not None and ends.open == 0

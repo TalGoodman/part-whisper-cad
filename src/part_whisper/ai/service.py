@@ -36,7 +36,7 @@ from part_whisper.ai.said import weights
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.tidy import asks_sunk, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
-from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out
+from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out, unsure
 from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
     BuildResult,
@@ -468,7 +468,7 @@ class _Service:
             # A valid part that misses a wish is still useful. The table shows what is missing.
             # Of equally good ones, the last has been through the most corrections.
             _, part = min(reversed(best), key=lambda item: item[0])
-        return self.made(part, facts, text)
+        return self.made(part, facts, text, unsure(part.recipe, facts, text))
 
     async def from_usual(
         self, usual: dict[str, Any], facts: Understanding, text: str
@@ -485,11 +485,15 @@ class _Service:
             return None
         return self.made(part, facts, text)
 
-    def made(self, part: Made, facts: Understanding, text: str) -> ChatResult:
+    def made(
+        self, part: Made, facts: Understanding, text: str, open_wishes: Sequence[str] = ()
+    ) -> ChatResult:
         recipe = part.recipe
         wishes = [*part.missing, *left_out(recipe, facts, text, part.built)]
         names = list(dict.fromkeys(wish.for_user for wish in wishes if wish.for_user))
         note = f" Not done as you asked: {cut('; '.join(names), 300)}." if names else ""
+        if open_wishes:
+            note += f" Please check yourself: {cut('; '.join(open_wishes), 200)}."
         return self.result(
             "recipe",
             f"{edits.one_sentence(recipe.summary)}{note}{about_rows(part.built, names)}",
