@@ -1,8 +1,9 @@
 """A small writer for PDF files of one page: lines, curves, filled shapes and text.
 
 It writes only what the drawing needs, with the two standard fonts Helvetica and Helvetica Bold.
-Every PDF reader has them or a font with the same widths, so no font is in the file. Lengths are in
-millimeters, and the lower left corner of the page is the origin.
+Every PDF reader has them or a font with the same widths, so they are not in the file. They lack
+Hebrew letters. Only when a text has some, a small font for them is put into the file. Lengths are
+in millimeters, and the lower left corner of the page is the origin.
 
 Nothing about the time, the computer or the user is in the file. The same page gives the same bytes.
 
@@ -15,6 +16,8 @@ import unicodedata
 import zlib
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from itertools import batched, groupby
+from pathlib import Path
 
 MM = 72 / 25.4
 """Points of a PDF file in one millimeter"""
@@ -51,53 +54,74 @@ _WIDTHS = {
 }
 """Width of every letter from number 32 on, in thousandths of the size, from the metrics that Adobe
 published for the standard fonts of PDF"""
-_WIDTH = {bold: [int(width) for width in text.split()] for bold, text in _WIDTHS.items()}
+
+_HEBREW_FONT = Path(__file__).parent / "fonts" / "NotoSansHebrew-Letters.ttf"
+_HEBREW_LETTERS = """
+05D0 632  05E2 593  05D1 572  05D3 542  05DA 545  05DD 684  05DF 329  05E3 620  05E5 529
+05F3 186  05F4 365  05D2 374  05D4 627  05D7 662  05DB 515  05DC 522  05BE 324  05DE 660
+05E0 379  05E4 601  05E7 627  05E8 523  05E1 643  20AA 792  05E9 730  05EA 685  05D8 634
+05E6 556  05D5 301  05F0 589  05F1 602  05D9 295  05F2 599  05D6 330
+"""
+"""The letters of this font in its order, each with its width in the same unit"""
+_HEBREW = {
+    chr(int(code, 16)): (number, int(width))
+    for number, (code, width) in enumerate(batched(_HEBREW_LETTERS.split(), 2), 1)
+}
+"""Number and width of every Hebrew letter in the font"""
+_LETTER_WIDTH = {
+    bold: {
+        letter: int(width)
+        for code, width in enumerate(text.split(), 32)
+        if (letter := bytes([code]).decode("cp1252", "ignore"))
+    }
+    | {letter: width for letter, (_, width) in _HEBREW.items()}
+    for bold, text in _WIDTHS.items()
+}
+"""The width of every letter that can be printed"""
 
 _LIKE = str.maketrans("ŁłĐđĦħıŦŧ⌀∅−‐‑‒″′", "LlDdHhiTtØØ----\"'") | str.maketrans(
     {"≤": "<=", "≥": ">=", "→": "->", "ẞ": "SS"}
 )
-"""Letters that the standard fonts lack, and what can stand for them without changing the meaning"""
+"""Letters that no font here has, and what can stand for them without changing the meaning"""
 
 
 def plain(text: str) -> tuple[str, bool]:
-    """Text with the letters that the standard fonts have, and whether nothing got lost.
+    """Text with the letters that the fonts have, and whether nothing got lost.
 
-    Accents that are missing are left out ("ś" becomes "s"), and so are small pictures. When letters
-    of another alphabet are missing, the second value is False, and the text must not be shown.
+    Accents that are missing are left out ("ś" becomes "s"), and so are small pictures and the marks
+    for vowels in Hebrew. When letters of another alphabet are missing, the second value is False,
+    and the text must not be shown.
     """
     shown, complete = [], True
     for letter in unicodedata.normalize("NFC", text).translate(_LIKE):
-        if _has(letter):
+        if letter in _LETTER_WIDTH[False]:
             shown.append(letter)
             continue
         base = "".join(
             c for c in unicodedata.normalize("NFKD", letter) if not unicodedata.combining(c)
         ).translate(_LIKE)
-        if base and all(map(_has, base)):
+        if base and all(c in _LETTER_WIDTH[False] for c in base):
             shown.append(base)
         elif unicodedata.category(letter)[0] in "LNPS" and unicodedata.category(letter) != "So":
             complete = False
     return " ".join("".join(shown).split()), complete
 
 
-def _has(letter: str) -> bool:
-    try:
-        return letter.encode("cp1252")[0] >= 32
-    except UnicodeEncodeError:
-        return False
-
-
 def text_width(text: str, size: float, bold: bool = False) -> float:
     """Width of a text that `plain` returned, in the unit of `size`."""
-    return sum(_WIDTH[bold][code - 32] for code in text.encode("cp1252")) * size / 1000
+    return size / 1000 * sum(map(_LETTER_WIDTH[bold].__getitem__, text))
 
 
 def shortened(text: str, size: float, width: float, bold: bool = False) -> str:
     """The text, or its beginning with three dots when it is wider than `width`."""
     if text_width(text, size, bold) <= width:
         return text
-    while text and text_width(f"{text}...", size, bold) > width:
-        text = text[:-1].rstrip()
+    room = width - text_width("...", size, bold)
+    wide = text_width(text, size, bold)
+    while text and wide > room + 1e-9:
+        kept = text[:-1].rstrip()
+        wide -= text_width(text[len(kept) :], size, bold)
+        text = kept
     return f"{text}..."
 
 
@@ -128,6 +152,7 @@ class Page:
         self._parts: list[str] = [f"{MM:.6f} 0 0 {MM:.6f} 0 0 cm 0 J 1 j"]
         self._pen: tuple[object, ...] = ()
         self._ink = 0.0
+        self._hebrew = False
 
     @contextmanager
     def named(self, name: str) -> Iterator[None]:
@@ -185,28 +210,44 @@ class Page:
         direction: Point = (1.0, 0.0),
         gray: float = 0.0,
     ) -> None:
-        """Write one line. `x` and `y` are on the line on which the letters stand."""
+        """Write one line. `x` and `y` are on the line on which the letters stand.
+
+        The letters are written from left to right, as `as_drawn` gives them.
+        """
         if not text:
             return
         cos, sin = direction
         place = f"{_number(cos)} {_number(sin)} {_number(-sin)} {_number(cos)}"
         self._fill_with(gray)
-        self._parts.append(
-            f"BT /{'B' if bold else 'R'} {_number(size)} Tf {place} "
-            f"{_at((x, y))} Tm {_string(text)} Tj ET"
-        )
+        pieces = []
+        hebrew_too = not _HEBREW.keys().isdisjoint(text)
+        self._hebrew |= hebrew_too
+        for hebrew, letters in groupby(text, key=_HEBREW.__contains__):
+            if hebrew:
+                code = "".join(f"{_HEBREW[letter][0]:04X}" for letter in letters)
+                # The font has one weight. A thin line around the letters makes them bold.
+                thick = "2 Tr " if bold else ""
+                pieces.append(f"/H {_number(size)} Tf {thick}<{code}> Tj{' 0 Tr' * bold}")
+            else:
+                font = "B" if bold else "R"
+                pieces.append(f"/{font} {_number(size)} Tf {_string(''.join(letters))} Tj")
+        line = f"BT {place} {_at((x, y))} Tm {' '.join(pieces)} ET"
+        if bold and hebrew_too:
+            line = f"q {_number(size * 0.03)} w [] 0 d {_number(gray)} G {line} Q"
+        self._parts.append(line)
 
     def file(self, title: str) -> bytes:
         """The whole PDF file. The title may hold the letters of every language."""
         content = zlib.compress("\n".join(self._parts).encode("ascii"), 9)
         font = "<< /Type /Font /Subtype /Type1 /BaseFont /{} /Encoding /WinAnsiEncoding >>"
+        fonts = "/R 5 0 R /B 6 0 R" + " /H 8 0 R" * self._hebrew
         objects = [
             b"<< /Type /Catalog /Pages 2 0 R /Lang (en) "
             b"/ViewerPreferences << /DisplayDocTitle true /PrintScaling /None >> >>",
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_number(self.width * MM)} "
             f"{_number(self.height * MM)}] /Contents 4 0 R "
-            "/Resources << /Font << /R 5 0 R /B 6 0 R >> >> >>".encode(),
+            f"/Resources << /Font << {fonts} >> >> >>".encode(),
             f"<< /Length {len(content)} /Filter /FlateDecode >>\nstream\n".encode()
             + content
             + b"\nendstream",
@@ -215,6 +256,9 @@ class Page:
             b"<< /Title <FEFF" + title.encode("utf-16-be", "replace").hex().upper().encode() + b"> "
             b"/Creator (PartWhisper) >>",
         ]
+        info = len(objects)
+        if self._hebrew:
+            objects += _hebrew_font(len(objects) + 1)
         data = bytearray(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
         places = []
         for number, body in enumerate(objects, 1):
@@ -224,10 +268,41 @@ class Page:
         data += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
         data += b"".join(f"{place:010d} 00000 n \n".encode() for place in places)
         data += (
-            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R /Info {len(objects)} 0 R >>\n"
+            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R /Info {info} 0 R >>\n"
             f"startxref\n{table}\n%%EOF\n"
         ).encode()
         return bytes(data)
+
+
+def _hebrew_font(first: int) -> list[bytes]:
+    """The objects that put the font for Hebrew letters into the file, numbered from `first`."""
+    data = _HEBREW_FONT.read_bytes()
+    small = zlib.compress(data, 9)
+    name = "HEBREW+NotoSansHebrew-Regular"
+    letters = "\n".join(f"<{number:04X}> <{ord(c):04X}>" for c, (number, _) in _HEBREW.items())
+    # Says which letter every number is, so that the text can be copied and searched.
+    meaning = (
+        "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
+        "/CMapName /Hebrew def /CMapType 2 def\n"
+        "1 begincodespacerange <0000> <FFFF> endcodespacerange\n"
+        f"{len(_HEBREW)} beginbfchar\n{letters}\nendbfchar\n"
+        "endcmap CMapName currentdict /CMap defineresource pop end end"
+    ).encode()
+    return [
+        f"<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /Identity-H "
+        f"/DescendantFonts [{first + 1} 0 R] /ToUnicode {first + 2} 0 R >>".encode(),
+        f"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{name} /CIDToGIDMap /Identity "
+        "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> "
+        f"/FontDescriptor {first + 3} 0 R /DW 500 "
+        f"/W [1 [{' '.join(str(width) for _, width in _HEBREW.values())}]] >>".encode(),
+        f"<< /Length {len(meaning)} >>\nstream\n".encode() + meaning + b"\nendstream",
+        f"<< /Type /FontDescriptor /FontName /{name} /Flags 4 /FontBBox [-210 -292 814 1068] "
+        "/ItalicAngle 0 /Ascent 1068 /Descent -292 /CapHeight 714 /StemV 80 "
+        f"/FontFile2 {first + 4} 0 R >>".encode(),
+        f"<< /Length {len(small)} /Length1 {len(data)} /Filter /FlateDecode >>\nstream\n".encode()
+        + small
+        + b"\nendstream",
+    ]
 
 
 def _number(value: float) -> str:

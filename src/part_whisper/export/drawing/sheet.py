@@ -17,6 +17,7 @@ import numpy as np
 
 from part_whisper import __version__
 from part_whisper.checks.materials import MATERIALS
+from part_whisper.export.drawing.direction import as_drawn, from_the_right
 from part_whisper.export.drawing.pdf import (
     BELOW,
     CAPITALS,
@@ -393,6 +394,8 @@ class _Text:
     size: float
     bold: bool = False
     gray: float = 0.0
+    edge: float | None = None
+    """Where a text ends that is read from right to left"""
 
 
 @dataclass(slots=True)
@@ -451,7 +454,8 @@ def _flow(
                 return None
         base = y - font * 1.05
         for step, line in enumerate(label):
-            flow.texts.append(_Text(left + pad, base - step * font * LINE, line, font))
+            edge = left + pad + label_wide if from_the_right(row.label) else None
+            flow.texts.append(_Text(left + pad, base - step * font * LINE, line, font, edge=edge))
         x = right - pad - where_wide - 2 - value_wide
         for step, line in enumerate(value):
             flow.texts.append(_Text(x, base - step * font * LINE, line, font))
@@ -491,7 +495,8 @@ def _title_block(sheet: Sheet, pen: _Pen) -> None:
     y = top - 1.2 - spare
     for line in _name_lines(facts):
         y -= LARGE * LINE
-        pen.text(left + 3, y + 1.0, line, LARGE, bold=True)
+        edge = right - 3 if from_the_right(facts.name) else None
+        pen.text(left + 3, y + 1.0, line, LARGE, bold=True, edge=edge)
     y -= 1.8 + spare
     middle = (left + right) / 2 + 4
     cells = [
@@ -554,9 +559,14 @@ class _Pen:
         bold: bool = False,
         gray: float = 0.0,
         middle: bool = False,
+        edge: float | None = None,
     ) -> None:
+        """With `edge`, the text is read from right to left and ends there instead."""
+        text = as_drawn(text, edge is not None)
         wide = text_width(text, size, bold)
         start = x - wide / 2 if middle else x
+        if edge is not None:
+            start = edge - wide
         self.page.text(start, y, text, size, bold=bold, gray=gray)
         self.labels.append((text, (start, y - BELOW * size, start + wide, y + CAPITALS * size)))
 
@@ -596,7 +606,15 @@ def _draw(sheet: Sheet, corner: View) -> Page:
         for start, end in flow.lines if flow else []:
             page.line(start, end)
         for text in flow.texts if flow else []:
-            pen.text(text.x, text.y, text.text, text.size, bold=text.bold, gray=text.gray)
+            pen.text(
+                text.x,
+                text.y,
+                text.text,
+                text.size,
+                bold=text.bold,
+                gray=text.gray,
+                edge=text.edge,
+            )
     return page
 
 

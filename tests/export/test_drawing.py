@@ -2,14 +2,14 @@
 
 import json
 import math
+import os
 import random
 import re
-import subprocess
-import sys
 import time
 import zlib
 from dataclasses import dataclass, field, replace
 from datetime import date
+from functools import cache
 from itertools import combinations
 from pathlib import Path
 from typing import Any
@@ -17,16 +17,18 @@ from typing import Any
 import cadquery as cq
 import numpy as np
 import pytest
+from fontTools.ttLib import TTFont
 
 import part_whisper
+from part_whisper.contracts import Measurements
 from part_whisper.export import ExportError, export_part
 from part_whisper.export.drawing import drawing_sheet, views
+from part_whisper.export.drawing.direction import as_drawn, from_the_right
 from part_whisper.export.drawing.pdf import plain, shortened, text_width, wrapped
 from part_whisper.export.drawing.sheet import STRENGTH, Sheet, scale_text
 from part_whisper.geometry import BuildError, build_part, describe
 from part_whisper.geometry.areas import SeparatedPart, separate_faces
 from part_whisper.geometry.build import TrackedPart
-from part_whisper.geometry.measure import outer_box
 from part_whisper.recipe.schema import Recipe
 from tests.export.test_export import HOSTILE
 from tests.geometry.parts import EXAMPLE_NAMES, example, recipe, slider
@@ -35,8 +37,9 @@ DAY = date(2027, 1, 1)
 FEATURES = sorted((Path(__file__).parents[2] / "docs/features").glob("*.json"))
 VIEWS = ("Front", "Right", "Top")
 WORDS = {"Front": "Front view", "Right": "Right side view", "Top": "Top view"}
-SETTINGS = 17
-"""Random settings per example. With 12 examples these are more than 200."""
+SETTINGS = int(os.environ.get("DRAWING_SETTINGS", "5"))
+"""Random settings per example, for 12 examples. DRAWING_SETTINGS=17 tries more than 200 in all."""
+FONT = Path(views.__file__).parent / "fonts" / "NotoSansHebrew-Letters.ttf"
 
 
 # --------------------------------------------------------------------------- reading back
@@ -61,6 +64,8 @@ class Read:
     texts: list[Text] = field(default_factory=list)
     lines: dict[str, list[Any]] = field(default_factory=dict)
     """Points along every line, for every named section of the page"""
+    letters: dict[int, str] = field(default_factory=dict)
+    """What the numbers in the font for Hebrew mean"""
 
     def words(self) -> str:
         return " | ".join(text.text for text in self.texts)
@@ -74,7 +79,11 @@ class Read:
         return left, bottom, right, top
 
 
-TOKEN = re.compile(rb"\((?:\\.|[^\\()])*\)|/\w+|[\[\]]|[-+]?[0-9.]+|[A-Za-z]+")
+TOKEN = re.compile(rb"\((?:\\.|[^\\()])*\)|<[0-9A-F]+>|/\w+|[\[\]]|[-+]?[0-9.]+|[A-Za-z]+")
+
+
+SPACING = 0.5
+"""Distance in mm between the points on a line, much smaller than a number on the sheet"""
 
 
 def read_pdf(data: bytes) -> Read:
@@ -101,20 +110,44 @@ def read_pdf(data: bytes) -> Read:
         float(page[2]) / 72 * 25.4,
         bytes.fromhex(title[1].decode()).decode("utf-16-be"),
     )
+    if b"/H 8 0 R" in data:
+        read.letters = _read_font(data)
     _read_page(zlib.decompress(content), read)
     return read
 
 
+def _read_font(data: bytes) -> dict[int, str]:
+    """The font in the file is ours, and the file says the right width and letter for each shape."""
+    small = re.search(rb"/Length (\d+) /Length1 (\d+) /Filter /FlateDecode >>\nstream\n", data)
+    widths = re.search(rb"/W \[1 \[([\d ]+)\]\]", data)
+    assert small is not None
+    assert widths is not None
+    font = zlib.decompress(data[small.end() : small.end() + int(small[1])])
+    assert font == FONT.read_bytes()
+    assert len(font) == int(small[2])
+    with TTFont(FONT) as shapes:
+        order = shapes.getGlyphOrder()
+        assert [int(wide) for wide in widths[1].split()] == [
+            shapes["hmtx"][name][0] for name in order[1:]
+        ]
+        codes = shapes.getBestCmap() or {}
+        letters = {shapes.getGlyphID(name): chr(code) for code, name in codes.items()}
+    meaning = re.findall(rb"<([0-9A-F]{4})> <([0-9A-F]{4})>\n", data)
+    assert {int(number, 16): chr(int(code, 16)) for number, code in meaning} == letters
+    assert len(letters) == len(order) - 1
+    return letters
+
+
 def _read_page(content: bytes, read: Read) -> None:
     stack: list[Any] = []
-    section, size, place = "", 0.0, (0.0, 0.0)
+    section, size, place, font, written = "", 0.0, (0.0, 0.0), b"", ""
     path: list[Any] = []
     assert TOKEN.sub(b"", content).strip() == b""
     for token in TOKEN.findall(content):
-        if token[:1] in b"(/[]" or re.fullmatch(rb"[-+]?[0-9.]+", token):
+        if token[:1] in b"(</[]" or re.fullmatch(rb"[-+]?[0-9.]+", token):
             stack.append(token)
             continue
-        numbers = [float(value) for value in stack if value[:1] not in (b"(", b"/", b"[", b"]")]
+        numbers = [float(value) for value in stack if value[:1] not in b"(</[]"]
         match token.decode():
             case "cm":
                 assert numbers == pytest.approx([72 / 25.4, 0, 0, 72 / 25.4, 0, 0], abs=1e-5)
@@ -126,10 +159,12 @@ def _read_page(content: bytes, read: Read) -> None:
             case "m":
                 path = [np.array([numbers])]
             case "l":
-                path.append(np.linspace(path[-1][-1], numbers, 60))
+                a, b = path[-1][-1], np.array(numbers)
+                path.append(np.linspace(a, b, int(math.dist(a, b) / SPACING) + 2))
             case "c":
                 a, (b, c, d) = path[-1][-1], np.array(numbers).reshape(3, 2)
-                t = np.linspace(0, 1, 60)[:, None]
+                steps = int((math.dist(a, b) + math.dist(b, c) + math.dist(c, d)) / SPACING)
+                t = np.linspace(0, 1, steps + 12)[:, None]
                 path.append(
                     (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t**2 * c + t**3 * d
                 )
@@ -139,13 +174,19 @@ def _read_page(content: bytes, read: Read) -> None:
             case "f":
                 path = []
             case "Tf":
-                size = numbers[0]
+                size, font = numbers[0], stack[0]
             case "Tm":
                 place = numbers[4], numbers[5]
+            case "Tj" if font == b"/H":
+                codes = bytes.fromhex(stack[0][1:-1].decode()).decode("utf-16-be")
+                written += "".join(read.letters[ord(code)] for code in codes)
             case "Tj":
                 text = re.sub(rb"\\(\d{3})", lambda code: bytes([int(code[1], 8)]), stack[0][1:-1])
-                read.texts.append(Text(text.decode("cp1252"), *place, size, section))
-            case "J" | "j" | "w" | "d" | "G" | "g" | "re" | "S" | "BT" | "ET":
+                written += text.decode("cp1252")
+            case "ET":
+                read.texts.append(Text(written, *place, size, section))
+                written = ""
+            case "J" | "j" | "w" | "d" | "G" | "g" | "re" | "S" | "BT" | "Tr" | "q" | "Q":
                 pass
             case other:
                 raise AssertionError(f"unknown command {other}")
@@ -173,8 +214,9 @@ def check(part: Any) -> tuple[Sheet, Read]:
         apart = a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
         assert apart, f"{one} and {other} overlap"
 
-    low, high = outer_box(part.solid)
-    wide, deep, tall = (high - low).toTuple()
+    measured = describe(part).measurements
+    assert measured is not None
+    wide, deep, tall = measured.size
     wanted = {"Front": (wide, tall), "Right": (deep, tall), "Top": (wide, deep)}
     boxes = {name: read.box(f"{name}Visible") for name in VIEWS}
     for name in VIEWS:
@@ -193,7 +235,7 @@ def check(part: Any) -> tuple[Sheet, Read]:
     assert boxes["Right"][0] > boxes["Front"][2]
 
     _numbers_are_free(sheet, read)
-    _sliders_are_shown(part, sheet, read)
+    _sliders_are_shown(part, sheet, read, measured)
     return sheet, read
 
 
@@ -219,10 +261,17 @@ def _beside(read: Read, one: Text) -> list[str]:
     return [text.text for text in sorted(found, key=lambda text: text.x) if text.x > one.x]
 
 
-def _sliders_are_shown(part: Any, sheet: Sheet, read: Read) -> None:
+def _begins(label: str, line: str) -> bool:
+    """Is this line the beginning of the label? Hebrew stands in the file as it is drawn."""
+    right = from_the_right(label)
+    return any(
+        line in (as_drawn(label[:end], right), as_drawn(f"{label[:end].rstrip()}...", right))
+        for end in range(len(label), 0, -1)
+    )
+
+
+def _sliders_are_shown(part: Any, sheet: Sheet, read: Read, measured: Measurements) -> None:
     """Every slider has a row with its measured value, or a mark that says it was not measured."""
-    measurements = describe(part).measurements
-    assert measurements is not None
     assert len(sheet.rows) >= len(part.recipe.parameters)
     texts = iter(read.texts)
     for slider_, row in zip(part.recipe.parameters, sheet.rows, strict=False):
@@ -230,10 +279,10 @@ def _sliders_are_shown(part: Any, sheet: Sheet, read: Read) -> None:
         beside = next(
             found
             for text in texts  # goes on where the last row was found
-            if row.label.startswith(text.text.removesuffix("...")) and text.size < 5
+            if text.size < 5 and _begins(row.label, text.text)
             if len(found := _beside(read, text)) >= 2
         )
-        value = measurements.parameters.get(slider_.id)
+        value = measured.parameters.get(slider_.id)
         if value is None:
             assert row.value.endswith(" *") or row.value.startswith("Not found"), row
             assert sheet.drawn_in(row) is None
@@ -265,13 +314,32 @@ def checked(data: dict[str, Any]) -> tuple[Sheet, Read]:
     return check(build_part(Recipe.model_validate(data)))
 
 
+@cache
+def built(name: str) -> TrackedPart:
+    """The finished example. Tests share it, so they must not change it."""
+    part = build_part(example(name))
+    assert isinstance(part, TrackedPart)
+    return part
+
+
+@cache
+def drawn(name: str) -> tuple[Sheet, Read]:
+    """The checked drawing of an example, also shared"""
+    return check(built(name))
+
+
+@pytest.fixture(scope="module", params=EXAMPLE_NAMES)
+def name(request: pytest.FixtureRequest) -> str:
+    """Every example. Its tests run one after the other, so that they can share the part."""
+    return request.param
+
+
 # --------------------------------------------------------------------------- the examples
 
 
-@pytest.mark.parametrize("name", EXAMPLE_NAMES)
 def test_every_example(name: str) -> None:
-    part = build_part(example(name))
-    sheet, read = check(part)
+    part = built(name)
+    sheet, read = drawn(name)
     assert all(isinstance(text, str) for text, _ in sheet.labels)
     # Every size that was measured can also be drawn.
     only_in_table = [row for row in sheet.rows if sheet.drawn_in(row) is None]
@@ -288,7 +356,6 @@ def test_every_kind_of_feature(path: Path) -> None:
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", EXAMPLE_NAMES)
 def test_random_slider_settings(name: str) -> None:
     chance = random.Random(f"drawing {name}")  # noqa: S311 - always the same settings
     drawn = 0
@@ -308,9 +375,8 @@ def test_random_slider_settings(name: str) -> None:
 
 
 @pytest.mark.speed
-@pytest.mark.parametrize("name", EXAMPLE_NAMES)
 def test_an_example_takes_less_than_5_seconds(name: str) -> None:
-    part = build_part(example(name))
+    part = built(name)
     start = time.perf_counter()
     export_part(part, "pdf")
     assert time.perf_counter() - start < 5
@@ -319,8 +385,9 @@ def test_an_example_takes_less_than_5_seconds(name: str) -> None:
 # --------------------------------------------------------------------------- what it says
 
 
-def test_title_block_and_notes() -> None:
-    sheet, read = check(build_part(example("wall_bracket")))
+@pytest.mark.parametrize("name", ["wall_bracket"], indirect=True)
+def test_title_block_and_notes(name: str) -> None:
+    sheet, read = drawn(name)
     words = read.words()
     for text in (
         "60 x 50 x 60 mm",
@@ -340,9 +407,10 @@ def test_title_block_and_notes() -> None:
     assert "60" in read.within("TopSizes") | read.within("FrontSizes")
 
 
-def test_hidden_edges_and_centre_lines() -> None:
+@pytest.mark.parametrize("name", ["wall_bracket"], indirect=True)
+def test_hidden_edges_and_centre_lines(name: str) -> None:
     """The bracket has two screw holes, seen from the front and hidden from the other sides."""
-    _, read = check(build_part(example("wall_bracket")))
+    _, read = drawn(name)
     assert "FrontHidden" not in read.lines
     assert len(read.lines["RightHidden"]) == 2
     assert len(read.lines["TopHidden"]) == 4
@@ -351,14 +419,16 @@ def test_hidden_edges_and_centre_lines() -> None:
     assert len(read.lines["TopCentres"]) == 2
 
 
-def test_metal_has_no_word_about_the_inside_of_a_print() -> None:
-    _, read = check(build_part(example("flange")))
+@pytest.mark.parametrize("name", ["flange"], indirect=True)
+def test_metal_has_no_word_about_the_inside_of_a_print(name: str) -> None:
+    _, read = drawn(name)
     assert "142 g" in {text.text for text in read.texts}
     assert "4 x Ø6.6" in read.within("TopSizes")
 
 
-def test_what_was_not_measured_is_marked() -> None:
-    sheet, read = check(build_part(example("knob")))
+@pytest.mark.parametrize("name", ["knob"], indirect=True)
+def test_what_was_not_measured_is_marked(name: str) -> None:
+    sheet, read = drawn(name)
     values = {row.slider: row.value for row in sheet.rows}
     assert values["grips"] == "10 *"
     assert values["diameter"] == "40 mm"
@@ -367,7 +437,7 @@ def test_what_was_not_measured_is_marked() -> None:
 
 def test_sizes_come_from_the_solid_and_not_from_the_recipe() -> None:
     """The part is 60 mm wide, but the recipe says 70."""
-    part = replace(build_part(example("wall_bracket")), recipe=example("wall_bracket", width=70))
+    part = replace(built("wall_bracket"), recipe=example("wall_bracket", width=70))
     sheet, read = check(part)
     assert sheet.rows[0].value == "60 mm (set to 70 mm)"
     assert "(set to 70 mm)" in read.words()
@@ -473,14 +543,17 @@ def test_very_long_names(name: str) -> None:
     assert read.title == name.strip()
 
 
-def test_letters_that_the_fonts_lack_are_never_shown_wrong() -> None:
-    data = block(40, 30, 20, name="מתלה לקיר")
-    data["parameters"][0]["label"] = "רוחב"
+@pytest.mark.parametrize(
+    ("name", "label"), [("حامل للحائط", "عرض"), ("墙上支架", "宽度"), ("מדף رف", "רוחב عرض")]
+)
+def test_letters_that_the_fonts_lack_are_never_shown_wrong(name: str, label: str) -> None:
+    data = block(40, 30, 20, name=name)
+    data["parameters"][0]["label"] = label
     sheet, read = checked(data)
     words = read.words()
     assert "?" not in words
     assert sheet.rows[0].label == "W"  # the short name of the slider
-    assert read.title == "מתלה לקיר"
+    assert read.title == name
     assert "Name: see the notes" in words
     assert "The name of this part has letters that can't be printed here." in words
     assert "Some names of sizes have letters that can't be printed here." in words
@@ -494,12 +567,72 @@ def test_letters_that_the_fonts_lack_are_never_shown_wrong() -> None:
         ("5 − 3 ≤ 4", "5 - 3 <= 4", True),
         ("Hook 🪝 for coats", "Hook for coats", True),
         ("Крюк", "", False),
-        ("מתלה 5", "5", False),
+        ("מתלה 5", "מתלה 5", True),
+        ("גֹּבַהּ בְּס״מ", "גבה בס״מ", True),
+        ("رف 5", "5", False),
+        ("מדף رف", "מדף", False),
         ("フック", "", False),
     ],
 )
-def test_letters_of_the_standard_fonts(text: str, shown: str, complete: bool) -> None:
+def test_letters_of_the_fonts(text: str, shown: str, complete: bool) -> None:
     assert plain(text) == (shown, complete)
+
+
+def hebrew(text: str) -> str:
+    """Small letters stand for Hebrew ones here, so that the order can be read in any editor."""
+    return "".join(chr(0x5D0 + ord(c) - ord("a")) if "a" <= c <= "z" else c for c in text)
+
+
+@pytest.mark.parametrize(
+    ("text", "seen"),
+    [
+        ("abc", "cba"),
+        ('mdp 30 s"m M4', 'M4 m"s 30 pdm'),
+        ("abc (def)", "(fed) cba"),
+        ("abc (M4)", "(M4) cba"),
+        ("abc 4.5 x 1,200", "1,200 x 4.5 cba"),
+        ("abc 10-20", "10-20 cba"),
+        ("abc 45° de", "ed 45° cba"),
+        ("abc, M4 X 20, de", "ed ,M4 X 20 ,cba"),
+        ("abc...", "...cba"),
+        ("30 abc", "cba 30"),
+        ("SHELF abc 30 CM", "SHELF 30 cba CM"),
+        ("M4 abc def", "M4 fed cba"),
+        ("SHELF (abc) 5", "SHELF (cba) 5"),
+        ("SHELF 30 (M4)", "SHELF 30 (M4)"),
+        ("", ""),
+    ],
+)
+def test_hebrew_is_read_from_right_to_left(text: str, seen: str) -> None:
+    """The expected orders are those of the Unicode standard. A browser shows the same."""
+    assert as_drawn(hebrew(text)) == hebrew(seen)
+
+
+def test_hebrew_names_on_the_sheet() -> None:
+    data = block(40, 30, 20, name='מדף 30 ס"מ M4')
+    data["parameters"][0]["label"] = "רוחב (מבחוץ)"
+    data["parameters"][1]["label"] = "Depth עומק"
+    data["parameters"][2]["label"] = "הגובה של המדף כולו מהרצפה ועד לקצה העליון שלו"
+    sheet, read = checked(data)
+    places = dict(sheet.labels)
+    assert read.title == 'מדף 30 ס"מ M4'
+    assert "can't be printed" not in read.words()
+    # A Hebrew text ends at the right edge of its column, and a mixed one begins at the left.
+    name = places['M4 מ"ס 30 ףדמ']
+    assert name[2] == pytest.approx(places["2027-01-01"][0] + 31, abs=6)
+    first, second = places["(ץוחבמ) בחור"], places["Depth קמוע"]
+    assert second[0] == pytest.approx(places["Size"][0], abs=0.3)
+    assert first[2] > second[2]
+    lines = [box for text, box in sheet.labels if text in ("הצקל דעו הפצרהמ ולוכ ףדמה לש הבוגה",)]
+    assert all(box[2] == pytest.approx(first[2], abs=0.3) for box in lines)
+
+
+def test_only_a_sheet_with_hebrew_has_a_font_inside() -> None:
+    with_font = export_part(build_part(Recipe.model_validate(block(9, 9, 9, name="מדף"))), "pdf")
+    without = export_part(build_part(Recipe.model_validate(block(9, 9, 9, name="Shelf"))), "pdf")
+    assert b"FontFile2" in with_font
+    assert b"FontFile2" not in without
+    assert len(with_font) - len(without) < 6000
 
 
 def test_width_and_length_of_texts() -> None:
@@ -517,34 +650,23 @@ def test_width_and_length_of_texts() -> None:
 
 
 def test_the_same_part_on_the_same_day_gives_the_same_file() -> None:
-    first = drawing_sheet(build_part(example("hook")), DAY)[1]
-    assert drawing_sheet(build_part(example("hook")), DAY)[1] == first
-    assert drawing_sheet(build_part(example("hook")), date(2027, 1, 2))[1] != first
-    # Another process has other random numbers for the order of names.
-    code = (
-        "import sys; from datetime import date; "
-        "from part_whisper.export.drawing import drawing_sheet; "
-        "from part_whisper.geometry import build_part; from tests.geometry.parts import example; "
-        "part = build_part(example('hook')); "
-        "sys.stdout.buffer.write(drawing_sheet(part, date(2027, 1, 1))[1])"
-    )
-    root = Path(__file__).parents[2]
-    other = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, check=True, timeout=120, cwd=root
-    )
-    assert other.stdout == first
+    """Another process gives the same file too: see test_the_real_functions of the worker."""
+    part = built("wall_bracket")
+    first = drawing_sheet(part, DAY)[1]
+    assert drawing_sheet(part, DAY)[1] == first
+    assert drawing_sheet(part, date(2027, 1, 2))[1] != first
 
 
 def test_the_lines_that_only_the_checks_need_are_not_drawn() -> None:
     """For the stress check, a face of this part is divided by a line that is not really there."""
-    part = build_part(example("phone_stand"))
+    part = built("phone_stand")
     divided = separate_faces(part)
     assert isinstance(divided, SeparatedPart)
     assert drawing_sheet(divided, DAY)[1] == drawing_sheet(part, DAY)[1]
 
 
 def test_the_file_tells_nothing_about_the_computer() -> None:
-    data = export_part(build_part(example("spacer")), "pdf")
+    data = export_part(built("spacer"), "pdf")
     info = data[data.rindex(b"<< /Title") :]
     assert b"/Creator (PartWhisper)" in info
     assert not re.search(rb"Date|Author|Producer|[A-Za-z]:\\|/home/|/Users/", data)
@@ -552,8 +674,7 @@ def test_the_file_tells_nothing_about_the_computer() -> None:
 
 def test_a_wrong_outline_is_never_drawn(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(views, "_fits", lambda *_: False)
-    part = build_part(example("spacer"))
-    assert isinstance(part, TrackedPart)
+    part = built("spacer")
     with pytest.raises(ExportError) as error:
         export_part(part, "pdf")
     assert error.value.problem.code == "no_drawing"

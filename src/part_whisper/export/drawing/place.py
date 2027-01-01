@@ -495,9 +495,10 @@ def _wider(box: Box, by: float) -> Box:
 
 
 def _text_box(at: Array, along: Array, above: Array, wide: float) -> Box:
-    points = np.array([at, at + along * wide, at + above * HIGH, at + along * wide + above * HIGH])
-    (left, bottom), (right, top) = points.min(axis=0), points.max(axis=0)
-    return float(left), float(bottom), float(right), float(top)
+    (x, y), (right, up), (aside, high) = at.tolist(), along.tolist(), above.tolist()
+    xs = [x + step * right * wide + rise * aside * HIGH for step in (0, 1) for rise in (0, 1)]
+    ys = [y + step * up * wide + rise * high * HIGH for step in (0, 1) for rise in (0, 1)]
+    return min(xs), min(ys), max(xs), max(ys)
 
 
 def _around(mark: Mark) -> Box:
@@ -519,16 +520,22 @@ def _hits(box: Box, segments: Array) -> bool:
     """Does one of the segments touch the box?"""
     if not len(segments):
         return False
-    centre = np.array([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2])
-    half = np.array([(box[2] - box[0]) / 2, (box[3] - box[1]) / 2])
-    middle = (segments[:, 0] + segments[:, 1]) / 2 - centre
-    reach = (segments[:, 1] - segments[:, 0]) / 2
-    size = np.abs(reach)
-    near = (np.abs(middle) <= half + size).all(axis=1)
+    left, bottom, right, top = box
+    near = (
+        (segments[:, :, 0].min(axis=1) <= right)
+        & (segments[:, :, 0].max(axis=1) >= left)
+        & (segments[:, :, 1].min(axis=1) <= top)
+        & (segments[:, :, 1].max(axis=1) >= bottom)
+    )
     if not near.any():
         return False
+    segments = segments[near]
+    half = (right - left) / 2, (top - bottom) / 2
+    middle = (segments[:, 0] + segments[:, 1]) / 2 - (left + half[0], bottom + half[1])
+    reach = (segments[:, 1] - segments[:, 0]) / 2
+    size = np.abs(reach)
     cross = np.abs(middle[:, 0] * reach[:, 1] - middle[:, 1] * reach[:, 0])
-    return bool((near & (cross <= half[0] * size[:, 1] + half[1] * size[:, 0] + 1e-9)).any())
+    return bool((cross <= half[0] * size[:, 1] + half[1] * size[:, 0] + 1e-9).any())
 
 
 def _crossings(line: Segment, segments: Array) -> int:
@@ -541,14 +548,14 @@ def _crossings(line: Segment, segments: Array) -> int:
         return 0
     way = (b - a) / length
     a, b = a + way * 0.3, b - way * 0.3
-    c, d = segments[:, 0], segments[:, 1]
-
-    def side(p: Array, q: Array, r: Array) -> Array:
-        return (q[..., 0] - p[..., 0]) * (r[..., 1] - p[..., 1]) - (q[..., 1] - p[..., 1]) * (
-            r[..., 0] - p[..., 0]
-        )
-
-    return int(((side(a, b, c) * side(a, b, d) < 0) & (side(c, d, a) * side(c, d, b) < 0)).sum())
+    # Are the two ends of a segment on different sides? A corner exactly on the line counts once.
+    above = (segments - a) @ (-way[1], way[0]) > 1e-6
+    across = above[:, 0] != above[:, 1]
+    if not across.any():
+        return 0
+    c, step = segments[across, 0], segments[across, 1] - segments[across, 0]
+    first, second = (step[:, 0] * (p - c)[:, 1] - step[:, 1] * (p - c)[:, 0] for p in (a, b))
+    return int((first * second < 0).sum())
 
 
 def _touches(points: Array, segments: Array, ways: Array | None) -> NDArray[np.bool_]:
