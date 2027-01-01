@@ -335,7 +335,8 @@ class _Service:
         may_ask = not self.was_asked()
 
         ask = self.understand_ask(text, may_ask)
-        self.talk.check_cost(ask, plan_ask(_TYPICAL, text, answers))
+        next_ask = self.design_ask if self.strong else plan_ask
+        self.talk.check_cost(ask, next_ask(_TYPICAL, text, answers))
 
         async def keep(facts: Understanding) -> Understanding:
             return facts
@@ -408,9 +409,18 @@ class _Service:
     def design_ask(self, facts: Understanding, text: str, answers: dict[str, str]) -> Ask:
         return Ask(
             "design",
-            prompts.design_system(facts, text),
+            prompts.design_system(facts, text, self.strong),
             [Turn("user", prompts.design_task(facts, text, answers))],
-            slim(Draft, set(prompts.features_for(facts.shape, text))),
+            slim(Draft, set(prompts.features_for(facts.shape, text, self.strong))),
+        )
+
+    @property
+    def strong(self) -> bool:
+        """Large models of a service write good features themselves. A small model on this computer
+        can't work out places, so it only names pieces. See docs/DECISIONS.md for the trial."""
+        provider = self.talk.provider
+        return provider.name == "anthropic" or (
+            provider.name == "openai_compatible" and not getattr(provider, "nearby", False)
         )
 
     async def repaired(self, draft: Draft, facts: Understanding, text: str) -> Made:
@@ -459,7 +469,7 @@ class _Service:
         usual = usual_design(facts, text)
         if usual and (result := await self.from_usual(usual, facts, text)):
             return result
-        if result := await self.from_pieces(facts, text, answers):
+        if not self.strong and (result := await self.from_pieces(facts, text, answers)):
             return result
         return await self.from_draft(facts, text, answers)
 
@@ -591,13 +601,19 @@ class _Service:
                 *written,
                 *(name for name in names if not name.startswith("text or a picture")),
             ]
-        names = list(dict.fromkeys(names))
+        # Small models name sizes like in code, such as "grip_length".
+        names = list(dict.fromkeys(name.replace("_", " ") for name in names))
         note = f" Not done as you asked: {cut('; '.join(names), 300)}." if names else ""
         if open_wishes:
             note += f" Please check yourself: {cut('; '.join(open_wishes), 200)}."
+        if not usual:
+            note_at_end = replies.LOOK_AT_IT if self.strong else replies.FIRST_TRY
+        else:
+            note_at_end = ""
+        sentence = edits.one_sentence(recipe.summary)
         return self.result(
             "recipe",
-            f"{edits.one_sentence(recipe.summary)}{note}{about_rows(part.built, names)}",
+            f"{sentence}{note}{about_rows(part.built, names)}{note_at_end}",
             recipe=recipe,
             changed_parameters=[parameter.id for parameter in recipe.parameters],
         )

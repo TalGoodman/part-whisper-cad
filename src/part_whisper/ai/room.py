@@ -202,7 +202,8 @@ _OF_A_PIECE = re.compile(
 
 
 _PIECE_BEFORE = re.compile(
-    r"(?<!^)(?<!^a )(?<!^an )\b(?:post|rod|pole|wall|back|arm|column|stange|wand)\b[^.]{0,20}"
+    r"(?<!^)(?<!^a )(?<!^an )\b(?:posts?|rods?|poles?|wall|back|arms?|columns?|standoffs?|pegs?"
+    r"|pins?|studs?|feet|legs|stangen?|wand|stiften?|stift|zapfen|füßen?|beinen?)\b[^.]{0,20}"
     r"\d ?(?:mm|cm) (?:high|tall|hoch)\b",
     re.IGNORECASE,
 )

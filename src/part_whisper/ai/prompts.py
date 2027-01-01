@@ -210,9 +210,13 @@ FEATURES: dict[Shape, list[str]] = {
 ALL_FEATURES = [*BODY_TEXT, *OTHER_TEXT]
 
 
-def features_for(shape: Shape, text: str) -> list[str]:
-    """What the AI may use. Roundings only where someone asks, or where they carry a load."""
-    found = list(FEATURES[shape])
+def features_for(shape: Shape, text: str, strong: bool = False) -> list[str]:
+    """What the AI may use. Roundings only where someone asks, or where they carry a load.
+
+    A small model gets lost in a long list. A `strong` one needs all of it: with a short list it has
+    to build round things in roundabout ways.
+    """
+    found = list(ALL_FEATURES if strong else FEATURES[shape])
     edges = {"fillet", "chamfer"}
     if asks_rounding(text):
         return [*found, *(name for name in ("fillet", "chamfer") if name not in found)]
@@ -352,9 +356,23 @@ NOTES: dict[Shape, str] = {
 }
 
 
-def design_system(facts: Understanding, text: str = "") -> str:
+STRONG = (
+    "- Each body touches a body that stands before it in the list, and overlaps or meets it with a "
+    "whole area.\n"
+    "- A boss, a pocket and a round hole lie completely on their face. A half-open cradle is a "
+    "hole and a pocket, or a cut body.\n"
+    "- Flanges, pulleys and spools are cylinders on one axis, or one revolve. A rounded groove is "
+    "a revolve with arcs.\n"
+    "- A box that stands on feet keeps its named height without the feet.\n"
+    "- Think of how the thing is used: what goes in, from which side, and with how much room.\n"
+)
+"""Placing rules that a strong model asked for in a trial. They only distract a small one."""
+
+
+def design_system(facts: Understanding, text: str = "", strong: bool = False) -> str:
     parts = [
-        DESIGN.format(rules=shape_rules(features_for(facts.shape, text))),
+        DESIGN.format(rules=shape_rules(features_for(facts.shape, text, strong))),
+        STRONG if strong else "",
         NOTES.get(facts.shape, ""),
     ]
     if facts.no_supports:

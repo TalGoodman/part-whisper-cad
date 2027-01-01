@@ -833,6 +833,8 @@ def name_from(task: str) -> str:
         text,
         maxsplit=1,
     )[0]
+    # "A box 150 x 60 mm and 60 mm high" leaves "box and high".
+    text = re.sub(r"(?:\s+(?:and|by|x))?\s+(?:high|tall|wide|deep|thick|long)\s*$", "", text)
     text = re.sub(r"(?:\s+(?:for|of|a|an|the|to|in|on|at|and|by|from|over|into))+\s*$", "", text)
     text = text.strip()
     return text[:1].upper() + text[1:] if 2 < len(text) <= 60 else ""

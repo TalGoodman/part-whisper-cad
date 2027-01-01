@@ -468,7 +468,7 @@ def test_a_confirmed_request_is_sent_and_reports_its_cost() -> None:
 
 def test_corrections_count_towards_the_limit() -> None:
     ai = paid(PLATE_FACTS, "nonsense", "nonsense", plate())
-    settings = AppSettings(ask_above_usd=0.11)
+    settings = AppSettings(ask_above_usd=0.12)
     result = send(ai, PLATE_TEXT, settings=settings)
     assert result.kind == "confirm_cost"
     assert 0 < len(ai.asked) < 4

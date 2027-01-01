@@ -32,6 +32,7 @@ from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import Scripted, example, facts
 from tests.ai.test_repair import ask, build
+from tests.ai.test_usual import CASES as USUAL_CASES
 from tests.ai.test_usual import size as said_size
 
 
@@ -745,3 +746,62 @@ def test_without_a_usable_plan_the_ai_writes_the_features() -> None:
     result = asyncio.run(chat(request, AppSettings(), provider=ai, try_build=build))
     assert result.kind == "recipe", result.message
     assert len(ai.asked) == 5
+
+
+@pytest.mark.parametrize(
+    ("name", "nearby", "strong"),
+    [
+        ("anthropic", False, True),
+        ("openai_compatible", False, True),
+        ("openai_compatible", True, False),
+        ("ollama", True, False),
+    ],
+)
+def test_only_a_strong_model_writes_the_features_itself(
+    name: Any, nearby: bool, strong: bool
+) -> None:
+    """And then it may use all of them."""
+    ai: Any = Scripted(facts(shape="hook", task="A hook for a thing."), *[AiError("stop")] * 3)
+    ai.name, ai.nearby = name, nearby
+    text = "Something for my wall with a 12 mm opening at its side and a round end of 30 mm"
+    asyncio.run(chat(ChatRequest(message=text), AppSettings(), provider=ai))
+    design = ai.asked[1]
+    assert ('"revolve"' in json.dumps(design.schema)) is strong
+    assert ("Each body touches a body" in design.system) is strong
+    assert ('"pieces"' in json.dumps(design.schema)) is not strong
+
+
+def test_a_part_without_a_tested_design_comes_with_a_warning() -> None:
+    answer = plan(PLATE, cuts=(cut("notch", "plate", "top", "groove", 3),))
+    free = made("a thing of 60 x 40 x 4 mm with a groove of 3 mm", answer)
+    assert "small AI models often get it wrong" in free.message
+    usual = ask(*USUAL_CASES[0])
+    assert usual.recipe is not None
+    assert "often get it wrong" not in usual.message
+
+
+def test_the_height_of_standoffs_is_not_the_height_of_the_part() -> None:
+    answer = Plan.model_validate(
+        plan(
+            piece("plate", "block", (80, 60, 3)),
+            piece("post", "round", (8, 8, 8), on="plate", count=4, arrange="corners"),
+        )
+    )
+    for text in (
+        "A plate, 3 mm thick, with four standoffs 8 mm high",
+        "Eine Platte, 3 mm dick, mit vier Stiften 8 mm hoch",
+    ):
+        gaps = compiled(answer, Understanding.model_validate(facts(shape="outline")), text)[1]
+        assert not [gap for gap in gaps if "the whole part is" in gap.for_ai], text
+
+
+@pytest.mark.parametrize(
+    ("task", "name"),
+    [
+        ("A plant box 150 x 60 mm and 60 mm high with five drain holes", "Plant box"),
+        ("A post 80 mm high", "Post"),
+        ("A long hook 90 mm long", "Long hook"),
+    ],
+)
+def test_a_name_ends_before_the_sizes(task: str, name: str) -> None:
+    assert part_name(task) == name
