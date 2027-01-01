@@ -31,6 +31,7 @@
     "corner_radius": 3,
     "post_diameter": 6,
     "post_height": 5,
-    "post_inset": 9
+    "post_inset": 9,
+    "cable_width": 12
   }
 }

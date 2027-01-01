@@ -101,6 +101,24 @@ of a face that is needed, the build reports it in plain words.
   right-handed.
 - Sizes go from 0.01 to 2,000 mm.
 
+## Measures
+
+A `measure` says how to find a size on the finished part. It is used for the drawing and the table.
+
+| `kind` | What is measured |
+| --- | --- |
+| `size` | Outer size along an axis |
+| `distance` | Distance between two parallel flat faces |
+| `diameter` | A hole, cylinder or post. `part` is `main`, `head` or `hole` (the hole in a post) |
+| `radius` | A rounding, or the size of a bevel |
+| `spacing` | Distance between two positions of one feature |
+| `to_face` | Distance from a position to a flat face |
+| `depth` | Depth of a pocket, slot or hole that does not go through |
+| `extent` | Full length or width of a slot, or of a pocket (length along U) |
+| `count` | How often a feature is found |
+
+An angle can't be measured yet. A value without a clear measurement shows "could not check".
+
 ## Order and patterns
 
 Features are built in the order of the list, and may only refer to earlier ones. The first feature

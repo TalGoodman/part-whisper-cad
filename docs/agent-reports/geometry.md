@@ -95,3 +95,49 @@ All values stand in `geometry/screws.py`, next to their source.
   recipe limits it. The table shows it.
 - `drawer_handle`: with a corner of 1 mm the bevel is made smaller, and the user is told.
 - `hook` and `spacer`: some settings give a warning about room for the screwdriver or the screw head.
+
+## 2027-01-01: sizes of slots, pockets and the holes of posts
+
+**Model:** Opus 5.6 (`claude-opus-5-6`), as it says itself. Same as in the agent file.
+
+**Goal:** measure the two sizes that were added to the recipe: `extent` (length or width of a slot or
+pocket) and the diameter of the hole in a boss.
+
+### What was done
+
+- A slot or pocket is measured like with a caliper: straight lines through the free space of the finished
+  solid, from wall to wall. Round ends are included. Every copy and every wall of a hollow part counts,
+  and the one farthest from the wanted size is shown.
+- Posts that stand in a pocket, and holes through its wall, do not change its size. A wall across it does.
+- At the edge of the part a slot ends where its walls end.
+- A slot that runs into another opening has no clear length. The table says "could not check" and why.
+- When one of several slots, pockets or post holes is missing, the size is "not met", and the table says
+  how many are there.
+- All these sizes have a dimension line.
+- `cable_width` of the electronics box is now measured.
+
+### Files changed
+
+`geometry/kernel.py` (a slot remembers the direction of its length), `geometry/measure.py`,
+`geometry/rows.py`, `examples/electronics_box.json` (one line), `tests/geometry/test_measure.py`,
+`tests/geometry/test_reference.py`.
+
+### Tests and results
+
+On Windows, with at most 4 test workers. The full suite was not run, because the main session ran it at
+the same time.
+
+- 386 quick tests of geometry, exports and recipes pass in 30 seconds.
+- The 4 random slider tests of the electronics box (200 settings) and the speed test pass in 62 seconds.
+- All 12 examples build without problems.
+- 150 parts with random slots and pockets were measured once, outside the test suite. Of 300 sizes, 289
+  were right, and 11 were "could not check", all in parts where a second, turned copy was made.
+- New tests cover the right value, slots at five angles, repeated slots, slots that are too long or too
+  wide, one changed slot out of two or four, and missing slots, pockets and post holes.
+- Format, lint, types and the check for private data pass.
+
+### Open issues
+
+- An angle still can't be measured.
+- The expected sizes of the electronics box in `tests/reference/` do not list `cable_width`. The file was
+  not changed. Instead, a new test measures the reference solid itself: its opening is 12 mm long.

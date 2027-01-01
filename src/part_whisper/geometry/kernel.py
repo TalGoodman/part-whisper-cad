@@ -486,12 +486,14 @@ class _Tool:
         copy: int = 0,
         through: bool = False,
         move: gp_Trsf | None = None,
+        side: cq.Vector | None = None,
     ) -> None:
         self.add = add
         self.make = make
         """Makes the body. Its argument is the length that goes through the whole part."""
         self.first_origin = origin
         self.first_axis = axis
+        self.first_side = side or _sideways(axis)
         self.copy = copy
         self.through = through
         self.move = move
@@ -510,6 +512,13 @@ class _Tool:
             return self.first_axis
         return cq.Vector(_dir(self.first_axis).Transformed(self.move))
 
+    @property
+    def side(self) -> cq.Vector:
+        """Direction of the length of a slot or pocket, at a right angle to the axis."""
+        if self.move is None:
+            return self.first_side
+        return cq.Vector(_dir(self.first_side).Transformed(self.move))
+
     def body(self, part: cq.Shape | None) -> _Body:
         length = 1.0
         if self.through and part is not None:
@@ -527,7 +536,14 @@ class _Tool:
     def moved(self, move: gp_Trsf, copy: int) -> _Tool:
         both = move if self.move is None else move.Multiplied(self.move)
         return _Tool(
-            self.add, self.make, self.first_origin, self.first_axis, copy, self.through, both
+            self.add,
+            self.make,
+            self.first_origin,
+            self.first_axis,
+            copy,
+            self.through,
+            both,
+            self.first_side,
         )
 
     def same_place(self, other: _Tool) -> bool:
@@ -982,7 +998,9 @@ class Part:
         at: Sequence[Point],
         depth: float | str,
         draw: Callable[[Callable[[float, float], cq.Vector]], _Drawing],
+        angle: float = 0.0,
     ) -> None:
+        cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
         if not isinstance(depth, str):
             _check_size(name, "depth", "depth", depth)
 
@@ -994,7 +1012,8 @@ class Part:
                 end = length if isinstance(depth, str) else depth
                 return drawing.push("wall", inward * end, "", "bottom")
 
-            return _Tool(False, make, point, inward, number, isinstance(depth, str))
+            through = isinstance(depth, str)
+            return _Tool(False, make, point, inward, number, through, None, u * cos + v * sin)
 
         self._feature(
             name,
@@ -1027,7 +1046,7 @@ class Part:
             drawing.line("wall", turned(-straight, radius))
             return drawing.arc("wall", turned(-straight - radius, 0), turned(-straight, -radius))
 
-        self._recess(name, on, at, depth, draw)
+        self._recess(name, on, at, depth, draw, angle)
 
     def pocket(
         self,

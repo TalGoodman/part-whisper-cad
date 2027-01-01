@@ -15,7 +15,7 @@ import cadquery as cq
 
 from part_whisper.contracts import Measurements, RequirementRow
 from part_whisper.geometry import screws
-from part_whisper.geometry.measure import HoleAt, Meter, NotFound, Reading
+from part_whisper.geometry.measure import HoleAt, Meter, NotFound, Reading, Unclear
 from part_whisper.geometry.units import angle_text, count_text, length_text, size_text
 from part_whisper.recipe.schema import (
     DimensionRequirement,
@@ -112,8 +112,7 @@ def _locked_rows(meter: Meter, readings: dict[str, Reading]) -> Iterator[Require
             continue
         reading = readings.get(parameter.id)
         if reading is None:
-            row.got, row.status = "Not found", "not_met"
-            row.detail = _why_not(meter, parameter.measure)
+            _explain(row, _why_not(meter, parameter.measure))
             yield row
             continue
         row.got = reading_text(reading, unit)
@@ -153,7 +152,8 @@ def _dimension_row(meter: Meter, number: int, wanted: DimensionRequirement) -> R
     try:
         reading = meter.measure(wanted.measure, goal)
     except NotFound as error:
-        row.detail = _sentences(said, str(error))
+        _explain(row, error)
+        row.detail = _sentences(said, row.detail)
         return row
     value = reading.value
     row.got, row.measured = reading_text(reading, unit), round(value, 4)
@@ -188,12 +188,20 @@ def _gap(reading: Reading, goal: float, unit: str) -> str:
     return count_text(gap) if reading.kind == "count" else length_text(gap, unit)
 
 
-def _why_not(meter: Meter, measure: object) -> str:
+def _why_not(meter: Meter, measure: object) -> NotFound:
     try:
         meter.measure(measure)
     except NotFound as error:
-        return str(error)
-    return "This size could not be measured."
+        return error
+    return NotFound("This size could not be measured.")
+
+
+def _explain(row: RequirementRow, error: NotFound) -> None:
+    """Fill a row for a size without a number."""
+    row.got, row.status = "Not found", "not_met"
+    if isinstance(error, Unclear):
+        row.got, row.status = "Not measured", "could_not_check"
+    row.detail = str(error)
 
 
 def _sentences(*parts: str | None) -> str | None:

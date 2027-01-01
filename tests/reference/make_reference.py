@@ -92,7 +92,7 @@ EXPECTED = {
         "holes": [{"feature": "posts", "count": 4, "diameter": 2.5}],
         "parameters": {
             "length": 80, "width": 60, "height": 30, "wall": 2, "corner_radius": 3,
-            "post_diameter": 6, "post_height": 5, "post_inset": 9,
+            "post_diameter": 6, "post_height": 5, "post_inset": 9, "cable_width": 12,
         },
     },
 }  # fmt: skip
