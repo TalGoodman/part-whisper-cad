@@ -43,8 +43,7 @@ def test_the_example_is_the_reference_part(name: str) -> None:
         for hole in expected["holes"]
     }
     assert found == wanted
-    given = {name: now.parameters.get(name) for name in expected["parameters"]}
-    assert given == pytest.approx(expected["parameters"], abs=1e-3)
+    assert now.parameters == pytest.approx(expected["parameters"], abs=1e-3)
 
 
 @pytest.mark.parametrize("name", NAMES)
