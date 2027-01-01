@@ -20,6 +20,7 @@ from part_whisper.checks import printing, words
 from part_whisper.checks.fem import Array, CalculationError
 from part_whisper.checks.materials import MATERIALS
 from part_whisper.checks.printing import DIRECTIONS, Overhang, PrintModel
+from part_whisper.checks.shared import shares_of_load
 from part_whisper.checks.solid import (
     Inside,
     Surface,
@@ -50,6 +51,9 @@ log = logging.getLogger(__name__)
 
 GENERAL_REASON = "Something in the calculation went wrong. The part itself can still be fine."
 LARGEST_FACTOR = 1000.0
+CALCULATION_SECONDS = 140.0
+"""After this time no calculation goes on, and the ones that are done count. The app ends a check
+after 180 seconds, and then there would be no result at all."""
 
 
 class CouldNotCheck(Exception):
@@ -107,14 +111,19 @@ def run_checks(
         surface = read_surface(part.solid)
         case = stress_case(part, surface, settings)
         if case is not None:
+            case.deadline = started + CALCULATION_SECONDS
             tell(0.1, "Calculating the stress")
             case.calculate()
             tell(0.3, "Looking for thin walls that could give way to the side")
             check_buckling(case, tell)
-            tell(0.4, "Calculating again with smaller elements")
-            case.calculate()
     except Exception as error:
         case, reason = None, tell.reason(error)
+    if case is not None:
+        tell(0.4, "Calculating again with smaller elements")
+        try:
+            case.calculate()
+        except Exception as error:
+            tell.reason(error)  # the first calculation still counts, and is shown as uncertain
 
     tell(0.65, "Checking six print directions")
     view: Printing | None = None
@@ -230,7 +239,8 @@ def stress_case(part: BuiltPart, surface: Surface, settings: CheckSettings) -> S
 
 
 def check_buckling(case: StressCase, tell: ProgressGuard) -> None:
-    """A failure here only means that buckling stays in the list of what was not checked."""
+    """After a failure, buckling stays in the list of what was not checked, and a result that looks
+    good is uncertain."""
     try:
         case.calculate_buckling()
     except Exception as error:
@@ -271,22 +281,37 @@ def _stress_result(
     if not np.isfinite(factor):
         raise CalculationError("The stress calculation did not reach a result.")
     if case.neck_too_narrow:
-        raise CalculationError(
-            "The part has a place that is too narrow for this calculation, and the load goes "
-            "through it."
-        )
-    buckles = factor < material_factor
+        # The stress is not known. A wall that gives way far too early is shown all the same,
+        # because nothing else can make the part better.
+        if case.buckling is None or verdict_for(case.buckling, case.required) != "likely_too_weak":
+            raise CalculationError(
+                "The part has a place that is too narrow for this calculation, and the load goes "
+                "through it."
+            )
+        factor, material_factor = case.buckling, max(material_factor, case.buckling)
+    verdict = verdict_for(factor, case.required)
+    buckles = factor < material_factor or case.neck_too_narrow
     factor, material_factor = min(factor, LARGEST_FACTOR), min(material_factor, LARGEST_FACTOR)
     difference = case.difference(up)
-    alone = len(case.results) < 2
-    uncertain = alone or difference > MESH_AGREEMENT
-    verdict = verdict_for(factor, case.required)
+    doubts = []
+    if len(case.results) < 2:
+        doubts.append("only one calculation was possible for this part.")
+    elif difference > MESH_AGREEMENT:
+        doubts.append(
+            "calculations with larger and smaller elements differ by more than "
+            f"{MESH_AGREEMENT:.0%}. The less favourable result is shown."
+        )
+    if case.buckling is None and verdict != "likely_too_weak":
+        doubts.append(
+            "it could not be calculated if a thin wall gives way to the side (buckling). That can "
+            "happen long before the material breaks."
+        )
 
     # The mesh with the higher stress shows the weakest spot, the finest mesh gives the picture.
-    worst = max(case.results[-2:], key=lambda result: case.worst(result, up)[0])
-    result = case.results[-1]
-    _, place = case.worst(worst if uncertain else result, up)
-    source = worst if uncertain else result
+    result = source = case.results[-1]
+    if difference > MESH_AGREEMENT:
+        source = max(case.results[-2:], key=lambda result: case.worst(result, up)[0])
+    _, place = case.worst(source, up)
     spot, state = source.points[place], source.stress[place : place + 1]
     strength = case.governing_strength(state, up)
     judged = strength / material_factor
@@ -315,12 +340,15 @@ def _stress_result(
         ),
     )
     reason = _verdict_reason(verdict, factor, case.required, _printed(case, chosen))
+    shares = shares_of_load(part, case)
+    if shares and needs.load is not None:
+        reason = " ".join(filter(None, (reason, words.shared_load_text(needs.load, shares))))
     if _held_with_holes(part, case):
         reason = " ".join(filter(None, (reason, words.HELD_WITH_HOLES)))
     return StressResult(
         recipe_hash=part.recipe_hash,
         verdict=verdict,
-        uncertain=uncertain,
+        uncertain=bool(doubts),
         headline=words.HEADLINES[verdict],
         reason=reason,
         material=needs.material,
@@ -332,12 +360,12 @@ def _stress_result(
         strength=strength,
         max_bending_mm=round(bending, 5),
         weak_spot=weak,
-        warnings=_warnings(part, case, result, peak, judged, everywhere, bending, uncertain),
+        warnings=_warnings(part, case, result, peak, judged, everywhere, bending, doubts),
         not_checked=words.not_checked(
             needs.material, case.buckling is not None, _stands_loose(part)
         ),
         mesh_elements=case.elements,
-        mesh_difference=None if alone else round(difference, 4),
+        mesh_difference=round(difference, 4) if len(case.results) > 1 else None,
         field=_field(result, everywhere, max(judged, strength / case.required), bending, size),
     )
 
@@ -441,19 +469,13 @@ def _warnings(
     judged: float,
     everywhere: Array,
     bending: float,
-    uncertain: bool,
+    doubts: list[str],
 ) -> list[str]:
     needs = part.recipe.requirements
     warnings = []
     if needs.material == "PLA" and needs.load is not None and needs.load.constant:
         warnings.append(words.CREEP_PLA)
-    if uncertain:
-        warnings.append(
-            "Uncertain: only one calculation was possible for this part."
-            if len(case.results) < 2
-            else "Uncertain: calculations with larger and smaller elements differ by more than "
-            f"{MESH_AGREEMENT:.0%}. The less favourable result is shown."
-        )
+    warnings += [f"Uncertain: {doubt}" for doubt in doubts]
     if peak > 1.2 * judged:
         spot = result.solution.nodes[int(np.argmax(everywhere))]
         zones = [(np.linalg.norm(z.points - spot, axis=1).min(), z.kind) for z in case.zones]

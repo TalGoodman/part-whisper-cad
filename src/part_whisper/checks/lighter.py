@@ -22,6 +22,7 @@ from part_whisper.checks import words
 from part_whisper.checks.materials import MATERIALS, weight_g
 from part_whisper.checks.printing import DIRECTIONS
 from part_whisper.checks.run import (
+    CALCULATION_SECONDS,
     Printing,
     ProgressGuard,
     check_buckling,
@@ -153,6 +154,7 @@ class _Search:
         case = stress_case(part, surface, self.settings)
         if case is None:
             return None
+        case.deadline = time.perf_counter() + CALCULATION_SECONDS
         case.calculate(QUICK_ELEMENTS)
         if case.strength_factor(None) < case.required:
             return None

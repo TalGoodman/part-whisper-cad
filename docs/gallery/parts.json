@@ -39,7 +39,7 @@
       "weight_g": 34.0,
       "facts": [
         "Screw distance: 96 mm: 96 mm",
-        "Holds 50 newtons: Looks OK: 28.2 times the strength it needs when it is printed standing as drawn, bends 0.05 mm",
+        "Holds 50 newtons: Looks OK: 26.4 times the strength it needs when it is printed standing as drawn, bends 0.05 mm",
         "3D-printable without supports: No supports needed, printed standing as drawn"
       ]
     },

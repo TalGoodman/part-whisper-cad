@@ -61,16 +61,28 @@ script in 72 random settings over all 12 examples, and "Make it lighter" on 8 ex
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| 1 | medium | Some sound parts with very thin walls now get "Could not check" | engineering-checks is working on it |
-| 2 | medium | A load on a row of arms is shared by all arms, and nothing says so | engineering-checks is working on it |
-| 3 | medium | Small necks that are bent in two directions at once are rated 20 to 42 % too well | engineering-checks is working on it |
-| 4 | medium | A screw hole that is cut open at its side could count as "met" | fixed in `b3f6480` |
+| 1 | medium | Some sound parts with very thin walls now get "Could not check" | fixed in `cd1388a`, confirmed |
+| 2 | medium | A load on a row of arms is shared by all arms, and nothing says so | fixed in `cd1388a`, confirmed |
+| 3 | medium | Small necks that are bent in two directions at once are rated 20 to 42 % too well | fixed in `cd1388a`, confirmed |
+| 4 | medium | A screw hole that is cut open at its side could count as "met" | fixed in `b3f6480`, confirmed |
 | 5 | medium | Parts that are held only at their screws: the shelf support is rated too well | a question for the owner, with the numbers of both methods |
-| 6 | low | When the buckling calculation fails, the verdict is not marked as uncertain | engineering-checks is working on it |
+| 6 | low | When the buckling calculation fails, the verdict is not marked as uncertain | fixed in `cd1388a`, confirmed |
 | 7 | low | Very small fillets on thin walls can't be calculated, and a shifted rib can stick out sideways by 1 mm | in `ROADMAP.md` |
 
 Checked and found good: 8 examples with 4 slider settings each, with 31 times "Looks OK" and once
 "Borderline", hand calculations for necks, slender parts and buckling, and no crash in any run.
+
+### Confirming review at `43387fa`
+
+- **Result:** no blocker, high or medium finding. Two low ones, both fixed after the review with a test.
+- Eight new necks and arms: at most 9 % better than by hand. Four slider cases: the same results as before.
+- The two boxes, the two walls and the panel from finding 1 were calculated again, with the same results as
+  in the report of engineering-checks.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| A | low | A load on two separate features is shared, and nothing says so | fixed |
+| B | low | A cancelled job that keeps much memory does not get a new worker | fixed |
 
 ## 2027-01-01: the AI part and its evaluation, second and third review
 

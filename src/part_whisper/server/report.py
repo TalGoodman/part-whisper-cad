@@ -91,7 +91,8 @@ def _checks(checks: ChecksResult | None, recipe: Recipe) -> str:
     stress, printing = checks.stress, checks.printing
     facts = [f"<strong>Strength: {escape(stress.headline)}</strong>"]
     if stress.uncertain:
-        facts.append("Uncertain: two calculations with different detail did not agree well.")
+        doubts = [w for w in stress.warnings if w.startswith("Uncertain:")]
+        facts += [escape(doubt) for doubt in doubts or ["This result is uncertain."]]
     if stress.reason:
         facts.append(escape(stress.reason))
     if stress.safety_factor is not None and stress.required_factor is not None:
@@ -105,8 +106,8 @@ def _checks(checks: ChecksResult | None, recipe: Recipe) -> str:
     facts.append(f"<strong>Printing: {escape(printing.headline)}</strong>")
     facts += [escape(text) for text in (printing.reason, printing.explanation) if text]
     text = "".join(f"<p>{fact}</p>" for fact in facts)
-    if stress.warnings:
-        text += _list(stress.warnings)
+    if others := [w for w in stress.warnings if not w.startswith("Uncertain:")]:
+        text += _list(others)
     if stress.not_checked:
         text += "<h2>Not checked</h2>" + _list(stress.not_checked)
     return text

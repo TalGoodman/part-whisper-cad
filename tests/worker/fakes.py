@@ -28,6 +28,7 @@ from part_whisper.contracts import (
 )
 
 MARK = "PW_TEST_"
+KEPT: list[bytearray] = []
 
 
 def misbehave(name: str) -> None:
@@ -47,6 +48,8 @@ def misbehave(name: str) -> None:
         keep = []
         while True:
             keep.append(bytearray(b"x") * (32 << 20))
+    if name == "keep":
+        KEPT.append(bytearray(b"x") * (800 << 20))
     if name == "error":
         raise RuntimeError("a mistake in the code")
     if name == "noise":
@@ -110,7 +113,9 @@ def light_export(part: Any, kind: str) -> bytes:
 def checks(part: Any, settings: CheckSettings, progress: Any) -> ChecksResult:
     name = part.recipe.name.removeprefix("check ")
     progress(0.1, "Starting")
-    if name == "slow":
+    if name == "keep slow":
+        misbehave("keep")
+    if name in {"slow", "keep slow"}:
         for step in range(600):
             progress(step / 600, f"Step {step}")
             time.sleep(0.05)

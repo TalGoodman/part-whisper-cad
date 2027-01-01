@@ -399,6 +399,8 @@ class _Worker:
                 process.send({"id": job.number, "do": name, "seconds": seconds, **request})
             return await self._wait(process, job, seconds)
         finally:
+            if job is not None and job.answered.is_set():
+                self._replace_when_full()
             if job is None or job.answered.is_set() or self._stopped:
                 self._job = None
                 self._turn.release()
@@ -428,6 +430,13 @@ class _Worker:
             if process.memory() > self._memory_limit:
                 process.end("memory")
 
+    def _replace_when_full(self) -> None:
+        """A solver that fails does not always give its memory back. The next part would then have
+        less room, and could get another result than in a new process."""
+        process = self._process
+        if process is not None and process.alive and process.memory() > self._memory_limit / 3:
+            process.end("stopped")  # its end starts the next one
+
     async def _wind_down(self, job: _Job) -> None:
         """Ask a cancelled job to stop. End the process if it does not listen."""
         process = self._process
@@ -440,6 +449,7 @@ class _Worker:
                 except TimeoutError:
                     process.end("cancelled")
                     await job.answered.wait()
+                self._replace_when_full()
         finally:
             self._job = None
             self._turn.release()

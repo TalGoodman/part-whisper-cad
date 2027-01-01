@@ -57,3 +57,11 @@ Decisions made after the build prompt. Newest at the bottom.
   of a clip. A screw hole with an open side is still reported.
 - **A feedback fix may change only a short list of places without the owner** (2027-01-01). A script
   compares the files with this list and stops for everything else.
+- **The app says when several places share one load** (2027-01-01). For three hooks in a row, the load is
+  divided by three. The verdict stays the same, and the text names what each one carries.
+- **A result counts as uncertain when a part of the check is missing** (2027-01-01): only one calculation
+  was possible, two did not agree, or buckling could not be calculated. The reason is always shown.
+- **A worker that keeps more than a third of its memory is replaced** (2027-01-01). A solver that fails
+  does not give its memory back, and the next part could then get another result.
+- **The AI names pieces, and our code places them** (2027-01-01). A small local model is bad at
+  coordinates. An inspector found only 1 of 10 unfamiliar parts right when it had to write them.

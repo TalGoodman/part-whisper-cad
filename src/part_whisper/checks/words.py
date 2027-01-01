@@ -111,6 +111,21 @@ def load_text(load: LoadRequirement) -> str:
     return f"Holds {_amount(load.force_n or 0)} newtons"
 
 
+def shared_load_text(load: LoadRequirement, shares: Sequence[float]) -> str:
+    """`shares` is the share of the load that each place carries, largest first."""
+    size, unit = (load.force_n, "newtons") if load.mass_kg is None else (load.mass_kg, "kg")
+    most = f"{_short((size or 0) * shares[0])} {unit}"
+    text = f"The load is shared by {len(shares)} places."
+    if shares[-1] > 0.95 * shares[0]:
+        return f"{text} Each one carries {most}."
+    return f"{text} They carry different amounts, and the largest is {most}."
+
+
+def _short(value: float) -> str:
+    """Three digits, such as 48.9 or 0.123. Larger numbers keep all of their whole digits."""
+    return f"{value:.0f}" if value >= 100 else f"{value:.3g}"
+
+
 def _amount(value: float) -> str:
     """Two decimals at most, but a very small load never reads as 0."""
     return f"{value:.2g}" if value < 0.01 else f"{round(value, 2):.10g}"

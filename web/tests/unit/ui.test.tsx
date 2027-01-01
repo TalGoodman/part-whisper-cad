@@ -61,6 +61,15 @@ it('marks the wishes and the material that the last answer has changed', () => {
   expect(marked[1]).toBe(shown.recipe.requirements.material)
 })
 
+it('gives the real reason for an uncertain result, once', () => {
+  const result = checks(shown.recipe, SETTINGS)
+  const reason = 'Uncertain: only one calculation was possible for this part.'
+  show(<Results onMode={() => undefined} />, ready({ checks: { key, result: { ...result, stress: { ...result.stress, uncertain: true, warnings: [reason, 'Another warning.'] } } } }))
+  expect(screen.getAllByText(reason)).toHaveLength(1)
+  expect(screen.getByText('Another warning.')).toBeTruthy()
+  expect(screen.queryByText(/This result is uncertain/)).toBeNull()
+})
+
 it('has a slider for every parameter, in its group, with where the value came from', () => {
   show(sliders())
   expect(screen.getAllByRole('slider')).toHaveLength(shown.recipe.parameters.length)
