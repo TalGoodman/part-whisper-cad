@@ -63,5 +63,11 @@ Decisions made after the build prompt. Newest at the bottom.
   was possible, two did not agree, or buckling could not be calculated. The reason is always shown.
 - **A worker that keeps more than a third of its memory is replaced** (2027-01-01). A solver that fails
   does not give its memory back, and the next part could then get another result.
-- **The AI names pieces, and our code places them** (2027-01-01). A small local model is bad at
-  coordinates. An inspector found only 1 of 10 unfamiliar parts right when it had to write them.
+- **A model on the own computer names pieces, and our code places them** (2027-01-01). A small model is
+  bad at coordinates. This helps with the kinds of parts that it was tuned on. For new kinds, 1 of 10
+  parts was right before and after.
+- **AI services get the full list of features instead** (2027-01-01). In a trial, a Claude agent answered
+  the same ten descriptions in both ways, in place of the paid service. With the features all ten parts
+  looked right, with the pieces about seven. So the small local model is the limit, not the method.
+- **The app says when it has no tested design for a part** (2027-01-01), with the advice to look at it from
+  all sides. Most parts that the local model got wrong had passed all automatic checks.

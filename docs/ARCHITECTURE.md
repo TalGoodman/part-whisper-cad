@@ -63,3 +63,24 @@ part_whisper.ai.keys.save(provider, key) / .delete(provider) / .exists(provider)
 
 "Make it lighter" is recognised by the AI code, which only returns `action: "make_lighter"`. The
 search itself is done by `checks.make_lighter`, without any AI.
+
+## How a description becomes a part
+
+1. **Understand** (`ai/facts.py`): the AI writes down what the user said: sizes, load, screws, material.
+   Our code compares every value with the text. Only values that stand there count as "you said so".
+2. **A tested design** (`ai/usual.py`): for usual things such as lids, caps, hooks or trays, our own code
+   has a design and fills in the sizes. The AI is not asked again.
+3. **Everything else** takes one of two ways:
+   - **Pieces** (`ai/by_pieces.py`), for models on the own computer: the AI only names simple pieces and
+     cuts and says where they sit ("a peg on the front of the board, four in a row"). Our code works out
+     the positions, makes room, adds sliders and repairs usual slips.
+   - **Features** (`ai/draft.py`), for AI services with large models: the AI writes the features of the
+     recipe itself and may use all of them. It is also the last resort after the pieces.
+4. **Build and look** (`ai/repair.py`, `ai/sense.py`): the part is built and measured. When something is
+   missing, the AI gets the exact problems back, at most twice.
+5. **Describe** (`ai/describe.py`): our code writes the sentence about the part from the finished solid.
+   No sentence of the AI is shown. What is missing is named. A part without a tested design comes with
+   the advice to look at it from all sides.
+
+Chat changes (`ai/edits.py`) are a few small operations on the recipe, checked against the text in the
+same way.
