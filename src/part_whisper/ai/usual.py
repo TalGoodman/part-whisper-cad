@@ -14,7 +14,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Any
 
-from part_whisper.ai.facts import Shape, Understanding, checked_sizes, said_count
+from part_whisper.ai.facts import Shape, Understanding, checked_sizes, largest_size, said_count
 from part_whisper.ai.finish import CLEARANCE
 from part_whisper.ai.said import MM_PER, count_before, count_things, mentions, size_list
 from part_whisper.ai.things import about_thing, known_thing
@@ -252,8 +252,10 @@ def _foot(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
 def _knob(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     design = _Design("knob")
     shaft = sizes.take(r"shaft|axle|rod|welle|spindle|inner|hole|bore")
-    height = design.put("height", sizes.take(_OWN_HEIGHT + r"|thick|length"), 18)
-    width = design.put("width", sizes.take(_ACROSS, first=True), 32)
+    space = largest_size(facts.max_size, text) or [32.0, 32.0, 18.0]
+    height = sizes.take(_OWN_HEIGHT + r"|thick|length")
+    height = design.put("height", height, min(18.0, space[2]))
+    width = design.put("width", sizes.take(_ACROSS, first=True), min(32.0, *space[:2]))
     design.put("shaft_depth", None, _round_up(max(height - 5, height * 0.6), 0.5))
     hole = design.feature("shaft_hole")
     if shaft is not None:
@@ -583,7 +585,7 @@ def usual_design(facts: Understanding, text: str) -> dict[str, Any] | None:
     Every number of the user must have found its place in it.
     """
     maker = _MAKERS.get(facts.shape)
-    if maker is None or facts.max_size:
+    if maker is None or (facts.max_size and facts.shape != "knob"):
         return None
     if _UNUSUAL.search(text) or asks_rounding(text):
         return None
@@ -614,6 +616,7 @@ def _number_left(data: dict[str, Any], facts: Understanding, text: str) -> bool:
     """True when the text names a length that nobody has understood."""
     known = {round(s.mm, 2) for s in checked_sizes(facts, text)}
     known |= {round(p["value"], 2) for p in data["parameters"] if p["asked"] == "exact"}
+    known |= {round(v, 2) for v in largest_size(facts.max_size, text) or ()}
     readings: dict[int, bool] = {}
     for mention in mentions(text):
         if mention.absolute and mention.unit:

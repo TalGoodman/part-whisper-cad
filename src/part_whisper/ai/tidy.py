@@ -8,7 +8,14 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from part_whisper.ai.facts import SaidScrews, SaidSize, Shape, Understanding, checked_sizes
+from part_whisper.ai.facts import (
+    SaidScrews,
+    SaidSize,
+    Shape,
+    Understanding,
+    checked_sizes,
+    largest_size,
+)
 from part_whisper.ai.said import count_before, named_sizes, size_list
 from part_whisper.recipe.formula import FormulaError, evaluate
 from part_whisper.recipe.schema import (
@@ -165,6 +172,12 @@ def _right_name(size: SaidSize, found: list[tuple[str, float]]) -> SaidSize:
 def sharper_facts(facts: Understanding, text: str) -> Understanding:
     """What plain rules read more surely than an AI: lists of sizes, and how many screws."""
     changes: dict[str, Any] = {}
+    if facts.wish == "part" and _FIGURE.search(text) and not facts.sizes and not facts.screws:
+        return facts.model_copy(update={"wish": "organic_shape"})
+    if limits := largest_size(facts.max_size, text):
+        # "At most 35 x 35 x 20 mm" is a limit, no size of the part.
+        rest = [size for size in facts.sizes if size.mm not in limits]
+        facts = facts.model_copy(update={"sizes": rest})
     sizes = size_list(text)
     if sizes and facts.shape == "round":
         outer, inner, height = sizes
@@ -199,6 +212,11 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
 
 
 _THREAD = re.compile(r"(?<![a-z])M ?\d", re.IGNORECASE)
+_FIGURE = re.compile(
+    r"\b(?:figures?|figurines?|statues?|statuettes?|sculptures?|figur(?:en)?|skulptur(?:en)?|statuen?)\b"
+    r"(?! (?:stand|holder|base)|ständer|halter)|(?:^| )(?:פסל|פסלון|בובה|בובת)(?= |$)",
+    re.IGNORECASE,
+)
 _ANY_SCREW = re.compile(
     r"screw|bolt|schraub|gewinde|thread|ברג|בורג|(?<![a-z])M ?\d", re.IGNORECASE
 )

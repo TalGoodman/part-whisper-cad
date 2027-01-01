@@ -236,3 +236,23 @@ def test_usual_sizes_of_things_are_shown_as_assumed() -> None:
 def test_a_size_keeps_the_name_it_has_in_the_text() -> None:
     wrong = Understanding.model_validate(facts(shape="stand", sizes=[size("height", 10)]))
     assert sharper_facts(wrong, "the tablet is 10 mm thick").sizes[0].of == "thickness"
+
+
+def test_a_figure_is_refused_even_when_the_ai_would_try() -> None:
+    for text in ("eine Ente als Figur", "a small statue of a lion", "פסל קטן"):
+        assert ask(text, facts(shape="outline")).kind == "out_of_scope"
+    understood = Understanding.model_validate(facts(shape="stand"))
+    assert sharper_facts(understood, "a figure stand").wish == "part"
+
+
+def test_a_knob_stays_within_the_space() -> None:
+    space = {"said": "at most 25 x 25 x 15 mm", "x": 25, "y": 25, "z": 15, "unit": "mm"}
+    sizes = [size("shaft", 6), size("overall", 25)]
+    text = "knob for a 6 mm shaft, at most 25 x 25 x 15 mm"
+    recipe = ask(text, facts(shape="knob", sizes=sizes, max_size=space)).recipe
+    assert recipe
+    part = asyncio.run(build(recipe))
+    assert part.measurements
+    assert part.measurements.size == pytest.approx([25, 25, 15])
+    assert {p.value for p in recipe.parameters if p.locked} == {6}
+    assert not [row for row in part.rows if row.status != "met"]
