@@ -34,6 +34,8 @@ class TrackedPart(BuiltPart):
     """
 
     plan: Part = field(default_factory=Part)
+    separated: tuple[Any, tuple[str, ...], Any] | None = None
+    """What `separate_faces` found: for which solid and which names, and the divided part"""
 
 
 def build_part(recipe: Recipe) -> BuiltPart:

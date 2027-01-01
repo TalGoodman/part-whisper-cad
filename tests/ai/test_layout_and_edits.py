@@ -11,6 +11,7 @@ import pytest
 from part_whisper.ai.draft import Draft, DraftProblem, complete
 from part_whisper.ai.edits import Edit, LockedValue, apply, one_sentence
 from part_whisper.ai.facts import Understanding
+from part_whisper.ai.finish import find_measure
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.prompts import EDIT_EXAMPLES, EXAMPLES_FOR, FEATURES, design_system
 from part_whisper.ai.schemas import slim, strict
@@ -109,6 +110,25 @@ def test_slots_pockets_and_boss_holes_are_measured_in_the_built_part() -> None:
     for name in ("slot_length", "slot_width", "recess_width", "recess_height", "post_hole"):
         parameter = next(p for p in recipe.parameters if p.id.startswith(name))
         assert found.parameters[parameter.id] == pytest.approx(parameter.value)
+
+
+def test_the_legs_of_a_rib_are_measured_in_the_built_part() -> None:
+    data = example("wall_bracket").model_dump()
+    slider = {"min": 1, "max": 100, "measure": None}
+    data["parameters"] += [
+        {"id": "rib_length", "label": "Rib length", "value": 24} | slider,
+        {"id": "rib_height", "label": "Rib height", "value": 31} | slider,
+    ]
+    rib = next(f for f in data["features"] if f["type"] == "rib")
+    rib["legs"] = ["rib_length", "rib_height"]
+    recipe = Recipe.model_validate(data)
+    for name in ("rib_length", "rib_height"):
+        parameter = recipe.parameter(name)
+        parameter.measure = find_measure(recipe, parameter, lay_out(recipe))
+    found = describe(build_part(recipe)).measurements
+    assert found is not None
+    assert found.parameters["rib_length"] == pytest.approx(24)
+    assert found.parameters["rib_height"] == pytest.approx(31)
 
 
 def test_copies_on_top_of_each_other_are_one_hole() -> None:

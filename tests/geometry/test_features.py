@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from part_whisper.geometry import BuildError
+from part_whisper.geometry.measure import outer_box
 from tests.geometry.parts import BLOCK, built, codes, face, looks_to
 
 PI = math.pi
@@ -201,6 +202,43 @@ def test_rib() -> None:
     assert face(part, "r.side_low").Center().x == pytest.approx(8)
     assert face(part, "r.side_high").Center().x == pytest.approx(12)
     assert looks_to(part, "r.slope")[0] == 0
+
+
+def test_a_rib_ends_where_the_part_ends() -> None:
+    """Regression: legs of 60 mm made a bracket of 40 mm 64 mm deep and high, without a word."""
+    corner = {"id": "l", "type": "profile", "shape": "l", "width": 40, "depth": 40, "height": 40}
+    corner["thickness"] = 4
+    rib = {"id": "r", "type": "rib", "between": ["l.inner_floor", "l.inner_wall"], "thickness": 4}
+    part = built(corner, {**rib, "legs": [60, 60]})
+    low, high = outer_box(part.solid)
+    assert (high - low).toTuple() == pytest.approx((40, 40, 40), abs=1e-5)
+    assert part.solid.Volume() == pytest.approx(40 * (40 + 36) * 4 + 36 * 36 / 2 * 4)
+    assert [problem.code for problem in part.problems] == ["reduced", "reduced"]
+    assert part.problems[0].message == (
+        "The length of “r” along “inner floor” was reduced from 60 mm to 36 mm, because the part "
+        "ends there."
+    )
+    assert not built(corner, {**rib, "legs": [36, 36]}).problems
+
+
+def test_a_rib_may_use_all_of_a_floor_made_of_two_features() -> None:
+    near = {"id": "near", "type": "block", "size": [40, 30, 10]}
+    far = {"id": "far", "type": "block", "size": [40, 30, 10], "at": [0, 30, 0]}
+    wall = {"id": "wall", "type": "block", "size": [40, 5, 40], "at": [0, -12.5, 0]}
+    rib = {"id": "r", "type": "rib", "between": ["near.top", "wall.back"], "thickness": 4}
+    assert not built(near, far, wall, {**rib, "legs": [55, 30]}).problems
+    part = built(near, far, wall, {**rib, "legs": [56, 30]})
+    assert "from 56 mm to 55 mm" in part.problems[0].message
+
+
+def test_a_rib_on_a_round_plate_does_not_stick_out_at_its_sides() -> None:
+    plate = {"id": "b", "type": "cylinder", "diameter": 80, "length": 5}
+    post = {"id": "w", "type": "block", "size": [10, 30, 40], "at": [0, 0, 5]}
+    rib = {"id": "r", "type": "rib", "between": ["b.top", "w.right"], "thickness": 20}
+    part = built(plate, post, {**rib, "legs": [60, 30]})
+    assert outer_box(part.solid)[1].x == pytest.approx(40, abs=1e-5)
+    (toe,) = {round(v.X, 3) for v in face(part, "r.slope").Vertices() if v.Z < 5.001}
+    assert toe == pytest.approx((40**2 - 10**2) ** 0.5, abs=1e-3)
 
 
 def test_fillet_and_chamfer() -> None:

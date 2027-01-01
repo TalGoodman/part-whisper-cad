@@ -29,6 +29,9 @@ POSTS = {"id": "b", "type": "boss", "on": "body.top", "at": [[-10, 0], [10, 0]],
 POSTS |= {"height": 6, "hole_diameter": 3, "hole_depth": 5}
 L_SHAPE = {"id": "p", "type": "profile", "shape": "l", "width": 60, "depth": 40, "height": 50}
 L_SHAPE |= {"thickness": 5}
+RIB = {"id": "r", "type": "rib", "between": ["p.inner_floor", "p.inner_wall"], "legs": [20, 30]}
+RIB |= {"thickness": 4}
+LEG = {"kind": "leg", "feature": "r"}
 
 
 @pytest.mark.parametrize(
@@ -120,6 +123,11 @@ L_SHAPE |= {"thickness": 5}
         ({"kind": "extent", "feature": "k"}, [BLOCK, POCKET], 24),
         ({"kind": "extent", "feature": "k", "direction": "width"}, [BLOCK, POCKET], 12),
         ({"kind": "extent", "feature": "k"}, [BLOCK, {**POCKET, "corner_radius": 6}], 24),
+        (LEG, [L_SHAPE, RIB], 20),
+        ({**LEG, "along": "second"}, [L_SHAPE, RIB], 30),
+        (LEG, [L_SHAPE, {**RIB, "offset": -28}], 20),
+        (LEG, [L_SHAPE, {**RIB, "legs": [35, 45]}], 35),
+        ({**LEG, "along": "second"}, [L_SHAPE, {**RIB, "legs": [35, 45]}], 45),
         ({"kind": "diameter", "feature": "b", "part": "hole"}, [BLOCK, POSTS], 3),
         ({"kind": "diameter", "feature": "b"}, [BLOCK, POSTS], 8),
     ],
@@ -475,6 +483,54 @@ def test_a_post_without_a_hole() -> None:
         row = rows(describe(with_size(POST_HOLE, 3, BLOCK, feature)))["parameter_size"]
         assert row.status == "not_met"
         assert row.detail == "There is no hole in the centre of “b”."
+
+
+def test_the_length_of_a_rib() -> None:
+    part = with_size(LEG, 20, L_SHAPE, RIB)
+    result, now = measured(part)
+    assert now.parameters["size"] == pytest.approx(20)
+    assert rows(result)["parameter_size"].status == "met"
+    line = result.dimensions[0]
+    assert (line.kind, line.faces) == ("linear", ["r.slope"])
+    assert (line.start, line.end) == ((2, 15, 5), (2, -5, 5))
+
+    # A rib that came out smaller is noticed, also when only the recipe was changed by a search.
+    smaller = with_size(LEG, 20, L_SHAPE, {**RIB, "legs": [16, 24]})
+    row = rows(describe(smaller))["parameter_size"]
+    assert (row.status, row.got) == ("not_met", "16 mm")
+    other = with_size(LEG, 20, L_SHAPE, {**RIB, "legs": [18, 27]})
+    result, now = changed(part, other.solid)
+    assert rows(result)["parameter_size"].status == "not_met"
+
+
+def test_a_rib_that_is_gone_or_cut_has_no_length() -> None:
+    part = with_size(LEG, 20, L_SHAPE, RIB)
+    whole = part.solid
+    result, _ = changed(part, built(L_SHAPE).solid)
+    row = rows(result)["parameter_size"]
+    assert (row.status, row.got) == ("not_met", "Not found")
+
+    result, _ = changed(part, whole.cut(box(10, 6, 20, -5, -8, 5)))
+    row = rows(result)["parameter_size"]
+    assert (row.status, row.got) == ("could_not_check", "Not measured")
+    assert "one of its ends is cut off" in (row.detail or "")
+
+    row = rows(describe(with_size({**LEG, "feature": "p"}, 20, L_SHAPE, RIB)))["parameter_size"]
+    assert row.detail == "“p” is not a rib."
+
+
+def test_every_copy_of_a_rib_is_measured() -> None:
+    copies = {"id": "m", "type": "mirror", "of": ["r"], "plane": "xz"}
+    upright = {**RIB, "between": ["p.floor_front", "p.wall_front"], "legs": [12, 30]}
+    part = with_size(LEG, 12, {**L_SHAPE, "shape": "t"}, upright, copies)
+    assert measured(part)[1].parameters["size"] == pytest.approx(12)
+    assert part.solid.Volume() == pytest.approx(60 * (40 + 45) * 5 + 2 * 12 * 30 / 2 * 4)
+    one = with_size(LEG, 12, {**L_SHAPE, "shape": "t"}, upright)
+    row = rows(changed(part, one.solid)[0])["parameter_size"]
+    assert row.detail == "The finished part has only 1 of 2 “r”."
+
+    same = {"id": "m", "type": "mirror", "of": ["r"], "plane": "yz"}
+    assert read(LEG, L_SHAPE, RIB, same) == pytest.approx(20)
 
 
 @pytest.mark.parametrize("width", [6, 12, 20])

@@ -147,6 +147,17 @@ def test_a_script_with_every_feature_type() -> None:
     same_solid(run_script(export_part(part, "script").decode()), part.solid)
 
 
+def test_the_script_shortens_a_rib_like_the_app() -> None:
+    corner = {"id": "l", "type": "profile", "shape": "l", "width": 30, "depth": 40, "height": 40}
+    rib = {"id": "r", "type": "rib", "between": ["l.inner_floor", "l.inner_wall"]}
+    part = built(
+        {**corner, "thickness": 4},
+        {**rib, "legs": [60, "w"], "thickness": 3},
+        sliders=[slider("w", 50)],
+    )
+    same_solid(run_script(export_part(part, "script").decode()), part.solid)
+
+
 def test_a_slider_of_the_script_changes_the_part() -> None:
     text = export_part(build_part(example("wall_bracket")), "script").decode()
     assert "\nwidth = 60  # " in text

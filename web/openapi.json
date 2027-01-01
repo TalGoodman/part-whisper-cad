@@ -1030,6 +1030,7 @@
         "diameter": "#/components/schemas/MeasureDiameter",
         "distance": "#/components/schemas/MeasureDistance",
         "extent": "#/components/schemas/MeasureExtent",
+        "leg": "#/components/schemas/MeasureLeg",
         "radius": "#/components/schemas/MeasureRadius",
         "size": "#/components/schemas/MeasureSize",
         "spacing": "#/components/schemas/MeasureSpacing",
@@ -1061,6 +1062,9 @@
        },
        {
         "$ref": "#/components/schemas/MeasureExtent"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureLeg"
        },
        {
         "$ref": "#/components/schemas/MeasureCount"
@@ -2255,6 +2259,37 @@
     "title": "MeasureExtent",
     "type": "object"
    },
+   "MeasureLeg": {
+    "additionalProperties": false,
+    "description": "Length of a rib along the first or the second of the two faces it stands on.",
+    "properties": {
+     "along": {
+      "default": "first",
+      "enum": [
+       "first",
+       "second"
+      ],
+      "title": "Along",
+      "type": "string"
+     },
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "leg",
+      "default": "leg",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureLeg",
+    "type": "object"
+   },
    "MeasureRadius": {
     "additionalProperties": false,
     "description": "Radius of a fillet, or size of a chamfer.",
@@ -2689,6 +2724,7 @@
           "diameter": "#/components/schemas/MeasureDiameter",
           "distance": "#/components/schemas/MeasureDistance",
           "extent": "#/components/schemas/MeasureExtent",
+          "leg": "#/components/schemas/MeasureLeg",
           "radius": "#/components/schemas/MeasureRadius",
           "size": "#/components/schemas/MeasureSize",
           "spacing": "#/components/schemas/MeasureSpacing",
@@ -2720,6 +2756,9 @@
          },
          {
           "$ref": "#/components/schemas/MeasureExtent"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureLeg"
          },
          {
           "$ref": "#/components/schemas/MeasureCount"

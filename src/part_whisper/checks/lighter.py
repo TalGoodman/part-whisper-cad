@@ -27,6 +27,7 @@ from part_whisper.checks.run import (
     check_buckling,
     choose,
     look_at_printing,
+    own_faces,
     run_checks,
     stress_case,
 )
@@ -129,12 +130,13 @@ class _Search:
 
     def _check(self, recipe: Recipe, cut_from: _Version | None) -> _Version | None:
         """The cheap tests come first."""
-        part = self.build(recipe)
+        whole = self.build(recipe)
+        part = own_faces(whole)
         before = self.original
         volume = part.solid.Volume()
         if volume >= (cut_from.volume if cut_from else before.volume) * (1 - 1e-3):
             return None
-        if cut_from is not None and not _keeps_faces(part, cut_from.part):
+        if cut_from is not None and not _keeps_faces(part, own_faces(cut_from.part)):
             return None
         surface = read_surface(part.solid)
         printed = MATERIALS[recipe.requirements.material].printed
@@ -165,7 +167,7 @@ class _Search:
                 return None
         if case.factor(up) < QUICK_MARGIN * case.required:
             return None
-        return _Version(recipe, volume, part)
+        return _Version(recipe, volume, whole)
 
 
 def make_lighter(
@@ -204,11 +206,12 @@ def make_lighter(
     if refusal is not None:
         return nothing(refusal)
 
-    surface = read_surface(part.solid)
+    held = own_faces(part)
+    surface = read_surface(held.solid)
     original = _Original(
         volume=part.solid.Volume(),
         thinnest=thinnest_wall(surface),
-        held_wall=held_wall(part, surface),
+        held_wall=held_wall(held, surface),
         needs_supports=_needs_supports(first),
         good_rows=good_rows(part),
     )

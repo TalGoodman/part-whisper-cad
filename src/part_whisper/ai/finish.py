@@ -30,6 +30,7 @@ from part_whisper.recipe.schema import (
     MeasureDiameter,
     MeasureDistance,
     MeasureExtent,
+    MeasureLeg,
     MeasureRadius,
     MeasureSize,
     MeasureSpacing,
@@ -141,6 +142,10 @@ def _by_field(recipe: Recipe, feature: Any, path: str, layout: Layout) -> Measur
             return MeasureDistance(between=[f"{own}.bottom", f"{own}.{upper}"])
         case Rib(), "thickness":
             return MeasureDistance(between=[f"{own}.side_low", f"{own}.side_high"])
+        case Rib(), "legs.0":
+            return MeasureLeg(feature=own, along="first")
+        case Rib(), "legs.1":
+            return MeasureLeg(feature=own, along="second")
         case Boss(), "height":
             return MeasureDistance(between=[feature.on, f"{own}.top"])
         case Hollow(), "wall" if isinstance(first, Block | Cylinder):

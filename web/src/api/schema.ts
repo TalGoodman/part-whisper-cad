@@ -141,7 +141,7 @@ export interface DimensionRequirement {
   at_least: number | string | null
   at_most: number | string | null
   label: string
-  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureCount
+  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureLeg | MeasureCount
   said: string | null
   target: number | string | null
   tolerance: number
@@ -339,6 +339,13 @@ export interface MeasureExtent {
   kind: "extent"
 }
 
+/** Length of a rib along the first or the second of the two faces it stands on. */
+export interface MeasureLeg {
+  along: "first" | "second"
+  feature: string
+  kind: "leg"
+}
+
 /** Radius of a fillet, or size of a chamfer. */
 export interface MeasureRadius {
   feature: string
@@ -411,7 +418,7 @@ export interface Parameter {
   id: string
   label: string
   max: number
-  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureCount | null
+  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureLeg | MeasureCount | null
   min: number
   source: "user" | "standard" | "assumed"
   step: number
