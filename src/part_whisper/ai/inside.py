@@ -9,7 +9,7 @@ import re
 
 from part_whisper.ai import said
 from part_whisper.ai.facts import Understanding, checked_sizes
-from part_whisper.ai.inner import NAMES_OF_SIZES
+from part_whisper.ai.inner import NAMES_OF_SIZES, inner_sizes
 from part_whisper.ai.intent import lies, piece, rename_needs
 from part_whisper.ai.plan import Cut, Plan
 from part_whisper.ai.room import AXIS_OF, along_of, dims, set_dim
@@ -75,7 +75,8 @@ def compartments(plan: Plan, facts: Understanding, text: str) -> None:
 
 
 _A_BOX = re.compile(
-    r"^(?!.*\bopen (?:at|on|to|in) (?:the |one )?(?:front|side|back|left|right))"
+    r"^(?!.*\bopen (?:at|on|to|in) (?:the |one )?(?:front|side|back|left|right)"
+    r"|.*\bopen[- ](?:front|sided)|.*\b(?:vorn\w*|seitlich) offen)"
     r".*\b(?:box|tray|bin|kiste|schachtel)\b",
     re.IGNORECASE | re.DOTALL,
 )
@@ -90,6 +91,9 @@ def box_of_walls(plan: Plan, facts: Understanding, text: str) -> None:
     # A box has four walls, also when the AI has forgotten one.
     enough = sides == _FOUR_WALLS or (len(sides) == 3 and _A_BOX.search(text))
     alone = len(walls) == len(plan.pieces) - 1 >= 3 and enough
+    # A box with sizes for its inside is closed all around, unless the text wants a side open.
+    inner = _A_BOX.search(text) and inner_sizes(text)
+    alone = alone or bool(inner and len(walls) == len(plan.pieces) - 1 >= 1 and sides)
     if not alone or base.shape != "block" or not lies(base) or base.inside != "solid":
         return
     gone = {p.id for p in walls}

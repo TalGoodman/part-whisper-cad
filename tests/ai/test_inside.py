@@ -63,7 +63,8 @@ def test_a_box_that_is_open_at_the_front_stays_open() -> None:
 
 
 def test_inches_of_the_inside() -> None:
-    assert inner.inner_sizes('inside 3" by 2" and 1.5" deep') == [76.2, 50.8]
+    assert inner.inner_sizes('inside 3" by 2" and 1.5" deep') == [76.2, 50.8, 38.1]
+    assert inner.inner_sizes("92 x 64 mm inside, 30 mm deep") == [92, 64]
 
 
 def test_a_hexagonal_hole_is_hexagonal() -> None:
@@ -188,3 +189,21 @@ def test_a_tilt_is_named_as_not_done() -> None:
 
 def test_a_name_keeps_the_thing_and_drops_the_promise() -> None:
     assert part_name("A clip to hold a 12 mm tube on a wall with one screw.") == "Clip"
+
+
+def test_a_box_with_inner_sizes_has_all_its_walls() -> None:
+    answer = plan(
+        piece("bottom", "block", (76.2, 50.8, 2)),
+        piece("back_wall", "block", (76.2, 2, 38.1), on="bottom", place="back_edge"),
+    )
+    text = 'Small open box, inside 3" by 2" and 1.5" deep, walls 2 mm'
+    assert size_of(solid(made(text, answer))) == pytest.approx([80.2, 54.8, 40.1], abs=0.05)
+
+
+def test_a_box_that_is_open_at_one_side_keeps_its_walls() -> None:
+    answer = plan(
+        piece("bottom", "block", (80, 50, 3)),
+        piece("back_wall", "block", (80, 3, 40), on="bottom", place="back_edge"),
+    )
+    text = "a box, 80 x 50 mm inside, open at the front"
+    assert volume(solid(made(text, answer))) < 80 * 50 * 3 + 80 * 3 * 40 + 1000

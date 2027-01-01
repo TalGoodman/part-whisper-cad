@@ -30,6 +30,13 @@ _AFTER = re.compile(
 )
 
 
+_AND_DEEP = re.compile(
+    rf",? (?:and|und) {_NUMBER} ?{_UNIT} (?:deep|high|tall|tief|hoch)\b", re.IGNORECASE
+)
+""" "Inside 3 by 2 inches and 1.5 inches deep". In "92 x 64 mm inside, 30 mm deep", the 30 mm can also
+be the whole height, and then the plan decides."""
+
+
 def inner_sizes(text: str) -> list[float]:
     """ "92 x 64 mm inside", "30 mm wide inside" and "an inner width of 30 mm", in mm.
     "Inner size 80 x 55 x 25 mm" has the inner height as its third number."""
@@ -41,7 +48,11 @@ def inner_sizes(text: str) -> list[float]:
     else:
         return []
     numbers = (first, second, third)
-    return [round(float(n.replace(",", ".")) * _mm_per(unit), 4) for n in numbers if n]
+    found = [round(float(n.replace(",", ".")) * _mm_per(unit), 4) for n in numbers if n]
+    of_inside = match.re is _AFTER
+    if of_inside and len(found) == 2 and (deep := _AND_DEEP.match(text, match.end())):
+        found.append(round(float(deep[1].replace(",", ".")) * _mm_per(deep[2]), 4))
+    return found
 
 
 def _mm_per(unit: str) -> float:
