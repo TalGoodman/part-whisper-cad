@@ -22,7 +22,11 @@
     "step": 1,
     "group": "Size",
     "source": "user",
-    "measure": null
+    "measure": {
+     "kind": "diameter",
+     "feature": "body",
+     "part": "main"
+    }
    },
    {
     "id": "height",
@@ -76,7 +80,11 @@
     "step": 0.1,
     "group": "Shaft",
     "source": "standard",
-    "measure": null
+    "measure": {
+     "kind": "diameter",
+     "feature": "shaft_hole",
+     "part": "main"
+    }
    },
    {
     "id": "flat",
@@ -100,7 +108,10 @@
     "step": 0.5,
     "group": "Shaft",
     "source": "assumed",
-    "measure": null
+    "measure": {
+     "kind": "depth",
+     "feature": "shaft_hole"
+    }
    },
    {
     "id": "edge",
@@ -200,18 +211,7 @@
    "load": []
   },
   "requirements": {
-   "dimensions": [
-    {
-     "said": "a 40 mm knob",
-     "label": "Outer width",
-     "measure": {
-      "kind": "size",
-      "axis": "y"
-     },
-     "at_least": 34,
-     "at_most": 40.05
-    }
-   ],
+   "dimensions": [],
    "no_supports": true,
    "material": "PLA"
   },

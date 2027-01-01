@@ -3450,6 +3450,15 @@
     "additionalProperties": false,
     "description": "One step of a recorded chat. It is always shown as recorded.",
     "properties": {
+     "action": {
+      "default": "none",
+      "enum": [
+       "none",
+       "make_lighter"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
      "changed_parameters": {
       "items": {
        "type": "string"
