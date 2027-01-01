@@ -605,6 +605,8 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
         room = 1.0 if inside else 0.0
         if _CLEAR.search(size.of) and any(abs(gap - size.mm) < 1.1 for gap in _gaps(layout)):
             continue
+        if size.mm == said.ball(text):
+            continue  # a ring is narrower than the ball on it
         play = said.play_of_jaws(text)
         if room and any(-0.06 < gap - size.mm < play + 0.06 for gap in _gaps(layout)):
             continue  # the board goes between two jaws

@@ -86,9 +86,10 @@ search itself is done by `checks.make_lighter`, without any AI.
    missing, the AI gets the exact problems back, at most twice.
 5. **Describe** (`ai/describe.py`): our code writes the sentence about the part from the finished solid.
    The AI never describes the part. What is missing is named. A part without a tested design comes with
-   the advice to look at it from all sides. Two kinds of answers hold words of the AI, and both come
-   without a part: which wishes contradict each other, and a question when a change is unclear. Promises
-   about strength are cut out of them.
+   the advice to look at it from all sides. Three kinds of answers hold words of the AI, and all come
+   without a part: which wishes contradict each other, a question with its choices before a part is
+   made, and a question when a change is unclear. Sentences with promises, web addresses or a wish for a
+   key or a password are cut out of them (`ai/wording.py`).
 
 Chat changes (`ai/edits.py`) are a few small operations on the recipe, checked against the text in the
 same way.

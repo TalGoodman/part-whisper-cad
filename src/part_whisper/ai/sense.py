@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import islice
+from typing import Literal
 
 from part_whisper.ai import ends, forms, inner, inside, intent, said
 from part_whisper.ai.draft import DraftProblem
@@ -107,7 +109,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     rule(forms.thick_as_said, text)
     rule(ends.on_board_edge, text, drops=True)
     rule(ends.pointed_strip, facts, text)
-    rule(ends.ring_is_open, text, drops=True, spare=ends.ball(text))
+    rule(ends.ring_is_open, text, drops=True, spare=said.ball(text))
     rule(ends.cross_handle, text)
     rule(ends.square_socket, text)
     rule(ends.many_holes, text, drops=True)
@@ -171,34 +173,57 @@ def _long_rounds(plan: Plan, text: str) -> None:
 
 def _right_kinds(plan: Plan, text: str, standard: set[float]) -> None:
     """`standard`: the screws of a motor or a screen in the text. Their holes stay as they are."""
-    plain = set() if speaks_of_screws(text) else set(said.hole_sizes(text)) - standard
+    others = said.other_than_holes(text)
     for cut in plan.cuts:
         _right_kind(cut)
-        if cut.kind == "screw_hole" and len(set(cut.widths)) == 1 and cut.widths[0] in plain:
+        width = cut.widths[0]
+        if cut.kind != "screw_hole" or len(set(cut.widths)) > 1 or width in standard:
+            continue
+        # The 3 of "a plate, 3 mm thick" is no width of a hole.
+        named = said.said_length(width, text)
+        named = named and said.times_said(width, text) > others.count(width)
+        if named and not speaks_of_screws(text):
             cut.kind = "round_hole"  # "a 5 mm hole" stays 5 mm wide, and is for no M5 screw
 
 
-_BOTH = re.compile(
-    r"\bthrough (?:the )?(?:both|all|every|everything|each|whole|entire)\b"
-    r"|\b(?:all|right) the way through\b(?! the (?:upper|top|first|front|lower|outer)\b)"
+_PAIR = (
+    r"(?:arms|sides|jaws|walls|legs|cheeks|ears|lugs|flanges|plates|ends|tabs|forks?|uprights|posts"
+    r"|shelves|armen?|seiten|wänden?|backen|schenkeln?|wangen|laschen)"
+)
+_THROUGH_PAIR = re.compile(
+    rf"\b(?:through|in|into|across|durch|in)\s+(?:the\s+|die\s+|den\s+)?"
+    rf"(?:both|two|2|beiden?|zwei)\b(?:\s+(?:of\s+)?(?:the\s+)?(?:[\w-]+\s+)?{_PAIR}\b|(?=\s*(?:$|[,.;])))"
+    rf"|\b(?:through|durch)\s+(?:the|its|die)\s+(?:[\w-]+\s+)?{_PAIR}\b|דרך (?:שני|שתי)",
+    re.IGNORECASE,
+)
+_THING = r"(?:part|thing|piece|spacer|block|body|knob|bushing|tube|cylinder|handle|stack|teil)"
+_THROUGH_ALL = re.compile(
+    r"\b(?:all|right|straight|completely) (?:the way )?through\b"
+    r"(?! (?:the|an?|its|one|each|every|both)\b"
+    rf"(?! (?:whole |entire )?{_THING}\b))"
+    r"|\bthrough (?:everything|all of it|all (?:the )?(?:pieces|parts|layers|steps))\b"
+    rf"|\bthrough the (?:whole|entire) {_THING}\b"
     r"|\bfrom (?:top to bottom|end to end|side to side|front to back)\b"
-    r"|\bdurch (?:beide|alle|das ganze|den ganzen|die ganze)\b|\bvon oben bis unten\b"
-    r"|דרך (?:שני|שתי|כל)",
+    rf"(?! of (?:the|an?|each|every|its) (?!(?:whole |entire )?{_THING}\b))"
+    r"|\bdurch das ganze teil\b|\bvon oben bis unten\b",
     re.IGNORECASE,
 )
 
 
 def _through_both(plan: Plan, text: str) -> None:
     """ "A 10 mm hole for the rod through both arms" does not end with the first arm."""
-    for match in _BOTH.finditer(text):
-        start = max(text.rfind(sign, 0, match.start()) for sign in (". ", "; ", "\n", ", ")) + 1
-        clause = text[start : match.end()]
-        sizes = [*said.lengths_mm(clause), *(screw.diameter for screw in said.screw_sizes(clause))]
-        for cut in plan.cuts:
-            if cut.kind not in {"round_hole", "screw_hole"} or cut.depth is not None:
-                continue
-            if cut.widths[0] in sizes or (not sizes and cut.kind == "round_hole"):
-                cut.go_on(everywhere=True)
+    reaches: tuple[tuple[re.Pattern[str], Literal["pair", "all"]], ...]
+    reaches = ((_THROUGH_PAIR, "pair"), (_THROUGH_ALL, "all"))
+    for pattern, reach in reaches:
+        for match in islice(pattern.finditer(text), 20):
+            start = max(text.rfind(sign, 0, match.start()) for sign in (". ", "; ", "\n", ", ")) + 1
+            clause = text[start : match.end()]
+            sizes = [*said.lengths_mm(clause), *(s.diameter for s in said.screw_sizes(clause))]
+            for cut in plan.cuts:
+                if cut.kind not in {"round_hole", "screw_hole"} or cut.depth is not None:
+                    continue
+                if cut.widths[0] in sizes or (not sizes and cut.kind == "round_hole"):
+                    cut.go_on(reach)
 
 
 def _without_writing(plan: Plan) -> None:

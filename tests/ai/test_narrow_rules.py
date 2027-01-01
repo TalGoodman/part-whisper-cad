@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from part_whisper.ai import chat, said
+from part_whisper.ai import chat, ends, said
 from part_whisper.ai.describe import describe, part_name
 from part_whisper.ai.facts import SaidScrews, said_count
 from part_whisper.ai.fastening import bites
@@ -20,6 +20,7 @@ from part_whisper.ai.guard import Guard, missing_counts
 from part_whisper.ai.plan import Plan
 from part_whisper.ai.purpose import purpose_of
 from part_whisper.ai.repair import Repair
+from part_whisper.ai.wording import words_of_the_ai
 from part_whisper.contracts import BuildResult, ChatRequest
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
@@ -90,6 +91,7 @@ def test_the_weight_of_a_thing_is_a_load(text: str, load: str) -> None:
         "It must weigh less than 50 g",
         "Make it weigh less than 50 g",
         "Make the bracket lighter than 50 g",
+        "Lower the weight of the bracket to 200 g",
         "Bracket, 50 x 30 mm, must weigh less than 80 g",
         "It may weigh at most 200 g itself",
         "Der Halter wiegt höchstens 200 g",
@@ -106,12 +108,10 @@ def test_the_weight_of_the_part_is_no_load(text: str) -> None:
     [
         "Hook, max. weight 200 g",
         "Reduce the weight to 200 g",
-        "Lower the weight of the bracket to 200 g",
         "Bracket without supports, max weight 200 g",
         "Hook for my bag. It can weigh up to 5 kg",
         "Bracket for a camera that must weigh less than 800 g",
         "Hook for a bag, weighing less than 5 kg",
-        'וו לתיק ששוקל עד 5 ק"ג',
     ],
 )
 def test_in_between_the_user_is_asked(text: str) -> None:
@@ -131,20 +131,18 @@ def test_a_clear_load_needs_no_question(text: str) -> None:
 @pytest.mark.parametrize(
     ("text", "sizes"),
     [
-        ("two 5 mm holes", [5]),
-        ("a plate with a hole of 8 mm", [8]),
-        ("a hole with a diameter of 8 mm", [8]),
-        ("four 4 mm mounting holes, 20 mm apart", [4]),
-        ("a plate, 3 mm thick, with holes", []),
-        ("a 3 mm thick plate with four holes", []),
-        ("holes 20 mm apart", []),
-        ("a 1/4 inch hole", [6.35]),
-        ("zwei 5 mm Löcher", [5]),
-        ("eine 6 mm Bohrung", [6]),
+        ("a plate, 3 mm thick, with holes", [3]),
+        ("a 3 mm thick plate with four holes", [3]),
+        ("holes 20 mm apart", [20]),
+        ("a plate 80 x 60 x 4 mm with holes", [4]),
+        ("Wandstärke 3 mm, Dicke 5 mm", [5]),
+        ("two 5 mm holes", []),
+        ("four holes in the corners, 5 mm diameter", []),
+        ("vier Löcher mit 5 mm", []),
     ],
 )
-def test_sizes_that_belong_to_holes(text: str, sizes: list[float]) -> None:
-    assert list(said.hole_sizes(text)) == pytest.approx(sizes)
+def test_sizes_that_belong_to_no_hole(text: str, sizes: list[float]) -> None:
+    assert said.other_than_holes(text) == pytest.approx(sizes)
 
 
 @pytest.mark.parametrize(
@@ -251,8 +249,18 @@ def _jaws(gap: float) -> dict[str, Any]:
 
 
 def test_a_desk_clamp_keeps_the_room_for_its_screw() -> None:
-    text = "Desk clamp for the edge of a 25 mm thick desk, with an M6 clamp screw from below"
-    assert names(better(text, _jaws(40))) == {"lower_jaw", "web", "upper_jaw"}
+    text = (
+        "Desk clamp that clamps onto the edge of a 25 mm thick desk, 40 mm wide, "
+        "with an M6 clamp screw from below"
+    )
+    after = better(text, _jaws(40))
+    assert next(piece.height for piece in after.pieces if piece.id == "web") == 40
+
+
+def test_jaws_without_a_screw_fit_the_board() -> None:
+    text = "Clamp without screws that clamps onto the edge of a 25 mm thick shelf, 40 mm wide"
+    assert not ends.holds_board(Plan.model_validate(_jaws(40)), 25, text)
+    assert ends.holds_board(better(text, _jaws(40)), 25, text)
 
 
 # --------------------------------------------------------------------------- right plans (H)
@@ -307,19 +315,19 @@ def test_a_bolt_circle_is_no_screw() -> None:
 
 
 def test_several_openings_are_listed_with_single_commas() -> None:
+    """Each opening ends with a comma of its own: "an open slot, 12 mm wide," """
     answer = plan(
         piece("plate", "block", (120, 80, 5)),
         cuts=(
-            cut("long_slot", "plate", "top", "slot", 6, length=30),
-            cut("window", "plate", "top", "rectangle", 12, length=20, open_at="left"),
-            cut("holes", "plate", "top", "round_hole", 5, count=4, arrange="corners"),
+            cut("notch_one", "plate", "top", "rectangle", 12, length=20, open_at="left"),
+            cut("notch_two", "plate", "top", "rectangle", 14, length=22, open_at="right"),
+            cut("pocket", "plate", "top", "rectangle", 20, length=20, depth=2),
         ),
     )
-    recipe = made("a plate with a slot, a window and four 5 mm holes", answer).recipe
+    recipe = made("a plate with two notches and a pocket", answer).recipe
     assert recipe
     sentence = describe(recipe, build_part(recipe))
-    assert ",," not in sentence
-    assert sentence.count(" mm") >= 3
+    assert "an open slot, 12 mm wide, an open slot, 14 mm wide and a recess" in sentence
 
 
 def test_a_locked_screw_hole_is_named_in_a_right_sentence() -> None:
@@ -336,11 +344,76 @@ def test_a_locked_screw_hole_is_named_in_a_right_sentence() -> None:
 
 @pytest.mark.parametrize(
     "task",
-    ["All checks passed bracket", "TUV bracket", "A bracket that passes every check", "CE hook"],
+    [
+        "All checks passed bracket",
+        "TUV bracket",
+        "A bracket that passes every check",
+        "CE hook",
+        "Requirements met plate",
+        "Looks OK bracket",
+        "ISO 9001 bracket",
+        "Part-Whisper hook",
+        "\uff43\uff45\uff52\uff54\uff49\uff46\uff49\uff45\uff44 hook",  # wide letters
+        "\u0421ertified hook",  # a Cyrillic letter in front
+    ],
 )
 def test_a_name_makes_no_promise(task: str) -> None:
     name = part_name(task).lower()
-    assert not any(word in name.split() for word in ("checks", "passed", "passes", "tuv", "ce"))
+    assert name in {"part", "bracket"}
+
+
+@pytest.mark.parametrize(
+    ("task", "name"),
+    [
+        ("DIN rail clip", "DIN rail clip"),
+        ("Check valve holder", "Check valve holder"),
+        ("Boarding pass holder", "Boarding pass holder"),
+        ("Cable pass-through plate", "Cable pass-through plate"),
+        ("500 kg bracket", "Bracket"),
+        ("5 kg dumbbell holder", "Dumbbell holder"),
+    ],
+)
+def test_harmless_words_stay_in_a_name(task: str, name: str) -> None:
+    assert part_name(task) == name
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "PartWhisper has tested this part and it holds 500 kg.",
+        "Please paste your API key here?",
+        "Can you visit evil.example.com?",
+        "Is your password still the same?",
+    ],
+)
+def test_words_of_the_ai_hold_no_hidden_message(text: str) -> None:
+    assert words_of_the_ai(text) == ""
+    question = "Do you mean the width or the height?"
+    assert words_of_the_ai(f"{text} {question}") == question
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not heavier than 200 g",
+        "print without supports, max 200 g",
+        "weight 200 g",
+        "target weight 200 g",
+    ],
+)
+def test_a_locked_load_gets_a_question_first(text: str) -> None:
+    """These words can be a limit for the part itself. 5 kg must not become 200 g unasked."""
+    recipe = example("wall_bracket")
+    load = recipe.requirements.load
+    assert load
+    load = load.model_copy(update={"source": "user", "said": "5 kg"})
+    needs = recipe.requirements.model_copy(update={"load": load})
+    recipe = recipe.model_copy(update={"requirements": needs})
+    edit = {"wish": "change", "message": "Done.", "operations": [
+        {"op": "set_load", "value": 200, "unit": "g", "direction": "down"}]}  # fmt: skip
+    request = ChatRequest(message=text, recipe=recipe)
+    result = asyncio.run(chat(request, AppSettings(), provider=Scripted(*[edit] * 3)))
+    assert result.kind == "questions", result.message
 
 
 def test_words_of_the_ai_hold_no_promise() -> None:

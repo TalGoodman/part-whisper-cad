@@ -23,7 +23,7 @@ from part_whisper.ai.fastening import bites, too_thick, without_negations
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.scan import look_along
 from part_whisper.contracts import BuildResult
-from part_whisper.recipe.schema import Boss, Hole, Recipe
+from part_whisper.recipe.schema import Boss, Hole, LoadRequirement, Recipe
 
 _TEXTS: dict[str, Any] = json.loads(
     (resources.files("part_whisper") / "ai" / "words.json").read_text(encoding="utf-8")
@@ -227,17 +227,31 @@ def left_out(
     if bites(text) and holes and all(f.depth == "through" for f in holes):
         wide = "the holes go through the part, so they are wide enough for the whole screw"
         missing.append(Missing("", f"screws that hold in the plastic ({wide})"))
+    return missing + weights_left_out(text, recipe.requirements.load)
+
+
+def weights_left_out(text: str, load: LoadRequirement | None) -> list[Missing]:
+    """Each weight of the text is the load of the check, or stands in the answer. So a weight that
+    PartWhisper reads in another way than the user never goes lost without a word."""
+    found = []
     limit = said.own_weight(text)
-    if limit and not _WEIGHS.search(text):
-        missing.append(Missing("", f"the weight limit of {limit} (the table shows the weight)"))
-    weight = next(iter(said.weights(text)), None)
-    if weight and recipe.requirements.load is None:
-        missing.append(Missing("", f"a check with {weight} (PartWhisper found no load in it)"))
-    return missing
+    if limit:
+        found.append(Missing("", f"the weight limit of {limit} (the table shows the weight)"))
+    weights = said.weights(text)
+    checked = (load.force_n or (load.mass_kg or 0) * said.GRAVITY) if load else 0.0
+    for weight in weights:
+        if said.who_weighs(text, weight.start) == "open" and abs(weight.newtons - checked) > 0.05:
+            what = f"the weight of {weight} (taken for the part itself, so no load is checked)"
+            if load:
+                what = f"the weight of {weight} (taken for the part itself)"
+            if not limit:
+                found.append(Missing("", what))
+            return found
+    if weights and load is None:
+        found.append(Missing("", f"a check with {weights[0]} (PartWhisper found no load in it)"))
+    return found
 
 
-_WEIGHS = re.compile(rf"\b(?:weighs|wiegt) (?={said.NUMBER})", re.IGNORECASE)
-""" "The bracket weighs 300 g" sets no limit"""
 _WITH = re.compile(
     r"\b(?:with|plus|including)\s+(?:an? |the |its |some |\d+ |two |three |four |five |six )?"
     r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are"
@@ -319,20 +333,27 @@ _SIZED_HOLES = re.compile(
 _SEVERAL_WALLS = re.compile(r"\bboth\b|\beach\b|\bevery\b|\ball\b|\bje\b|\bbeide", re.IGNORECASE)
 
 
+def holes_in_all(text: str) -> dict[float, float]:
+    """How many holes of each width the text wants, in all its places together."""
+    wanted: dict[float, float] = {}
+    for match in _SIZED_HOLES.finditer(text):
+        count = said.number_in(match["count"] or match["count2"]) or 0
+        size = float((match["size"] or match["size2"]).replace(",", "."))
+        count *= said.rows_before(text, match.start())
+        more = said.more_of_them(text, int(count), match.end())
+        # "Two 5 mm holes at the top and two 5 mm holes at the bottom" names both with their size.
+        if count:
+            wanted[size] = max(wanted.get(size, 0) + count, count + more)
+    return wanted
+
+
 def _too_many(text: str, built: BuildResult | None) -> list[Missing]:
     """ "Six 17 mm holes in the upper shelf" and twelve in the part: they go through the floor, too.
     The count comes from the finished solid."""
     if built is None or built.measurements is None or _SEVERAL_WALLS.search(text):
         return []
     found = []
-    wanted: dict[float, float] = {}
-    for match in _SIZED_HOLES.finditer(text):
-        count = said.number_in(match["count"] or match["count2"]) or 0
-        size = float((match["size"] or match["size2"]).replace(",", "."))
-        wanted[size] = wanted.get(size, 0) + count * said.rows_before(text, match.start())
-    if len(wanted) == 1 and said.said_again(text):
-        return []  # "two at the top and the same at the bottom"
-    for size, count in wanted.items():
+    for size, count in holes_in_all(text).items():
         there = sum(0 <= hole.diameter - size < 0.6 for hole in built.measurements.holes)
         if 1 < count < there:
             hint = (f"the user wants {count:g} holes of {size:g} mm, the part has {there}. Let "

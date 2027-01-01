@@ -175,3 +175,39 @@ examples, sliders and chat changes. Not checked: local AI, paid services, the br
 
 The fixes have 76 tests in `tests/ai/test_narrow_rules.py`. All 20 parts of Sonnet and Opus from the blind
 trial stay exactly the same.
+
+## 2027-01-01: confirming review of these fixes
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `ceec3cf`, compared with `c0b9001`
+- **Result:** not ready to merge. The fixes work for the reported sentences, but the wider rules misread
+  other ones.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| 1 | high | "The TV itself weighs 14 kg" and "the monitor and its stand weigh 7 kg": the load is lost | fixed |
+| 2 | high | "A phone stand 120 mm wide that weighs less than 300 g": the limit becomes the load | fixed |
+| 3 | high | "M4 screws in 2 rows of 3" gives three holes, and the row says "met" | fixed |
+| 4 | high | "Must not weigh more than 300 g" and "not heavier than 300 g" become the load | fixed |
+| 5 | high | "Through the two arms" and "holes in both arms" stop in the first arm | fixed |
+| 6 | medium | "Holds 5 kg and weighs less than 50 g" brings a needless question | fixed |
+| 7 | medium | "Four holes (6 mm)" become holes for screws | fixed |
+| 8 | medium | "Through the whole upper shelf" goes through the floor too | fixed |
+| 9 | medium | One "also" or "each" anywhere turns the count check off | fixed |
+| 10 | medium | "4 M5 screws, two into the wall and two into the shelf" gives two | fixed |
+| 11 | medium | "Lid for a jar with a 70 mm opening" becomes a flat plate | fixed |
+| 12 | medium | A clamp without screws may have jaws that are much too wide | fixed |
+| 13 | medium | A correct ring is called "not done as you asked" | fixed |
+| 14 | low | "DIN rail clip" and "check valve holder" lose their names | fixed |
+| 15 | low | "Supports a maximum weight of 5 kg" brings a needless question | fixed |
+
+Two tests proved less than their names said. They are repaired.
+
+**Why this happened again, and what is different now.** Each fix for one sentence changed the meaning of
+others. So the rules for weights, rows, plain holes and pairs are written anew, and two things are new:
+
+- **A collection of sentences.** The reviewer wrote 349 sentences in English, German and Hebrew with the
+  meaning that a careful reader gives them, without running the code on them. They are in
+  `tests/ai/data/sentences.json`, and `tests/ai/test_sentences.py` checks them all in every run.
+- **No silent reading.** A weight that can be meant in two ways brings a question. A weight that is taken
+  for the one of the part itself is always named in the answer.

@@ -709,7 +709,10 @@ def cap(plan: Plan, facts: Understanding, text: str, square: bool) -> None:
 
 
 _A_HOLE = re.compile(
-    r"^[^.;]{0,40}?\b(?:holes?|openings?|loch|öffnung)\b(?:[^.;,]{0,20}?\d[\d.]* ?(?:mm|cm))?", re.I
+    r"^\s*(?:an?|the|my|one|ein\w*|das|die)?\s*(?:\d[\d.]* ?(?:mm|cm)[ -])?"
+    r"(?:(?:wide|round|square|cable|wall|drain|old|large|small|rund\w*|groß\w*)[ -]){0,2}"
+    r"(?:holes?|openings?|loch|öffnung)\b(?:,? (?:of |with |that is |von )?\d[\d.]* ?(?:mm|cm))?",
+    re.IGNORECASE,
 )
 """ "Cover for a 100 mm hole" """
 _FLAT_COVER = re.compile(

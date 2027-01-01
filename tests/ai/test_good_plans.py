@@ -988,7 +988,7 @@ def test_what_is_cut_out_is_named(features: list[dict[str, Any]], words: str, ne
         ("Max weight 200 g", "", "questions"),
         ("höchstens 200 g schwer", "", "questions"),
         ("it may weigh 200 g at most", "", "questions"),
-        ("the bracket weighs 200 g", "", "not_understood"),
+        ("the bracket weighs 200 g", "", "questions"),
         ("Max weight 200 g", "It may weigh at most 200 g itself", "not_understood"),
         ("Max weight 200 g", "200 g in all", "recipe"),
         ("it only has to carry 200 g", "", "recipe"),

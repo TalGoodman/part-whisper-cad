@@ -118,12 +118,19 @@ ROOMS = re.compile(r"compart|section|cell|fach|fäch|תאים", re.IGNORECASE)
 
 def wanted_parts(text: str) -> list[tuple[int, str]]:
     """ "five pegs and two slots": the features that the text counts."""
+    return [(number, thing) for number, _, thing in _wanted(text)]
+
+
+def _wanted(text: str) -> list[tuple[int, int, str]]:
+    """For each place the number, the number with others of the same sentence, and the thing."""
     found = []
     for match in _PARTS.finditer(text):
         number = said.number_in(match["number"]) or 0
         number *= said.rows_before(text, match.start())  # "three rows of five pegs"
         if 1 < number <= 60:
-            found.append((int(number), match["thing"].lower()))
+            number = int(number)
+            more = number + said.more_of_them(text, number, match.end())
+            found.append((number, more, match["thing"].lower()))
     return found
 
 
@@ -148,8 +155,8 @@ def rooms(plan: Plan) -> set[int]:
 def missing_counts(plan: Plan, text: str) -> list[tuple[int, str]]:
     """What the text counts and the plan does not have as often."""
     found = []
-    wanted, again = wanted_parts(text), said.said_again(text)
-    for number, thing in wanted:
+    wanted = _wanted(text)
+    for number, more, thing in wanted:
         cuts = [many(cut) for cut in plan.cuts]
         solid = [piece.count for piece in plan.pieces]
         counts = cuts if CUT_THINGS.search(thing) else solid
@@ -161,8 +168,8 @@ def missing_counts(plan: Plan, text: str) -> list[tuple[int, str]]:
         if number in counts or (counts is cuts and number in sums) or number in pieces:
             continue
         # "Two holes at the top and two at the bottom" can be one cut with four of them.
-        together = sum(n for n, other in wanted if other == thing)
-        if together in counts or (again and any(c % number == 0 for c in counts if c)):
+        together = sum(n for n, _, other in wanted if other == thing)
+        if together in counts or more in counts:
             continue
         found.append((number, thing))
     return found

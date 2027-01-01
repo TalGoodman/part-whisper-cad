@@ -131,22 +131,16 @@ class Cut(Answer):
     def at_end(self) -> str | None:
         return self._at_end
 
-    _goes_on: bool = PrivateAttr(default=False)
-    """A hole that goes on through what touches its piece. Set by our own code"""
+    _goes_on: str = PrivateAttr(default="")
+    """How far a hole goes on behind its own piece. Set by our own code"""
 
-    _goes_everywhere: bool = PrivateAttr(default=False)
-    """A hole through all pieces that lie behind it, also through both arms of a fork"""
-
-    def go_on(self, *, everywhere: bool = False) -> None:
-        self._goes_on = True
-        self._goes_everywhere = self._goes_everywhere or everywhere
+    def go_on(self, reach: Literal["touching", "pair", "all"] = "touching") -> None:
+        """`touching`: through what touches its piece. `pair`: also through the twin of its piece,
+        such as the second arm of a fork. `all`: through everything behind it."""
+        self._goes_on = reach
 
     @property
-    def goes_everywhere(self) -> bool:
-        return self._goes_everywhere
-
-    @property
-    def goes_on(self) -> bool:
+    def goes_on(self) -> str:
         return self._goes_on
 
     def make_hexagonal(self) -> None:
