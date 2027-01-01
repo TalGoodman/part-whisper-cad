@@ -24,3 +24,8 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | main session | Opus 5.6 | Fixes in the interface, the server and the key store | done: 130 unit and 41 browser tests pass, quick undo tried in the real app |
 | 2027-01-01 | feedback-builder | Opus 5.6 | Fixes from both reviews, better check for private data | done, merged: 307 tests pass |
 | 2027-01-01 | ai-designer | Opus 5.6 | Second round: own designs for usual things, repairs in code, no cloud models | done, merged: 13 of 16 completely new descriptions gave a good part at the first try, in about 7 seconds |
+| 2027-01-01 | geometry | Opus 5.6 | Held and loaded faces end with their own feature, ribs end with their wall, measure for ribs | done, merged as cbac53a: weak parts with flush faces are now called too weak |
+| 2027-01-01 | engineering-checks | Opus 5.6 | Narrow necks, buckling, thin webs, lighter search, clearer limits | done, merged as 3b5ff0b: all cases of the review get the right verdict, the 12 examples keep theirs |
+| 2027-01-01 | security-reviewer | Opus 5.6 | Second review: AI part, and the fixes of the first review | 1 high, 4 medium, 7 low. Being fixed. 8 of the 12 earlier findings closed, 3 partly |
+| 2027-01-01 | feedback-builder | Opus 5.6 | Leftovers of the second security review | done, merged as 754f3e9: 438 tests pass |
+| 2027-01-01 | reviewer | Opus 5.6 | AI code, evaluation, and the fixes of the first review | 6 high, 7 medium, 5 low. Being fixed. 14 of the 16 earlier findings fixed |

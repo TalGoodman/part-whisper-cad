@@ -22,12 +22,17 @@
   pegboard hook and the phone stand). They were rebuilt, and now all 12 match their description.
 - A code review and a security review looked at everything except the newest AI changes. Their findings
   in the interface, the server, the key store and the feedback system are fixed.
+- The strength check is corrected: it had said "Looks OK" for some parts that were too weak. All cases
+  from the review now get the right answer, and the 12 example parts keep theirs.
+- The license is Apache-2.0, the same as CadQuery. It fits all packages that are used.
 
 ## In progress
 
-- Milestone 1, on the branch `milestone-1`. The code review found cases where the strength check says
-  "Looks OK" for a part that is too weak. Two agents fix them. Nothing is merged into `main` before.
-- The newest AI changes are being reviewed.
+- Milestone 1, on the branch `milestone-1`. Nothing is merged into `main` before all serious findings are
+  fixed and checked again.
+- A reviewer checks the corrected strength check once more.
+- An agent fixes what two reviews found in the AI part, for example "no screws" that still gave screw
+  holes, and a load that changed its direction.
 
 ## Next
 
