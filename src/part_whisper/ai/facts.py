@@ -30,7 +30,7 @@ Wish = Literal[
     "not_a_part",
     "unclear",
 ]
-Shape = Literal["plate", "bracket", "box", "round", "channel", "outline", "block"]
+Shape = Literal["plate", "bracket", "box", "round", "channel", "hook", "outline", "block"]
 ScrewSize = Literal["M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10"]
 Direction = Literal["down", "up", "left", "right", "front", "back"]
 

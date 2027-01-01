@@ -131,13 +131,24 @@ def give_sliders(
     """Turn plain numbers in size fields into parameters, because every dimension has a slider."""
     taken = {parameter.id for parameter in parameters}
     parameters = list(parameters)
+    used = set().union(*(names_used(feature) for feature in features))
+    idle = {p.id: round(p.value * TO_MM.get(p.unit, 1.0), 4) for p in parameters}
+    idle = {name: value for name, value in idle.items() if name not in used}
     result: list[Any] = []
     for feature in features:
         data = feature.model_dump()
         for path, value in expressions(feature):
-            if path not in SIZE_FIELDS or isinstance(value, str) or value <= 0:
+            value = _plain_number(value)
+            if path not in SIZE_FIELDS or value is None or value <= 0:
                 continue
             name = SIZE_FIELDS[path]
+            field, _, index = path.partition(".")
+            # The AI often declares a parameter and then writes its number instead of its name.
+            new = next((n for n, v in idle.items() if abs(v - value) < 1e-6), None)
+            if new:
+                del idle[new]
+                _put(data, field, index, new)
+                continue
             if feature.type == "pocket" and path == "size.1":
                 name = "height"
             base = f"{feature.id}_{name}".replace(" ", "_")[:36]
@@ -147,13 +158,24 @@ def give_sliders(
             known = any(abs(p.value - value) < 0.05 for p in parameters)
             asked = "exact" if said.said_length(value, text) and not known else "no"
             parameters.append(DraftParameter(id=new, label=label, value=value, asked=asked))
-            field, _, index = path.partition(".")
-            if index:
-                data[field][int(index)] = new
-            else:
-                data[field] = new
+            _put(data, field, index, new)
         result.append(type(feature).model_validate(data))
     return result, parameters
+
+
+def _plain_number(value: float | str) -> float | None:
+    """The number, also when the AI wrote it as text. None for a formula."""
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _put(data: dict[str, Any], field: str, index: str, name: str) -> None:
+    if index:
+        data[field][int(index)] = name
+    else:
+        data[field] = name
 
 
 def _label(parameter: DraftParameter) -> str:

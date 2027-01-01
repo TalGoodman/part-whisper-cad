@@ -32,18 +32,19 @@ wanted. "unclear" if you can't tell which object is meant at all. Holes for scre
 make a normal "part".
 shape: the closest base shape. plate = flat. bracket = L shape for a wall, shelf or corner. \
 box = hollow, open at the top. round = disc, ring, spacer, flange, knob, pipe, cup. channel = U \
-shape. outline = a bent side view pushed sideways: hook, clip, clamp, stand, holder. block = solid \
+shape. hook = something that sticks out of a wall: hook, peg, hanger, arm. outline = a bent side \
+view pushed sideways: clip, clamp, stand, holder. block = solid \
 or anything else.
 task: the wish in one English sentence, with every number.
 sizes: every length or angle of the part that the text names, each with the exact words in "said", \
 the number as written and its unit. A number without a unit is mm. Do not add sizes of your own. \
 Leave out screw sizes, loads and the largest allowed size.
 load: only if the text names a weight or force. screws: only if it names M-sizes, with the number \
-of holes. max_size: only if the part must fit into a space.
+of holes (1 if none is given). max_size: only if the part must fit into a space.
 no_supports: true only if it says that it must print without supports.
 material: only if named. aluminum = AL6061, steel = S235, plastic in general = null.
-special_use: only for parts that hold people, such as swings and seats, or for vehicles, climbing, pressure, lifting \
-equipment or medical use. Normal shelves, hooks and machines are null.
+special_use: only for parts that hold people, such as swings and seats, or for vehicles, climbing, \
+pressure, lifting equipment or medical use. Normal shelves, hooks and machines are null.
 conflict: one English sentence if two wishes can't both be true, such as a hole wider than the \
 part. Otherwise null.
 """
@@ -181,6 +182,7 @@ FEATURES: dict[Shape, list[str]] = {
     "box": ["block", "cylinder", "hollow", *COMMON],
     "round": ["cylinder", "block", "revolve", "hollow", *COMMON],
     "channel": ["profile", "block", *COMMON],
+    "hook": ["block", "cylinder", *COMMON],
     "outline": ["extrude", "block", "cylinder", *COMMON],
     "block": ["block", "cylinder", "profile", "hollow", *COMMON],
 }
@@ -257,6 +259,7 @@ EXAMPLES_FOR: dict[Shape, list[str]] = {
     "box": ["tray", "electronics_box"],
     "round": ["spacer", "flange"],
     "channel": ["channel", "plate"],
+    "hook": ["coat_hook", "plate"],
     "outline": ["coat_hook", "cable_clip"],
     "block": ["bearing_block", "plate"],
 }
@@ -293,7 +296,8 @@ def design_task(facts: Understanding, text: str, answers: dict[str, str]) -> str
         lines.append(f"- {size.of}: {size.mm:g} {unit} (exact)")
     for screws in facts.screws:
         count = said_count(screws, text)
-        number = f"{count} holes" if count else "usual number of holes"
+        usual = "one hole in the centre" if facts.shape == "round" else "a usual number of holes"
+        number = f"{count} holes" if count else usual
         lines.append(f"- {number} for {screws.size} screws")
     if facts.load:
         load = facts.load
@@ -414,3 +418,8 @@ def clean(text: str) -> str:
 def correction(problems: list[str]) -> str:
     listed = "\n".join(f"- {problem}" for problem in problems)
     return f"This does not work yet:\n{listed}\nCorrect these points and answer with the full JSON."
+
+
+def fresh_start(problems: list[str]) -> str:
+    listed = "\n".join(f"- {problem}" for problem in problems)
+    return f"Earlier answers had these problems:\n{listed}\nAnswer in a different, simpler way."

@@ -147,11 +147,14 @@ class _Talk:
                 return await use(parse(model, text))
             except DraftProblem as error:
                 problem = error
-            turns = [
-                *ask.turns,
-                Turn("assistant", text or "{}"),
-                Turn("user", prompts.correction(problem.problems)),
-            ]
+            if attempt == 0:
+                answer = Turn("assistant", text or "{}")
+                turns = [*ask.turns, answer, Turn("user", prompts.correction(problem.problems))]
+            else:
+                # Small models copy their own last answer. The second correction starts afresh.
+                last = ask.turns[-1]
+                hint = prompts.fresh_start(problem.problems)
+                turns = [*ask.turns[:-1], Turn(last.role, f"{last.text}\n{hint}")]
         raise problem
 
 

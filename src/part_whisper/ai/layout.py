@@ -263,7 +263,17 @@ class _Builder:
         if not self.positive(f, width=w, depth=d, height=h, thickness=t):
             return
         if t >= h or (f.shape == "u" and 2 * t >= w) or (f.shape != "u" and t >= d):
-            self.say(f, f"thickness {t:g} is too large for {w:g} x {d:g} x {h:g}")
+            walls = {"width": w if f.shape == "u" else None, "depth": d, "height": h}
+            if f.shape == "u":
+                del walls["depth"]
+            small = next(
+                name for name, v in walls.items() if v and v <= t * (1 + (name == "width"))
+            )
+            self.say(
+                f,
+                f"{small} {walls[small]:g} must be much larger than thickness {t:g}. Give {small} "
+                "a parameter of its own with a larger value",
+            )
             return
         (x0, y0, z0), (x1, y1, z1) = box = self.body(f, [w, d, h])
         floor = z0 + t
