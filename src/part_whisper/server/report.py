@@ -8,7 +8,7 @@ from datetime import date
 from html import escape
 
 from part_whisper import __version__
-from part_whisper.ai.describe import refreshed
+from part_whisper.ai.describe import describe
 from part_whisper.ai.wording import without_claims
 from part_whisper.checks.words import length_text, load_text, times
 from part_whisper.contracts import BuildResult, ChecksResult, RequirementRow
@@ -134,8 +134,8 @@ def make_report(
     )
     rows = _rows([*build.rows, *(checks.rows if checks else _open_rows(recipe))])
     weight = f" Weight about {_weight(build.weight_g)}." if build.weight_g is not None else ""
-    # With the newest sizes, and without claims, because an opened file could promise anything here.
-    summary = without_claims(refreshed(recipe, build))
+    # Our own sentence about the finished part. The one in an opened file could promise anything.
+    summary = without_claims(describe(recipe, build))
     policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

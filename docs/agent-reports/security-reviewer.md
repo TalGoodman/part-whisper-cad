@@ -66,11 +66,11 @@ Not checked: a feedback round with real agents, the live anonymous service, macO
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| N1 | low | A request to Anthropic that runs out of time is repeated, and each try may cost the allowed amount | fixed in `62c2d61`, to be confirmed in the next review |
-| N2 | low | One text rule is slow for a very long message of one repeated word | fixed in `62c2d61`, to be confirmed in the next review |
+| N1 | low | A request to Anthropic that runs out of time is repeated, and each try may cost the allowed amount | fixed in `62c2d61`, see the fourth review |
+| N2 | low | One text rule is slow for a very long message of one repeated word | fixed in `62c2d61`, see the fourth review |
 | N3 | low | A feedback fix could have changed the question about costs without the owner | fixed in `1bbc5d7` |
-| N4 | low | The sentence about a changed shape comes from the AI and can leave something out | fixed in `62c2d61`, to be confirmed in the next review |
-| N5 | low | A locked load can change when a message names another weight. The message and the table show it | fixed in `62c2d61`, to be confirmed in the next review |
+| N4 | low | The sentence about a changed shape comes from the AI and can leave something out | fixed in `62c2d61`, see the fourth review |
+| N5 | low | A locked load can change when a message names another weight. The message and the table show it | fixed in `62c2d61`, see the fourth review |
 | N6 | low | The report repeated promises from the summary of an opened file | fixed in `1bbc5d7` |
 
 Checked and found good: keys go only to their own address, an answer stops when the browser leaves,
@@ -81,3 +81,25 @@ texts, so the rule for feedback-manager stays the main protection. The deny rule
 other folders are for the owner.
 
 Not checked: a real paid service, the interface in a browser, macOS and Linux, the live feedback service.
+
+## 2027-01-01: fourth review, the new way to make unfamiliar parts
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `e946d11`
+- **Result:** no blocker and no high finding. One medium finding must be fixed before the merge.
+
+Earlier findings: N1 to N4 are fixed, N5 and N6 in part.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| S1 | medium | A plan can loop forever, when the AI gives a piece the same name as one that our code adds | open |
+| S2 | low | Some plans end in a program error, without a second try | open |
+| S3 | low | Thousands of digits in a description keep the server busy for seconds | open |
+| S4 | low | The name of a part is the AI's own text, for example a web address or a promise | open |
+| N5 | low | "Max weight 200 g" can change a locked load | open |
+| N6 | low | The report repeats promises from an opened file, such as "Tested for 500 kg" | fixed: the report always uses our own sentence, with a test |
+
+Checked and good: nothing from a description, plan or file is executed, the report escapes everything,
+the cost limits hold, and the largest normal plans take at most 0.4 seconds. 370 related tests pass.
+
+Not checked: a real AI model, the held-back descriptions, and very many copies under full load.

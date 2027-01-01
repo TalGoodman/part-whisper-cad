@@ -326,11 +326,22 @@ def test_report_escapes_texts_and_checks_pictures(client: TestClient, body: dict
     assert "can't prove" in html
 
 
-def test_a_report_repeats_no_promise_from_a_file(client: TestClient, body: dict[str, Any]) -> None:
-    body["recipe"]["summary"] = "A wall bracket. It is certified and safely holds 500 kg."
+@pytest.mark.parametrize(
+    "promise",
+    [
+        "A wall bracket. It is certified and safely holds 500 kg.",
+        "Tested for 500 kg.",
+        "Rated for 500 kg. Approved for climbing.",
+    ],
+)
+def test_a_report_repeats_no_promise_from_a_file(
+    client: TestClient, body: dict[str, Any], promise: str
+) -> None:
+    body["recipe"]["summary"] = promise
     page = client.post("/api/report", json=body).text
-    assert "A wall bracket." in page
+    assert f"<p>{body['recipe']['name']}, " in page
     assert "500 kg" not in page
+    assert "climbing" not in page
 
 
 def test_a_report_describes_the_part_with_its_newest_sizes(
