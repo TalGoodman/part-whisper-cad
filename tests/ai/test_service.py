@@ -101,7 +101,7 @@ def test_after_two_corrections_the_user_hears_what_is_wrong() -> None:
     assert result.kind == "not_understood"
     assert result.recipe is None
     assert len(ai.asked) == 1 + 3
-    assert "not valid JSON" in result.message
+    assert "did not describe the shape" in result.message
 
 
 def test_a_valid_part_that_misses_a_wish_says_so() -> None:

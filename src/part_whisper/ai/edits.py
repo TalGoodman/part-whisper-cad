@@ -36,6 +36,7 @@ from part_whisper.ai.facts import (
 )
 from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
 from part_whisper.ai.layout import lay_out
+from part_whisper.ai.wording import without_claims
 from part_whisper.contracts import recipe_hash
 from part_whisper.recipe.schema import (
     AnyFeature,
@@ -149,6 +150,18 @@ _MATERIAL_WORDS = re.compile(
 )
 
 
+_OTHER_WAY = {
+    "screw": "To change the screw size use set_screws",
+    "radius": "To round an edge use add_feature with a fillet",
+    "fillet": "To round an edge use add_feature with a fillet",
+    "round": "To round an edge use add_feature with a fillet",
+    "chamfer": "To bevel an edge use add_feature with a chamfer",
+    "load": "To change the load use set_load",
+    "material": "To change the material use set_material",
+}
+"""Small models know set_value best and try it for everything"""
+
+
 class _Editor:
     def __init__(self, recipe: Recipe, text: str) -> None:
         self.old = recipe
@@ -169,7 +182,8 @@ class _Editor:
             if parameter.id == name:
                 return parameter
         known = ", ".join(p.id for p in self.parameters)
-        raise DraftProblem([f"there is no parameter {name}. Parameters: {known}"])
+        hint = next((text for word, text in _OTHER_WAY.items() if word in name.casefold()), "")
+        raise DraftProblem([f"there is no parameter {name}. Parameters: {known}. {hint}".strip()])
 
     def position(self, name: str) -> int:
         for index, feature in enumerate(self.features):
@@ -456,7 +470,7 @@ def apply(recipe: Recipe, edit: Edit, text: str) -> tuple[Recipe, str]:
     new = editor.result()
     shapes = {"add_feature", "change_feature", "remove_feature"}
     if edit.message.strip() and any(op.op in shapes for op in edit.operations):
-        return new, one_sentence(edit.message)
+        return new, one_sentence(without_claims(edit.message) or "The part was changed.")
     return new, one_sentence("; ".join(editor.sentences))
 
 

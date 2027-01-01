@@ -20,6 +20,7 @@ from part_whisper.ai.providers.base import AiError, Ask, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.schemas import slim, without_nulls
+from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
     BuildResult,
     ChatRequest,
@@ -233,7 +234,11 @@ class _Service:
             return self.result("not_understood", replies.NOT_A_PART)
         questions = as_questions(facts) if may_ask and needs_questions(facts) else []
         if questions:
-            return self.result("questions", "One thing first.", questions=questions)
+            return self.result(
+                "questions",
+                "One thing first." if len(questions) == 1 else "Two things first.",
+                questions=questions,
+            )
         if facts.wish == "unclear":
             return self.result("not_understood", replies.UNCLEAR)
         if facts.conflict:
@@ -303,6 +308,7 @@ class _Service:
             [Turn("user", prompts.edit_task(recipe, text, earlier))],
             slim(edits.Edit),
         )
+        ask.schema["required"] = list(ask.schema["properties"])
 
         async def use(edit: edits.Edit) -> ChatResult | str:
             if edit.wish in replies.OUT_OF_SCOPE:
@@ -378,8 +384,8 @@ def as_questions(facts: Understanding) -> list[Question]:
 
 def gave_up(problem: DraftProblem) -> str:
     return (
-        "I did not manage to make a valid part from this. The last problem was: "
-        f"{cut(problem.problems[0], 200)}. Try it in simpler words, with the main sizes."
+        "I did not manage to make a valid part from this, because "
+        f"{for_user(problem.problems[0])}. Try it in simpler words, with the main sizes."
     )
 
 

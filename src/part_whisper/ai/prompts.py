@@ -229,7 +229,8 @@ Use the parameter names in the features.
 - Make round holes with "hole", not with a cut cylinder.
 - Keep it simple: as few features as possible, nothing that was not asked for.
 - fixed_faces: the faces at the wall or ground. load_faces: the faces that carry the load.
-- assumptions: what else you assumed, in short English sentences.
+- assumptions: what else you assumed, in short English sentences. Never write that the part is \
+strong, sturdy or able to carry something. Another program checks that.
 """
 
 NO_SUPPORTS = (
@@ -340,6 +341,7 @@ operations:
 message: one English sentence that tells the user what changed.
 
 Rules:
+- Do only what the message asks for, nothing more. A new load changes only the load.
 - Use as few operations as possible. Prefer set_value.
 - Values with "locked" were given by the user. Change them only if the new message asks for it.
 - New sizes get new parameters in "parameters", with new names.
@@ -373,6 +375,14 @@ EDIT_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
                 }
             ],
             "message": "The four upright corners are now rounded with a radius of 5 mm.",
+        },
+    ),
+    (
+        "M3 screws please",
+        {
+            "wish": "change",
+            "operations": [{"op": "set_screws", "hole": "mounting_holes", "size": "M3"}],
+            "message": "The holes now fit M3 screws.",
         },
     ),
     (

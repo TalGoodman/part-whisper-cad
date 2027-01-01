@@ -27,6 +27,7 @@ from part_whisper.ai.facts import (
 )
 from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
 from part_whisper.ai.layout import lay_out
+from part_whisper.ai.wording import without_claims
 from part_whisper.recipe.schema import (
     AnyFeature,
     Boss,
@@ -243,11 +244,13 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     if getattr(features[0], "operation", "add") == "cut":
         # There is nothing to cut yet, so this can only be a slip.
         features[0] = features[0].model_copy(update={"operation": "add"})
+    drafts = _mark_said(drafts, facts, text)
     parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
+    name = cut(without_claims(draft.name.replace("_", " ")).rstrip("."), 80) or "Part"
     try:
         recipe = Recipe(
-            name=cut(draft.name, 80) or "Part",
-            summary=cut(draft.summary, 300) or cut(facts.task, 300) or "A part.",
+            name=name,
+            summary=cut(without_claims(draft.summary), 300) or f"{name}.",
             display_unit="in" if any(size.unit == "in" for size in facts.sizes) else "mm",
             parameters=parameters,
             features=features,
@@ -268,6 +271,31 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     recipe = _with_limits(recipe, drafts, text)
     data = recipe.model_dump() | {"assumptions": assumptions(recipe, draft.assumptions)}
     return Recipe.model_validate(data), missing
+
+
+def _mark_said(
+    drafts: list[DraftParameter], facts: Understanding, text: str
+) -> list[DraftParameter]:
+    """A size that the user named belongs to the user, also when the AI forgot to say so."""
+    drafts = list(drafts)
+    for size in checked_sizes(facts, text):
+        fitting = [
+            i
+            for i, draft in enumerate(drafts)
+            if abs(draft.value * TO_MM.get(draft.unit, 1.0) - size.mm) < 1e-3
+        ]
+        if not fitting or any(drafts[i].asked != "no" for i in fitting):
+            continue
+        words = set(size.of.casefold().replace("_", " ").split())
+        best = max(
+            fitting,
+            key=lambda i: len(
+                words
+                & set(f"{drafts[i].id} {drafts[i].label}".casefold().replace("_", " ").split())
+            ),
+        )
+        drafts[best] = drafts[best].model_copy(update={"asked": "exact"})
+    return drafts
 
 
 def _name_screws(features: list[Any], facts: Understanding) -> list[Any]:
@@ -408,7 +436,8 @@ def assumptions(recipe: Recipe, own: list[str]) -> list[str]:
         line = f"{line}, {item}" if line else item
     if line:
         found.append(f"Sizes you did not name: {line}.")
-    found += [cut(text, 300) for text in own[:5] if text.strip()]
+    honest = (without_claims(text) for text in own[:5])
+    found += [cut(text, 200) for text in honest if text]
     return list(dict.fromkeys(found))[:20]
 
 

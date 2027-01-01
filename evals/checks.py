@@ -298,3 +298,10 @@ def value_of(
     if source and found.source != source:
         return Outcome("failed", f"{parameter} has the source {found.source}")
     return verdict(_near(found.value, is_, 0.06), f"{parameter} is {found.value:g}, not {is_:g}")
+
+
+@check
+def same_features(result: ChatResult, built: BuildResult | None, example: list[str]) -> Outcome:
+    """A change adds and removes nothing that the user did not ask for."""
+    found = [f.id for f in _recipe(result).features]
+    return verdict(found == example, f"the features are now {found}")
