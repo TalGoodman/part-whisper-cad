@@ -421,3 +421,74 @@ All higher numbers below are for descriptions that the rules were tuned on.
 - After a slider moves, `recipe.summary` keeps the old sizes. `server/report.py` could call
   `describe.refreshed(recipe, built)`.
 - The word lists know English, German and Hebrew only.
+
+## 2027-01-01, sixth round: our repairs must not damage good plans
+
+- Model: Opus 5.6 (`claude-opus-5-6`), effort high.
+- Goal: fix the findings of the fourth code review and the security review, and three mistakes from the
+  trial evaluation.
+
+### What I did
+1. **A guard around every repair rule** (`guard.py`). A rule is taken back when a named size, count, piece
+   or hole gets lost, when names are used twice, or when the rule fails. Rules for rings, angles, clips and
+   compartments leave a plan alone that already fits the words.
+2. **The edge of a board:** the clip is added at the back, and the arm, holes and other pieces stay.
+3. **Holes end with their own piece.** The count comes from the finished solid, so "six 17 mm holes" with
+   twelve in the part is named in the message.
+4. **Patterns** turn around the axis of their own piece, and go around a tube. Dividers follow their box.
+5. **No endless search** over pieces that sit on each other, and limits for long numbers and for the
+   number of bodies. Our own failures become a normal message.
+6. **Weight of the part and load** are kept apart. When the words are not clear, the user is asked. A load
+   of the user stays locked. Names in the summary come from a fixed set of characters.
+7. **Strong models** get corrections also after a slow first answer. The summary names drawn openings,
+   grooves and drain holes.
+8. **The three mistakes of the trial evaluation:**
+   - A screw hole lets the screw through (M5: 5.5 mm). It is narrow only for a tapped hole, for screws that
+     hold in the plastic, or for a blind hole in a part that is not screwed onto something.
+   - "A 5 mm hole" stays 5 mm wide and is for no screw.
+   - "20 mm thick" belongs to the thin side of a plate.
+9. Found while testing: round ends that were planned as holes or extra pieces, a hole for the board beside
+   the clip, and "Please check yourself: M".
+
+### Results with qwen3.5:9b, every part built
+| Set | Passed | Median | Commit |
+| --- | --- | --- | --- |
+| everyday | 24 of 24 | 6.1 s | `f7df57b` |
+| everyday_fair | 16 of 16 | 5.0 s | `28d429e` |
+| everyday_second | 15 of 16, then 16 of 16 | 5.2 s | `28d429e`, `f7df57b` |
+| descriptions | 20 of 20 | 8.4 s | `f7df57b` |
+| changes | 6 of 6 | 2.1 s | `28d429e` |
+| precise | 4 of 4 | 9.1 s | `28d429e` |
+| tricky | 15 of 15 | 5.3 s | `28d429e` |
+| free_shapes | 30 of 34, and 30 of 34 | 11.2 s | `28d429e`, `f7df57b` |
+
+- **free_shapes is lower than in the fifth round** (31 to 34). Failed in the first run: cable comb, flask
+  ring, shelf divider, key tag. In the second run: funnel, steps, flask ring, shelf divider.
+- The shelf divider had become worse through this round. It is fixed in `290bfef`, and then 3 of 3 tries
+  were right. The recorded plans of the key tag now give the right part in 8 of 9 cases.
+- Funnel and steps: for the plans that I rebuilt, old and new code give the same pieces. In three more
+  tries each, the funnel was right 3 times and the steps 2 times.
+- `290bfef` has one more change after these runs, for the clip of a board only.
+- The Milestone 1 sentence: 3 of 3 with a plate, an arm of 60 mm and a rib. One was checked: it holds 5 kg
+  with 5.0 times the strength it needs.
+
+### Tests
+- New: `tests/ai/test_good_plans.py`, 158 cases. Before the fixes 77 of its first 125 cases failed, and
+  20 of the 25 that came later for the other findings. The cases for round ends and the board came from
+  recorded plans that were wrong.
+- 33,000 random plans in total raise nothing but a normal plan problem, about 7 ms to 18 ms each.
+- All 482 recorded plans: 478 give a part, 4 are refused. The guard takes back one rule, and rightly.
+- tests/ai, tests/evals, tests/server and tests/recipe, `-m "not ollama"`: 1288 passed. format, lint, types
+  and private pass. The other tests and the web tests did not run here.
+
+### Files
+- `src/part_whisper/ai/`, `tests/ai/`.
+
+### Open issues
+- "The screws hold in the plastic" with a hole that goes through: the hole stays wide and the message says
+  so. The check in `geometry/rows.py` accepts a narrow hole only when it ends in the part.
+- A model that names the wrong shape is still not noticed in every case, such as steps of 20, 40 and 60 mm
+  on top of each other.
+- Bookend, cable comb, corner guard and flask ring got no rules, as agreed. The ten new descriptions of the
+  inspector did not run here.
+- The word lists know English, German and Hebrew only.
