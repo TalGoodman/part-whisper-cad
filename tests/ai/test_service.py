@@ -10,7 +10,7 @@ import pytest
 
 from part_whisper.ai import chat, provider_status, recorded_steps, replies, service
 from part_whisper.ai.prices import Price
-from part_whisper.ai.providers.base import AiError
+from part_whisper.ai.providers.base import AiError, CutOff
 from part_whisper.contracts import (
     BuildResult,
     ChatMessage,
@@ -102,6 +102,12 @@ def test_after_two_corrections_the_user_hears_what_is_wrong() -> None:
     assert result.recipe is None
     assert len(ai.asked) == 1 + 3
     assert "did not describe the shape" in result.message
+
+
+def test_a_small_model_that_repeats_itself_gets_another_try() -> None:
+    ai = Scripted(PLATE_FACTS, CutOff("cut off"), plate())
+    assert send(ai, PLATE_TEXT).kind == "recipe"
+    assert "too long" in ai.asked[2].turns[-1].text
 
 
 def test_a_valid_part_that_misses_a_wish_says_so() -> None:

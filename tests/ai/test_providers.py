@@ -77,6 +77,23 @@ def test_ollama_errors_in_plain_words(status: int, body: Any, words: str) -> Non
     assert "secret detail" not in str(caught.value)
 
 
+def test_a_model_whose_keys_get_sorted_is_asked_for_plain_json() -> None:
+    """Seen with granite4.2:8b: the type of a feature came last, and the answers were useless."""
+    schema = {"properties": {"wish": {}, "shape": {}, "sizes": {}}}
+    ask = Ask("understand", "Rules.", [Turn("user", "a plate")], schema)
+
+    def formats(model: str, text: str) -> list[Any]:
+        seen: list[httpx.Request] = []
+        body = {"message": {"content": text}, "done_reason": "stop"}
+        provider = Ollama(model, transport(lambda _: (200, body), seen))
+        for _ in range(2):
+            asyncio.run(provider.ask(ask))
+        return [json.loads(request.content)["format"] for request in seen]
+
+    assert formats("sorting", '{"shape": 1, "sizes": 2, "wish": 3}') == [schema, "json"]
+    assert formats("normal", '{"wish": 3, "shape": 1, "sizes": 2}') == [schema, schema]
+
+
 def test_ollama_that_does_not_run() -> None:
     provider = Ollama("m", httpx.MockTransport(no_connection))
     with pytest.raises(AiError, match="does not answer"):

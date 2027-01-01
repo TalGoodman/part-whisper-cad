@@ -15,6 +15,10 @@ class AiError(Exception):
     """The provider can't answer. The message is written for the user and never holds a key."""
 
 
+class CutOff(AiError):
+    """A free answer that ran into its limit. Small models repeat themselves, so try again."""
+
+
 @dataclass(frozen=True, slots=True)
 class Turn:
     role: Literal["user", "assistant"]

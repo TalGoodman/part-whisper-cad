@@ -16,7 +16,7 @@ from part_whisper.ai.draft import Draft, DraftProblem, Missing, complete, cut, v
 from part_whisper.ai.facts import Understanding
 from part_whisper.ai.prices import in_words, tokens_in
 from part_whisper.ai.providers.anthropic import SUGGESTED, Anthropic
-from part_whisper.ai.providers.base import AiError, Ask, Provider, Turn
+from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.schemas import slim, without_nulls
@@ -143,11 +143,14 @@ class _Talk:
         turns = list(ask.turns)
         problem = DraftProblem(["no answer"])
         for attempt in range(TRIES):
-            text = await self.ask(Ask(ask.name, ask.system, turns, ask.schema, attempt))
+            text = "{}"
             try:
+                text = await self.ask(Ask(ask.name, ask.system, turns, ask.schema, attempt))
                 return await use(parse(model, text))
             except DraftProblem as error:
                 problem = error
+            except CutOff:
+                problem = DraftProblem(["the answer was far too long. Use short lists"])
             if attempt == 0:
                 answer = Turn("assistant", text or "{}")
                 turns = [*ask.turns, answer, Turn("user", prompts.correction(problem.problems))]

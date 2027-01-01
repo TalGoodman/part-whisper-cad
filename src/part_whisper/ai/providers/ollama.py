@@ -5,20 +5,42 @@ Written for the HTTP API of Ollama 0.40: https://docs.ollama.com/api/chat
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 import httpx
 
 from part_whisper.ai.prices import FREE, Price
-from part_whisper.ai.providers.base import CUT_OFF, AiError, Ask, ProviderName, Reply
+from part_whisper.ai.providers.base import CUT_OFF, AiError, Ask, CutOff, ProviderName, Reply
 
 ADDRESS = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen3.5:9b"
 CONTEXT_TOKENS = 8192
 """Enough for the longest description. More would push part of the model out of 8 GB of memory."""
-MOST_OUTPUT = {"understand": 1200, "design": 3000, "edit": 2000}
+MOST_OUTPUT = {"understand": 900, "design": 2000, "edit": 1000}
+"""About three times a usual answer"""
 NOT_RUNNING = (
     "Ollama does not answer on this computer. Start Ollama, or install it from ollama.com, "
     "and try again."
 )
+
+
+_sorts_keys: set[str] = set()
+"""Models whose answers came with the keys in alphabetical order, see `keeps_order`"""
+
+
+def keeps_order(text: str, schema: dict[str, Any]) -> bool:
+    """False when Ollama wrote the keys in another order than the schema.
+
+    It does so for some model families. The type of a feature then comes after its sizes, and the
+    model loses its way. These models do much better with plain JSON and the examples.
+    """
+    try:
+        answer = json.loads(text)
+    except ValueError:
+        return True
+    wanted = [key for key in schema.get("properties", {}) if key in answer]
+    return not isinstance(answer, dict) or [key for key in answer if key in wanted] == wanted
 
 
 class Ollama:
@@ -46,7 +68,7 @@ class Ollama:
                 {"role": "system", "content": ask.system},
                 *({"role": turn.role, "content": turn.text} for turn in ask.turns),
             ],
-            "format": ask.schema,
+            "format": "json" if self.model in _sorts_keys else ask.schema,
             "stream": False,
             "think": False,
             "keep_alive": "15m",
@@ -73,9 +95,12 @@ class Ollama:
             )
         data = response.json()
         if data.get("done_reason") == "length":
-            raise AiError(CUT_OFF)
+            raise CutOff(CUT_OFF)
+        text = str(data.get("message", {}).get("content", ""))
+        if not keeps_order(text, ask.schema):
+            _sorts_keys.add(self.model)
         return Reply(
-            str(data.get("message", {}).get("content", "")),
+            text,
             int(data.get("prompt_eval_count") or 0),
             int(data.get("eval_count") or 0),
         )
