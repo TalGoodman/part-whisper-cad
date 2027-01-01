@@ -25,9 +25,13 @@ export class App {
   }
 
   async open(example: string): Promise<void> {
-    await this.page.getByRole('button', { name: 'Choose an example part' }).click()
-    await this.page.locator('.examples').getByRole('button', { name: example }).click()
-    await expect(this.page.locator('.part-facts')).toContainText(example)
+    await this.page.getByRole('button', { name: /^Open a part/ }).click()
+    await this.page.getByRole('region', { name: 'Examples' }).getByRole('button', { name: example }).click()
+    const shown = this.page.locator('.part-facts', { hasText: example })
+    const question = this.page.getByRole('button', { name: 'Open without saving' })
+    await expect(shown.or(question).first()).toBeVisible()
+    if (await question.isVisible()) await question.click()
+    await expect(shown).toBeVisible()
     await this.built()
   }
 

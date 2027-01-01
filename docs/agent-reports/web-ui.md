@@ -122,3 +122,87 @@ and print results are not real.
 6. [Phone](screenshots/web-ui-2027-01-01-6.png)
 7. [Gallery on a phone, with the reference flange as test data](screenshots/web-ui-2027-01-01-7.png)
 8. [Flange with real geometry](screenshots/web-ui-2027-01-01-8.png)
+
+## 2027-01-01: a library of saved parts (roadmap R6)
+
+**Model:** I run as Opus 5.6 (`claude-opus-5-6`).
+
+**Goal:** parts can be saved, found, opened and deleted, also after a restart of the program.
+
+**State:** done. It works with the made-up server and, tried once by hand, with the real program.
+
+### What a user can do
+
+- "Save" (or Ctrl+S) keeps the open part on this computer. Saving again updates the same part. The menu
+  with the name of the part has "Change the name" and "Save as a new part".
+- The same menu lists "Your parts" above the examples, newest first, with picture, size and date. A few
+  letters of the name or description find a part. The search also covers the examples.
+- "Not saved" stands beside the name as soon as the part differs from what is saved. Opening another part
+  then asks first: save and open, open without saving, or cancel.
+- A deleted part leaves a line with "Undo" in the list for 10 minutes.
+- When another window has saved the same part in the meantime, the user chooses: keep both, or replace.
+
+### How it works
+
+- `server/parts.py` writes one JSON file per part into `parts/` next to the settings: first a new file,
+  then it takes the place of the old one. A lock file makes windows and copies of the program wait for each
+  other.
+- Ids are made by the server. Only 32 letters and digits of that form ever become a file name.
+- Files that are damaged, too large or from a newer version stay as they are. The list names each one.
+- Results are not stored. Picture and size in the list are from the moment of saving.
+- A new part from the chat is never saved over the part before, and undo goes back to the right one.
+
+| Limit | Value | Reason |
+| --- | --- | --- |
+| Saved parts | 200 | The list reads every file once after a start. With a virus scanner 500 files took 9.5 s on this computer. |
+| One file | 1.5 MB | The largest file in my trial had 41 KB. |
+| Picture | 400,000 characters of base64 | It is drawn with 176 x 132 pixels. |
+| Bringing back a deleted part | 10 minutes in the window, 1 hour on the server | Then the file is removed when the list is read or a part is deleted. |
+| Waiting for another program | 10 s | Then a message asks to try again. |
+
+### Files
+
+- New: `src/part_whisper/server/parts.py`, `tests/server/test_parts.py`, `web/src/ui/Parts.tsx`,
+  `web/src/state/library.ts`, `web/mock/parts-store.ts`, `web/tests/e2e/parts.spec.ts`.
+- Changed on the server: `app.py` (7 addresses), `models.py`, and `checked_png` in `report.py`, which now
+  takes the picture text. Changed in the web app: session, header, menu, chat greeting, styles.
+- `docs/ARCHITECTURE.md`: the sentence that the server keeps no part was no longer true.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| Server tests (`tests/server`) | 73 passed |
+| Unit tests of the interface (Vitest) | 155 passed |
+| Browser tests with the made-up server (Playwright) | The last two full runs: 45 passed each. The run before: 44 passed, 1 failed |
+| Ruff, Pyright, private data, licenses, ESLint, web types, web build | passed |
+| The whole flow with the real program, its CAD workers and a real restart | passed once, not part of the tests in the repo |
+
+- The one failure was the stored picture "the whole window in the dark". I did not save the difference, and
+  the test passed in every later run, so the cause is not known.
+- Five stored pictures were drawn again, because the header has a new button. I looked at two of them.
+- I did not run the Python tests of other areas, because nothing there was changed.
+- Two copies of the program that save at the same time are tested with real processes on Windows only. The
+  lock for Linux and macOS is a different call and has not run yet. GitHub runs it on Linux.
+
+### Known limits
+
+- The chat is not saved with a part. After opening, it is empty, as with an example.
+- Closing the tab does not ask about changes that are not saved.
+- The search runs in the browser, so the server has no search address and no test for one.
+
+### Needed from others
+
+- README, list "It cannot": remove "Keep a library of your parts ...". List "It can": "Save your parts on
+  this computer, find them again and open them later, also without an AI." Privacy: "Saved parts are files on
+  your computer, next to the settings."
+- CHANGELOG: a line for saved parts.
+
+### Screenshots
+
+Pictures 9 to 11 show made-up results, picture 12 the real program.
+
+9. [Saved parts, one just deleted](screenshots/web-ui-2027-01-01-9.png)
+10. [The same in a narrow window](screenshots/web-ui-2027-01-01-10.png)
+11. [Question before another part is opened, in the dark](screenshots/web-ui-2027-01-01-11.png)
+12. [A part that was opened after a restart of the real program](screenshots/web-ui-2027-01-01-12.png)

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSession, useSessionState } from '../state/context.ts'
+import { currentWork, isUnsaved } from '../state/library.ts'
 import { partIsCurrent } from '../state/session.ts'
 import type { ViewMode } from '../view3d/viewer.ts'
 import { Chat } from './Chat.tsx'
 import { FeedbackDialog } from './FeedbackDialog.tsx'
 import { Header } from './Header.tsx'
 import { Icon } from './icons.tsx'
+import { NameDialog, SaveDialogs, type Naming } from './Parts.tsx'
 import { Results, SummaryStrip } from './Results.tsx'
 import { SettingsDialog } from './SettingsDialog.tsx'
 import { Sliders } from './Sliders.tsx'
@@ -28,7 +30,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>('adjust')
   const [mode, setMode] = useState<ViewMode>('normal')
   const [active, setActive] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<'settings' | 'feedback' | null>(null)
+  const [dialog, setDialog] = useState<'settings' | 'feedback' | Naming | null>(null)
   const closeDialog = useCallback(() => setDialog(null), [])
 
   // What the last answer changed stays marked until the next step, or until it is undone.
@@ -50,10 +52,19 @@ export function App() {
 
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]')) return
+      if (!(event.ctrlKey || event.metaKey)) return
+      const key = event.key.toLowerCase()
+      const inDialog = document.querySelector('dialog[open]') !== null
+      if (key === 's' && !event.shiftKey && !event.altKey) {
+        // The browser would save this page, which is never what somebody wants here.
+        event.preventDefault()
+        const now = session.getState()
+        if (!inDialog && (isUnsaved(now) || !currentWork(now)?.saved)) void session.save()
+        return
+      }
+      if (inDialog) return
       const { target } = event
       if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type !== 'range')) return
-      const key = event.key.toLowerCase()
       if (key === 'z' && !event.shiftKey) session.undo()
       else if (key === 'y' || (key === 'z' && event.shiftKey)) session.redo()
       else return
@@ -77,7 +88,7 @@ export function App() {
 
   return (
     <div className="app" data-panel={panel}>
-      <Header onSettings={() => setDialog('settings')} onFeedback={() => setDialog('feedback')} />
+      <Header onSettings={() => setDialog('settings')} onFeedback={() => setDialog('feedback')} onNaming={setDialog} />
       {server !== 'ready' && (
         <p className={`server ${server}`} role="status">
           <Icon name={server === 'lost' ? 'warning' : 'wait'} size={16} />
@@ -139,6 +150,8 @@ export function App() {
       )}
       {dialog === 'settings' && <SettingsDialog onClose={closeDialog} />}
       {dialog === 'feedback' && <FeedbackDialog onClose={closeDialog} />}
+      {(dialog === 'name' || dialog === 'copy') && <NameDialog what={dialog} onClose={closeDialog} />}
+      {dialog === null && <SaveDialogs />}
     </div>
   )
 }

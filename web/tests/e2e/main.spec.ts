@@ -12,8 +12,8 @@ test('the first start shows a checked example without any AI', async ({ app, pag
 })
 
 test('every example can be opened', async ({ app, page }) => {
-  await page.getByRole('button', { name: 'Choose an example part' }).click()
-  const names = await page.locator('.examples strong').allTextContents()
+  await page.getByRole('button', { name: /^Open a part/ }).click()
+  const names = await page.getByRole('region', { name: 'Examples' }).locator('strong').allTextContents()
   await page.keyboard.press('Escape')
   expect(names.length).toBeGreaterThanOrEqual(3)
   for (const name of names) await app.open(name)
@@ -122,11 +122,11 @@ test('pointing at a label marks its slider', async ({ app, page }) => {
 })
 
 test('the menus work with the keyboard only', async ({ app, page }) => {
-  await page.getByRole('button', { name: 'Choose an example part' }).focus()
+  await page.getByRole('button', { name: /^Open a part/ }).focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'Choose an example part' })).toBeFocused()
+  await expect(page.getByRole('button', { name: /^Open a part/ })).toBeFocused()
   await expect(page.locator('.part-facts')).not.toContainText('Wall bracket')
   await app.built()
 })

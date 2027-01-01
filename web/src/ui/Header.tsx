@@ -6,6 +6,7 @@ import { reportPictures } from '../view3d/pictures.ts'
 import { chosenDirection } from '../view3d/scene.ts'
 import { Icon, Mark } from './icons.tsx'
 import { Menu } from './menu.tsx'
+import { PartsMenu, SaveButton, type Naming } from './Parts.tsx'
 
 const EXPORTS: { kind: ExportKind; name: string; text: string }[] = [
   { kind: 'stl', name: 'STL', text: 'For 3D printing. Open it in your slicer.' },
@@ -21,10 +22,10 @@ function save({ name, data }: FileAnswer): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 }
 
-export function Header({ onSettings, onFeedback }: { onSettings: () => void; onFeedback: () => void }) {
+export function Header({ onSettings, onFeedback, onNaming }: { onSettings: () => void; onFeedback: () => void; onNaming: (what: Naming) => void }) {
   const session = useSession()
   const state = useSessionState()
-  const { examples, example, steps, at, live, built } = state
+  const { steps, at, live, built } = state
   const [busy, setBusy] = useState(false)
   const ready = live !== null && partIsCurrent(state) && state.server === 'ready' && !busy
   // The file holds the part as it is drawn. Strength and supports were checked for one direction.
@@ -51,39 +52,8 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
         <Mark />
         <h1>PartWhisper</h1>
       </div>
-      <Menu
-        className="picker"
-        label="Choose an example part"
-        button={
-          <>
-            <span className="picker-name">
-              {example && <span className="picker-kind">Example: </span>}
-              {example?.info.name ?? live?.name ?? 'Examples'}
-            </span>
-            <Icon name="down" size={16} />
-          </>
-        }
-      >
-        {(close) => (
-          <ul className="examples">
-            {examples.map((info) => (
-              <li key={info.id}>
-                <button
-                  type="button"
-                  aria-current={example?.info.id === info.id}
-                  onClick={() => {
-                    close()
-                    void session.openExample(info.id)
-                  }}
-                >
-                  <strong>{info.name}</strong>
-                  <span>{info.description}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Menu>
+      <PartsMenu onNaming={onNaming} />
+      <SaveButton />
       <div className="undo">
         <button type="button" className="quiet" disabled={at < 1} onClick={() => session.undo()} title={undone ? `Undo: ${undone}` : 'Nothing to undo'} aria-label={undone && at > 0 ? `Undo: ${undone}` : 'Undo'}>
           <Icon name="undo" /> <span className="wide-only">Undo</span>

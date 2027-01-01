@@ -46,7 +46,7 @@ else:
 log = logging.getLogger(__name__)
 
 MAX_PARTS = 200
-"""The list reads every file once after a start. With a virus scanner that takes up to 15 ms each."""
+"""The list reads every file once after a start. A virus scanner can need 15 ms for each."""
 MAX_FILE = 1_500_000
 """Bytes per file. A usual part with its picture has less than 50,000."""
 DELETED_KEPT = 3600.0

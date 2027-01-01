@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSession, useSessionState } from '../state/context.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
-import { lengthText, plain, weightText } from '../units.ts'
+import { lengthText, plain, sizeText, weightText } from '../units.ts'
 import { LEFT_OUT, STRESS_STEPS } from '../view3d/colors.ts'
 import { partShape, stressShape, type Vec3 } from '../view3d/mesh.ts'
 import type { SizeObject } from '../view3d/props.ts'
@@ -179,7 +179,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
             <>
               <strong>{built.recipe.name}</strong>
               <span>
-                {measured.size.map((value) => lengthText(value, unit).replace(/ (mm|in)$/, '')).join(' x ')} {unit}
+                {sizeText(measured.size, unit)}
                 {built.result.weight_g !== null && `, ${weightText(built.result.weight_g)}`}
               </span>
             </>

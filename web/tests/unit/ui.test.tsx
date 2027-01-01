@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
-import type { SettingsView } from '../../src/api/schema.ts'
+import type { SavedPartInfo, SettingsView } from '../../src/api/schema.ts'
 import { SessionContext } from '../../src/state/context.ts'
 import { partKey, withParameter } from '../../src/state/recipe.ts'
 import type { State } from '../../src/state/session.ts'
@@ -11,6 +11,7 @@ import { Chat } from '../../src/ui/Chat.tsx'
 import { Explained } from '../../src/ui/explain.tsx'
 import { FeedbackDialog } from '../../src/ui/FeedbackDialog.tsx'
 import { Header } from '../../src/ui/Header.tsx'
+import { NameDialog, PartsMenu, SaveButton, SaveDialogs } from '../../src/ui/Parts.tsx'
 import { Results, summary, SummaryStrip, tableRows } from '../../src/ui/Results.tsx'
 import { SettingsDialog } from '../../src/ui/SettingsDialog.tsx'
 import { Sliders } from '../../src/ui/Sliders.tsx'
@@ -29,9 +30,10 @@ const key = partKey(shown.recipe)
 const ready = (change: Partial<State> = {}): State => ({
   ...new Session({} as Api).getState(),
   server: 'ready', version: '0.1.0', examples: examples.map(({ info }) => info), example: shown,
-  steps: [{ id: 1, recipe: shown.recipe, note: '', at: 0 }], at: 0, live: shown.recipe,
+  steps: [{ id: 1, recipe: shown.recipe, note: '', at: 0, work: 1 }], at: 0, live: shown.recipe,
   built: { key, recipe: shown.recipe, result: build(shown.recipe) },
   checks: { key, result: checks(shown.recipe, SETTINGS) },
+  works: { 1: { saved: null, base: shown.recipe } },
   settings: SETTINGS,
   links: { version: '0.1.0', github_url: 'https://github.com/x/y/issues/new', anonymous_url: null },
   ...change,
@@ -39,7 +41,7 @@ const ready = (change: Partial<State> = {}): State => ({
 
 /** The interface with a fixed state. Every action is recorded instead of done. */
 function show(element: React.ReactNode, state = ready()) {
-  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn() }
+  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn(), refreshParts: vi.fn(async () => undefined), open: vi.fn(async () => undefined), save: vi.fn(async () => true), deletePart: vi.fn(async () => undefined), restorePart: vi.fn(async () => undefined), leave: vi.fn(async () => undefined), resolve: vi.fn(async () => undefined), closeSaveProblem: vi.fn() }
   const session = { ...actions, getState: () => state, subscribe: () => () => undefined } as unknown as Session
   return { ...render(<SessionContext value={session}>{element}</SessionContext>), ...actions }
 }
@@ -212,11 +214,11 @@ it('does not promise new results for a part that can’t be built', () => {
 
 it('names the print direction at the STL file, when it is not the drawn one', () => {
   const checked = checks(shown.recipe, SETTINGS)
-  const first = show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'x+' } } } }))
+  const first = show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'x+' } } } }))
   fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
   expect(screen.getByRole('button', { name: /^STL/ }).textContent).toContain('the checks count for a part that is printed')
   first.unmount()
-  show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
+  show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
   fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
   expect(screen.getByRole('button', { name: /^STL/ }).textContent).not.toContain('the checks count')
 })
@@ -301,4 +303,86 @@ it('never fills in a model that the user did not choose', async () => {
   expect(screen.getByText(/Connected with qwen3.5:9b/)).toBeTruthy()
   expect(screen.getByLabelText<HTMLInputElement>('Model').value).toBe('')
   vi.unstubAllGlobals()
+})
+
+const part = (id: string, name: string, saved_at: string, description = 'Holds something'): SavedPartInfo => ({ id, name, description, display_unit: 'mm', size_mm: [60, 50, 60], saved_at, version: 1, has_picture: false })
+const library = {
+  parts: [part('a', 'Coat hook', '2027-01-02T10:00:00Z'), part('b', 'Shelf', '2027-01-01T10:00:00Z', 'For the books')],
+  problems: ['The file x.json is damaged, so this part is not shown. The file was not changed.'],
+  limit: 200,
+}
+const changedPart = (): Partial<State> => {
+  const recipe = withParameter(shown.recipe, 'width', { value: 85 })
+  return { live: recipe, steps: [{ id: 1, recipe: shown.recipe, note: '', at: 0, work: 1 }, { id: 2, recipe, note: '', at: 0, work: 1 }], at: 1 }
+}
+
+it('shows in words whether the part is saved', () => {
+  const first = show(<><PartsMenu onNaming={() => undefined} /><SaveButton /></>)
+  expect(screen.queryByText('Not saved')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save this part' }))
+  expect(first.save).toHaveBeenCalledOnce()
+  first.unmount()
+
+  const second = show(<PartsMenu onNaming={() => undefined} />, ready(changedPart()))
+  expect(screen.getByText('Not saved')).toBeTruthy()
+  second.unmount()
+
+  const third = show(<SaveButton />, ready({ works: { 1: { saved: { id: 'a', version: 1 }, base: shown.recipe } } }))
+  const button = screen.getByRole('button', { name: 'This part is saved' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  fireEvent.click(button)
+  expect(third.save).not.toHaveBeenCalled()
+})
+
+it('lists saved parts beside the examples, finds them, and opens, deletes and brings back', () => {
+  const actions = show(<PartsMenu onNaming={() => undefined} />, ready({ library, deleted: [{ info: part('c', 'Old knob', '2027-01-01T12:00:00Z'), at: Date.now() }] }))
+  const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Open a part' }))
+  openMenu()
+  const own = screen.getByRole('region', { name: 'Your parts' })
+  expect([...own.querySelectorAll('.examples > li')].map((row) => /Coat hook|Old knob|Shelf/.exec(row.textContent!)![0])).toEqual(['Coat hook', 'Old knob', 'Shelf'])
+  expect(own.textContent).toContain('60 x 50 x 60 mm')
+  expect(own.textContent).toMatch(/2 Jan 2027/)
+  expect(own.textContent).toContain('x.json is damaged')
+  expect(within(screen.getByRole('region', { name: 'Examples' })).getAllByRole('button')).toHaveLength(examples.length)
+
+  const field = screen.getByLabelText('Find a part by its name or description')
+  expect(document.activeElement).toBe(field)
+  fireEvent.change(field, { target: { value: 'book' } })
+  expect(screen.queryByText('Coat hook')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete “Shelf”' }))
+  expect(actions.deletePart).toHaveBeenCalledWith(library.parts[1])
+  fireEvent.keyDown(field, { key: 'Enter' })
+  expect(actions.open).toHaveBeenCalledWith({ kind: 'saved', id: 'b' })
+
+  openMenu()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(actions.restorePart).toHaveBeenCalledWith('c')
+  fireEvent.change(screen.getByLabelText('Find a part by its name or description'), { target: { value: 'zzz' } })
+  expect(screen.getByRole('status').textContent).toContain('No part has these words')
+})
+
+it('asks before changes are lost', () => {
+  const one = show(<SaveDialogs />, ready({ leaving: { target: { kind: 'saved', id: 'a' }, names: ['Shelf'] } }))
+  for (const [name, choice] of [['Save and open', 'save'], ['Open without saving', 'drop'], ['Cancel', 'stay'], ['Close', 'stay']]) {
+    fireEvent.click(screen.getByRole('button', { name: name! }))
+    expect(one.leave).toHaveBeenLastCalledWith(choice)
+  }
+  one.unmount()
+  const two = show(<SaveDialogs />, ready({ conflict: { step: ready().steps[0]!, name: 'Shelf' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Keep both' }))
+  expect(two.resolve).toHaveBeenCalledWith('new')
+  two.unmount()
+  show(<SaveDialogs />, ready({ saveProblem: 'The disk is full.' }))
+  expect(screen.getByRole('dialog', { name: 'The part was not saved' }).textContent).toContain('The disk is full.')
+})
+
+it('saves under the name that was typed', () => {
+  const { save } = show(<NameDialog what="copy" onClose={() => undefined} />)
+  const field = screen.getByLabelText<HTMLInputElement>('Name')
+  expect(field.value).toBe('Wall bracket')
+  fireEvent.change(field, { target: { value: '  ' } })
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true)
+  fireEvent.change(field, { target: { value: ' Shelf ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(save).toHaveBeenCalledWith({ name: 'Shelf', asNew: true })
 })
