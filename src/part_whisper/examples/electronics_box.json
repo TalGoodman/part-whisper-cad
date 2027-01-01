@@ -1,5 +1,5 @@
 {
-  "info": {"id": "electronics_box", "name": "Open electronics box", "category": "Boxes", "description": "An open box for a small circuit board, 80 x 60 x 30 mm outside, with four posts and a cable opening.", "has_recorded_chat": false},
+  "info": {"id": "electronics_box", "name": "Open electronics box", "category": "Boxes", "description": "An open box for a small circuit board, 80 x 60 x 30 mm outside, with four posts, a cable opening and a field for a label.", "has_recorded_chat": false},
   "recipe": {
     "schema_version": 1,
     "name": "Open electronics box",
@@ -20,7 +20,7 @@
       {"id": "body", "type": "block", "size": ["length", "width", "height"]},
       {"id": "corners", "type": "fillet", "edges": [{"kind": "along", "feature": "body", "axis": "z"}], "radius": "corner_radius"},
       {"id": "shell", "type": "hollow", "wall": "wall", "open": ["body.top"]},
-      {"id": "posts", "type": "boss", "on": "shell.inner_bottom", "at": [["post_inset - length / 2", "post_inset - width / 2"], ["length / 2 - post_inset", "post_inset - width / 2"], ["length / 2 - post_inset", "width / 2 - post_inset"], ["post_inset - length / 2", "width / 2 - post_inset"]], "diameter": "post_diameter", "height": "post_height", "hole_diameter": 2.5, "hole_depth": "post_height - 1"},
+      {"id": "posts", "type": "boss", "on": "shell.inner_bottom", "at": [["post_inset - length / 2", "post_inset - width / 2"], ["length / 2 - post_inset", "post_inset - width / 2"], ["length / 2 - post_inset", "width / 2 - post_inset"], ["post_inset - length / 2", "width / 2 - post_inset"]], "diameter": "post_diameter", "height": "post_height", "hole_diameter": 2.5, "hole_depth": "post_height"},
       {"id": "cable_opening", "type": "slot", "on": "body.right", "length": "cable_width", "width": 5, "depth": "wall + 1"},
       {"id": "label_area", "type": "pocket", "on": "body.front", "size": [30, 8], "corner_radius": 1, "depth": "wall * 0.4"}
     ],

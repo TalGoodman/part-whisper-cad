@@ -582,13 +582,13 @@ def test_a_reduced_rounding_is_measured_with_its_real_size() -> None:
     assert f"{value:.2f}".rstrip("0") in part.problems[0].message
 
 
-def stick_rows(**changes: Any) -> set[str]:
-    """Rows for the cap of a 22 mm stick, with a hole that is a little wider."""
-    hole = {"id": "h", "type": "hole", "on": "body.top", "diameter": "size + 0.4", "at": [[0, 0]]}
+def stick_rows(diameter: str = "size + 0.4", **changes: Any) -> set[str]:
+    """Rows for the cap of a stick, with a hole that is a little wider."""
+    hole = {"id": "h", "type": "hole", "on": "body.top", "diameter": diameter, "at": [[0, 0]]}
     other = {"id": "o", "type": "hole", "on": "body.top", "diameter": 3, "at": [[-15, 7]]}
     size = {**slider("size", 12, None, source="user"), "label": "Stick"}
     part = built(BLOCK, hole, other, sliders=[size])
-    wanted = {"label": "Stick", "measure": {"kind": "diameter", "feature": "h"}, "at_least": 12}
+    wanted = {"label": "Stick", "measure": {"kind": "diameter", "feature": "h"}, "at_least": "size"}
     part.recipe.requirements.dimensions = [DimensionRequirement.model_validate(wanted | changes)]
     return {name for name in rows(describe(part)) if name != "one_solid"}
 
@@ -600,11 +600,18 @@ def test_a_thing_that_fits_is_shown_once_with_the_measured_hole() -> None:
 @pytest.mark.parametrize(
     "changes",
     [
-        {"label": "Hole"},
-        {"at_least": 11},
+        {"at_least": 12},
+        {"diameter": "size + 2"},
         # This hole has nothing to do with the stick.
-        {"measure": {"kind": "diameter", "feature": "o"}, "at_least": None, "at_most": 12},
+        {"measure": {"kind": "diameter", "feature": "o"}, "at_least": None, "at_most": "size"},
+        {"measure": {"kind": "distance", "between": ["body.left", "body.right"]}},
     ],
 )
 def test_an_unrelated_row_does_not_hide_an_unmeasured_size(changes: dict[str, Any]) -> None:
     assert stick_rows(**changes) == {"dimension_1", "parameter_size"}
+
+
+def test_the_gap_of_the_pipe_clamp_stands_for_the_pipe() -> None:
+    table = rows(describe(build_part(example("pipe_clamp", pipe=32))))
+    assert "parameter_pipe" not in table
+    assert (table["dimension_1"].status, table["dimension_1"].measured) == ("met", 32.4)

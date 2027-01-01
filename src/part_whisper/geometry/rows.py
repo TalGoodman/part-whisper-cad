@@ -71,13 +71,11 @@ def make_rows(
     meter: Meter, readings: dict[str, Reading], now: Measurements
 ) -> list[RequirementRow]:
     """All rows in the order of the table."""
-    rows = [
-        *_locked_rows(meter, readings),
-        *(
-            _dimension_row(meter, number, wanted)
-            for number, wanted in enumerate(meter.recipe.requirements.dimensions, 1)
-        ),
+    dimension_rows = [
+        _dimension_row(meter, number, wanted)
+        for number, wanted in enumerate(meter.recipe.requirements.dimensions, 1)
     ]
+    rows = [*_locked_rows(meter, readings, dimension_rows), *dimension_rows]
     space = screws.Space(meter.solid)
     for number, wanted in enumerate(meter.recipe.requirements.screws, 1):
         rows += _screw_rows(meter, space, number, wanted)
@@ -91,14 +89,19 @@ def make_rows(
 # --------------------------------------------------------------------------- sizes
 
 
-def _locked_rows(meter: Meter, readings: dict[str, Reading]) -> Iterator[RequirementRow]:
+def _locked_rows(
+    meter: Meter, readings: dict[str, Reading], dimension_rows: list[RequirementRow]
+) -> Iterator[RequirementRow]:
     """Sizes that the user gave and that the AI may not change."""
     dimensions = meter.recipe.requirements.dimensions
     covered = [(wanted.measure, wanted.target) for wanted in dimensions]
     for parameter in meter.recipe.parameters:
         if not parameter.locked or (parameter.measure, parameter.value) in covered:
             continue
-        if any(_stands_for(wanted, parameter, meter.recipe) for wanted in dimensions):
+        if any(
+            _stands_for(wanted, row, parameter, meter.recipe)
+            for wanted, row in zip(dimensions, dimension_rows, strict=True)
+        ):
             continue
         unit = meter.recipe.display_unit
         words = {"mm": length_text(parameter.value, unit), "deg": angle_text(parameter.value)}.get(
@@ -130,23 +133,28 @@ def _locked_rows(meter: Meter, readings: dict[str, Reading]) -> Iterator[Require
         yield row
 
 
-def _stands_for(wanted: DimensionRequirement, parameter: Parameter, recipe: Recipe) -> bool:
+def _stands_for(
+    wanted: DimensionRequirement, row: RequirementRow, parameter: Parameter, recipe: Recipe
+) -> bool:
     """The size of a thing that the part must fit, such as a stick of 22 mm in a hole of 22.4 mm.
 
-    It can't be measured on the part. Its row is left out only when a row with the same name and
-    the same number measures a feature that is made from it.
+    It can't be measured on the part. Its row is left out only when another row has it as its goal,
+    measures a feature that is made from it, and finds almost this size.
     """
-    feature_id = getattr(wanted.measure, "feature", None)
     if (
         parameter.measure is not None
-        or wanted.label != parameter.label
-        or parameter.value not in (wanted.target, wanted.at_least, wanted.at_most)
+        or parameter.id not in wanted.goals()
+        or row.measured is None
+        or abs(row.measured - parameter.value) > max(1, 0.05 * parameter.value)
     ):
         return False
+    measure = wanted.measure
+    features = {face.split(".")[0] for face in getattr(measure, "between", [])}
+    features.add(getattr(measure, "feature", ""))
     return any(
         parameter.id in _names(feature.model_dump(exclude={"id", "type", "on"}))
         for feature in recipe.features
-        if feature.id == feature_id
+        if feature.id in features
     )
 
 
@@ -165,28 +173,30 @@ def _names(value: object) -> set[str]:
 def _dimension_row(meter: Meter, number: int, wanted: DimensionRequirement) -> RequirementRow:
     unit = meter.recipe.display_unit
     count = isinstance(wanted.measure, MeasureCount)
+    target, at_least, at_most = (
+        meter.recipe.parameter(goal).value if isinstance(goal, str) else goal
+        for goal in wanted.goals()
+    )
 
     def words(value: float) -> str:
         return count_text(value) if count else length_text(value, unit)
 
     goals = []
-    if wanted.target is not None:
-        goals.append(words(wanted.target))
-    if wanted.at_least is not None:
-        goals.append(f"at least {words(wanted.at_least)}")
-    if wanted.at_most is not None:
-        goals.append(f"at most {words(wanted.at_most)}")
+    if target is not None:
+        goals.append(words(target))
+    if at_least is not None:
+        goals.append(f"at least {words(at_least)}")
+    if at_most is not None:
+        goals.append(f"at most {words(at_most)}")
     row = RequirementRow(
         id=f"dimension_{number}",
         asked=f"{wanted.label}: {', '.join(goals)}",
         got="Not found",
         status="not_met",
-        target=next(
-            value for value in (wanted.target, wanted.at_least, wanted.at_most) if value is not None
-        ),
+        target=next(value for value in (target, at_least, at_most) if value is not None),
     )
     said = f"You said “{wanted.said}”." if wanted.said else None
-    goal = wanted.target if wanted.target is not None else _nearest_goal(wanted)
+    goal = target if target is not None else _nearest_goal(at_least, at_most)
     try:
         reading = meter.measure(wanted.measure, goal)
     except NotFound as error:
@@ -196,23 +206,23 @@ def _dimension_row(meter: Meter, number: int, wanted: DimensionRequirement) -> R
     value = reading.value
     row.got, row.measured = reading_text(reading, unit), round(value, 4)
     gap = None
-    if wanted.target is not None and abs(value - wanted.target) > wanted.tolerance:
-        gap = f"The finished part differs by {_gap(reading, wanted.target, unit)}."
-    elif wanted.at_least is not None and value < wanted.at_least - 1e-3:
-        gap = f"That is {_gap(reading, wanted.at_least, unit)} too little."
-    elif wanted.at_most is not None and value > wanted.at_most + 1e-3:
-        gap = f"That is {_gap(reading, wanted.at_most, unit)} too much."
+    if target is not None and abs(value - target) > wanted.tolerance:
+        gap = f"The finished part differs by {_gap(reading, target, unit)}."
+    elif at_least is not None and value < at_least - 1e-3:
+        gap = f"That is {_gap(reading, at_least, unit)} too little."
+    elif at_most is not None and value > at_most + 1e-3:
+        gap = f"That is {_gap(reading, at_most, unit)} too much."
     row.status = "not_met" if gap else "met"
     row.detail = _sentences(said, gap)
     return row
 
 
-def _nearest_goal(wanted: DimensionRequirement) -> float:
+def _nearest_goal(at_least: float | None, at_most: float | None) -> float:
     """When copies differ, the one farthest from this value is the worst one."""
-    if wanted.at_least is not None and wanted.at_most is not None:
-        return (wanted.at_least + wanted.at_most) / 2
+    if at_least is not None and at_most is not None:
+        return (at_least + at_most) / 2
     # The smallest copy matters for "at least", the largest one for "at most".
-    return 1e6 if wanted.at_least is not None else -1e6
+    return 1e6 if at_least is not None else -1e6
 
 
 def reading_text(reading: Reading, unit: str) -> str:

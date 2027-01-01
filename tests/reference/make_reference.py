@@ -56,7 +56,7 @@ def electronics_box() -> tuple[cq.Workplane, float]:
         for y in (-21, 21):
             post = cq.Workplane("XY", origin=(x, y, 2)).circle(3).extrude(5)
             part = part.union(post)
-            part = part.cut(cq.Workplane("XY", origin=(x, y, 3)).circle(1.25).extrude(10))
+            part = part.cut(cq.Workplane("XY", origin=(x, y, 2)).circle(1.25).extrude(10))
     part = part.cut(cq.Workplane("YZ", origin=(37.5, 0, 15)).slot2D(12, 5).extrude(5))
     label = cq.Workplane("XZ", origin=(0, -29.2, 15)).rect(30, 8).extrude(5).edges("|Y").fillet(1)
     part = part.cut(label)
@@ -65,7 +65,7 @@ def electronics_box() -> tuple[cq.Workplane, float]:
         return x * y - (4 - PI) * radius**2
 
     volume = area(80, 60, 3) * 30 - area(76, 56, 1) * 28
-    volume += 4 * (PI * 9 * 5 - PI * 1.25**2 * 4)
+    volume += 4 * (PI * 9 * 5 - PI * 1.25**2 * 5)
     volume -= (7 * 5 + PI * 2.5**2) * 2 + area(30, 8, 1) * 0.8
     return part, volume
 

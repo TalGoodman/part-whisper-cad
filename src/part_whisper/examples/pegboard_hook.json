@@ -9,16 +9,16 @@
  "recipe": {
   "schema_version": 1,
   "name": "Pegboard hook",
-  "summary": "A hook with two pegs. The upper peg has a lip that holds it behind the board.",
+  "summary": "A hook with two pegs. The upper peg is curved, so that it swings through its hole and holds behind the board.",
   "display_unit": "mm",
   "parameters": [
    {
     "id": "thickness",
     "label": "Hook width",
-    "value": 4.4,
+    "value": 4,
     "unit": "mm",
     "min": 3,
-    "max": 4.6,
+    "max": 4.2,
     "step": 0.1,
     "group": "Size",
     "source": "assumed",
@@ -41,14 +41,14 @@
      "kind": "distance",
      "between": [
       "body.edge_2",
-      "body.edge_6"
+      "upper_peg.edge_2"
      ]
     }
    },
    {
     "id": "board",
-    "label": "Board thickness",
-    "value": 4,
+    "label": "Thickest board",
+    "value": 6.5,
     "unit": "mm",
     "min": 3,
     "max": 7,
@@ -60,36 +60,18 @@
    {
     "id": "peg",
     "label": "Peg height",
-    "value": 4.4,
+    "value": 3.4,
     "unit": "mm",
     "min": 3,
-    "max": 4.6,
+    "max": 3.6,
     "step": 0.1,
     "group": "Board",
     "source": "assumed",
     "measure": {
      "kind": "distance",
      "between": [
-      "body.edge_2",
-      "body.edge_4"
-     ]
-    }
-   },
-   {
-    "id": "lip",
-    "label": "Lip height",
-    "value": 4,
-    "unit": "mm",
-    "min": 2,
-    "max": 5,
-    "step": 0.1,
-    "group": "Board",
-    "source": "assumed",
-    "measure": {
-     "kind": "distance",
-     "between": [
-      "body.edge_8",
-      "body.edge_10"
+      "upper_peg.edge_2",
+      "upper_peg.edge_6"
      ]
     }
    },
@@ -119,7 +101,7 @@
      "kind": "distance",
      "between": [
       "body.edge_5",
-      "body.edge_13"
+      "body.edge_7"
      ]
     }
    },
@@ -136,8 +118,8 @@
     "measure": {
      "kind": "distance",
      "between": [
-      "body.edge_14",
-      "body.edge_16"
+      "body.edge_8",
+      "body.edge_10"
      ]
     }
    },
@@ -154,8 +136,8 @@
     "measure": {
      "kind": "distance",
      "between": [
-      "body.edge_15",
-      "body.edge_17"
+      "body.edge_9",
+      "body.edge_11"
      ]
     }
    }
@@ -177,98 +159,56 @@
        "kind": "line",
        "to": [
         0,
-        "10 - peg / 2"
+        "10 - peg / 2 - board * 0.07"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "board + 1",
-        "10 - peg / 2"
+        "min(board, 5)",
+        "10 - peg / 2 - board * 0.07"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "board + 1",
-        "10 + peg / 2"
-       ]
-      },
-      {
-       "kind": "line",
-       "to": [
-        0,
-        "10 + peg / 2"
+        "min(board, 5)",
+        "10 - peg / 2 - board * 0.07 + peg"
        ]
       },
       {
        "kind": "line",
        "to": [
         0,
-        "10 + spacing - peg / 2"
-       ]
-      },
-      {
-       "kind": "line",
-       "to": [
-        "board + 0.6 + peg",
-        "10 + spacing - peg / 2"
-       ]
-      },
-      {
-       "kind": "line",
-       "to": [
-        "board + 0.6 + peg",
-        "10 + spacing + peg / 2 + lip"
-       ]
-      },
-      {
-       "kind": "line",
-       "to": [
-        "board + 0.6",
-        "10 + spacing + peg / 2 + lip"
-       ]
-      },
-      {
-       "kind": "line",
-       "to": [
-        "board + 0.6",
-        "10 + spacing + peg / 2"
+        "10 - peg / 2 - board * 0.07 + peg"
        ]
       },
       {
        "kind": "line",
        "to": [
         0,
-        "10 + spacing + peg / 2"
-       ]
-      },
-      {
-       "kind": "line",
-       "to": [
-        0,
-        "10 + spacing + peg / 2 + 5"
+        "10 + spacing - peg / 2 - board * 0.07 + peg + 0.4 * (3 + board / 2)"
        ]
       },
       {
        "kind": "line",
        "to": [
         "-plate",
-        "10 + spacing + peg / 2 + 5"
+        "10 + spacing - peg / 2 - board * 0.07 + peg + 0.4 * (3 + board / 2)"
        ]
       },
       {
        "kind": "line",
        "to": [
         "-plate",
-        "14"
+        14
        ]
       },
       {
        "kind": "line",
        "to": [
         "tip - reach",
-        "14"
+        14
        ]
       },
       {
@@ -289,25 +229,105 @@
        "kind": "line",
        "to": [
         "-reach",
-        "14 - 6"
+        8
        ]
       }
      ]
     }
    },
    {
-    "id": "lip_rounding",
+    "id": "upper_peg",
+    "type": "extrude",
+    "plane": "yz",
+    "length": "thickness",
+    "offset": "-thickness / 2",
+    "outline": {
+     "start": [
+      "board / 2 - 0.7071 * (3 + board / 2 + peg)",
+      "10 + spacing - peg / 2 - board * 0.07 + 0.2929 * (3 + board / 2 + peg)"
+     ],
+     "segments": [
+      {
+       "kind": "arc",
+       "via": [
+        "board / 2 - 0.4226 * (3 + board / 2 + peg)",
+        "10 + spacing - peg / 2 - board * 0.07 + 0.0937 * (3 + board / 2 + peg)"
+       ],
+       "to": [
+        "board / 2 - 1",
+        "10 + spacing - peg / 2 - board * 0.07"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board / 2 + 1",
+        "10 + spacing - peg / 2 - board * 0.07"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        "board / 2 + 0.7071 * (3 + board / 2 + peg)",
+        "10 + spacing - peg / 2 - board * 0.07 + 0.2929 * (3 + board / 2 + peg)"
+       ],
+       "to": [
+        "board / 2 + 0.9848 * (3 + board / 2 + peg)",
+        "10 + spacing - peg / 2 - board * 0.07 + 0.8264 * (3 + board / 2 + peg)"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board / 2 + 0.9848 * (3 + board / 2)",
+        "10 + spacing - peg / 2 - board * 0.07 + peg + 0.8264 * (3 + board / 2)"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        "board / 2 + 0.7071 * (3 + board / 2)",
+        "10 + spacing - peg / 2 - board * 0.07 + peg + 0.2929 * (3 + board / 2)"
+       ],
+       "to": [
+        "board / 2 + 0.8",
+        "10 + spacing - peg / 2 - board * 0.07 + peg"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board / 2 - 0.8",
+        "10 + spacing - peg / 2 - board * 0.07 + peg"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        "board / 2 - 0.3827 * (3 + board / 2)",
+        "10 + spacing - peg / 2 - board * 0.07 + peg + 0.0761 * (3 + board / 2)"
+       ],
+       "to": [
+        "board / 2 - 0.7071 * (3 + board / 2)",
+        "10 + spacing - peg / 2 - board * 0.07 + peg + 0.2929 * (3 + board / 2)"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "peg_end",
     "type": "fillet",
     "edges": [
      {
       "kind": "between",
       "faces": [
-       "body.edge_6",
-       "body.edge_7"
+       "upper_peg.edge_3",
+       "upper_peg.edge_4"
       ]
      }
     ],
-    "radius": 2.5
+    "radius": 1.2
    },
    {
     "id": "inner_corner",
@@ -316,8 +336,8 @@
      {
       "kind": "between",
       "faces": [
-       "body.edge_13",
-       "body.edge_14"
+       "body.edge_7",
+       "body.edge_8"
       ]
      }
     ],
@@ -327,10 +347,10 @@
   "faces": {
    "fixed": [
     "body.edge_5",
-    "body.edge_9"
+    "upper_peg.edge_5"
    ],
    "load": [
-    "body.edge_14"
+    "body.edge_8"
    ]
   },
   "requirements": {
@@ -348,11 +368,11 @@
      "measure": {
       "kind": "distance",
       "between": [
-       "body.edge_2",
-       "body.edge_4"
+       "upper_peg.edge_2",
+       "upper_peg.edge_6"
       ]
      },
-     "at_most": 4.6
+     "at_most": 3.6
     },
     {
      "said": "6.35 mm holes",
@@ -361,15 +381,15 @@
       "kind": "size",
       "axis": "x"
      },
-     "at_most": 4.6
+     "at_most": 4.2
     }
    ],
    "no_supports": true,
    "material": "PETG"
   },
   "assumptions": [
-   "The board is 4 mm thick.",
-   "The pegs are square. Their diagonal of 6.2 mm fits into a round 6.35 mm hole.",
+   "The board is at most 6.5 mm thick, with about 10 mm of free space behind it.",
+   "To hang the hook, tilt it, push the curved peg into the upper hole and swing it down.",
    "The material is PETG."
   ]
  }

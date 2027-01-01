@@ -133,4 +133,14 @@ def test_values_from_the_user_are_locked() -> None:
 @pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda p: p.stem)
 def test_every_value_from_the_user_can_be_measured(path: Path) -> None:
     recipe = Recipe.model_validate(load(path.stem))
-    assert [p.id for p in recipe.parameters if p.locked and p.measure is None] == []
+    # Something that the part must fit has no measure. A wish about the gap for it names it instead.
+    fitted = {goal for wanted in recipe.requirements.dimensions for goal in wanted.goals()}
+    unmeasured = {p.id for p in recipe.parameters if p.locked and p.measure is None}
+    assert unmeasured - fitted == set()
+
+
+def test_a_wish_may_only_name_a_slider_that_exists() -> None:
+    data = load("pipe_clamp")
+    data["requirements"]["dimensions"][0]["at_least"] = "tube"
+    with pytest.raises(ValidationError, match="unknown parameter tube"):
+        Recipe.model_validate(data)

@@ -32,6 +32,14 @@ Decisions made after the build prompt. Newest at the bottom.
   $0.11 with Opus 5.6 and $0.055 with Sonnet 5.6, estimated with the prices of that day. A lower limit
   would ask for almost every new part. Users can change it, and can enter the price of a model that
   PartWhisper does not know.
+- **Example parts must work in real life, not only meet their numbers** (2027-01-01). The inspector found
+  two parts that met every row but could not be used. `tests/geometry/test_use.py` now tries the
+  pegboard hook with a board and the phone stand with a phone and a plug.
+- **A wish can name a slider instead of a number** (2027-01-01). For a part that must fit something, such
+  as a 25 mm pipe, the goal then follows the slider.
+- **A feedback round stops when its guard did not run** (2027-01-01). Claude Code skips the guard of an
+  agent without a message when the folder is not trusted. The guard now leaves a record, and without it
+  no reply is used.
 - **Ten of the thirty evaluation descriptions were held back** (2027-01-01). They are in
   `evals/cases/held_back.json`. Their rules were written before any model had seen them.
 - **Buckling counts in the stress check** (2027-01-01). Thin webs can buckle long before they break. The

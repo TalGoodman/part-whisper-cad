@@ -76,7 +76,8 @@ uv run --no-dev part-whisper
 
 ### macOS (not tested)
 
-Install Git and uv with the two links above. Then run:
+Only for a Mac with an Apple chip (M1 or newer). Some packages that PartWhisper needs do not exist for
+Macs with an Intel chip. Install Git and uv with the two links above. Then run:
 
 ```sh
 git clone https://github.com/TalGoodman/part-whisper-cad.git
@@ -86,7 +87,8 @@ uv run --no-dev part-whisper
 
 ### Linux (not tested)
 
-Install Git and uv with the two links above. Then run:
+Only for computers with an Intel or AMD processor (x86-64), so not for a Raspberry Pi. Install Git and
+uv with the two links above. Then run:
 
 ```sh
 git clone https://github.com/TalGoodman/part-whisper-cad.git
