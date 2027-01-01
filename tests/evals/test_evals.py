@@ -1,0 +1,210 @@
+"""The evaluation itself: its cases are readable, and its checks notice what is wrong."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from evals.checks import run_check
+
+from evals import run
+from part_whisper.contracts import BuildResult, ChatResult, Choice, MeasuredHole, Measurements
+from part_whisper.contracts import Question as Asked
+from part_whisper.recipe.schema import Recipe
+from tests.ai.helpers import example
+
+BRACKET = example("wall_bracket")
+
+
+def answer(recipe: Recipe | None = BRACKET, **more: Any) -> ChatResult:
+    return ChatResult(kind="recipe", message="A wall bracket.", recipe=recipe, **more)
+
+
+def measured(**changes: Any) -> BuildResult:
+    hole = MeasuredHole(
+        feature="screw_holes",
+        position=(0, 0, 0),
+        axis=(0, 1, 0),
+        diameter=4.5,
+        depth=5,
+        through=True,
+    )
+    values: dict[str, Any] = {
+        "size": (60, 50, 60),
+        "volume_mm3": 36000,
+        "area_mm2": 1,
+        "center_of_mass": (0, 0, 0),
+        "solid_count": 1,
+        "valid": True,
+        "watertight": True,
+        "holes": [hole, hole],
+        "parameters": {"width": 60.0},
+    }
+    return BuildResult(recipe_hash="x", ok=True, measurements=Measurements(**(values | changes)))
+
+
+def state(
+    spec: dict[str, Any], built: BuildResult | None = None, result: ChatResult | None = None
+) -> str:
+    return run_check(spec, result or answer(), built).state
+
+
+def test_there_are_twenty_descriptions_of_every_kind() -> None:
+    cases = [case for case in run.load_cases() if not case.example]
+    assert len(cases) >= 20
+    tags = {tag for case in cases for tag in case.tags}
+    wanted = {"vague", "contradictory", "out_of_scope", "very_short", "inches", "hebrew", "german"}
+    assert wanted <= tags
+
+
+def test_descriptions_are_not_shown_to_the_ai_as_examples() -> None:
+    root = Path(run.EXAMPLES)
+    shown = [json.loads(f.read_text("utf-8"))["info"]["description"] for f in root.glob("*.json")]
+    own = json.loads((root.parent / "ai" / "prompt_examples.json").read_text("utf-8"))
+    shown += [item["description"] for item in own.values()]
+    assert not {case.message.casefold() for case in run.load_cases()} & {
+        text.casefold() for text in shown
+    }
+
+
+@pytest.mark.parametrize(
+    ("right", "wrong"),
+    [
+        ({"check": "size", "size": [60, 60, 50]}, {"check": "size", "size": [60, 60, 51]}),
+        ({"check": "size", "size": [60, None, None]}, {"check": "size", "size": [61, None, None]}),
+        (
+            {"check": "holes", "count": 2, "diameter": [4.3, 4.8]},
+            {"check": "holes", "count": 3, "diameter": [4.3, 4.8]},
+        ),
+        (
+            {"check": "fits_into", "size": [60, 60, 50]},
+            {"check": "fits_into", "size": [60, 50, 50]},
+        ),
+    ],
+)
+def test_checks_work_on_the_recipe_and_on_the_built_part(
+    right: dict[str, Any], wrong: dict[str, Any]
+) -> None:
+    for built in (None, measured()):
+        assert state(right, built) == "passed"
+        assert state(wrong, built) == "failed"
+
+
+def test_measured_values_count_more_than_the_recipe() -> None:
+    assert state({"check": "size", "size": [60, 50, 60]}, measured(size=(60, 50, 70))) == "failed"
+    holes = {"check": "holes", "count": 2, "diameter": [4.3, 4.8]}
+    assert state(holes, measured(holes=[])) == "failed"
+    width = {"check": "has_value", "value": 60, "locked": False}
+    assert state(width, measured(parameters={"width": 58.0, "height": 58.0})) == "failed"
+
+
+def test_what_only_the_built_part_can_tell() -> None:
+    assert state({"check": "builds"}) == "not_checked"
+    assert state({"check": "builds"}, measured()) == "passed"
+    assert state({"check": "builds"}, measured(solid_count=2)) == "failed"
+    assert state({"check": "builds"}, BuildResult(recipe_hash="x", ok=False)) == "failed"
+    assert state({"check": "hollow"}) == "not_checked"
+    assert state({"check": "hollow"}, measured()) == "passed"
+    assert state({"check": "hollow"}, measured(volume_mm3=170000)) == "failed"
+
+
+def test_requirements() -> None:
+    assert state({"check": "load", "mass_kg": 5, "direction": [0, 0, -1]}) == "passed"
+    assert state({"check": "load", "mass_kg": 6}) == "failed"
+    assert state({"check": "no_load"}) == "failed"
+    assert state({"check": "screws", "size": "M4", "count": 2}) == "passed"
+    assert state({"check": "only_locked", "values": []}) == "passed"
+    assert state({"check": "has_value", "value": 60}) == "failed"
+    assert state({"check": "special_use", "any_of": ["vehicle"]}) == "failed"
+    assert state({"check": "no_supports"}) == "passed"
+
+
+def test_an_answer_without_a_recipe_fails_the_checks_of_a_part() -> None:
+    choices = [Choice(id="a", label="A"), Choice(id="b", label="B")]
+    asked = ChatResult(
+        kind="questions", message="?", questions=[Asked(id="q", text="?", choices=choices)]
+    )
+    assert state({"check": "size", "size": [1, 1, 1]}, result=asked) == "failed"
+    assert state({"check": "kind", "one_of": ["questions"]}, result=asked) == "passed"
+
+
+def test_a_run_writes_one_file_per_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def fake(request: Any, settings: Any) -> ChatResult:
+        return answer(request.recipe or BRACKET)
+
+    monkeypatch.setattr(run, "chat", fake)
+    monkeypatch.setattr(run, "FOLDER", tmp_path)
+    assert run.main(["--model", "Some/Model:9b"]) == 0
+    report = json.loads((tmp_path / "results" / "some-model-9b.json").read_text("utf-8"))
+    assert report["summary"]["cases"] == len(run.load_cases())
+    assert 0 < report["summary"]["passed"] < report["summary"]["cases"]
+    assert "passed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("edge", "state"),
+    [
+        ({"kind": "between", "faces": ["body.inner_wall", "body.inner_floor"]}, "passed"),
+        ({"kind": "between", "faces": ["body.back", "body.left"]}, "failed"),
+        ({"kind": "around", "face": "body.left"}, "failed"),
+    ],
+)
+def test_a_rounding_of_another_edge_does_not_count(edge: dict[str, Any], state: str) -> None:
+    result = answer()
+    assert result.recipe is not None
+    data = result.recipe.model_dump()
+    size = data["parameters"][0]["id"]
+    data["features"].append({"type": "fillet", "id": "round", "edges": [edge], "radius": size})
+    result = result.model_copy(update={"recipe": Recipe.model_validate(data)})
+    wanted = {"any_of": ["fillet"], "between": ["body.inner_floor", "body.inner_wall"]}
+    assert run_check({"check": "has_feature"} | wanted, result, None).state == state
+
+
+def test_parts_are_built_and_measured_on_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[str] = []
+
+    class Workers:
+        async def start(self) -> None:
+            calls.append("start")
+
+        async def build(self, recipe: Recipe) -> BuildResult:
+            calls.append("build")
+            return measured(size=(61, 50, 60))
+
+        async def stop(self) -> None:
+            calls.append("stop")
+
+    async def fake(request: Any, settings: Any) -> ChatResult:
+        return answer()
+
+    module = SimpleNamespace(Workers=Workers)
+    monkeypatch.setattr(run, "importlib", SimpleNamespace(import_module=lambda name: module))
+    monkeypatch.setattr(run, "chat", fake)
+    output = tmp_path / "result.json"
+    options = ["--model", "m", "--build", "--case", "force_in_newtons", "--output", str(output)]
+    assert run.main(options) == 0
+    assert calls == ["start", "build", "stop"]
+    checks = json.loads(output.read_text("utf-8"))["results"][0]["checks"]
+    assert next(c for c in checks if c["check"] == "builds")["state"] == "passed"
+    assert "61.0" in next(c for c in checks if c["check"] == "size")["reason"]
+
+
+def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    async def fake(request: Any, settings: Any) -> ChatResult:
+        calls.append(request.message)
+        usage = {"provider": "anthropic", "model": "m", "estimated_usd": 0.3}
+        return answer(usage=usage)
+
+    monkeypatch.setattr(run, "chat", fake)
+    monkeypatch.setattr(run, "FOLDER", tmp_path)
+    run.main(["--model", "m", "--provider", "anthropic", "--most-usd", "0.5"])
+    assert len(calls) == 2

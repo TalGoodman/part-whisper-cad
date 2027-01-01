@@ -1,0 +1,582 @@
+"""The short form of a recipe that an AI writes, and the way from there to a full recipe.
+
+A draft holds only what needs understanding: names, values and features. Everything that follows
+from them is added by our own code: requirements, slider ranges, how each size is measured, screw
+hole sizes, and whether a value really came from the user.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, ValidationError
+
+from part_whisper.ai import said
+from part_whisper.ai.facts import (
+    TO_MM,
+    Answer,
+    Understanding,
+    checked_sizes,
+    largest_size,
+    load_requirement,
+    said_count,
+    screw_requirement,
+    special_use_in,
+)
+from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
+from part_whisper.ai.layout import lay_out
+from part_whisper.ai.wording import without_claims
+from part_whisper.recipe.schema import (
+    AnyFeature,
+    Boss,
+    Chamfer,
+    DimensionRequirement,
+    FaceRef,
+    Fillet,
+    Hole,
+    Ident,
+    Material,
+    Parameter,
+    Recipe,
+    Requirements,
+    Rib,
+)
+
+GENERATED = ("The material is ", "The part carries ", "The load stays ", "Sizes you did not name: ")
+"""How the assumptions begin that `assumptions` writes"""
+
+MATERIAL_NAMES: dict[Material, str] = {
+    "PLA": "PLA, the most common plastic for 3D printing",
+    "PETG": "PETG, a tough plastic for 3D printing",
+    "ABS": "ABS, a plastic for 3D printing that stands more heat",
+    "AL6061": "aluminum 6061",
+    "S235": "S235 steel",
+}
+
+
+class DraftParameter(Answer):
+    id: Ident
+    label: str
+    value: Annotated[float, Field(ge=-1e5, le=1e5, allow_inf_nan=False)]
+    unit: Literal["mm", "cm", "in", "deg", "count"] = "mm"
+    asked: Literal["no", "exact", "at_least", "at_most"] = "no"
+    """Whether the user named this value, or a limit for it"""
+
+
+class Draft(Answer):
+    name: str
+    summary: str
+    parameters: Annotated[list[DraftParameter], Field(min_length=1, max_length=40)]
+    features: Annotated[list[AnyFeature], Field(min_length=1, max_length=40)]
+    fixed_faces: list[FaceRef] = Field(default_factory=list)
+    load_faces: list[FaceRef] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class Missing:
+    """A wish that the recipe does not fulfil: for the AI to correct, and for the user to read."""
+
+    for_ai: str
+    for_user: str
+
+
+class DraftProblem(Exception):
+    """The draft does not make a part. The messages are written for the AI."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+def cut(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 3].rstrip() + "..."
+
+
+def validation_problems(error: ValidationError) -> list[str]:
+    """Pydantic errors in short words, without the values, at most eight."""
+    found: list[str] = []
+    for item in error.errors(include_url=False, include_context=False, include_input=False):
+        where = ".".join(str(part) for part in item["loc"] if not str(part).startswith("function"))
+        message = item["msg"].removeprefix("Value error, ")
+        text = f"{where}: {message}" if where else message
+        if text not in found:
+            found.append(text)
+    return found[:8]
+
+
+# --------------------------------------------------------------------------- parameters
+
+
+SIZE_FIELDS = {
+    "diameter": "diameter",
+    "length": "length",
+    "width": "width",
+    "depth": "depth",
+    "height": "height",
+    "thickness": "thickness",
+    "radius": "radius",
+    "wall": "wall",
+    "spacing": "spacing",
+    "size": "size",
+    "size.0": "width",
+    "size.1": "depth",
+    "size.2": "height",
+    "head_diameter": "head diameter",
+}
+
+
+def give_sliders(
+    features: list[Any], parameters: list[DraftParameter], text: str
+) -> tuple[list[Any], list[DraftParameter]]:
+    """Turn plain numbers in size fields into parameters, because every dimension has a slider."""
+    taken = {parameter.id for parameter in parameters}
+    parameters = list(parameters)
+    used = set().union(*(names_used(feature) for feature in features))
+    idle = {p.id: round(p.value * TO_MM.get(p.unit, 1.0), 4) for p in parameters}
+    idle = {name: value for name, value in idle.items() if name not in used}
+    result: list[Any] = []
+    for feature in features:
+        data = feature.model_dump()
+        for path, value in expressions(feature):
+            value = _plain_number(value)
+            if path not in SIZE_FIELDS or value is None or value <= 0:
+                continue
+            name = SIZE_FIELDS[path]
+            field, _, index = path.partition(".")
+            # The AI often declares a parameter and then writes its number instead of its name.
+            new = next((n for n, v in idle.items() if abs(v - value) < 1e-6), None)
+            if new:
+                del idle[new]
+                _put(data, field, index, new)
+                continue
+            if feature.type == "pocket" and path == "size.1":
+                name = "height"
+            base = f"{feature.id}_{name}".replace(" ", "_")[:36]
+            new = next(n for n in (base, *(f"{base}_{i}" for i in range(2, 99))) if n not in taken)
+            taken.add(new)
+            label = cut(f"{feature.id} {name}".replace("_", " ").capitalize(), 80)
+            known = any(abs(p.value - value) < 0.05 for p in parameters)
+            asked = "exact" if said.said_length(value, text) and not known else "no"
+            parameters.append(DraftParameter(id=new, label=label, value=value, asked=asked))
+            _put(data, field, index, new)
+        result.append(type(feature).model_validate(data))
+    return result, parameters
+
+
+def name_body_sizes(
+    features: list[Any], parameters: list[DraftParameter], text: str
+) -> tuple[list[Any], list[DraftParameter]]:
+    """Explain names such as "height" that the AI uses but never declares.
+
+    They mean that size of the first body. A plain number there becomes the missing parameter. A
+    formula takes the place of the name, so that both stay connected.
+    """
+    known = {parameter.id for parameter in parameters}
+    unknown = set().union(*(names_used(feature) for feature in features)) - known
+    sizes = {SIZE_FIELDS[p]: v for p, v in expressions(features[0]) if p in SIZE_FIELDS}
+    parameters = list(parameters)
+    meaning: dict[str, str] = {}
+    for name in sorted(unknown & sizes.keys()):
+        number = _plain_number(sizes[name])
+        if number is None:
+            if not set(_WORD.findall(str(sizes[name]))) & unknown:
+                meaning[name] = f"({sizes[name]})"
+        elif number > 0:
+            asked = "exact" if said.said_length(number, text) else "no"
+            label = name.capitalize()
+            parameters.append(DraftParameter(id=name, label=label, value=number, asked=asked))
+    if not meaning:
+        return features, parameters
+
+    def explain(value: Any) -> Any:
+        if isinstance(value, list):
+            return [explain(item) for item in value]
+        return _WORD.sub(lambda m: meaning.get(m[0], m[0]), value) if type(value) is str else value
+
+    result: list[Any] = []
+    for feature in features:
+        fields = {path.partition(".")[0] for path, _ in expressions(feature)}
+        data = feature.model_dump()
+        changed = {k: explain(v) for k, v in data.items() if k in fields and k != "edges"}
+        result.append(type(feature).model_validate(data | changed))
+    return result, parameters
+
+
+_WORD = re.compile(r"[a-z_][a-z0-9_]*")
+
+
+def _plain_number(value: float | str) -> float | None:
+    """The number, also when the AI wrote it as text. None for a formula."""
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def _put(data: dict[str, Any], field: str, index: str, name: str) -> None:
+    if index:
+        data[field][int(index)] = name
+    else:
+        data[field] = name
+
+
+def _label(parameter: DraftParameter) -> str:
+    return cut(parameter.label, 80) or parameter.id.replace("_", " ").capitalize()
+
+
+def to_parameter(draft: DraftParameter, text: str) -> Parameter:
+    """A parameter with a wide range for now. `finish` chooses the real one."""
+    value = draft.value
+    unit: Literal["mm", "deg", "count"] = "mm"
+    if draft.unit in {"deg", "count"}:
+        unit = "deg" if draft.unit == "deg" else "count"
+        if unit == "count":
+            value = float(round(value))
+        true = said.said_number(value, text)
+    else:
+        value = round(value * TO_MM[draft.unit], 4)
+        true = said.said_length(value, text)
+    if abs(value) > 2000 and unit == "mm":
+        raise DraftProblem([f"{draft.id}: {value:g} mm is too large, the limit is 2000 mm"])
+    wide = 2000.0 if unit != "count" else 200.0
+    return Parameter(
+        id=draft.id,
+        label=_label(draft),
+        value=value,
+        unit=unit,
+        min=min(-wide, value),
+        max=max(wide, value),
+        source="user" if draft.asked == "exact" and true else "assumed",
+    )
+
+
+def fit_screws(features: list[Any], parameters: list[Parameter]) -> list[Parameter]:
+    """Screw holes get the medium clearance of ISO 273, unless the user named a hole size."""
+    by_id = {parameter.id: parameter for parameter in parameters}
+    for feature in features:
+        if not isinstance(feature, Hole) or not feature.for_screw:
+            continue
+        name = str(feature.diameter).strip()
+        parameter = by_id.get(name)
+        if parameter is None:
+            continue
+        # "Holes for M4" names the screw. Only a hole that is larger than the screw is a hole size.
+        named = parameter.source == "user" and parameter.value > float(feature.for_screw[1:])
+        if not named:
+            medium = CLEARANCE[feature.for_screw][1]
+            by_id[name] = parameter.model_copy(update={"value": medium, "source": "standard"})
+    return [by_id[parameter.id] for parameter in parameters]
+
+
+# --------------------------------------------------------------------------- the whole recipe
+
+
+def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, list[Missing]]:
+    """Make a full recipe, and list wishes of the user that it does not contain yet.
+
+    Raises DraftProblem when the draft makes no valid part. The messages are for the AI.
+    """
+    features, drafts = name_body_sizes(draft.features, draft.parameters, text)
+    features, drafts = give_sliders(features, drafts, text)
+    used = set().union(*(names_used(feature) for feature in features))
+    drafts = [parameter for parameter in drafts if parameter.id in used]
+    if not drafts:
+        raise DraftProblem(["the features use no parameters. Use parameter names for their sizes"])
+    features = _name_screws(features, facts)
+    if getattr(features[0], "operation", "add") == "cut":
+        # There is nothing to cut yet, so this can only be a slip.
+        features[0] = features[0].model_copy(update={"operation": "add"})
+    drafts = _mark_said(drafts, facts, text)
+    parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
+    name = cut(without_claims(draft.name.replace("_", " ")).rstrip("."), 80) or "Part"
+    try:
+        recipe = Recipe(
+            name=name,
+            summary=cut(without_claims(draft.summary), 300) or f"{name}.",
+            display_unit="in" if any(size.unit == "in" for size in facts.sizes) else "mm",
+            parameters=parameters,
+            features=features,
+            faces={"fixed": draft.fixed_faces[:10], "load": draft.load_faces[:10]},  # type: ignore[arg-type]
+            requirements=_requirements(features, facts, text),
+        )
+    except ValidationError as error:
+        raise DraftProblem(validation_problems(error)) from None
+
+    if problems := [*_solid_holes(recipe.features), *lay_out(recipe).problems]:
+        raise DraftProblem(problems[:8])
+    missing = unmet(recipe, facts, text)
+    if untrue := untrue_words(draft.summary, recipe.features):
+        names = " and ".join(untrue)
+        missing.append(
+            Missing(f"the summary names {names}, but no feature makes them. Add them", "")
+        )
+        # Shown only when the AI does not correct it: never describe what the part does not have.
+        recipe = recipe.model_copy(update={"summary": f"{name}."})
+    layout = lay_out(recipe)
+    for screws, wanted in zip(recipe.requirements.screws, facts.screws, strict=False):
+        if said_count(wanted, text) is None:
+            screws.count = max(1, sum(layout.copies.get(name, 0) for name in screws.holes))
+    recipe = finish(recipe)
+    recipe = _with_limits(recipe, drafts, text)
+    data = recipe.model_dump() | {"assumptions": assumptions(recipe, draft.assumptions)}
+    return Recipe.model_validate(data), missing
+
+
+def _mark_said(
+    drafts: list[DraftParameter], facts: Understanding, text: str
+) -> list[DraftParameter]:
+    """A size that the user named belongs to the user, also when the AI forgot to say so."""
+    drafts = list(drafts)
+    for size in checked_sizes(facts, text):
+        fitting = [
+            i
+            for i, draft in enumerate(drafts)
+            if abs(draft.value * TO_MM.get(draft.unit, 1.0) - size.mm) < 1e-3
+        ]
+        if not fitting or any(drafts[i].asked != "no" for i in fitting):
+            continue
+        words = set(size.of.casefold().replace("_", " ").split())
+        best = max(
+            fitting,
+            key=lambda i: len(
+                words
+                & set(f"{drafts[i].id} {drafts[i].label}".casefold().replace("_", " ").split())
+            ),
+        )
+        drafts[best] = drafts[best].model_copy(update={"asked": "exact"})
+    return drafts
+
+
+def _name_screws(features: list[Any], facts: Understanding) -> list[Any]:
+    """A hole for a screw that the user named must say so."""
+    if len(facts.screws) != 1:
+        return features
+    holes = [f for f in features if isinstance(f, Hole)]
+    if len(holes) != 1 or holes[0].for_screw:
+        return features
+    named = holes[0].model_copy(update={"for_screw": facts.screws[0].size})
+    return [named if f is holes[0] else f for f in features]
+
+
+def _requirements(features: list[Any], facts: Understanding, text: str) -> Requirements:
+    screws = []
+    for wanted in facts.screws[:10]:
+        ids = [f.id for f in _made_for(features, wanted.size)]
+        if ids:
+            count = said_count(wanted, text) or wanted.count
+            screws.append(screw_requirement(wanted, ids[:20], count, text))
+    return Requirements(
+        load=load_requirement(facts.load, text),
+        screws=screws,
+        max_size=largest_size(facts.max_size, text),
+        no_supports=facts.no_supports,
+        material=facts.material or "PLA",
+        material_source="user" if facts.material else "assumed",
+        # The words of the user are surer than the label that the AI chose.
+        special_use=special_use_in(text) or facts.special_use,
+    )
+
+
+def _made_for(features: Iterable[Any], size: str) -> list[Any]:
+    """Features with a hole for this screw."""
+    named = [f for f in features if isinstance(f, Hole) and f.for_screw == size]
+    return named or [f for f in features if isinstance(f, Boss) and f.hole_diameter is not None]
+
+
+_GOES_INSIDE = re.compile(r"\b(?:shaft|rod|axle|pipe|tube|pole|cable|dowel|pin)", re.IGNORECASE)
+_EMPTY = re.compile(r"(?:^|_)(?:holes?|bore|cutout|recess|opening|notch|slot)(?:_|$|\d)")
+
+
+def _solid_holes(features: list[Any]) -> list[str]:
+    """A body that is called a hole but adds material: the AI forgot to cut."""
+    return [
+        f'{f.id} adds material. Use a "hole" feature, or "operation":"cut"'
+        for f in features
+        if getattr(f, "operation", None) == "add" and _EMPTY.search(f.id)
+    ]
+
+
+def untrue_words(summary: str, features: list[Any]) -> list[str]:
+    """Things that the summary names although no feature makes them."""
+    if re.search(r"\b(?:no|without)\b", summary, re.IGNORECASE):
+        return []
+    cuts = any(getattr(f, "operation", "") == "cut" for f in features)
+    drawn = any(f.type in {"extrude", "revolve", "pocket", "slot"} for f in features)
+    bodies = sum(getattr(f, "operation", "") == "add" for f in features)
+    made = {
+        "holes": cuts or drawn or any(isinstance(f, Hole | Boss) for f in features),
+        "countersunk holes": any(getattr(f, "style", "") == "countersunk" for f in features),
+        "a rib": bodies > 1 or drawn or any(isinstance(f, Rib) for f in features),
+        "rounded edges": drawn or any(isinstance(f, Fillet) for f in features),
+        "beveled edges": drawn or any(isinstance(f, Chamfer) for f in features),
+    }
+    words = {
+        "holes": r"\bholes?\b|\bbores?\b",
+        "countersunk holes": r"\bcountersunk\b",
+        "a rib": r"\bribs?\b",
+        "rounded edges": r"\brounded\b|\bfillet",
+        "beveled edges": r"\bbevel|\bchamfer",
+    }
+    return [n for n, w in words.items() if re.search(w, summary, re.IGNORECASE) and not made[n]]
+
+
+def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
+    """What the user asked for and the draft does not contain."""
+    missing: list[Missing] = []
+    layout = lay_out(recipe)
+    for wanted in facts.screws:
+        found = sum(layout.copies.get(f.id, 0) for f in _made_for(recipe.features, wanted.size))
+        count = said_count(wanted, text) or max(found, 1)
+        if found != count:
+            missing.append(
+                Missing(
+                    f"the user wants {count} holes for {wanted.size} screws, the features make "
+                    f"{found}. Use one hole feature with for_screw {wanted.size} and {count} "
+                    f"positions, {_spots(count)}",
+                    f"{count} holes for {wanted.size} screws (there are {found})",
+                )
+            )
+    lengths = [*(parameter.value for parameter in recipe.parameters), *layout.size]
+    for size in checked_sizes(facts, text):
+        # A hole for a 6 mm shaft may be a little wider.
+        room = 1.0 if _GOES_INSIDE.search(size.of.replace("_", " ")) else 0.0
+        if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):
+            missing.append(
+                Missing(
+                    f"the user said {size.said!r} ({size.of}), which is {size.mm:g} mm. "
+                    "No parameter has this value",
+                    f"{size.of} {size.mm:g} mm",
+                )
+            )
+    largest = recipe.requirements.max_size
+    if largest and any(a > b + 0.01 for a, b in zip(layout.size, largest, strict=True)):
+        now, most = (" x ".join(f"{v:g}" for v in size) for size in (layout.size, largest))
+        missing.append(
+            Missing(
+                f"the part is {now} mm, the user allows at most {most} mm",
+                f"the largest size of {most} mm (the part is {now} mm)",
+            )
+        )
+    if recipe.requirements.load and not recipe.faces.fixed:
+        text_for_ai = "fixed_faces is empty. Name the face that is fixed, such as body.back"
+        missing.append(Missing(text_for_ai, "which side is fixed"))
+    if recipe.requirements.load and not recipe.faces.load:
+        text_for_ai = "load_faces is empty. Name the face that carries the load"
+        missing.append(Missing(text_for_ai, "where the load sits"))
+    return missing
+
+
+def _spots(count: int) -> str:
+    """An example of positions for so many holes."""
+    if count == 1:
+        return 'such as "at":[[0,0]]'
+    if count == 4:
+        corners = '[["-a","-b"],["a","-b"],["a","b"],["-a","b"]]'
+        return f'such as "at":{corners} with a and b smaller than half the face'
+    shares = [round(2 * i / (count - 1) - 1, 2) for i in range(min(count, 6))]
+    return f'such as "at":{[[f"a * {share:g}", "b"] for share in shares]}'.replace("'", '"')
+
+
+def _with_limits(recipe: Recipe, drafts: list[DraftParameter], text: str) -> Recipe:
+    """ "At least 3 mm" becomes a requirement and the end of the slider."""
+    data = recipe.model_dump()
+    dimensions = data["requirements"]["dimensions"]
+    for draft in drafts:
+        parameter = recipe.parameter(draft.id)
+        if draft.asked not in {"at_least", "at_most"} or parameter.unit != "mm":
+            continue
+        if not said.said_length(parameter.value, text):
+            continue
+        end = "min" if draft.asked == "at_least" else "max"
+        slider = next(p for p in data["parameters"] if p["id"] == draft.id)
+        slider[end] = parameter.value
+        if parameter.measure:
+            wanted = DimensionRequirement.model_validate(
+                {
+                    "label": parameter.label,
+                    "measure": parameter.measure,
+                    draft.asked: parameter.value,
+                }
+            )
+            dimensions.append(wanted.model_dump())
+    return Recipe.model_validate(data)
+
+
+def assumptions(recipe: Recipe, own: list[str]) -> list[str]:
+    """Every assumption in plain words. The sizes and the material are always listed."""
+    needs = recipe.requirements
+    found: list[str] = []
+    if needs.material_source != "user":
+        found.append(f"The material is {MATERIAL_NAMES[needs.material]}.")
+    if needs.load and needs.load.source != "user":
+        amount = f"{needs.load.mass_kg:g} kg" if needs.load.mass_kg else f"{needs.load.force_n:g} N"
+        found.append(f"The part carries {amount}.")
+    if needs.load and needs.load.constant:
+        found.append("The load stays on the part all the time.")
+    unit = {"mm": " mm", "deg": "°", "count": ""}
+    line = ""
+    for parameter in recipe.parameters:
+        if parameter.source != "assumed":
+            continue
+        item = f"{parameter.label} {parameter.value:g}{unit[parameter.unit]}"
+        if len(line) + len(item) > 240:
+            found.append(f"Sizes you did not name: {line}.")
+            line = ""
+        line = f"{line}, {item}" if line else item
+    if line:
+        found.append(f"Sizes you did not name: {line}.")
+    honest = (without_claims(text) for text in own[:5])
+    found += [cut(text, 200) for text in honest if text]
+    return list(dict.fromkeys(found))[:20]
+
+
+def as_draft(recipe: Recipe) -> dict[str, Any]:
+    """A recipe in the short form, without anything that has its usual value. For examples."""
+    return {
+        "name": recipe.name,
+        "summary": recipe.summary,
+        "parameters": [
+            {
+                "id": p.id,
+                "label": p.label,
+                "value": p.value,
+                "unit": p.unit,
+                "asked": "exact" if p.source == "user" else "no",
+            }
+            for p in recipe.parameters
+        ],
+        "features": [_short(feature) for feature in recipe.features],
+        "fixed_faces": recipe.faces.fixed,
+        "load_faces": recipe.faces.load,
+        "assumptions": [],
+    }
+
+
+def _short(feature: Any) -> dict[str, Any]:
+    kept = feature.model_dump(exclude_defaults=True, exclude_none=True)
+    data: dict[str, Any] = {"type": feature.type, "id": feature.id}
+    for name, value in kept.items():
+        data.setdefault(name, value)
+    if outline := data.get("outline"):
+        for segment, source in zip(outline["segments"], feature.outline.segments, strict=True):
+            segment["kind"] = source.kind
+    for choice, source in zip(data.get("edges", []), getattr(feature, "edges", []), strict=True):
+        choice["kind"] = source.kind
+    return data
+
+
+__all__ = [
+    "Draft",
+    "DraftParameter",
+    "DraftProblem",
+    "as_draft",
+    "complete",
+    "direct_uses",
+    "fit_screws",
+    "validation_problems",
+]
