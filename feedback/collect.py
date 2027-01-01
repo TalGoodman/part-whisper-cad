@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import re
-import shutil
 import sys
 import textwrap
 from datetime import UTC, datetime
@@ -21,7 +21,7 @@ from typing import Any
 
 from feedback import rules, service_client
 from feedback.github import GitHub, GitHubError, is_approved, labels
-from feedback.rules import Asked, Entry, Manifest, Source
+from feedback.rules import Asked, Entry, Manifest, RoundError, Source
 from feedback.service_client import Service, ServiceError
 
 PER_FILE = 10
@@ -147,8 +147,13 @@ def collect(
     issues = [read_issue(issue) for issue in github.new_issues()]
     messages = [read_message(message) for message in service.messages()] if service else []
     chosen, empty = choose(issues, messages)
+    now = datetime.now(UTC)
     manifest = Manifest(
-        day=datetime.now(UTC).date().isoformat(),
+        day=now.date().isoformat(),
+        collected=now,
+        files=[
+            f"items-{number:02}.json" for number in range(1, math.ceil(len(chosen) / PER_FILE) + 1)
+        ],
         items=[entry for entry, _ in chosen],
         empty=empty,
         asked=asked_before(github),
@@ -157,10 +162,12 @@ def collect(
         return manifest
 
     for path in (inbox, folder):
-        shutil.rmtree(path, ignore_errors=True)
+        rules.remove_folder(path)
         path.mkdir(parents=True)
+    (folder / rules.GUARD).mkdir()
     rules.write_json(folder / "manifest.json", manifest)
-    for start in range(0, len(chosen), PER_FILE):
+    for number, name in enumerate(manifest.files):
+        start = number * PER_FILE
         part = [
             {
                 "id": entry.id,
@@ -170,7 +177,6 @@ def collect(
             }
             for entry, new in chosen[start : start + PER_FILE]
         ]
-        name = f"items-{start // PER_FILE + 1:02}.json"
         rules.write_json(
             inbox / name,
             {
@@ -181,7 +187,7 @@ def collect(
     return manifest
 
 
-def report(manifest: Manifest, files: list[str], live: bool) -> str:
+def report(manifest: Manifest, live: bool, dry_run: bool = False) -> str:
     count = {
         name: sum(entry.source == name for entry in manifest.items)
         for name in ("github", "anonymous")
@@ -193,7 +199,11 @@ def report(manifest: Manifest, files: list[str], live: bool) -> str:
         f"{count['anonymous']} anonymous), {copies} copies, {len(manifest.empty)} without content",
         *([] if live else ["The anonymous service is not live yet."]),
         f"Approved by the owner and still open: {', '.join(approved) or 'none'}",
-        *([f"Files for feedback-manager: {', '.join(files)}"] if files else []),
+        *(
+            [f"Files for feedback-manager: {', '.join(manifest.files)}"]
+            if manifest.files and not dry_run
+            else []
+        ),
         *([] if manifest.items or manifest.empty else ["Nothing new. End the round."]),
     ]
     return "\n".join(said)
@@ -206,11 +216,10 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         service = service_client.connect()
         manifest = collect(GitHub(), service, dry_run=options.dry_run)
-    except (GitHubError, ServiceError) as error:
+    except (RoundError, GitHubError, ServiceError) as error:
         print(f"Stopped: {error}")
         return 1
-    files = [] if options.dry_run else sorted(path.name for path in rules.INBOX.glob("*.json"))
-    print(report(manifest, files, service is not None))
+    print(report(manifest, service is not None, options.dry_run))
     return 0
 
 

@@ -120,8 +120,10 @@ A `measure` says how to find a size on the finished part. It is used for the dra
 An angle can't be measured yet. A value without a clear measurement shows "could not check".
 
 The size of something that the part must fit, such as a stick of 22 mm, is not a size of the part.
-Give its parameter no `measure`, and add a requirement with the same label that measures the hole
-made from it, with `at_least: 22` (or `at_most` for a plug). Only that row is then shown.
+Give its parameter no `measure`, and add a requirement that measures the hole or the gap made from it,
+with the name of the parameter as its goal: `"at_least": "stick"` (or `at_most` for a plug). The goal
+then follows the slider. Only this row is shown, as long as the measured size is close to the goal
+(within 1 mm or 5 %).
 
 ## Order and patterns
 

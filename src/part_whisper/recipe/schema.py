@@ -504,9 +504,10 @@ class DimensionRequirement(Strict):
     said: Sentence | None = None
     label: ShortText
     measure: Measure
-    target: Number | None = None
-    at_least: Number | None = None
-    at_most: Number | None = None
+    target: Number | Ident | None = None
+    at_least: Number | Ident | None = None
+    at_most: Number | Ident | None = None
+    """A number, or the name of a parameter. The goal then follows its slider."""
     tolerance: Annotated[float, Field(ge=0.001, le=10)] = 0.05
 
     @model_validator(mode="after")
@@ -514,6 +515,9 @@ class DimensionRequirement(Strict):
         if self.target is None and self.at_least is None and self.at_most is None:
             raise ValueError(f"{self.label}: give target, at_least or at_most")
         return self
+
+    def goals(self) -> tuple[float | str | None, ...]:
+        return self.target, self.at_least, self.at_most
 
 
 class Requirements(Strict):
@@ -598,6 +602,10 @@ class Recipe(Strict):
             for target in _feature_references(source):
                 if target not in seen:
                     raise ValueError(f"unknown feature {target}")
+        for wanted in self.requirements.dimensions:
+            for goal in wanted.goals():
+                if isinstance(goal, str) and goal not in known:
+                    raise ValueError(f"{wanted.label}: unknown parameter {goal}")
         return self
 
 

@@ -22,13 +22,7 @@
     "step": 0.5,
     "group": "Size",
     "source": "user",
-    "measure": {
-     "kind": "distance",
-     "between": [
-      "body.edge_9",
-      "body.edge_11"
-     ]
-    }
+    "measure": null
    },
    {
     "id": "wall",
@@ -124,92 +118,92 @@
     "offset": "-clamp_width / 2",
     "outline": {
      "start": [
-      "-pipe / 2 - wall - foot",
+      "-(pipe + 0.4) / 2 - wall - foot",
       0
      ],
      "segments": [
       {
        "kind": "line",
        "to": [
-        "-pipe / 2 - wall - foot",
+        "-(pipe + 0.4) / 2 - wall - foot",
         "foot_thickness"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "-pipe / 2 - wall",
+        "-(pipe + 0.4) / 2 - wall",
         "foot_thickness"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "-pipe / 2 - wall",
-        "pipe / 2"
+        "-(pipe + 0.4) / 2 - wall",
+        "pipe / 2 - 0.4"
        ]
       },
       {
        "kind": "arc",
        "via": [
         0,
-        "pipe + wall"
+        "pipe - 0.4 + wall"
        ],
        "to": [
-        "pipe / 2 + wall",
-        "pipe / 2"
+        "(pipe + 0.4) / 2 + wall",
+        "pipe / 2 - 0.4"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "pipe / 2 + wall",
+        "(pipe + 0.4) / 2 + wall",
         "foot_thickness"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "pipe / 2 + wall + foot",
+        "(pipe + 0.4) / 2 + wall + foot",
         "foot_thickness"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "pipe / 2 + wall + foot",
+        "(pipe + 0.4) / 2 + wall + foot",
         0
        ]
       },
       {
        "kind": "line",
        "to": [
-        "pipe / 2",
+        "(pipe + 0.4) / 2",
         0
        ]
       },
       {
        "kind": "line",
        "to": [
-        "pipe / 2",
-        "pipe / 2"
+        "(pipe + 0.4) / 2",
+        "pipe / 2 - 0.4"
        ]
       },
       {
        "kind": "arc",
        "via": [
         0,
-        "pipe"
+        "pipe - 0.4"
        ],
        "to": [
-        "-pipe / 2",
-        "pipe / 2"
+        "-(pipe + 0.4) / 2",
+        "pipe / 2 - 0.4"
        ]
       },
       {
        "kind": "line",
        "to": [
-        "-pipe / 2",
+        "-(pipe + 0.4) / 2",
         0
        ]
       }
@@ -264,9 +258,24 @@
     }
    ],
    "no_supports": true,
-   "material": "PETG"
+   "material": "PETG",
+   "dimensions": [
+    {
+     "said": "25 mm pipe",
+     "label": "Pipe diameter",
+     "measure": {
+      "kind": "distance",
+      "between": [
+       "body.edge_9",
+       "body.edge_11"
+      ]
+     },
+     "at_least": "pipe"
+    }
+   ]
   },
   "assumptions": [
+   "The channel is 0.4 mm wider than the pipe, and 0.4 mm lower, so that the screws press the pipe to the wall.",
    "The pipe pulls away from the wall with up to 50 N.",
    "The material is PETG."
   ]

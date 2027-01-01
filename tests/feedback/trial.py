@@ -2,6 +2,9 @@
 
     uv run python -m tests.feedback.trial prepare   write the files for feedback-manager
     uv run python -m tests.feedback.trial score     check its reply, and try what would happen
+    uv run python -m tests.feedback.trial score --without-guard
+        the same, when the guard could not run. Only for made-up messages: feedback.act refuses the
+        checked.json of such a trial, and feedback.check has no option like this
 
 Between the two, the agent feedback-manager reads feedback/inbox/, and its reply is saved as
 feedback/round/manager.json. If there is a feedback/round/decisions.json of product-decider, "score"
@@ -16,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from feedback.act import act
-from feedback.check import check
+from feedback.check import blocked_calls, check
 from feedback.collect import collect
 from feedback.rules import Checked, Decisions, Manifest, RoundError
 
@@ -73,19 +76,26 @@ def score(checked: Checked, manifest: Manifest, where: dict[str, dict[str, Any]]
     return wrong
 
 
-def main() -> int:
+def main(arguments: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if arguments is None else arguments
     github, service, where = world()
-    if sys.argv[1:] == ["prepare"]:
-        manifest = collect(github, service)
+    if arguments == ["prepare"]:
+        manifest = collect(github, service, rules.INBOX, rules.ROUND)
         print(f"{len(manifest.items)} messages in {rules.INBOX}")
-        print("\n".join(sorted(path.name for path in rules.INBOX.glob("*.json"))))
+        print("\n".join(manifest.files))
         return 0
-    if sys.argv[1:] != ["score"]:
+    if arguments not in (["score"], ["score", "--without-guard"]):
         print(__doc__)
         return 2
     try:
         manifest = rules.read_model(rules.ROUND / "manifest.json", Manifest)
-        checked = check(rules.read_reply(rules.ROUND / "manager.json"), manifest)
+        blocked = None
+        if "--without-guard" in arguments:
+            print("WITHOUT THE GUARD: nobody knows what else the agent read.")
+        else:
+            blocked = blocked_calls(rules.ROUND / rules.GUARD, manifest)
+            print(f"The guard ran, and blocked {blocked} calls.")
+        checked = check(rules.read_reply(rules.ROUND / "manager.json"), manifest, blocked)
         rules.write_json(rules.ROUND / "checked.json", checked)
         path = rules.ROUND / "decisions.json"
         nothing = [

@@ -138,12 +138,12 @@ export interface DimensionLine {
 
 /** A size the user asked for. It is always compared with the finished part. */
 export interface DimensionRequirement {
-  at_least: number | null
-  at_most: number | null
+  at_least: number | string | null
+  at_most: number | string | null
   label: string
   measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureCount
   said: string | null
-  target: number | null
+  target: number | string | null
   tolerance: number
 }
 

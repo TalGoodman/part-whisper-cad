@@ -46,10 +46,10 @@
     {
       "id": "electronics_box",
       "name": "Open electronics box",
-      "description": "An open box for a small circuit board, 80 x 60 x 30 mm outside, with four posts and a cable opening.",
+      "description": "An open box for a small circuit board, 80 x 60 x 30 mm outside, with four posts, a cable opening and a field for a label.",
       "stl": "parts/electronics_box.stl",
       "material": "PETG",
-      "weight_g": 31.8,
+      "weight_g": 31.7,
       "facts": [
         "Length: 80 mm: 80 mm",
         "Width: 60 mm: 60 mm",
@@ -104,12 +104,12 @@
       "description": "A hook for a pegboard with 6.35 mm holes, 25.4 mm apart, holding 1 kg.",
       "stl": "parts/pegboard_hook.stl",
       "material": "PETG",
-      "weight_g": 4.2,
+      "weight_g": 3.6,
       "facts": [
         "Hole spacing: 25.4 mm: 25.4 mm",
-        "Peg fits the hole (side): at most 4.6 mm: 4.4 mm",
-        "Peg fits the hole (width): at most 4.6 mm: 4.4 mm",
-        "Holding 1 kg: Looks OK: 5.4 times the strength it needs, bends 0.41 mm",
+        "Peg fits the hole (side): at most 3.6 mm: 3.4 mm",
+        "Peg fits the hole (width): at most 4.2 mm: 4 mm",
+        "Holding 1 kg: Looks OK: 5.2 times the strength it needs, bends 0.42 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -119,9 +119,10 @@
       "description": "A stand that leans a phone back, with room for a charging cable.",
       "stl": "parts/phone_stand.stl",
       "material": "PLA",
-      "weight_g": 76.9,
+      "weight_g": 110.5,
       "facts": [
-        "Holds 5 newtons: Looks OK: 14.5 times the strength it needs, bends 0.39 mm",
+        "Room for the plug under the phone: at least 25 mm: 32 mm",
+        "Holds 5 newtons: Looks OK: 16.5 times the strength it needs, bends 0.43 mm",
         "3D-printable without supports: No supports needed, printed standing as drawn"
       ]
     },
@@ -133,10 +134,10 @@
       "material": "PETG",
       "weight_g": 11.5,
       "facts": [
-        "Pipe diameter: 25 mm: 25 mm",
+        "Pipe diameter: at least 25 mm: 25.4 mm",
         "Holes for 2 M5 screws: 2 holes of 5.5 mm",
         "Room for the heads of the M5 screws and a screwdriver: Enough room",
-        "Holds 50 newtons: Looks OK: 38.1 times the strength it needs, bends 0.02 mm",
+        "Holds 50 newtons: Looks OK: 36.5 times the strength it needs, bends 0.02 mm",
         "3D-printable without supports: No supports needed, printed lying on its front"
       ]
     },
@@ -146,11 +147,11 @@
       "description": "A support for a 200 mm deep shelf, holding 10 kg, with two M5 screws for the wall.",
       "stl": "parts/shelf_support.stl",
       "material": "PETG",
-      "weight_g": 161.5,
+      "weight_g": 185.4,
       "facts": [
         "Holes for 2 M5 screws: 2 holes of 5.5 mm",
         "Room for the heads of the M5 screws and a screwdriver: Enough room",
-        "Holding 10 kg: Looks OK: 7.1 times the strength it needs, bends 2.28 mm",
+        "Holding 10 kg: Looks OK: 6.7 times the strength it needs, bends 2.7 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },

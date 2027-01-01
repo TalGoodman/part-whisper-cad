@@ -45,10 +45,10 @@
    {
     "id": "width",
     "label": "Width",
-    "value": 32,
+    "value": 40,
     "unit": "mm",
-    "min": 28,
-    "max": 50,
+    "min": 34,
+    "max": 60,
     "step": 1,
     "group": "Size",
     "source": "assumed",
