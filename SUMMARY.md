@@ -11,17 +11,21 @@
   0.2 seconds, and the strength check of the wall bracket takes about 9 seconds.
 - The AI part is connected. It works with a free AI on the computer. Paid AI services are only tested
   with prepared answers.
+- First evaluation of the free AI: 34 of 36 tasks passed the automatic checks.
+- The README and the other documents are written. The start guide was followed in a fresh folder on
+  Windows.
+- The gallery page shows all 12 example parts in 3D. It goes online after the merge.
+- The feedback system is built and tested with made-up messages. It is not live yet.
 
 ## In progress
 
-- Milestone 1, on the branch `milestone-1`: two agents build the feedback system and write the
-  README and the other documents.
-- First evaluation of the free local AI with 30 descriptions.
+- Milestone 1, on the branch `milestone-1`: one agent improves the weak spots of the AI, and an
+  inspector checks the 12 example parts.
 
 ## Next
 
-- Improve the weak spots of the AI, make the pictures, the animation and the gallery.
-- Check all example parts with an inspector, then run the code review and the security review.
+- Evaluate both free AI models again, and make the pictures and the animation.
+- Run the code review and the security review.
 - Merge Milestone 1. After that: feedback service, then roadmap tasks R1 to R8.
 
 ## Known limits

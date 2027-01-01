@@ -24,7 +24,7 @@ export function tableRows(state: State): RequirementRow[] {
   const status: RequirementRow['status'] = state.checksError ? 'could_not_check' : 'checking'
   const got = state.checksError ?? 'Not checked yet for the changed part'
   const add = (id: string, asked: string) => rows.push({ id, asked, got, status, detail: null, target: null, measured: null })
-  if (load) add('load', load.said ?? (load.mass_kg ? `Holds ${plain(load.mass_kg)} kg` : `Holds ${plain(load.force_n ?? 0)} newtons`))
+  if (load) add('load', load.said ? load.said.charAt(0).toUpperCase() + load.said.slice(1) : (load.mass_kg ? `Holds ${plain(load.mass_kg)} kg` : `Holds ${plain(load.force_n ?? 0)} newtons`))
   if (no_supports) add('no_supports', '3D-printable without supports')
   return rows
 }

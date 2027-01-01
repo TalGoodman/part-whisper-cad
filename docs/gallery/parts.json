@@ -1,5 +1,173 @@
 {
   "repository": "https://github.com/TalGoodman/part-whisper-cad",
   "feedback": "https://github.com/TalGoodman/part-whisper-cad/issues/new/choose",
-  "parts": []
+  "parts": [
+    {
+      "id": "wall_bracket",
+      "name": "Wall bracket",
+      "description": "A wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports.",
+      "stl": "parts/wall_bracket.stl",
+      "material": "PLA",
+      "weight_g": 43.2,
+      "facts": [
+        "Holes for 2 M4 screws: 2 holes of 4.5 mm",
+        "Room for the heads of the M4 screws and a screwdriver: Enough room",
+        "Holding 5 kg: Looks OK: 4.4 times the strength it needs, bends 0.63 mm",
+        "3D-printable without supports: No supports needed, printed lying on its left side"
+      ]
+    },
+    {
+      "id": "cable_clip",
+      "name": "Cable clip",
+      "description": "A clip that holds an 8 mm cable on a wall with one M4 screw.",
+      "stl": "parts/cable_clip.stl",
+      "material": "PETG",
+      "weight_g": 1.6,
+      "facts": [
+        "Room for the cable: at least 8 mm: 8.5 mm",
+        "A hole for 1 M4 screw: 1 hole of 4.5 mm",
+        "Room for the heads of the M4 screws and a screwdriver: Enough room",
+        "3D-printable without supports: No supports needed, printed lying on its front"
+      ]
+    },
+    {
+      "id": "drawer_handle",
+      "name": "Drawer handle",
+      "description": "A drawer handle for two M4 screws, 96 mm apart.",
+      "stl": "parts/drawer_handle.stl",
+      "material": "PLA",
+      "weight_g": 34.0,
+      "facts": [
+        "Screw distance: 96 mm: 96 mm",
+        "Holds 50 newtons: Looks OK: 40.4 times the strength it needs, bends 0.05 mm",
+        "3D-printable without supports: No supports needed, printed standing as drawn"
+      ]
+    },
+    {
+      "id": "electronics_box",
+      "name": "Open electronics box",
+      "description": "An open box for a small circuit board, 80 x 60 x 30 mm outside, with four posts and a cable opening.",
+      "stl": "parts/electronics_box.stl",
+      "material": "PETG",
+      "weight_g": 31.8,
+      "facts": [
+        "Length: 80 mm: 80 mm",
+        "Width: 60 mm: 60 mm",
+        "Height: 30 mm: 30 mm",
+        "3D-printable without supports: No supports needed, printed standing as drawn"
+      ]
+    },
+    {
+      "id": "flange",
+      "name": "Flange",
+      "description": "An aluminum flange with a 20 mm bore and four M6 bolts on a 60 mm circle.",
+      "stl": "parts/flange.stl",
+      "material": "AL6061",
+      "weight_g": 141.9,
+      "facts": [
+        "Bore: 20 mm: 20 mm",
+        "Bolt circle: 60 mm: 60 mm",
+        "Holes for 4 M6 screws: 4 holes of 6.6 mm",
+        "Room for the heads of the M6 screws and a screwdriver: Enough room",
+        "Holds 500 newtons: Looks OK: 79.9 times the strength it needs, bends under 0.01 mm"
+      ]
+    },
+    {
+      "id": "hook",
+      "name": "Coat hook",
+      "description": "A coat hook for the wall, holding 3 kg, with two M4 countersunk screws.",
+      "stl": "parts/hook.stl",
+      "material": "PLA",
+      "weight_g": 29.0,
+      "facts": [
+        "Holes for 2 M4 screws: 2 holes of 4.5 mm",
+        "Room for the heads of the M4 screws and a screwdriver: Enough room",
+        "Holding 3 kg: Looks OK: 60.4 times the strength it needs, bends 0.01 mm",
+        "3D-printable without supports: No supports needed, printed lying on its left side"
+      ]
+    },
+    {
+      "id": "knob",
+      "name": "Knob",
+      "description": "A 40 mm knob for a 6 mm shaft with a flat side, with finger grips.",
+      "stl": "parts/knob.stl",
+      "material": "PLA",
+      "weight_g": 23.2,
+      "facts": [
+        "Diameter: 40 mm: 40 mm",
+        "3D-printable without supports: No supports needed, printed standing as drawn"
+      ]
+    },
+    {
+      "id": "pegboard_hook",
+      "name": "Pegboard hook",
+      "description": "A hook for a pegboard with 6.35 mm holes, 25.4 mm apart, holding 1 kg.",
+      "stl": "parts/pegboard_hook.stl",
+      "material": "PETG",
+      "weight_g": 4.2,
+      "facts": [
+        "Hole spacing: 25.4 mm: 25.4 mm",
+        "Peg fits the hole (side): at most 4.6 mm: 4.4 mm",
+        "Peg fits the hole (width): at most 4.6 mm: 4.4 mm",
+        "Holding 1 kg: Looks OK: 5.4 times the strength it needs, bends 0.41 mm",
+        "3D-printable without supports: No supports needed, printed lying on its left side"
+      ]
+    },
+    {
+      "id": "phone_stand",
+      "name": "Phone stand",
+      "description": "A stand that leans a phone back, with room for a charging cable.",
+      "stl": "parts/phone_stand.stl",
+      "material": "PLA",
+      "weight_g": 76.9,
+      "facts": [
+        "Holds 5 newtons: Looks OK: 14.5 times the strength it needs, bends 0.39 mm",
+        "3D-printable without supports: No supports needed, printed standing as drawn"
+      ]
+    },
+    {
+      "id": "pipe_clamp",
+      "name": "Pipe clamp",
+      "description": "A clamp that holds a 25 mm pipe on a wall with two M5 screws.",
+      "stl": "parts/pipe_clamp.stl",
+      "material": "PETG",
+      "weight_g": 11.5,
+      "facts": [
+        "Pipe diameter: 25 mm: 25 mm",
+        "Holes for 2 M5 screws: 2 holes of 5.5 mm",
+        "Room for the heads of the M5 screws and a screwdriver: Enough room",
+        "Holds 50 newtons: Looks OK: 38.1 times the strength it needs, bends 0.02 mm",
+        "3D-printable without supports: No supports needed, printed lying on its front"
+      ]
+    },
+    {
+      "id": "shelf_support",
+      "name": "Shelf support",
+      "description": "A support for a 200 mm deep shelf, holding 10 kg, with two M5 screws for the wall.",
+      "stl": "parts/shelf_support.stl",
+      "material": "PETG",
+      "weight_g": 161.5,
+      "facts": [
+        "Holes for 2 M5 screws: 2 holes of 5.5 mm",
+        "Room for the heads of the M5 screws and a screwdriver: Enough room",
+        "Holding 10 kg: Looks OK: 7.1 times the strength it needs, bends 2.28 mm",
+        "3D-printable without supports: No supports needed, printed lying on its left side"
+      ]
+    },
+    {
+      "id": "spacer",
+      "name": "Spacer",
+      "description": "A round spacer, 10 mm long and 10 mm wide, for an M5 screw.",
+      "stl": "parts/spacer.stl",
+      "material": "PLA",
+      "weight_g": 0.7,
+      "facts": [
+        "Outer diameter: 10 mm: 10 mm",
+        "Length: 10 mm: 10 mm",
+        "A hole for 1 M5 screw: 1 hole of 5.5 mm",
+        "Room for the heads of the M5 screws and a screwdriver: Enough room",
+        "3D-printable without supports: No supports needed, printed standing as drawn"
+      ]
+    }
+  ]
 }

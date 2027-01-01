@@ -26,7 +26,10 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="Send feedback" onClose={onClose}>
-      <p>Nothing is sent from here. The button opens a page in your browser with your text filled in, and you send it there.</p>
+      <p>
+        Nothing is sent while you write here. The button opens a page in your browser with your text filled in, and you send it there.
+        {!anonymous && ' GitHub receives the text when the page opens, but publishes it only when you send it.'}
+      </p>
       <fieldset className="choices">
         <legend>What is it about?</legend>
         {KINDS.map(({ id, label }) => (

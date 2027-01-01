@@ -81,7 +81,8 @@ class Mesher:
         # CadQuery and Netgen bring their own copy of Open CASCADE, so the shape goes by file.
         with tempfile.TemporaryDirectory(prefix="part-whisper-") as folder:
             path = Path(folder) / "part.brep"
-            solid.exportBrep(str(path))
+            # A copy has no triangles of the 3D view. They would change the mesh and the result.
+            solid.copy().exportBrep(str(path))
             self._geometry = OCCGeometry(str(path))
         self._face_numbers = self._match(surface)
 

@@ -10,8 +10,9 @@ import cadquery as cq
 import numpy as np
 import pytest
 
-from part_whisper.checks import run_checks
+from part_whisper.checks import fem, run_checks
 from part_whisper.checks.materials import MATERIALS
+from part_whisper.checks.solid import read_surface
 from part_whisper.contracts import CheckSettings, ChecksResult
 from tests.checks.parts import (
     BuiltPart,
@@ -19,6 +20,7 @@ from tests.checks.parts import (
     block_faces,
     bracket,
     built,
+    reference_solid,
     simple_recipe,
 )
 
@@ -229,3 +231,16 @@ def test_the_bracket_gives_a_complete_picture() -> None:
     # Drawn as it is suggested, the bending is easy to see but not absurd.
     shown = (stress.max_bending_mm or 0) * field.suggested_exaggeration
     assert 2 < shown < 15
+
+
+def test_drawing_a_part_first_does_not_change_the_result() -> None:
+    """Triangles of the 3D view stay on the shape. They must not reach the mesh generator."""
+    meshes: list[np.ndarray] = []
+    for drawn in (False, True):
+        solid = reference_solid("wall_bracket")
+        if drawn:
+            solid.tessellate(0.1, 0.5)
+        rule = fem.SizeRule(5.0, np.zeros((0, 3)), np.zeros(0))
+        meshes.append(np.asarray(fem.Mesher(solid, read_surface(solid)).mesh(rule).mesh.p))
+    assert meshes[0].shape == meshes[1].shape
+    assert np.allclose(meshes[0], meshes[1])

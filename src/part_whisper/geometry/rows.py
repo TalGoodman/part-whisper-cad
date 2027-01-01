@@ -17,10 +17,13 @@ from part_whisper.contracts import Measurements, RequirementRow
 from part_whisper.geometry import screws
 from part_whisper.geometry.measure import HoleAt, Meter, NotFound, Reading, Unclear
 from part_whisper.geometry.units import angle_text, count_text, length_text, size_text
+from part_whisper.recipe.formula import FormulaError, names_in
 from part_whisper.recipe.schema import (
     DimensionRequirement,
     Hole,
     MeasureCount,
+    Parameter,
+    Recipe,
     ScrewRequirement,
     Slot,
 )
@@ -90,9 +93,12 @@ def make_rows(
 
 def _locked_rows(meter: Meter, readings: dict[str, Reading]) -> Iterator[RequirementRow]:
     """Sizes that the user gave and that the AI may not change."""
-    covered = [(wanted.measure, wanted.target) for wanted in meter.recipe.requirements.dimensions]
+    dimensions = meter.recipe.requirements.dimensions
+    covered = [(wanted.measure, wanted.target) for wanted in dimensions]
     for parameter in meter.recipe.parameters:
         if not parameter.locked or (parameter.measure, parameter.value) in covered:
+            continue
+        if any(_stands_for(wanted, parameter, meter.recipe) for wanted in dimensions):
             continue
         unit = meter.recipe.display_unit
         words = {"mm": length_text(parameter.value, unit), "deg": angle_text(parameter.value)}.get(
@@ -122,6 +128,38 @@ def _locked_rows(meter: Meter, readings: dict[str, Reading]) -> Iterator[Require
         if not met:
             row.detail = f"The finished part differs by {_gap(reading, parameter.value, unit)}."
         yield row
+
+
+def _stands_for(wanted: DimensionRequirement, parameter: Parameter, recipe: Recipe) -> bool:
+    """The size of a thing that the part must fit, such as a stick of 22 mm in a hole of 22.4 mm.
+
+    It can't be measured on the part. Its row is left out only when a row with the same name and
+    the same number measures a feature that is made from it.
+    """
+    feature_id = getattr(wanted.measure, "feature", None)
+    if (
+        parameter.measure is not None
+        or wanted.label != parameter.label
+        or parameter.value not in (wanted.target, wanted.at_least, wanted.at_most)
+    ):
+        return False
+    return any(
+        parameter.id in _names(feature.model_dump(exclude={"id", "type", "on"}))
+        for feature in recipe.features
+        if feature.id == feature_id
+    )
+
+
+def _names(value: object) -> set[str]:
+    """Names of parameters in all formulas of a feature."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list | tuple):
+        return set().union(*map(_names, value))
+    try:
+        return names_in(value) if isinstance(value, str) else set()
+    except FormulaError:
+        return set()
 
 
 def _dimension_row(meter: Meter, number: int, wanted: DimensionRequirement) -> RequirementRow:

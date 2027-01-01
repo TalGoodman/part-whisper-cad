@@ -5,8 +5,9 @@ It loads nothing from other sites.
 
 - `index.html`, `mark.svg`, `licenses.txt` and `assets/` are built from `web/gallery/`. Do not edit
   them. Run `npm run build` in `web/`.
-- `parts.json` is the list of parts, and is edited by hand or by a script.
-- Put the STL files into `parts/`, for example `parts/flange.stl`.
+- `parts.json` and the STL files in `parts/` are written by `uv run python scripts/write_gallery.py`.
+  Run it after every change of an example part, of the shapes or of the checks. Only the links in
+  `parts.json` are edited by hand.
 
 Fields of one entry in `parts`:
 

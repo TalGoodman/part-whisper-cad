@@ -1,27 +1,307 @@
 # PartWhisper
 
-Describe a mechanical part in plain words, then adjust it with sliders, check it and export it for 3D printing.
+<!-- PENDING: animation -->
+
+Describe a mechanical part in plain words, then adjust it with sliders, check it and export it for 3D
+printing.
 
 Developed with Claude (Claude Code).
 
-> **Status: in development.** There is nothing to run yet. The first version is being built on the branch `milestone-1`.
+<!-- PENDING: pictures -->
 
-## What the first version will do
+<!-- PENDING: gallery link -->
 
-- Turn a description such as "a wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports" into a parametric 3D model.
-- Give every dimension a slider. Moving a slider rebuilds the part without any AI.
+PartWhisper runs on your own computer and you use it in your web browser. You do not need to know CAD
+(computer-aided design, the software that engineers use to draw parts).
+
+> **The checks are a first estimate for hobby parts.** They can't prove that a part is strong enough
+> for real use. Read [what is not checked](#how-to-read-the-checks) before you rely on a part.
+
+## What it can and cannot do
+
+### It can
+
+- Open 12 example parts, with no AI and no account.
+- Turn a description such as "a wall bracket holding 5 kg, with two M4 screw holes, 3D-printable
+  without supports" into a 3D model. This needs an AI, see [Set up an AI](#set-up-an-ai-optional).
+  If something important is missing, it asks at most two multiple-choice questions.
+- Give every size a slider, and list what it assumed. Moving a slider rebuilds the part without any
+  AI.
 - Measure the finished part and compare it with what you asked for.
-- Run a basic stress check and a 3D-print check, and list what was not checked.
-- Export to STEP, STL and a CadQuery script.
+- Run a basic stress check (would it hold the load?) and a 3D-print check (would it print?).
+- Search for a lighter version that still passes both checks. This works without an AI.
+- Change the part by chat, for example "make it 80 mm wide" or "add a fillet" (a rounded edge). This
+  needs an AI. You can undo every change.
+- Save the part as a file: STL (for 3D printing), STEP (the exact shape, for CAD programs and
+  workshops) or a CadQuery script (a Python file that builds the same part). It can also save a
+  one-page report with pictures and check results.
 
-It will run on your own computer. You can use a free local AI model, your own API key, or the example parts without any AI.
+### It cannot
 
-The stress check will be a rough guide. It can't prove that a part is strong enough for real use.
+- Make parts of more than one piece (assemblies). It makes one solid part at a time.
+- Make real screw threads, gear teeth, figures and other free shapes, or flat patterns for bent sheet
+  metal.
+- Open or change existing CAD files, also not the ones it exported.
+- Keep a library of your parts. Export what you want to keep. Your part stays when you reload the
+  page, but is gone when you close the tab.
+- Run online. There is no hosted version and there are no accounts.
 
-## How it is built
+The app is in English.
 
-The full instructions for the coding agents are in [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md).
+## Install and start
+
+You need two free programs: [Git](https://git-scm.com/downloads) (it downloads the project) and
+[uv](https://docs.astral.sh/uv/getting-started/installation/) (it installs Python and everything
+else that PartWhisper needs). You do not need Node.js or a CAD program.
+
+Type the commands into a terminal (on Windows: press the Windows key, type "PowerShell", press
+Enter).
+
+### Windows
+
+If Git or uv is missing, install them, then close the terminal and open a new one:
+
+```powershell
+winget install --id Git.Git -e
+winget install --id astral-sh.uv -e
+```
+
+Download PartWhisper and start it:
+
+```powershell
+git clone https://github.com/TalGoodman/part-whisper-cad.git
+cd part-whisper-cad
+uv run --no-dev part-whisper
+```
+
+### macOS (not tested)
+
+Install Git and uv with the two links above. Then run:
+
+```sh
+git clone https://github.com/TalGoodman/part-whisper-cad.git
+cd part-whisper-cad
+uv run --no-dev part-whisper
+```
+
+### Linux (not tested)
+
+Install Git and uv with the two links above. Then run:
+
+```sh
+git clone https://github.com/TalGoodman/part-whisper-cad.git
+cd part-whisper-cad
+uv run --no-dev part-whisper
+```
+
+The 3D core needs some system libraries that small Linux installs may lack. On Ubuntu:
+
+```sh
+sudo apt-get install libgl1 libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
+```
+
+### The first start
+
+- The first start downloads and installs everything by itself: about 400 MB to download and about
+  1.3 GB on your disk (measured on Windows). If your computer has no Python 3.12, uv downloads that
+  too, which adds to these numbers.
+- On the test computer the first start took about 1 minute, and later starts about 20 seconds. With a
+  slower internet connection the first one takes longer.
+- Your browser opens by itself. The terminal shows the address, normally `http://127.0.0.1:8765`.
+  Open it yourself if no window appears.
+- The wall bracket example appears as soon as the 3D core has loaded.
+- To stop PartWhisper, press Ctrl+C in the terminal. To start it again, run
+  `uv run --no-dev part-whisper` in the folder `part-whisper-cad`.
+- If the port 8765 is taken, PartWhisper picks the next free one. To choose one yourself:
+  `uv run --no-dev part-whisper --port 9000`
+- To update later: `git pull` in the same folder.
+
+Tested on Windows 11 (64-bit) on a computer that already had Python 3.12. Not tested on macOS and
+Linux.
+
+## Set up an AI (optional)
+
+Without an AI you can open the examples, move sliders, run the checks, search for a lighter version
+and export. For the wall bracket there is also a recorded chat, clearly marked "Recorded", that shows
+how a chat works: press the recorded message below the chat. To describe your own part, choose one of
+these.
+
+### Free, on your own computer (Ollama)
+
+[Ollama](https://ollama.com/download) is a free program that runs an AI model on your computer. A
+model is the file that holds the AI. Your descriptions stay on your computer. A graphics card with
+about 8 GB of memory is recommended.
+
+1. Install Ollama.
+2. Download the recommended model (about 6.6 GB):
+
+   ```sh
+   ollama pull qwen3.5:9b
+   ```
+
+3. In PartWhisper, press **Settings** and choose **On this computer, with Ollama**. Leave the box
+   **Model** empty to use the recommended model. Press **Save and test**.
+
+On the test laptop, with an 8 GB graphics card, a new part took about half a minute.
+
+An AI makes mistakes. It can misread your wish or add something you did not ask for. Always read the
+table and the assumptions.
+
+Pick a model that runs on your computer. Ollama also offers "cloud" models that run on other
+computers. With those, your descriptions leave your computer.
+
+### Your own API key (paid)
+
+An API key is a password that lets a program use a paid AI service. The service charges you for every
+message.
+
+1. In PartWhisper, press **Settings**.
+2. Choose **Claude, with your own key**, or **Another service, with your own key** for any service
+   with an OpenAI-compatible address (a common way for programs to talk to AI services). For the
+   second, also enter the address.
+3. Paste your key, press **Save and test**, then **Save**.
+
+The key is kept in the password store of your computer. It is never kept in the browser. The app
+shows an estimate of the cost of each message, and asks before a message that would cost more than
+your limit (0.15 US dollars unless you change it).
+
+These two ways were tested only with prepared answers, not yet with a real paid service.
+
+If your computer has no password store, set the key as an environment variable (a setting of the
+terminal) with one of the names in [.env.example](.env.example). To read them from a file, copy
+`.env.example` to `.env`, fill in your key and start with:
+
+```sh
+uv run --no-dev --env-file .env part-whisper
+```
+
+Never share your `.env` file.
+
+## Your first part in five steps
+
+In a small window some buttons show only a picture: the speech bubble is **Send feedback**, the two
+small sliders are **Settings** and the sheet of paper is **Report**. **Chat**, **Adjust** and
+**Results** are then tabs on the right.
+
+1. **Start** PartWhisper. The wall bracket example opens. Drag the picture to turn it.
+2. **Pick your part.** Press the name at the top to choose another example. Or, with an AI: choose
+   **New part** in the chat, say what the part does, what it holds and how it is fixed, and press
+   **Send**. Answer the questions if it asks any.
+3. **Adjust** the sizes with the sliders. Each one says where its value came from: **You said so**
+   (the chat will not change it), **Standard** (for example the hole size for a screw) or **Assumed**
+   (PartWhisper chose it, check it). Point at a slider to see its size on the part.
+4. **Check** the results: **Strength**, **Printing** and **What you asked for**. Open **Results**
+   for the details. There you also find **Make it lighter**, if you like. The search can take a
+   couple of minutes. **Undo** takes back the last change.
+5. **Export.** Press **Export** and choose **STL** for 3D printing. A slicer (the program that
+   prepares a file for your 3D printer) opens STL files.
+
+Values are in millimeters. If you write sizes in inches to the AI, the app shows inches.
+
+## How to read the checks
+
+The checks run by themselves after each change. While they run, old results are marked as outdated.
+
+### What you asked for, what you got
+
+One row for each thing you asked for, with the value measured on the finished part: **Met**, **Look
+at this**, **Not met**, **Could not check** or **Checking**.
+
+### Strength
+
+The app calculates the stress (how hard the material is pulled or squeezed) and how far the part
+bends. "Holds 5 kg" means a force of about 49 newtons, straight down, on the outer third of the
+surface that carries the load.
+
+The **safety factor** says how many times the load the part could take, in this calculation.
+
+| Result | Printed plastic | Metal |
+| --- | --- | --- |
+| **Looks OK** | safety factor 3 or more | 2 or more |
+| **Borderline** | 2 to 3 | 1.33 to 2 |
+| **Likely too weak** | below 2 | below 1.33 |
+
+- **Could not check:** the calculation was not possible, for example because no load is known.
+- **Not rated:** PartWhisper does not rate parts that hold people, and parts for vehicles, climbing,
+  pressure, lifting equipment or medical use. Ask a qualified engineer.
+- **Uncertain:** two calculations with different detail did not agree.
+- **Single highest value:** sharp inner corners show high numbers that a finer calculation would only
+  make higher. PartWhisper judges the part without the spots right at such edges and shows the
+  highest value separately. A fillet often helps.
+
+### What is not checked
+
+"Looks OK" does not mean that the part will hold. The strength check leaves out:
+
+- **Screws, wall anchors and the wall itself.** The calculation holds the whole marked face, but
+  screws hold a part only at a few points.
+- **Impact**, for example something falling on the part.
+- **Repeated loads.** A part can break after many loads that it holds once.
+- **Heat.** PLA gets soft from about 55 °C, PETG from about 68 °C, ABS from about 86 °C.
+- **Print quality.** The values are for a solid print (100% infill, the share of the inside that is
+  filled) with layers that stick together well. A part with less infill is weaker.
+- **Slow bending of plastic under a constant load.** It goes on for weeks and months. **PLA with a
+  load that stays on it can bend more and more, and may break later**, even when the result says
+  "Looks OK". For such a load use PETG or ABS in a thicker shape, or metal.
+- **The weight of the part itself.**
+- Aging, sunlight, moisture, chemicals and screws that are tightened too much.
+
+Material values are typical values. Your filament can be weaker. No part made with PartWhisper has
+been printed and load-tested yet.
+
+### Printing
+
+The app tries six ways to lay the part on the printer and picks one together with the strength check,
+because a printed part breaks more easily between two layers. Results: **Prints without supports**,
+**Needs supports** (extra material that is printed under overhanging areas and broken off
+afterwards), **Thin walls**, **Too thin to print**, **Too large for the printer**, **Not printed**
+(for metal parts) or **Could not check**.
+
+It assumes a common printer: 0.4 mm nozzle, walls of at least 1.2 mm and a print area of
+220 x 220 x 250 mm. It also assumes that round holes up to 8 mm and bridges (short spans printed in
+the air) up to 10 mm print without supports. Some sources say only 5 mm for both. You can change all
+of these in **Settings**.
+
+Every formula, limit and material value, with its source, is in
+[docs/ENGINEERING.md](docs/ENGINEERING.md).
+
+## Feedback and privacy
+
+Press **Send feedback** in the app. You see exactly what will be filled in. The button then opens a
+form on GitHub in your browser. Your text reaches GitHub when that page opens, and it is published
+only when you submit the form there. GitHub is **public** and needs a free account. Your part is added
+only if you tick the box.
+
+<!-- PENDING: anonymous feedback link -->
+
+Privacy:
+
+- PartWhisper listens only on your own computer (address `127.0.0.1`). Other computers can't reach
+  it.
+- It has no telemetry (it reports nothing about you or your use).
+- Your descriptions leave your computer in two cases only. With a paid AI, what you type in the chat
+  and the data of the current part go to that service. And feedback that you choose to send goes to
+  GitHub. With Ollama, the chat stays on your computer.
+- Settings are kept in a file on your computer, keys in its password store.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## How well the AI does
+
+<!-- PENDING: pass rates -->
+
+## Contribute
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Changes are
+listed in [CHANGELOG.md](CHANGELOG.md). How the program is built:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/RECIPE.md](docs/RECIPE.md).
 
 ## License
 
-[Apache License 2.0](LICENSE). PartWhisper is built on [CadQuery](https://github.com/CadQuery/cadquery) and [Open CASCADE](https://dev.opencascade.org/).
+[Apache License 2.0](LICENSE). The licenses of the packages that PartWhisper uses are listed in
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Credits
+
+PartWhisper is built on [CadQuery](https://github.com/CadQuery/cadquery) and
+[Open CASCADE](https://dev.opencascade.org/).

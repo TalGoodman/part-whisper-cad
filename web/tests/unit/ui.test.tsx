@@ -174,3 +174,15 @@ it('takes the price of an unknown model, and keeps an empty field as unknown', a
   expect(saveSettings.mock.calls[0]![0]).toMatchObject({ price_input_usd: 0.25, price_output_usd: null })
   vi.unstubAllGlobals()
 })
+
+it('never fills in a model that the user did not choose', async () => {
+  const status = { provider: 'ollama', reachable: true, message: 'Connected with qwen3.5:9b.', models: ['another:8b', 'qwen3.5:9b'] }
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(status), { headers: { 'content-type': 'application/json' } })))
+  show(<SettingsDialog onClose={() => undefined} />, ready({ settings: { ...SETTINGS, provider: 'ollama' } }))
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save and test' })
+  fireEvent.click(button)
+  await vi.waitFor(() => expect(button.disabled).toBe(false))
+  expect(screen.getByText(/Connected with qwen3.5:9b/)).toBeTruthy()
+  expect(screen.getByLabelText<HTMLInputElement>('Model').value).toBe('')
+  vi.unstubAllGlobals()
+})

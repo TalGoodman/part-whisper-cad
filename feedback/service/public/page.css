@@ -1,0 +1,125 @@
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#1c2430, #e8ecf1);
+  --soft: light-dark(#566171, #a7b1bf);
+  --back: light-dark(#f6f7f9, #14181e);
+  --card: light-dark(#ffffff, #1d232b);
+  --line: light-dark(#8a94a3, #66717f);
+  --main: light-dark(#1f5fbf, #8ab8ff);
+  --on-main: light-dark(#ffffff, #10151c);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--back);
+  color: var(--text);
+  font: 1.0625rem/1.55 system-ui, sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+h1 {
+  font-size: 1.7rem;
+  line-height: 1.25;
+}
+
+h2 {
+  margin-top: 2.5rem;
+  font-size: 1.15rem;
+}
+
+a {
+  color: var(--main);
+}
+
+form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+form[hidden] {
+  display: none;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  border: 0;
+}
+
+legend,
+form > label {
+  padding: 0;
+  font-weight: 600;
+}
+
+legend {
+  margin-bottom: 0.4rem;
+}
+
+textarea,
+input:not([type='radio']) {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+input#version {
+  max-width: 14rem;
+}
+
+#check {
+  min-height: 65px;
+  margin-top: 0.6rem;
+}
+
+button {
+  justify-self: start;
+  padding: 0.6rem 1.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--main);
+  color: var(--on-main);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--main);
+  outline-offset: 2px;
+}
+
+.hint {
+  margin: 0 0 0.6rem;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+.note,
+#status:not(:empty) {
+  padding: 0.7rem 0.9rem;
+  border-left: 4px solid var(--main);
+  background: var(--card);
+}
