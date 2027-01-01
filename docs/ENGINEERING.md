@@ -55,12 +55,14 @@ and it often decides the result for PLA.
 
 | Value | What the sources say | Used |
 | --- | --- | --- |
-| Strength along the layers | 34 ± 4 Bambu PETG HF *(extract)*; break 38.5, yield 46.2 UltiMaker [6]; 47 ± 2 and 50 ± 1 Prusament [7]; 48 ± 5 Bambu PETG Basic [8] | 34 |
+| Strength along the layers | 34 ± 4 Bambu PETG HF [47]; break 38.5, yield 46.2 UltiMaker [6]; 47 ± 2 and 50 ± 1 Prusament [7]; 48 ± 5 Bambu PETG Basic [8] | 34 |
 | Strength between layers | 18 ± 4 Prusament [7]; 19.0 ± 6.4 UltiMaker [6]; 23 ± 4 Bambu PETG HF *(extract)*; 39 ± 3 Bambu PETG Basic [8] | 18 |
 | Stiffness | 1,120 ± 130 upright and 1,460 ± 190 flat, Bambu PETG Basic [8]; 1,500 to 1,600 Prusament [7]; 1,711 to 1,939 UltiMaker [6] | 1,120 |
 | Poisson's ratio | 0.37 [9] | 0.37 |
-| Density | 1.28 Bambu PETG HF *(extract)*; 1.27 Prusament [7]; 1.25 Bambu PETG Basic [8] | 1.28 |
+| Density | 1.28 Bambu PETG HF [47]; 1.27 Prusament [7]; 1.25 Bambu PETG Basic [8] | 1.28 |
 | Gets soft at | 68 °C [7] | 68 |
+
+The data sheet of Bambu PETG HF itself could not be opened. Its values come from the page of a shop.
 
 ### ABS
 
@@ -297,6 +299,8 @@ examples has its rib at the left edge. Lying on its left side it also needs no s
 | Lying on its back | 0 mm² | 3,568 mm² | 3.2 |
 | Lying on its right side | 700 mm² | 525 mm² | 4.4 |
 
+The safety factors change by about 5% when the mesh is made again from the same shape in another file.
+
 ### Choosing the direction
 
 Strength and printing are compared together. **Own decision.** The first difference in this list decides:
@@ -516,3 +520,5 @@ Read in December 2026 and January 2027.
 45. fasten.it, tables of ISO 4762, ISO 7045, ISO 7046-1 and ISO 10642. https://www.fasten.it/norms
 46. Westfield Fasteners, thread-forming screws for plastics.
     https://westfieldfasteners.co.uk/Standards/ThreadForming-PhilPan30.html
+47. MatterHackers, product page of Bambu Lab PETG HF.
+    https://www.matterhackers.com/store/l/bambu-lab-petg-hf-filament-175mm-1kg/sk/MJ4HMHGD
