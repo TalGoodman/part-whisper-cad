@@ -28,6 +28,8 @@ export interface StressShape {
   box: Box
   colorMax: number
   exaggeration: number
+  /** True when some of the surface is gray, because its value does not count */
+  leavesOut: boolean
 }
 
 /** Corners below this angle between two triangles are shown as smooth. */
@@ -145,6 +147,7 @@ export function stressShape(field: StressField): StressShape {
     colors,
     box: boxOf(positions),
     colorMax: field.color_max,
+    leavesOut: excluded.includes(1),
     exaggeration: field.suggested_exaggeration,
   }
   fields.set(field, shape)

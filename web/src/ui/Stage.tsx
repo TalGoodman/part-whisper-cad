@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSession, useSessionState } from '../state/context.ts'
 import { checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
 import { lengthText, plain, weightText } from '../units.ts'
-import { STRESS_STEPS } from '../view3d/colors.ts'
+import { LEFT_OUT, STRESS_STEPS } from '../view3d/colors.ts'
 import { partShape, stressShape, type Vec3 } from '../view3d/mesh.ts'
 import type { SizeObject } from '../view3d/props.ts'
 import { chosenDirection, dimensionWishes, overhangTriangles } from '../view3d/scene.ts'
 import { EMPTY_SCENE, FIRST_VIEW, Viewer, type Scene, type ViewMode } from '../view3d/viewer.ts'
-import { Explained } from './explain.tsx'
+import { Explained, Hint } from './explain.tsx'
 import { Icon } from './icons.tsx'
 
 const MODES: { id: ViewMode; label: string; icon: string; text: string }[] = [
@@ -379,18 +379,27 @@ function ModeStrip({ mode, checked, cut, setCut, larger, setLarger, canCompare, 
   const top = stress.field.color_max
   const limit = stress.strength !== null && stress.required_factor ? stress.strength / stress.required_factor : null
   return (
-    <div className="legend" role="img" aria-label={`Color scale from 0 to ${plain(top, 1)} megapascal. Darker means more stress.`}>
-      <span>Little stress</span>
-      <div className="legend-bar">
-        {STRESS_STEPS.map((color, i) => (
-          <span key={color} style={{ background: color }}>
-            {i % 2 === 0 && <small>{plain((top * i) / STRESS_STEPS.length, 1)}</small>}
-          </span>
-        ))}
-        <small className="legend-end">{plain(top, 1)} MPa</small>
+    <div>
+      <div className="legend" role="img" aria-label={`Color scale from 0 to ${plain(top, 1)} megapascal. Darker means more stress.`}>
+        <span>Little stress</span>
+        <div className="legend-bar">
+          {STRESS_STEPS.map((color, i) => (
+            <span key={color} style={{ background: color }}>
+              {i % 2 === 0 && <small>{plain((top * i) / STRESS_STEPS.length, 1)}</small>}
+            </span>
+          ))}
+          <small className="legend-end">{plain(top, 1)} MPa</small>
+        </div>
+        <span>Most stress</span>
       </div>
-      <span>Most stress</span>
-      {limit !== null && <span className="legend-limit">Wanted: below {plain(limit, 1)} MPa</span>}
+      <p className="legend-notes">
+        {limit !== null && <span className="legend-limit">Wanted: below {plain(limit, 1)} MPa</span>}
+        {stressShape(stress.field).leavesOut && (
+          <Hint text="Right next to inner corners and held surfaces the calculated color can’t be trusted. There the app checks the force through the whole wall instead, and that counts in the result.">
+            <span className="left-out-sample" style={{ background: LEFT_OUT }} /> Gray: checked another way
+          </Hint>
+        )}
+      </p>
     </div>
   )
 }
