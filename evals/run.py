@@ -114,7 +114,7 @@ async def evaluate(
     if build:
         # Only needed here, so that the evaluation of recipes also runs without the CAD core.
         workers = importlib.import_module("part_whisper.worker").Workers()
-        workers.start()
+        await workers.start()
     results: list[dict[str, Any]] = []
     spent = 0.0
     try:
@@ -133,7 +133,7 @@ async def evaluate(
                     print(f"                 {check['check']}: {check['reason'][:200]}", flush=True)
     finally:
         if workers:
-            workers.stop()
+            await workers.stop()
     return results
 
 

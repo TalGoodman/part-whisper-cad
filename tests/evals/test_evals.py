@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -143,6 +144,37 @@ def test_a_run_writes_one_file_per_model(
     assert report["summary"]["cases"] == len(run.load_cases())
     assert 0 < report["summary"]["passed"] < report["summary"]["cases"]
     assert "passed" in capsys.readouterr().out
+
+
+def test_parts_are_built_and_measured_on_request(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[str] = []
+
+    class Workers:
+        async def start(self) -> None:
+            calls.append("start")
+
+        async def build(self, recipe: Recipe) -> BuildResult:
+            calls.append("build")
+            return measured(size=(61, 50, 60))
+
+        async def stop(self) -> None:
+            calls.append("stop")
+
+    async def fake(request: Any, settings: Any) -> ChatResult:
+        return answer()
+
+    module = SimpleNamespace(Workers=Workers)
+    monkeypatch.setattr(run, "importlib", SimpleNamespace(import_module=lambda name: module))
+    monkeypatch.setattr(run, "chat", fake)
+    output = tmp_path / "result.json"
+    options = ["--model", "m", "--build", "--case", "force_in_newtons", "--output", str(output)]
+    assert run.main(options) == 0
+    assert calls == ["start", "build", "stop"]
+    checks = json.loads(output.read_text("utf-8"))["results"][0]["checks"]
+    assert next(c for c in checks if c["check"] == "builds")["state"] == "passed"
+    assert "61.0" in next(c for c in checks if c["check"] == "size")["reason"]
 
 
 def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

@@ -7,9 +7,9 @@ the user's own text. See said.py.
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from part_whisper.ai import said
 from part_whisper.recipe.schema import (
@@ -106,6 +106,14 @@ class Understanding(Answer):
     special_use: SpecialUse | None = None
     conflict: str | None = None
     questions: Annotated[list[Ask], Field(max_length=2)] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _nothing_to_build(cls, data: Any) -> Any:
+        """A refusal needs no facts, so "24 teeth" must not become an error about units."""
+        if isinstance(data, dict) and data.get("wish") not in {"part", "unclear", None}:
+            return {"wish": data["wish"], "shape": "block", "task": str(data.get("task", ""))}
+        return data
 
     @field_validator("questions", mode="before")
     @classmethod

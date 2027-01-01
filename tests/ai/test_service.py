@@ -162,6 +162,12 @@ def test_out_of_scope_is_refused_with_an_alternative(wish: str) -> None:
     assert len(ai.asked) == 1
 
 
+def test_a_refusal_needs_no_valid_facts() -> None:
+    teeth = {"said": "24 teeth", "of": "teeth", "value": 24, "unit": "teeth"}
+    ai = Scripted(facts(wish="gear", shape="gear", sizes=[teeth]))
+    assert send(ai, "a gear with 24 teeth").kind == "out_of_scope"
+
+
 @pytest.mark.parametrize("wish", ["not_a_part", "unclear"])
 def test_no_part_in_the_text(wish: str) -> None:
     assert send(Scripted(facts(wish=wish)), "what is the weather").kind == "not_understood"
