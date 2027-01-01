@@ -52,7 +52,7 @@ function tidy(text: string): string {
 }
 
 /** For a field: the marks are not seen there, but they would be sent along. */
-export const unmarked = (text: string): string => text.replaceAll(/[\u2066-\u2069]/g, '').replaceAll('\u00a0', ' ')
+export const unmarked = (text: string): string => text.replaceAll(/[\u2060\u2066-\u2069]/g, '').replaceAll('\u00a0', ' ')
 
 /** Keeps the direction of a piece apart from the text around it. */
 const apart = (text: string, start: string): string => (text ? start + tidy(text) + END : text)

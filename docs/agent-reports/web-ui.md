@@ -206,3 +206,87 @@ Pictures 9 to 11 show made-up results, picture 12 the real program.
 10. [The same in a narrow window](screenshots/web-ui-2027-01-01-10.png)
 11. [Question before another part is opened, in the dark](screenshots/web-ui-2027-01-01-11.png)
 12. [A part that was opened after a restart of the real program](screenshots/web-ui-2027-01-01-12.png)
+
+## 2027-01-01: German, Hebrew and right to left (roadmap R7)
+
+- Model: Opus 5.6 (claude-opus-5-6)
+- Goal: every text in English, German and Hebrew, and the main flow tested in all three.
+
+### What a user gets
+
+- The language is the first choice in the settings. It changes at once and is kept. Until somebody
+  chooses, the language of the browser decides.
+- In Hebrew the page runs from right to left, with panels, menus, sliders and arrow keys. The 3D view,
+  sizes, file names and model names stay from left to right. The slider that cuts the part open does too,
+  because it follows the 3D view.
+- "4.5" and "4,5" both work in every language. A number that can mean two things, such as "1,250", is
+  never guessed: the field asks.
+- The report comes in the same language. STEP, STL, 3MF and the script stay English, and so do the
+  gallery and the documents.
+- What a user or an AI wrote is not translated. It keeps its own direction.
+
+### How it works
+
+- Recipes, results, saved parts and the history for the AI stay English, because code compares them.
+- The browser collects the texts of each answer and asks `POST /api/texts` once for those it does not
+  know. The proposal was to translate inside each answer. I chose this way because one saved part or one
+  cached result then works in every language, and a change of language needs no new calculation.
+- If a translation can't be fetched, the English text is shown.
+- `docs/TRANSLATING.md` says how to add a text or a language.
+
+### Files
+
+- New: `src/part_whisper/i18n/`, `web/src/i18n/`, `web/src/ui/number.tsx`, `web/src/ui/rich.tsx`,
+  `web/mock/texts.ts`, `tests/i18n/`, `web/tests/unit/i18n.test.ts`, `web/tests/e2e/languages.spec.ts`,
+  `docs/TRANSLATING.md`.
+- Server: `app.py` (one address, and the language of the report), `models.py`, `report.py`. Every
+  component, the session and the styles of the web app use the catalogs.
+- Nothing in `ai/`, `checks/` or `geometry/` was changed, and no dependency was added.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `tests/i18n` and `tests/server` | 141 passed. An earlier run had 1 failure, see below. One line of `engine.py` changed after that, then `test_engine.py` and `test_sources.py` passed again (18) |
+| `tests/ai` and `tests/server`, `tests/checks` and `tests/geometry`, early in this task | 969 and 563 passed. Nothing in `ai`, `checks` or `geometry` changed after that |
+| Unit tests of the interface (Vitest) | 229 passed |
+| Browser tests with the made-up server (Playwright) | 59 passed in the last full run. The run before: 58 passed, 1 failed |
+| Ruff, Pyright, private data, licenses, ESLint, web types, web build | passed |
+| The real program in German and Hebrew, all 12 examples with their checks | No English left, apart from two quoted wishes of our examples. Those were translated afterwards |
+
+- `test_two_programs_that_save_at_the_same_time_lose_nothing` ran into its time limit once, while several
+  other programs were running. It passed in the next run.
+- A stored picture sometimes showed the part a little larger or smaller. The camera was set before the
+  font had loaded, and the layout changed afterwards. It is now set again, unless the user has moved it.
+  After that the pictures passed four times in a row. This may also explain the unexplained failure in
+  the section above.
+- The five older pictures were drawn again. The made-up server now uses real sentences, and the unit
+  beside a number no longer sticks out of its column.
+
+### Known limits
+
+- A name that a user typed in English and that is also a word of the catalog, such as "Hook", is shown
+  translated.
+- Nobody who speaks the languages has read the texts yet. The words I am least sure about are in my
+  report to the main session.
+- The stored pictures are for Windows only, as before.
+
+### Needed from others
+
+- New sentences from other branches make `tests/i18n/test_sources.py` fail until they are in the catalog.
+- README, list "It can": "Use PartWhisper in English, German or Hebrew. Choose it in the settings."
+- CHANGELOG: "The interface and the report speak German and Hebrew, and Hebrew runs from right to left."
+- `ai/describe.py`: a part with three or more kinds of openings gets ",, " in its summary.
+
+### Screenshots
+
+Pictures 13 to 18 show made-up results, 19 and 20 the real program.
+
+13. [Hebrew](screenshots/web-ui-2027-01-01-13.png)
+14. [German](screenshots/web-ui-2027-01-01-14.png)
+15. [Settings in Hebrew](screenshots/web-ui-2027-01-01-15.png)
+16. [Settings in German](screenshots/web-ui-2027-01-01-16.png)
+17. [Results in Hebrew, narrow window](screenshots/web-ui-2027-01-01-17.png)
+18. [Results in German, narrow window](screenshots/web-ui-2027-01-01-18.png)
+19. [Results in Hebrew, real program](screenshots/web-ui-2027-01-01-19.png)
+20. [The report in Hebrew, real program](screenshots/web-ui-2027-01-01-20.png)

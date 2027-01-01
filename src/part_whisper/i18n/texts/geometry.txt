@@ -406,6 +406,51 @@ en: {label:label}: {target}
 de: {label}: {target}
 he: {label}: {target}
 
+# Our own examples. Nobody else wrote these wishes, so they are translated.
+en: You said “an 8 mm cable”.
+de: Sie schrieben „ein Kabel mit 8 mm“.
+he: כתבת "כבל של ⁦8 mm⁩".
+
+en: You said “25 mm pipe”.
+de: Sie schrieben „ein Rohr mit 25 mm“.
+he: כתבת "צינור של ⁦25 mm⁩".
+
+en: You said “6.35 mm holes”.
+de: Sie schrieben „Löcher mit 6,35 mm“.
+he: כתבת "חורים של ⁦6.35 mm⁩".
+
+en: You said “room for a charging cable”.
+de: Sie schrieben „Platz für ein Ladekabel“.
+he: כתבת "מקום לכבל טעינה".
+
+en: You said “one M4 screw”.
+de: Sie schrieben „eine M4-Schraube“.
+he: כתבת "בורג ⁦M4⁩ אחד".
+
+en: You said “two M5 screws”.
+de: Sie schrieben „zwei M5-Schrauben“.
+he: כתבת "שני בורגי ⁦M5⁩".
+
+en: You said “two M5 screws for the wall”.
+de: Sie schrieben „zwei M5-Schrauben für die Wand“.
+he: כתבת "שני בורגי ⁦M5⁩ לקיר".
+
+en: You said “for an M5 screw”.
+de: Sie schrieben „für eine M5-Schraube“.
+he: כתבת "לבורג ⁦M5⁩".
+
+en: You said “four M6 bolts”.
+de: Sie schrieben „vier M6-Schrauben“.
+he: כתבת "ארבעה בורגי ⁦M6⁩".
+
+en: You said “two M4 screw holes”.
+de: Sie schrieben „zwei Löcher für M4-Schrauben“.
+he: כתבת "שני חורים לבורגי ⁦M4⁩".
+
+en: You said “two M4 countersunk screws”.
+de: Sie schrieben „zwei M4-Senkkopfschrauben“.
+he: כתבת "שני בורגי ⁦M4⁩ שקועים".
+
 en: You said “{said:raw}”.
 de: Sie schrieben „{said}“.
 he: כתבת "{said}".

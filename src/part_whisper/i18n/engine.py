@@ -62,8 +62,9 @@ def _letters(text: str) -> str:
 
 
 def _together(text: str) -> str:
-    """A number stays on one line with its unit. Apart, they are hard to read from right to left."""
-    return _GAP.sub("\u00a0", text).replace("-Fache", "\u2011Fache")
+    """A number stays on one line with its unit. Apart, they are hard to read from right to left.
+    The font has no hyphen that stays on the line, so a joiner (U+2060) stands behind it."""
+    return _GAP.sub("\u00a0", text).replace("-Fache", "-\u2060Fache")
 
 
 def _line(text: str, language: Language, missing: list[str]) -> str:

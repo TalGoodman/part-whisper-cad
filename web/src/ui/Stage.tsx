@@ -80,9 +80,13 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
     watch.observe(element)
     // Text is measured for the labels, so they are drawn again once the font is there.
     void document.fonts?.ready.then(() => made.draw())
+    // The controls change their height with the font, and with them the room for the part.
+    const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => made.settle()))
+    document.fonts?.addEventListener('loadingdone', settle)
     setViewer(made)
     return () => {
       watch.disconnect()
+      document.fonts?.removeEventListener('loadingdone', settle)
       made.canvas.remove()
       made.overlay.remove()
       made.dispose()
