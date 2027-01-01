@@ -74,6 +74,11 @@ def compartments(plan: Plan, facts: Understanding, text: str) -> None:
     rename_needs(plan, gone, "divider")
 
 
+_A_BOX = re.compile(
+    r"^(?!.*\bopen (?:at|on|to|in) (?:the |one )?(?:front|side|back|left|right))"
+    r".*\b(?:box|tray|bin|kiste|schachtel)\b",
+    re.IGNORECASE | re.DOTALL,
+)
 _FOUR_WALLS = {"front", "back", "left", "right"}
 
 
@@ -82,7 +87,9 @@ def box_of_walls(plan: Plan, facts: Understanding, text: str) -> None:
     base = plan.pieces[0]
     walls = [p for p in plan.pieces if p.on == base.id and p.shape == "block" and p.count == 1]
     sides = {side for p in walls for side in _FOUR_WALLS if side in (p.id + p.place + p.side)}
-    alone = len(walls) == len(plan.pieces) - 1 == 4 and sides == _FOUR_WALLS
+    # A box has four walls, also when the AI has forgotten one.
+    enough = sides == _FOUR_WALLS or (len(sides) == 3 and _A_BOX.search(text))
+    alone = len(walls) == len(plan.pieces) - 1 >= 3 and enough
     if not alone or base.shape != "block" or not lies(base) or base.inside != "solid":
         return
     gone = {p.id for p in walls}

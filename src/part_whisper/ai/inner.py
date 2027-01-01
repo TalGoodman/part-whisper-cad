@@ -141,7 +141,7 @@ NAMES_OF_SIZES = {
 def long_round(one: Piece, text: str) -> None:
     """A round piece or a cone is as deep as wide. Another depth that the user has named is meant as
     its length."""
-    if one.shape not in {"cone", "round"} or one.on or abs(one.width - one.depth) < 0.5:
+    if one.shape not in {"cone", "round", "hexagon"} or one.on or abs(one.width - one.depth) < 0.5:
         return
     if said.said_length(one.depth, text) and not said.said_length(one.height, text):
         one.height, one.depth = one.depth, one.width

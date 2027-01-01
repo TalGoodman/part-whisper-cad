@@ -40,15 +40,26 @@ def test_compartments_stay_equal_when_the_box_grows() -> None:
     assert "box_width" not in str(getattr(wall, "at", "")), "the one wall stays in the middle"
 
 
-def test_four_walls_on_a_floor_are_one_box() -> None:
+@pytest.mark.parametrize("sides", [("front", "back", "left", "right"), ("back", "left", "right")])
+def test_walls_on_a_floor_are_one_box(sides: tuple[str, ...]) -> None:
     walls = [
         piece(f"{side}_wall", "block", (38, 4, 38), on="base", side=side, place="bottom_edge")
-        for side in ("front", "back", "left", "right")
+        for side in sides
     ]
     answer = plan(piece("base", "block", (76.2, 50.8, 4)), *walls)
     found = solid(made('an open box, inside 3" by 2" and 1.5" deep, walls 2 mm', answer))
     assert size_of(found)[:2] == [80.2, 54.8]
     assert volume(found) < 0.35 * 80 * 55 * 38
+
+
+def test_a_box_that_is_open_at_the_front_stays_open() -> None:
+    walls = [
+        piece(f"{side}_wall", "block", (80, 3, 40), on="base", place=f"{side}_edge")
+        for side in ("back", "left", "right")
+    ]
+    answer = plan(piece("base", "block", (80, 80, 3)), *walls)
+    found = solid(made("a box that is open at the front, 80 mm wide", answer))
+    assert fit.places(found, "front", 3, (70, 80)) == 1
 
 
 def test_inches_of_the_inside() -> None:
@@ -62,6 +73,34 @@ def test_a_hexagonal_hole_is_hexagonal() -> None:
     result = made("a hexagonal handle, 40 mm wide, with a 6 mm hexagonal hole", answer)
     assert "a hexagonal hole, 6 mm across its flats" in result.message
     assert widths(solid(result)) == []
+
+
+def test_the_thickness_of_a_hexagon_is_its_length() -> None:
+    answer = plan(
+        piece("plate", "hexagon", (40, 15, 3)),
+        cuts=(cut("bore", "plate", "top", "round_hole", 6),),
+    )
+    found = solid(made("a hexagon 40 mm wide, 15 mm thick, with a 6 mm hexagonal hole", answer))
+    assert size_of(found) == pytest.approx([40, 46.2, 15], abs=0.05)
+
+
+def test_a_hook_has_room_behind_its_tip() -> None:
+    answer = plan(
+        piece("bridge", "block", (30, 41, 5)),
+        piece("front_plate", "block", (30, 5, 60), on="bridge", side="front", place="top_edge"),
+        piece("back_plate", "block", (30, 5, 60), on="bridge", side="back", place="top_edge"),
+        piece("hook_arm", "block", (30, 12, 8), on="front_plate", side="front",
+              place="bottom_edge"),
+        piece("hook_tip", "block", (30, 15, 12), on="hook_arm", side="top", place="front_edge"),
+    )  # fmt: skip
+    text = "something that hangs over the top of a 40 mm thick door and has a hook for a bag"
+    found = solid(made(text, answer))
+    assert size_of(found)[1] == 41 + 2 * 5 + 30
+
+
+def test_a_key_handle_is_a_handle() -> None:
+    answer = plan(piece("body", "hexagon", (40, 40, 15)))
+    assert "Not done" not in made("a hexagonal key handle, 40 mm wide", answer).message
 
 
 def test_a_pocket_for_a_nut_has_the_size_of_the_nut() -> None:

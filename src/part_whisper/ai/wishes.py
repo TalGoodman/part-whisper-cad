@@ -204,6 +204,9 @@ def left_out(
     for name, words, done in _WISHES:
         if name == own or not _asks(words, text):
             continue
+        itself = re.split(r"\b(?:with|that|for|has)\b|[:,.]", facts.task, maxsplit=1)[0]
+        if name == "a handle" and re.search(words, itself, re.IGNORECASE):
+            continue  # the part itself is the handle: "a hexagonal key handle"
         if not re.search(done.replace("_", " "), names, re.IGNORECASE):
             hint = f"the user also wants {name}. Add a feature for it, with its name in the id"
             missing.append(Missing("" if done == "$^" else hint, name))

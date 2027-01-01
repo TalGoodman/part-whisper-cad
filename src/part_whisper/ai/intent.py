@@ -523,6 +523,16 @@ def hook_tip(plan: Plan, text: str) -> None:
     if not HOOK.search(text):
         return
     carried = {p.on for p in plan.pieces}
+    pieces = {p.id: p for p in plan.pieces}
+    for tip in plan.pieces:
+        # A tip as deep as its arm leaves no room for what hangs on the hook.
+        arm = pieces.get(tip.on or "")
+        ends = tip.side == "top" and tip.place == "front_edge" and re.search("tip|lip|hook", tip.id)
+        if arm is None or not ends or arm.side != "front" or tip.depth < 0.4 * arm.depth:
+            continue
+        if not said.said_length(arm.depth, text):
+            arm.depth = max(arm.depth, 30.0)
+        tip.depth = min(tip.depth, 5.0, 0.3 * arm.depth)
     for arm in list(plan.pieces):
         free = arm.side == "front" and arm.shape == "block" and arm.id not in carried
         named = re.search(r"hook|arm|haken", arm.id)
