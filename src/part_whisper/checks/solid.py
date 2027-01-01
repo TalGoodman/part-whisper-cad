@@ -39,6 +39,9 @@ NECK_SHARE = 0.25
 """Two zones on one face may cover at most half of the surface between them"""
 RAY_START = 1e-4
 ACROSS = 0.87
+AWAY_DEG = 20.0
+"""A way through the material leads at least this far away from both faces of its edge. Along a free
+surface there is no cross-section, because no force goes through it."""
 """Ways count when they run across the edge, at 60 degrees or more"""
 SECTION_SHIFT = 0.2
 """Sections through the wall lie this share of the thickness beside the edge"""
@@ -296,8 +299,8 @@ def _measure(surface: Surface, inside: Inside, edge: _Edge, all_edges: Sequence[
     reach = SHORTER * np.where(np.isfinite(wall), wall, np.ptp(surface.points))
     if edge.kind == "held_edge":
         reach *= 0  # what runs from here to another edge is held itself
-    necks, to_edge = _ways_to_edges(inside, edge, all_edges, reach)
-    others, to_face = _ways_to_faces(surface, edge, reach)
+    necks, to_edge = _ways_to_edges(inside, edge, all_edges, reach, (into1, into2))
+    others, to_face = _ways_to_faces(surface, edge, reach, (into1, into2))
     thickness = np.minimum(np.minimum(thinnest, to_edge), to_face)
     thickness = np.where(np.isfinite(thickness), thickness, 1.0)
 
@@ -323,12 +326,12 @@ def _measure(surface: Surface, inside: Inside, edge: _Edge, all_edges: Sequence[
 
 
 def _ways_to_edges(
-    inside: Inside, edge: _Edge, all_edges: Sequence[_Edge], reach: Array
+    inside: Inside, edge: _Edge, all_edges: Sequence[_Edge], reach: Array, along: Sequence[Array]
 ) -> tuple[list[Sections], Array]:
     """The shortest ways through the material to other sharp edges, and the shortest per point.
 
     Two sharp edges that face each other are the neck of a step-shaped joint. No line that runs
-    straight into a face shows its real width.
+    straight into a face shows its real width. `along` are the directions of the two faces.
     """
     points = edge.points
     shortest = np.full(len(points), np.inf)
@@ -346,7 +349,7 @@ def _ways_to_edges(
         direction = way / np.maximum(length, 1e-9)[:, None]
         plane = np.cross(direction, edge.tangents)
         size = np.linalg.norm(plane, axis=1)
-        good &= size > ACROSS
+        good &= (size > ACROSS) & _leads_away(direction, along)
         for row in np.flatnonzero(good):
             good[row] = all(inside(points[row] + share * way[row]) for share in (0.1, 0.5, 0.9))
         if good.any():
@@ -356,7 +359,9 @@ def _ways_to_edges(
     return found, shortest
 
 
-def _ways_to_faces(surface: Surface, edge: _Edge, reach: Array) -> tuple[list[Sections], Array]:
+def _ways_to_faces(
+    surface: Surface, edge: _Edge, reach: Array, along: Sequence[Array]
+) -> tuple[list[Sections], Array]:
     """The shortest ways through the material to faces that are not straight behind the edge.
 
     They show a slanted wall, or a hole that comes close to the edge from the side.
@@ -377,12 +382,20 @@ def _ways_to_faces(surface: Surface, edge: _Edge, reach: Array) -> tuple[list[Se
         way /= np.maximum(length, 1e-9)[:, None]
         good = (way * surface.normals[number]).sum(-1) > np.cos(np.radians(SECTION_DEG))
         good &= np.linalg.norm(np.cross(way, edge.tangents[rows]), axis=1) > ACROSS
+        good &= _leads_away(way, [into[rows] for into in along])
         seen, _ = first_hits(surface, points[rows] + RAY_START * way, way)
         good &= np.abs(seen - length) < 0.02 * length + 0.01
         if good.any():
             shortest[rows[good]] = np.minimum(shortest[rows[good]], length[good])
             found.append(Sections(points[rows[good]], way[good], length[good], shifted=False))
     return found, shortest
+
+
+def _leads_away(ways: Array, along: Sequence[Array]) -> Any:
+    """Do these directions lead into the material, and not along a face of the edge?"""
+    most = np.cos(np.radians(AWAY_DEG))
+    one, two = ((ways * into).sum(-1) < most for into in along)
+    return one & two
 
 
 def _through(surface: Surface, points: Array, directions: Array) -> Array:

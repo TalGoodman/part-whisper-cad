@@ -204,7 +204,8 @@ it is. So for every sharp inner corner, two more ways are looked up:
 - **to the nearest point of every other face**, for example of a hole beside the corner.
 
 They count when they are at least 5% shorter than the lines behind both faces of the edge, and run across the
-edge at 60 degrees or more. `t` in step 2 is then the length of this way, and `a` is not larger than it, so
+edge at 60 degrees or more. They must also lead at least 20 degrees away from both faces of the edge, because
+no force goes through a line along a free surface. `t` in step 2 is then the length of this way, and `a` is not larger than it, so
 the two zones leave at least half of the neck free.
 
 Between two sharp edges the stress has a peak at both ends, and the elements miss a part of the force and the
@@ -273,7 +274,8 @@ numbers are safety factors, and the radius is given as a multiple of the wall th
 The advice in the app names **one and a half times the wall thickness**, rounded up to 0.5 mm. In all four
 cases this is clearly better than the sharp corner. A fillet that is smaller than the wall is thick, next to
 the weakest spot, gets the advice to make it larger. **Own decision.** The app does not check whether such a
-fillet fits. In a thick part it often does not: for the drawer handle the advice is 21 mm.
+fillet fits. In a thick part it often does not: for the drawer handle the advice is 21 mm. A fillet that is
+too large is made smaller when the part is built, and the app says so.
 
 ### What the method still can't see
 
@@ -283,6 +285,8 @@ fillet fits. In a thick part it often does not: for the drawer handle the advice
   corners, a neck between them that is thicker than the lips is not looked at on its own.
 - A way from the border of a held face to an inner corner is not looked at.
 - Necks that run at less than 60 degrees to the edge are not looked at.
+- A hole of less than about 2.4 mm that lies flat under a face, right beside a sharp corner, can be left out
+  together with the corner.
 - Two features that only touch along a line have no neck at all. The geometry code refuses such a part before
   anything is calculated.
 
@@ -368,6 +372,9 @@ alone still gave a factor of 3.3.
 | Web 1.5 mm, plate 6 mm, 200 mm high, 210 mm deep, 1 kg | 15.4 | 3.15 | 3.15 |
 | Web 2 mm, plate 5 mm, 1 kg | 25.9 | 9.10 | 9.10 |
 | Example as it is, 10 kg | - | 10.0 | 10.0 |
+
+A whole check of the three thinnest ones takes 31 to 49 seconds on the computer it was developed on with
+little other load, and 76 to 82 seconds while a search for a lighter part runs beside it. The limit is 180.
 
 ## 8. Bending and creep
 
