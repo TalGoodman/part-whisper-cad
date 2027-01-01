@@ -161,8 +161,10 @@ test.describe('with made-up answers', () => {
     await say(page, 'make it 90 mm wide')
     await expect(page.getByLabel('Width, type a value')).toHaveValue('90')
     await app.built()
+    await expect(page.locator('.slider.changed')).toHaveCount(1)
     await page.getByRole('button', { name: /^Undo: Chat/ }).click()
     await expect(page.getByLabel('Width, type a value')).toHaveValue('60')
+    await expect(page.locator('.slider.changed')).toHaveCount(0)
   })
 
   test('make it lighter shows both weights', async ({ app, page }) => {
