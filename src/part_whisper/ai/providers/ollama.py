@@ -3,9 +3,9 @@
 Written for the HTTP API of Ollama 0.40: https://docs.ollama.com/api/chat
 
 Ollama can also pass requests on to models in its cloud. Those are never used here. Ollama knows
-them by the tag "cloud" or a tag that ends in "-cloud" (internal/modelref in its source), and reports
-`remote_model` and `remote_host` for them (https://docs.ollama.com/api/tags). A copy of such a model
-can have any name, so the fields are checked too, before a description is sent.
+them by the tag "cloud" or a tag that ends in "-cloud" (internal/modelref in its source), and
+reports `remote_model` and `remote_host` for them (https://docs.ollama.com/api/tags). A copy of such
+a model can have any name, so the fields are checked too, before a description is sent.
 """
 
 from __future__ import annotations
@@ -33,7 +33,8 @@ NOT_RUNNING = (
 def cloud_model(model: str) -> AiError:
     return AiError(
         f"{model} runs in the cloud of Ollama, not on this computer. It would send your "
-        f"description away, so PartWhisper does not use it. Choose a local model, such as {DEFAULT_MODEL}."
+        "description away, so PartWhisper does not use it. Choose a local model, such as "
+        f"{DEFAULT_MODEL}."
     )
 
 

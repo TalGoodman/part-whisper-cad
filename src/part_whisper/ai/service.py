@@ -12,18 +12,29 @@ from typing import Any, Literal
 from pydantic import BaseModel, ValidationError
 
 from part_whisper.ai import edits, keys, prompts, recorded, replies
-from part_whisper.ai.draft import Draft, DraftProblem, Missing, complete, cut, validation_problems
-from part_whisper.ai.facts import Understanding
+from part_whisper.ai.draft import (
+    Draft,
+    DraftProblem,
+    Missing,
+    complete,
+    cut,
+    unmet,
+    validation_problems,
+)
+from part_whisper.ai.facts import Understanding, said_count
+from part_whisper.ai.layout import lay_out
 from part_whisper.ai.prices import Price, in_words, tokens_in
 from part_whisper.ai.providers.anthropic import SUGGESTED, Anthropic
 from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
+from part_whisper.ai.purpose import purpose_of
+from part_whisper.ai.repair import Repair, TryBuild, bad_rows
 from part_whisper.ai.said import mentions
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
+from part_whisper.ai.tidy import asks_sunk, sharper_facts
 from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
-    BuildResult,
     ChatRequest,
     ChatResult,
     Choice,
@@ -38,8 +49,6 @@ TRIES = 3
 
 EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
 """Tokens of a usual answer, thinking included"""
-
-TryBuild = Callable[[Recipe], Awaitable[BuildResult]]
 
 _LIGHTER = re.compile(
     r"(?:please |can you |could you |now |and )*(?:make|get) (?:it|this|the \w+(?: \w+)?)"
@@ -258,6 +267,7 @@ class _Service:
             return facts
 
         facts: Understanding = await self.talk.correct(ask, Understanding, keep)
+        facts = sharper_facts(facts, text)
         if facts.wish in replies.OUT_OF_SCOPE:
             return self.refusal(facts.wish)
         if facts.wish == "not_a_part":
@@ -299,16 +309,54 @@ class _Service:
             slim(Draft, set(prompts.FEATURES[facts.shape])),
         )
 
+    async def repaired(
+        self, draft: Draft, facts: Understanding, text: str
+    ) -> tuple[Recipe, list[Missing], list[str]]:
+        """The built and repaired part, the wishes it misses, and rows that are still not met."""
+        if self.try_build is None:
+            recipe, missing = complete(draft, facts, text)
+            return recipe, missing, []
+        misplaced: set[str] = set()
+        recipe, missing = complete(draft, facts, text, misplaced)
+        purpose = purpose_of(facts, recipe.name, text)
+        repair = Repair(self.try_build, purpose, sunk=asks_sunk(text))
+        count = said_count(facts.screws[0], text) if len(facts.screws) == 1 else None
+        holes = {name for needs in recipe.requirements.screws for name in needs.holes}
+        if count and holes and sum(lay_out(recipe).copies.get(h, 1) for h in holes) != count:
+            misplaced |= holes
+        if misplaced:
+            saved = await repair.rescue(recipe, misplaced, count)
+            if saved is None:
+                complete(draft, facts, text)  # says what does not fit, in words for the AI
+            else:
+                recipe = saved
+                missing = [m for m in missing if m.for_ai.startswith("the summary names")]
+                missing += unmet(recipe, facts, text)
+        recipe, built = await repair.improve(recipe)
+        if not built.ok:
+            raise DraftProblem(await self.built_problems(recipe))
+        rows = [f"{row.asked}: {row.got}. {row.detail or ''}".strip() for row in bad_rows(built)]
+        if wrong := purpose.problem(built):
+            missing.append(Missing(wrong, wrong.split(".", 1)[0]))
+        return recipe, missing, rows
+
     async def design(self, facts: Understanding, text: str, answers: dict[str, str]) -> ChatResult:
         best: list[tuple[int, Recipe, list[Missing]]] = []
+        sent_back = False
 
         async def use(draft: Draft) -> Recipe:
-            recipe, missing = complete(draft, facts, text)
-            if problems := await self.built_problems(recipe):
-                raise DraftProblem(problems)
+            nonlocal sent_back
+            recipe, missing, rows = await self.repaired(draft, facts, text)
+            if rows and not sent_back:
+                # Our own rules could not repair this. The AI gets one chance, not more.
+                sent_back = True
+                best.append((len(missing) + len(rows), recipe, missing))
+                raise DraftProblem([*(wish.for_ai for wish in missing), *rows])
             if missing:
-                best.append((len(missing), recipe, missing))
+                best.append((len(missing) + len(rows), recipe, missing))
                 raise DraftProblem([wish.for_ai for wish in missing])
+            if rows and len(rows) >= min((item[0] for item in best), default=99):
+                raise DraftProblem(rows)
             return recipe
 
         note = ""

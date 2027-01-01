@@ -3,7 +3,7 @@
   "description": "a cover plate 70 by 45 mm, 3 mm thick, with 4 countersunk M3 holes in the corners",
   "draft": {
    "name": "Cover plate",
-   "summary": "A flat plate with rounded corners and four countersunk screw holes.",
+   "summary": "A flat plate with four countersunk screw holes.",
    "parameters": [
     {
      "id": "width",
@@ -25,13 +25,6 @@
      "value": 3,
      "unit": "mm",
      "asked": "exact"
-    },
-    {
-     "id": "corner_radius",
-     "label": "Corner rounding",
-     "value": 4,
-     "unit": "mm",
-     "asked": "no"
     },
     {
      "id": "hole_edge",
@@ -57,18 +50,6 @@
       "depth",
       "thickness"
      ]
-    },
-    {
-     "type": "fillet",
-     "id": "corners",
-     "edges": [
-      {
-       "kind": "along",
-       "feature": "body",
-       "axis": "z"
-      }
-     ],
-     "radius": "corner_radius"
     },
     {
      "type": "hole",
@@ -102,16 +83,14 @@
     "body.bottom"
    ],
    "load_faces": [],
-   "assumptions": [
-    "The corners are rounded."
-   ]
+   "assumptions": []
   }
  },
  "tray": {
   "description": "small open tray, inside 90 x 50 mm, 20 mm high, walls at least 2 mm",
   "draft": {
    "name": "Open tray",
-   "summary": "An open tray with rounded corners.",
+   "summary": "An open tray.",
    "parameters": [
     {
      "id": "inner_length",
@@ -140,13 +119,6 @@
      "value": 2,
      "unit": "mm",
      "asked": "at_least"
-    },
-    {
-     "id": "corner_radius",
-     "label": "Corner rounding",
-     "value": 4,
-     "unit": "mm",
-     "asked": "no"
     }
    ],
    "features": [
@@ -158,18 +130,6 @@
       "inner_width + 2 * wall",
       "height"
      ]
-    },
-    {
-     "type": "fillet",
-     "id": "corners",
-     "edges": [
-      {
-       "kind": "along",
-       "feature": "body",
-       "axis": "z"
-      }
-     ],
-     "radius": "corner_radius"
     },
     {
      "type": "hollow",
@@ -529,6 +489,1452 @@
    "assumptions": [
     "The arm is at the lower end of the plate."
    ]
+  }
+ },
+ "cap": {
+  "description": "end cap for a 16 mm rod",
+  "draft": {
+   "name": "End cap",
+   "summary": "A round cap, closed on top and open below.",
+   "parameters": [
+    {
+     "id": "rod",
+     "label": "Rod",
+     "value": 16,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around the rod",
+     "value": 0.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Wall thickness",
+     "value": 2,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 14,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "body",
+     "diameter": "rod + gap + 2 * wall",
+     "length": "height"
+    },
+    {
+     "type": "hole",
+     "id": "recess",
+     "on": "body.bottom",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "rod + gap",
+     "depth": "height - wall"
+    }
+   ],
+   "fixed_faces": [
+    "recess.wall"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The rod goes in from below."
+   ]
+  }
+ },
+ "cup": {
+  "description": "cup for paint brushes, 6 cm wide",
+  "draft": {
+   "name": "Brush cup",
+   "summary": "A round cup, closed at the bottom and open on top.",
+   "parameters": [
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 60,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 95,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Wall thickness",
+     "value": 2.5,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "body",
+     "diameter": "width",
+     "length": "height"
+    },
+    {
+     "type": "hole",
+     "id": "inside",
+     "on": "body.top",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "width - 2 * wall",
+     "depth": "height - wall"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The width is measured outside."
+   ]
+  }
+ },
+ "lid": {
+  "description": "lid for a box that is 80 x 50 mm outside",
+  "draft": {
+   "name": "Box lid",
+   "summary": "A lid, closed on top and open below.",
+   "parameters": [
+    {
+     "id": "box_length",
+     "label": "Length of the box",
+     "value": 80,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "box_width",
+     "label": "Width of the box",
+     "value": 50,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around the box",
+     "value": 0.6,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Wall thickness",
+     "value": 2,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 12,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "body",
+     "size": [
+      "box_length + gap + 2 * wall",
+      "box_width + gap + 2 * wall",
+      "height"
+     ]
+    },
+    {
+     "type": "pocket",
+     "id": "inside",
+     "on": "body.bottom",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "size": [
+      "box_length + gap",
+      "box_width + gap"
+     ],
+     "depth": "height - wall"
+    }
+   ],
+   "fixed_faces": [],
+   "load_faces": [],
+   "assumptions": [
+    "The lid goes over the outside of the box."
+   ]
+  }
+ },
+ "plug": {
+  "description": "plug for a 45 mm hole in a panel",
+  "draft": {
+   "name": "Plug",
+   "summary": "A round plug with a wider rim on top.",
+   "parameters": [
+    {
+     "id": "opening",
+     "label": "Hole in the panel",
+     "value": 45,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room in the hole",
+     "value": 0.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "depth",
+     "label": "Depth in the hole",
+     "value": 10,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "rim",
+     "label": "Rim width",
+     "value": 4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "rim_height",
+     "label": "Rim height",
+     "value": 3,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "head",
+     "diameter": "opening + 2 * rim",
+     "length": "rim_height",
+     "at": [
+      0,
+      0,
+      "depth"
+     ]
+    },
+    {
+     "type": "boss",
+     "id": "stem",
+     "on": "head.bottom",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "opening - gap",
+     "height": "depth"
+    }
+   ],
+   "fixed_faces": [
+    "stem.side"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The rim lies on the panel."
+   ]
+  }
+ },
+ "ring": {
+  "description": "bush 14 x 8.2 x 12",
+  "draft": {
+   "name": "Bush",
+   "summary": "A round bush with a hole through the centre.",
+   "parameters": [
+    {
+     "id": "outer",
+     "label": "Outer diameter",
+     "value": 14,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "inner",
+     "label": "Inner diameter",
+     "value": 8.2,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 12,
+     "unit": "mm",
+     "asked": "exact"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "body",
+     "diameter": "outer",
+     "length": "height"
+    },
+    {
+     "type": "hole",
+     "id": "bore",
+     "on": "body.top",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "inner"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": []
+  }
+ },
+ "adapter_over": {
+  "description": "connects a 25 mm pipe with a 20 mm pipe, the pipes go inside",
+  "draft": {
+   "name": "Pipe adapter",
+   "summary": "A round adapter, open from end to end, with a wide and a narrow socket.",
+   "parameters": [
+    {
+     "id": "pipe_one",
+     "label": "First pipe",
+     "value": 25,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "pipe_two",
+     "label": "Second pipe",
+     "value": 20,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around the pipes",
+     "value": 0.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Wall thickness",
+     "value": 2.5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "socket",
+     "label": "Depth of each socket",
+     "value": 22,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "stop",
+     "label": "Stop between the pipes",
+     "value": 3,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "wide",
+     "diameter": "pipe_one + gap + 2 * wall",
+     "length": "socket + stop"
+    },
+    {
+     "type": "cylinder",
+     "id": "narrow",
+     "diameter": "pipe_two + gap + 2 * wall",
+     "length": "socket",
+     "at": [
+      0,
+      0,
+      "socket + stop"
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "socket_one",
+     "on": "wide.bottom",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "pipe_one + gap",
+     "depth": "socket"
+    },
+    {
+     "type": "hole",
+     "id": "socket_two",
+     "on": "narrow.top",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "pipe_two + gap",
+     "depth": "socket"
+    },
+    {
+     "type": "hole",
+     "id": "passage",
+     "on": "narrow.top",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "pipe_two - 2 * wall"
+    }
+   ],
+   "fixed_faces": [
+    "wide.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": []
+  }
+ },
+ "adapter_into": {
+  "description": "connects a 30 mm hose with a 22 mm hose, it goes into both hoses",
+  "draft": {
+   "name": "Hose adapter",
+   "summary": "A round adapter, open from end to end, with a wide and a narrow end.",
+   "parameters": [
+    {
+     "id": "hose_one",
+     "label": "First hose",
+     "value": 30,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "hose_two",
+     "label": "Second hose",
+     "value": 22,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room in the hoses",
+     "value": 0.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Wall thickness",
+     "value": 2.5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "length",
+     "label": "Length of each end",
+     "value": 28,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "wide",
+     "diameter": "hose_one - gap",
+     "length": "length"
+    },
+    {
+     "type": "cylinder",
+     "id": "narrow",
+     "diameter": "hose_two - gap",
+     "length": "length",
+     "at": [
+      0,
+      0,
+      "length"
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "passage",
+     "on": "narrow.top",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "hose_two - gap - 2 * wall"
+    }
+   ],
+   "fixed_faces": [
+    "wide.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": []
+  }
+ },
+ "knob": {
+  "description": "knob 28 mm wide for a 5 mm shaft",
+  "draft": {
+   "name": "Knob",
+   "summary": "A round knob with a hole for the shaft from below.",
+   "parameters": [
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 28,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 16,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "shaft",
+     "label": "Shaft",
+     "value": 5,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around the shaft",
+     "value": 0.2,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "shaft_depth",
+     "label": "Depth of the shaft hole",
+     "value": 12,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "body",
+     "diameter": "width",
+     "length": "height"
+    },
+    {
+     "type": "hole",
+     "id": "shaft_hole",
+     "on": "body.bottom",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "shaft + gap",
+     "depth": "shaft_depth"
+    }
+   ],
+   "fixed_faces": [
+    "shaft_hole.wall"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The top of the knob is closed."
+   ]
+  }
+ },
+ "foot": {
+  "description": "foot for a shelf, 30 mm wide, one M4 screw",
+  "draft": {
+   "name": "Foot",
+   "summary": "A round foot with a screw hole. The screw head disappears in the bottom.",
+   "parameters": [
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 30,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 15,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 4.5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "head_diameter",
+     "label": "Recess for the screw head",
+     "value": 9,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "head_depth",
+     "label": "Depth of the recess",
+     "value": 6,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "cylinder",
+     "id": "body",
+     "diameter": "width",
+     "length": "height"
+    },
+    {
+     "type": "hole",
+     "id": "screw_hole",
+     "on": "body.bottom",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "style": "counterbored",
+     "head_diameter": "head_diameter",
+     "head_depth": "head_depth",
+     "for_screw": "M4"
+    }
+   ],
+   "fixed_faces": [
+    "body.top"
+   ],
+   "load_faces": [
+    "body.bottom"
+   ],
+   "assumptions": [
+    "The screw goes up into the furniture."
+   ]
+  }
+ },
+ "handle": {
+  "description": "grip for a chest, two M4 screws 80 mm apart",
+  "draft": {
+   "name": "Grip",
+   "summary": "A straight grip on two feet, with a screw hole in each foot.",
+   "parameters": [
+    {
+     "id": "distance",
+     "label": "Distance of the screws",
+     "value": 80,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "foot",
+     "label": "Width of each foot",
+     "value": 12,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 14,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "reach",
+     "label": "Room for the fingers",
+     "value": 28,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "bar",
+     "label": "Thickness of the bar",
+     "value": 10,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 3.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_depth",
+     "label": "Depth of the screw holes",
+     "value": 18,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "bar",
+     "size": [
+      "distance + foot",
+      "bar",
+      "height"
+     ],
+     "at": [
+      0,
+      "-reach - bar / 2",
+      0
+     ]
+    },
+    {
+     "type": "block",
+     "id": "left_foot",
+     "size": [
+      "foot",
+      "reach",
+      "height"
+     ],
+     "at": [
+      "-distance / 2",
+      "-reach / 2",
+      0
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "screw_holes",
+     "on": "left_foot.back",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "depth": "hole_depth",
+     "for_screw": "M4"
+    },
+    {
+     "type": "mirror",
+     "id": "other_side",
+     "of": [
+      "left_foot",
+      "screw_holes"
+     ],
+     "plane": "yz"
+    }
+   ],
+   "fixed_faces": [
+    "left_foot.back"
+   ],
+   "load_faces": [
+    "bar.front"
+   ],
+   "assumptions": [
+    "The screws come from behind and cut their thread into the feet."
+   ]
+  }
+ },
+ "wedge": {
+  "description": "wedge for a window, 8 cm long and 15 mm high",
+  "draft": {
+   "name": "Wedge",
+   "summary": "A wedge that rises from a thin tip.",
+   "parameters": [
+    {
+     "id": "length",
+     "label": "Length",
+     "value": 80,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 15,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 25,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "tip",
+     "label": "Height of the tip",
+     "value": 1.5,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "extrude",
+     "id": "body",
+     "plane": "xz",
+     "outline": {
+      "start": [
+       0,
+       0
+      ],
+      "segments": [
+       {
+        "kind": "line",
+        "to": [
+         "length",
+         0
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "length",
+         "height"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         0,
+         "tip"
+        ]
+       }
+      ]
+     },
+     "length": "width",
+     "offset": "-width / 2"
+    }
+   ],
+   "fixed_faces": [
+    "body.edge_1"
+   ],
+   "load_faces": [],
+   "assumptions": []
+  }
+ },
+ "rack": {
+  "description": "stand for 3 markers, each 12 mm thick",
+  "draft": {
+   "name": "Marker stand",
+   "summary": "A block with three holes that hold the markers upright.",
+   "parameters": [
+    {
+     "id": "marker",
+     "label": "Marker",
+     "value": 12,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around each marker",
+     "value": 0.6,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "spacing",
+     "label": "Distance between the markers",
+     "value": 22,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "depth",
+     "label": "Depth",
+     "value": 26,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 40,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_depth",
+     "label": "Depth of the holes",
+     "value": 34,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "body",
+     "size": [
+      "3 * spacing",
+      "depth",
+      "height"
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "marker_holes",
+     "on": "body.top",
+     "at": [
+      [
+       "-spacing",
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       "spacing",
+       0
+      ]
+     ],
+     "diameter": "marker + gap",
+     "depth": "hole_depth"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": []
+  }
+ },
+ "stand": {
+  "description": "stand for a book that is 20 mm thick",
+  "draft": {
+   "name": "Book stand",
+   "summary": "A stand with a slot that leans the book back.",
+   "parameters": [
+    {
+     "id": "book",
+     "label": "Thickness of the book",
+     "value": 20,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room in the slot",
+     "value": 2,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 90,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "lip",
+     "label": "Lip thickness",
+     "value": 5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "lip_height",
+     "label": "Lip height",
+     "value": 12,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Thickness of the back",
+     "value": 6,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "base",
+     "label": "Base thickness",
+     "value": 6,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 110,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "lean",
+     "label": "How far it leans back",
+     "value": 30,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "depth",
+     "label": "Depth",
+     "value": 95,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "extrude",
+     "id": "body",
+     "plane": "yz",
+     "outline": {
+      "start": [
+       0,
+       0
+      ],
+      "segments": [
+       {
+        "kind": "line",
+        "to": [
+         "depth",
+         0
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "depth",
+         "base"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "lip + book + gap + wall",
+         "base"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "lip + book + gap + lean + wall",
+         "height"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "lip + book + gap + lean",
+         "height"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "lip + book + gap",
+         "base"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "lip",
+         "base"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         "lip",
+         "base + lip_height"
+        ]
+       },
+       {
+        "kind": "line",
+        "to": [
+         0,
+         "base + lip_height"
+        ]
+       }
+      ]
+     },
+     "length": "width",
+     "offset": "-width / 2"
+    }
+   ],
+   "fixed_faces": [
+    "body.edge_1"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The base reaches far back, so that it does not tip over."
+   ]
+  }
+ },
+ "divider": {
+  "description": "partition for a shelf, 20 cm long and 9 cm high",
+  "draft": {
+   "name": "Partition",
+   "summary": "An upright wall on a wide foot.",
+   "parameters": [
+    {
+     "id": "length",
+     "label": "Length",
+     "value": 200,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 90,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "foot",
+     "label": "Width of the foot",
+     "value": 50,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "thickness",
+     "label": "Thickness",
+     "value": 3,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "profile",
+     "id": "body",
+     "shape": "t",
+     "width": "length",
+     "depth": "foot",
+     "height": "height",
+     "thickness": "thickness"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The foot keeps it upright."
+   ]
+  }
+ },
+ "clip": {
+  "description": "clip for a 12 mm rod on a wall, two M3 screws",
+  "draft": {
+   "name": "Rod clip",
+   "summary": "A ring with a mouth on a wall plate. The rod snaps in from the front.",
+   "parameters": [
+    {
+     "id": "rod",
+     "label": "Rod",
+     "value": 12,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around the rod",
+     "value": 0.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "wall",
+     "label": "Ring thickness",
+     "value": 3,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "plate",
+     "label": "Plate thickness",
+     "value": 4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 16,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "plate_width",
+     "label": "Plate width",
+     "value": 44,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_distance",
+     "label": "Distance of the screws",
+     "value": 32,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 3.4,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "wall_plate",
+     "size": [
+      "plate_width",
+      "plate",
+      "height"
+     ]
+    },
+    {
+     "type": "cylinder",
+     "id": "ring",
+     "diameter": "rod + gap + 2 * wall",
+     "length": "height",
+     "at": [
+      0,
+      "-plate / 2 - (rod + gap) / 2",
+      0
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "rod_hole",
+     "on": "ring.top",
+     "at": [
+      [
+       0,
+       0
+      ]
+     ],
+     "diameter": "rod + gap"
+    },
+    {
+     "type": "block",
+     "id": "mouth",
+     "operation": "cut",
+     "size": [
+      "(rod + gap) * 0.75",
+      "rod",
+      "height"
+     ],
+     "at": [
+      0,
+      "-plate / 2 - (rod + gap) / 2 - rod / 2",
+      0
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "screw_holes",
+     "on": "wall_plate.front",
+     "at": [
+      [
+       "-hole_distance / 2",
+       0
+      ],
+      [
+       "hole_distance / 2",
+       0
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "for_screw": "M3"
+    }
+   ],
+   "fixed_faces": [
+    "wall_plate.back"
+   ],
+   "load_faces": [
+    "rod_hole.wall"
+   ],
+   "assumptions": [
+    "The rod runs upright."
+   ]
+  }
+ },
+ "wall_rack": {
+  "description": "wall rack for 4 files, each 8 mm thick, two M4 screws",
+  "draft": {
+   "name": "Wall rack",
+   "summary": "A wall plate with a floor. The tools hang in four holes in the floor.",
+   "parameters": [
+    {
+     "id": "tool",
+     "label": "Tool",
+     "value": 8,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "gap",
+     "label": "Room around each tool",
+     "value": 1,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "spacing",
+     "label": "Distance between the tools",
+     "value": 24,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "depth",
+     "label": "Depth",
+     "value": 34,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 45,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "thickness",
+     "label": "Thickness",
+     "value": 5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "screw_distance",
+     "label": "Distance of the screws",
+     "value": 60,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 4.5,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "profile",
+     "id": "body",
+     "shape": "l",
+     "width": "4 * spacing",
+     "depth": "depth",
+     "height": "height",
+     "thickness": "thickness"
+    },
+    {
+     "type": "hole",
+     "id": "tool_holes",
+     "on": "body.inner_floor",
+     "at": [
+      [
+       "-1.5 * spacing",
+       0
+      ],
+      [
+       "-0.5 * spacing",
+       0
+      ],
+      [
+       "0.5 * spacing",
+       0
+      ],
+      [
+       "1.5 * spacing",
+       0
+      ]
+     ],
+     "diameter": "tool + gap"
+    },
+    {
+     "type": "hole",
+     "id": "screw_holes",
+     "on": "body.inner_wall",
+     "at": [
+      [
+       "-screw_distance / 2",
+       5
+      ],
+      [
+       "screw_distance / 2",
+       5
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "for_screw": "M4"
+    }
+   ],
+   "fixed_faces": [
+    "body.back"
+   ],
+   "load_faces": [
+    "body.inner_floor"
+   ],
+   "assumptions": []
   }
  }
 }

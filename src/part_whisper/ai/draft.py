@@ -26,8 +26,16 @@ from part_whisper.ai.facts import (
     screw_requirement,
     special_use_in,
 )
-from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
+from part_whisper.ai.finish import (
+    CLEARANCE,
+    direct_uses,
+    expressions,
+    find_fit,
+    finish,
+    names_used,
+)
 from part_whisper.ai.layout import lay_out
+from part_whisper.ai.tidy import give_room, honest_summary, without_decoration
 from part_whisper.ai.wording import without_claims
 from part_whisper.recipe.schema import (
     AnyFeature,
@@ -276,13 +284,22 @@ def fit_screws(features: list[Any], parameters: list[Parameter]) -> list[Paramet
 # --------------------------------------------------------------------------- the whole recipe
 
 
-def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, list[Missing]]:
+def complete(
+    draft: Draft, facts: Understanding, text: str, misplaced: set[str] | None = None
+) -> tuple[Recipe, list[Missing]]:
     """Make a full recipe, and list wishes of the user that it does not contain yet.
 
-    Raises DraftProblem when the draft makes no valid part. The messages are for the AI.
+    Raises DraftProblem when the draft makes no valid part. The messages are for the AI. With
+    `misplaced`, holes that do not fit into their place are collected there instead.
     """
     features, drafts = name_body_sizes(draft.features, draft.parameters, text)
     features, drafts = give_sliders(features, drafts, text)
+    features, reasons = without_decoration(features, facts, text)
+    if not features:
+        raise DraftProblem(["the first feature must be a body, such as a block"])
+    sizes = {p.id: p.value * TO_MM.get(p.unit, 1.0) for p in drafts}
+    features, added = give_room(features, sizes, facts, text)
+    drafts += [DraftParameter(id=i, label=name, value=v) for i, (name, v) in added.items()]
     used = set().union(*(names_used(feature) for feature in features))
     drafts = [parameter for parameter in drafts if parameter.id in used]
     if not drafts:
@@ -293,11 +310,12 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
         features[0] = features[0].model_copy(update={"operation": "add"})
     drafts = _mark_said(drafts, facts, text)
     parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
+    summary = honest_summary(draft.summary, features)
     name = cut(without_claims(draft.name.replace("_", " ")).rstrip("."), 80) or "Part"
     try:
         recipe = Recipe(
             name=name,
-            summary=cut(without_claims(draft.summary), 300) or f"{name}.",
+            summary=cut(without_claims(summary), 300) or f"{name}.",
             display_unit="in" if any(size.unit == "in" for size in facts.sizes) else "mm",
             parameters=parameters,
             features=features,
@@ -307,23 +325,29 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     except ValidationError as error:
         raise DraftProblem(validation_problems(error)) from None
 
-    if problems := [*_solid_holes(recipe.features), *lay_out(recipe).problems]:
+    layout = lay_out(recipe)
+    problems = layout.problems
+    if misplaced is not None:
+        misplaced |= layout.misplaced.keys()
+        later = [text for texts in layout.misplaced.values() for text in texts]
+        problems = [text for text in problems if text not in later]
+    if problems := [*_solid_holes(recipe.features), *problems]:
         raise DraftProblem(problems[:8])
     missing = unmet(recipe, facts, text)
-    if untrue := untrue_words(draft.summary, recipe.features):
+    if untrue := untrue_words(summary, recipe.features):
         names = " and ".join(untrue)
         missing.append(
             Missing(f"the summary names {names}, but no feature makes them. Add them", "")
         )
         # Shown only when the AI does not correct it: never describe what the part does not have.
         recipe = recipe.model_copy(update={"summary": f"{name}."})
-    layout = lay_out(recipe)
     for screws, wanted in zip(recipe.requirements.screws, facts.screws, strict=False):
         if said_count(wanted, text) is None:
             screws.count = max(1, sum(layout.copies.get(name, 0) for name in screws.holes))
     recipe = finish(recipe)
-    recipe = _with_limits(recipe, drafts, text)
-    data = recipe.model_dump() | {"assumptions": assumptions(recipe, draft.assumptions)}
+    recipe = with_fits(_with_limits(recipe, drafts, text))
+    own = [*reasons, *draft.assumptions]
+    data = recipe.model_dump() | {"assumptions": assumptions(recipe, own)}
     return Recipe.model_validate(data), missing
 
 
@@ -356,11 +380,20 @@ def _name_screws(features: list[Any], facts: Understanding) -> list[Any]:
     """A hole for a screw that the user named must say so."""
     if len(facts.screws) != 1:
         return features
+    size = facts.screws[0].size
     holes = [f for f in features if isinstance(f, Hole)]
-    if len(holes) != 1 or holes[0].for_screw:
-        return features
-    named = holes[0].model_copy(update={"for_screw": facts.screws[0].size})
-    return [named if f is holes[0] else f for f in features]
+    if any(f.for_screw for f in holes):
+        # The AI sometimes writes another size than the user.
+        return [
+            f.model_copy(update={"for_screw": size}) if isinstance(f, Hole) and f.for_screw else f
+            for f in features
+        ]
+    if len(holes) != 1:
+        holes = [f for f in holes if re.search(r"screw|mount|bolt", f.id)]
+    return [
+        f.model_copy(update={"for_screw": size}) if any(f is h for h in holes) else f
+        for f in features
+    ]
 
 
 def _requirements(features: list[Any], facts: Understanding, text: str) -> Requirements:
@@ -504,6 +537,30 @@ def _with_limits(recipe: Recipe, drafts: list[DraftParameter], text: str) -> Rec
                 }
             )
             dimensions.append(wanted.model_dump())
+    return Recipe.model_validate(data)
+
+
+def with_fits(recipe: Recipe) -> Recipe:
+    """What goes into or over the part must fit: "at least 22 mm" for the hole of a 22 mm rod.
+
+    The size of the rod itself stands nowhere on the part, so it can't be measured.
+    """
+    data = recipe.model_dump()
+    alone = {p.label for p in recipe.parameters if p.locked and p.measure is None}
+    wanted = [d for d in recipe.requirements.dimensions if d.label not in alone]
+    layout = lay_out(recipe)
+    for parameter in recipe.parameters:
+        if not parameter.locked or parameter.measure or parameter.unit != "mm":
+            continue
+        found = find_fit(recipe, parameter, layout)
+        if found and len(wanted) < 40:
+            measure, end = found
+            wanted.append(
+                DimensionRequirement.model_validate(
+                    {"label": parameter.label, "measure": measure, end: parameter.value}
+                )
+            )
+    data["requirements"]["dimensions"] = [d.model_dump() for d in wanted]
     return Recipe.model_validate(data)
 
 

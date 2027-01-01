@@ -104,6 +104,39 @@ def _values(match: re.Match[str]) -> list[float]:
     return sorted(values)
 
 
+_LIST = re.compile(
+    r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)"
+    r"(?![\w]*[x×*]\s*\d)"
+)
+
+
+def size_list(text: str) -> tuple[float, float, float] | None:
+    """Outside, inside and height in mm from a list such as 30x8.4x3, as it is usual for rings."""
+    match = _LIST.search(text)
+    if not match or _LIST.search(text, match.end()):
+        return None
+    rest = text[match.end() :]
+    unit = _UNIT.match(rest.lstrip())
+    factor = MM_PER[unit.lastgroup or "mm"] if unit else 1.0
+    outer, inner, height = (round(float(n.replace(",", ".")) * factor, 4) for n in match.groups())
+    return (outer, inner, height) if 0 < inner < outer and height > 0 else None
+
+
+def only_a_list(text: str) -> bool:
+    """True when there is hardly more than the name of the part and its list of sizes."""
+    return len(_WORD.findall(_LIST.sub(" ", text))) <= 4
+
+
+def count_before(text: str, things: str) -> int | None:
+    """How many of these things the text names: "4 screws", "vier Schrauben"."""
+    match = re.search(rf"(?<![\w.,])(\d{{1,2}}|[^\W\d_]+)\s+(?:{things})", text, re.IGNORECASE)
+    if not match:
+        return None
+    word = match.group(1).casefold()
+    value = float(word) if word.isdigit() else _WORD_VALUES.get(word.lstrip("וב"))
+    return int(value) if value and 1 <= value <= 20 and value == int(value) else None
+
+
 def lengths_mm(text: str) -> set[float]:
     """Every length the text can mean, in millimeters."""
     found = mentions(text)

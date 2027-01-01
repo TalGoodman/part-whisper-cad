@@ -294,7 +294,7 @@ class _Editor:
     def remove_feature(self, op: RemoveFeature) -> None:
         index = self.position(op.id)
         self.guard_direct_uses(self.features[index], None)
-        needed = [f.id for f in self.features if f.id != op.id and op.id in _refers_to(f)]
+        needed = [f.id for f in self.features if f.id != op.id and op.id in refers_to(f)]
         if needed:
             raise DraftProblem([f"{op.id} can't be removed, because {needed[0]} is built on it"])
         wanted = [s for s in self.data["requirements"]["screws"] if op.id in s["holes"]]
@@ -393,7 +393,7 @@ class _Editor:
         ids = {feature.id for feature in self.features}
         gone = {name for name in self.touched if name not in ids}
         for parameter in self.parameters:
-            if parameter.measure and _measured_on(parameter.measure) & self.touched:
+            if parameter.measure and measured_on(parameter.measure) & self.touched:
                 self.fresh.add(parameter.id)
                 self.store(parameter.model_copy(update={"measure": None}))
         needs = self.data["requirements"]
@@ -403,7 +403,7 @@ class _Editor:
         needs["dimensions"] = [
             d
             for d, old in zip(needs["dimensions"], self.old.requirements.dimensions, strict=True)
-            if not _measured_on(old.measure) & gone
+            if not measured_on(old.measure) & gone
         ]
         for role in ("fixed", "load"):
             faces = self.data["faces"][role]
@@ -425,7 +425,7 @@ class _Editor:
         return assumptions(recipe, own)
 
 
-def _refers_to(feature: Any) -> set[str]:
+def refers_to(feature: Any) -> set[str]:
     """Ids of the features that this feature is built on."""
     found: set[str] = set()
 
@@ -446,8 +446,8 @@ def _refers_to(feature: Any) -> set[str]:
     return found
 
 
-def _measured_on(measure: Any) -> set[str]:
-    return _refers_to(measure)
+def measured_on(measure: Any) -> set[str]:
+    return refers_to(measure)
 
 
 def _from_to(parameter: Parameter, value: float) -> str:

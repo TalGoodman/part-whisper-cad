@@ -31,11 +31,16 @@ gear teeth. "organic_shape" for figures, faces, animals or free shapes. "sheet_m
 sheet with a flat pattern. "cad_import" to change an existing file. "not_a_part" if no object is \
 wanted. "unclear" if you can't tell which object is meant at all. Holes for screws are fine and \
 make a normal "part".
-shape: the closest base shape. plate = flat. bracket = L shape: wall bracket, any shelf, corner. \
-box = hollow, open at the top. round = disc, ring, spacer, flange, knob, pipe, cup. channel = U \
-shape. hook = something that sticks out of a wall: hook, peg, hanger, arm. outline = a bent side \
-view pushed sideways: clip, clamp, stand, holder. block = solid \
-or anything else.
+shape: the kind of part that fits best. plate = flat: cover, sign, panel. bracket = L shape: wall \
+bracket, shelf, corner. box = with corners, open at the top: tray, dish, box. cup = round, closed \
+at the bottom, open at the top: cup, pot, round tray, coaster with a rim. cap = goes over the end \
+of something round: cap, lid of a jar. lid = lid of a box with corners. plug = closes a hole. \
+round = disc, ring, washer, spacer, sleeve, flange. adapter = connects two pipes or hoses. knob. \
+foot = round foot under furniture. handle = to pull a door or drawer. channel = U shape. hook = \
+sticks out of a wall and carries something: hook, peg, hanger. clip = grips a pipe, rod or cable. \
+stand = something leans or sits in it on a table: phone, tablet, book. rack = things stand in \
+holes: pens, brushes, batteries, tools. divider = upright wall. wedge. outline = any other bent \
+side view pushed sideways. block = solid or anything else.
 task: the wish in one English sentence, with every number.
 sizes: every length or angle of the part that the text names, each with the exact words in "said", \
 the number as written and its unit. A number without a unit is mm. How deep a box is means its \
@@ -181,9 +186,22 @@ FEATURES: dict[Shape, list[str]] = {
     "plate": ["block", "cylinder", *COMMON],
     "bracket": ["profile", "block", *COMMON],
     "box": ["block", "cylinder", "hollow", *COMMON],
-    "round": ["cylinder", "block", "revolve", "hollow", *COMMON],
+    "cup": ["cylinder", "hollow", *COMMON],
+    "cap": ["cylinder", *COMMON],
+    "lid": ["block", "hollow", *COMMON],
+    "plug": ["cylinder", *COMMON],
+    "round": ["cylinder", "block", "revolve", *COMMON],
+    "adapter": ["cylinder", "revolve", *COMMON],
+    "knob": ["cylinder", *COMMON],
+    "foot": ["cylinder", "block", *COMMON],
+    "handle": ["block", "cylinder", *COMMON],
     "channel": ["profile", "block", *COMMON],
     "hook": ["block", "cylinder", *COMMON],
+    "clip": ["block", "cylinder", *COMMON],
+    "stand": ["extrude", "block", *COMMON],
+    "rack": ["block", "profile", *COMMON],
+    "divider": ["profile", "block", *COMMON],
+    "wedge": ["extrude", "block", *COMMON],
     "outline": ["extrude", "block", "cylinder", *COMMON],
     "block": ["block", "cylinder", "profile", "hollow", *COMMON],
 }
@@ -259,9 +277,22 @@ EXAMPLES_FOR: dict[Shape, list[str]] = {
     "plate": ["plate", "flange"],
     "bracket": ["wall_bracket", "plate"],
     "box": ["tray", "electronics_box"],
-    "round": ["spacer", "flange"],
+    "cup": ["cup"],
+    "cap": ["cap"],
+    "lid": ["lid"],
+    "plug": ["plug"],
+    "round": ["ring", "flange"],
+    "adapter": ["adapter_over", "adapter_into"],
+    "knob": ["knob"],
+    "foot": ["foot"],
+    "handle": ["handle"],
     "channel": ["channel", "plate"],
     "hook": ["coat_hook", "plate"],
+    "clip": ["clip"],
+    "stand": ["stand"],
+    "rack": ["rack", "wall_rack"],
+    "divider": ["divider"],
+    "wedge": ["wedge"],
     "outline": ["coat_hook", "cable_clip"],
     "block": ["bearing_block", "plate"],
 }
@@ -290,6 +321,21 @@ NOTES: dict[Shape, str] = {
         "Two screw holes sit one above the other, with u = 0.\n"
     ),
     "round": "- A screw or shaft goes through the centre, with one hole at [[0,0]].\n",
+    "box": "- It is closed at the bottom and open at the top.\n",
+    "cup": "- It is closed at the bottom and open at the top.\n",
+    "cap": (
+        "- It is closed on top and open below. The named width is the width of the thing that goes "
+        "inside, so the cap is wider.\n"
+    ),
+    "lid": (
+        "- It is closed on top and open below. The named sizes are those of the box, so the lid is "
+        "larger.\n"
+    ),
+    "plug": "- It is closed. The named width is the hole that it closes.\n",
+    "rack": (
+        "- One hole for each thing, in one or more rows on top. On a wall, build it like the wall "
+        "rack.\n"
+    ),
 }
 
 
@@ -311,7 +357,11 @@ def design_task(facts: Understanding, text: str, answers: dict[str, str]) -> str
         lines.append(f"- {size.of}: {size.mm:g} {unit} (exact)")
     for screws in facts.screws:
         count = said_count(screws, text)
-        usual = "one hole in the centre" if facts.shape == "round" else "a usual number of holes"
+        usual = (
+            "one hole in the centre"
+            if facts.shape in {"round", "foot", "knob"}
+            else "a usual number of holes"
+        )
         number = f"{count} holes" if count else usual
         lines.append(f"- {number} for {screws.size} screws")
     if facts.load:

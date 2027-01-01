@@ -7,11 +7,12 @@ import math
 import re
 from collections.abc import Iterator
 from itertools import combinations
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
 from part_whisper.ai.layout import Face, Layout, Vec, lay_out
+from part_whisper.recipe.formula import FormulaError, evaluate
 from part_whisper.recipe.schema import (
     Block,
     Boss,
@@ -113,6 +114,7 @@ def find_measure(recipe: Recipe, parameter: Parameter, layout: Layout) -> Measur
         or _as_spacing(recipe, parameter.value, layout, nudged)
         or _as_distance(parameter.value, layout, nudged)
         or _as_edge_distance(recipe, parameter.value, layout, nudged)
+        or _as_rest(recipe, parameter.value, layout, nudged)
     )
 
 
@@ -172,8 +174,22 @@ def _flat_faces(layout: Layout) -> list[tuple[str, Face]]:
     return [
         (name, face)
         for name, face in layout.faces.items()
-        if face is not None and (face.body in layout.boxes or ".inner_" in name)
+        if face is not None
+        and (face.body in layout.boxes or ".inner_" in name)
+        and (".inner_" in name or not _hidden(face, layout))
     ]
+
+
+def _hidden(face: Face, layout: Layout) -> bool:
+    """True when another body covers the whole face, so that nothing is left of it."""
+    low = [face.center[i] - face.sizes[i] / 2 for i in range(3)]
+    high = [face.center[i] + face.sizes[i] / 2 for i in range(3)]
+    return any(
+        all(b[0][i] - CLOSE <= low[i] and high[i] <= b[1][i] + CLOSE for i in range(3))
+        for name, boxes in layout.boxes.items()
+        if name != face.body
+        for b in boxes
+    )
 
 
 def _opposite(a: Face, b: Face) -> bool:
@@ -190,9 +206,13 @@ def _as_distance(value: float, layout: Layout, nudged: Layout) -> Measure | None
     pairs = [
         (one, a, two, b)
         for (one, a), (two, b) in combinations(_flat_faces(layout), 2)
-        if a.axis == b.axis and a.body == b.body
+        if a.axis == b.axis
     ]
-    for one, a, two, b in sorted(pairs, key=lambda pair: not _opposite(pair[1], pair[3])):
+
+    def order(pair: tuple[str, Face, str, Face]) -> tuple[bool, bool]:
+        return pair[1].body != pair[3].body, not _opposite(pair[1], pair[3])
+
+    for one, a, two, b in sorted(pairs, key=order):
         a2, b2 = nudged.faces.get(one), nudged.faces.get(two)
         if a2 is None or b2 is None:
             continue
@@ -225,6 +245,31 @@ def _as_spacing(recipe: Recipe, value: float, layout: Layout, nudged: Layout) ->
     return None
 
 
+def find_fit(
+    recipe: Recipe, parameter: Parameter, layout: Layout
+) -> tuple[Measure, Literal["at_least", "at_most"]] | None:
+    """A hole, post or opening that is a little larger or smaller than this size, and follows it."""
+    before = recipe.values()
+    after = before | {parameter.id: parameter.value + NUDGE}
+    for feature in recipe.features:
+        if parameter.id not in names_used(feature) or getattr(feature, "operation", "") == "cut":
+            continue
+        for path, expression in expressions(feature):
+            try:
+                value, moved = evaluate(expression, before), evaluate(expression, after)
+            except FormulaError:
+                continue
+            gap = value - parameter.value
+            if abs(moved - value - NUDGE) > CLOSE or not 0 < abs(gap) <= 3:
+                continue
+            end = "at_least" if gap > 0 else "at_most"
+            opening = isinstance(feature, Hole | Slot | Pocket)
+            measure = _by_field(recipe, feature, path, layout)
+            if measure and opening == (end == "at_least"):
+                return measure, end
+    return None
+
+
 def _as_edge_distance(
     recipe: Recipe, value: float, layout: Layout, nudged: Layout
 ) -> Measure | None:
@@ -240,6 +285,27 @@ def _as_edge_distance(
                 before = abs(spot[axis] - face.center[axis])
                 if _follows(before, abs(moved[i][axis] - after.center[axis]), value):
                     return MeasureToFace(feature=feature.id, position=i + 1, face=name)
+    return None
+
+
+def _as_rest(recipe: Recipe, value: float, layout: Layout, nudged: Layout) -> Measure | None:
+    """What is left under a blind hole or a pocket, such as the top of a lid."""
+    for feature in recipe.features:
+        if not isinstance(feature, Hole | Pocket):
+            continue
+        name = f"{feature.id}.bottom"
+        end, after = layout.faces.get(name), nudged.faces.get(name)
+        on = layout.faces.get(feature.on)
+        if end is None or after is None or on is None:
+            continue
+        for other, face in _flat_faces(layout):
+            moved = nudged.faces.get(other)
+            if moved is None or face.axis != end.axis or face.body != on.body:
+                continue
+            axis = end.axis
+            before = abs(face.center[axis] - end.center[axis])
+            if _follows(before, abs(moved.center[axis] - after.center[axis]), value):
+                return MeasureDistance(between=[name, other])
     return None
 
 

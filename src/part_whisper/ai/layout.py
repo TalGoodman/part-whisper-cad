@@ -109,6 +109,8 @@ class Layout:
     copies: dict[str, int] = field(default_factory=dict)
     """How many times each feature exists"""
     problems: list[str] = field(default_factory=list)
+    misplaced: dict[str, list[str]] = field(default_factory=dict)
+    """Problems that only the positions of a hole cause, by the id of the hole"""
 
     @property
     def outer(self) -> Box:
@@ -174,6 +176,12 @@ class _Builder:
 
     def say(self, feature: Any, text: str) -> None:
         self.layout.problems.append(f"{feature.id}: {text}")
+
+    def misplace(self, feature: Any, before: int) -> None:
+        """Note that the problems since then come from the positions of this feature."""
+        new = self.layout.problems[before:]
+        if new and isinstance(feature, Hole):
+            self.layout.misplaced.setdefault(feature.id, []).extend(new)
 
     def number(self, expression: float | str) -> float:
         return evaluate(expression, self.values)
@@ -417,6 +425,7 @@ class _Builder:
         if face is None:
             return
         self.layout.positions[f.id] = [face.point(u, v) for u, v in spots]
+        before = len(self.layout.problems)
         for spot in self.layout.positions[f.id]:
             self.inside(f, face, spot, half_u, half_v)
         round_part = isinstance(f, Hole | Boss)
@@ -428,6 +437,7 @@ class _Builder:
                     f, f"positions {i} and {j} overlap, they are only {math.hypot(du, dv):g} apart"
                 )
                 break
+        self.misplace(f, before)
 
     def inside(self, f: Any, face: Face, spot: Vec, half_u: float, half_v: float) -> None:
         u_axis, v_axis = face.uv
@@ -457,9 +467,15 @@ class _Builder:
             diameter = 1.0
         if f.style != "plain" and head <= diameter:
             self.say(f, f"head_diameter {head:g} must be larger than the hole, {diameter:g}")
-        if f.depth != "through":
-            self.positive(f, depth=self.number(f.depth))
+        depth = None if f.depth == "through" else self.number(f.depth)
+        if depth is not None:
+            self.positive(f, depth=depth)
         self.on_face(f, max(diameter, head) / 2, max(diameter, head) / 2)
+        face = self.layout.faces.get(f.on)
+        if face and depth and len(f.at) == 1:
+            sizes = [diameter] * 3
+            sizes[face.axis] = 0.0
+            self.layout.faces[f"{f.id}.bottom"] = self.raised(f, face, -depth, sizes, diameter / 2)
 
     def slot(self, f: Slot) -> None:
         length, width = self.number(f.length), self.number(f.width)
@@ -510,7 +526,7 @@ class _Builder:
         self.layout.faces[f"{f.id}.top"] = self.raised(f, face, height, sizes, diameter / 2)
 
     def raised(
-        self, f: Boss | Pocket, face: Face, by: float, sizes: list[float], radius: float | None
+        self, f: Boss | Hole | Pocket, face: Face, by: float, sizes: list[float], radius: float | None
     ) -> Face:
         center = list(self.layout.positions[f.id][0])
         center[face.axis] += self.direction(face, f.on) * by
@@ -671,6 +687,7 @@ class _Builder:
                             self.layout.problems[-1] = (
                                 f"{f.id}: a copy of {self.layout.problems[-1]}"
                             )
+                            self.misplace(target, before)
                             break
             if (
                 face
