@@ -79,7 +79,6 @@ class _Original:
     thinnest: float
     held_wall: float
     needs_supports: bool
-    kept_areas: dict[str, float]
     good_rows: set[str]
 
 
@@ -104,10 +103,11 @@ class _Search:
     def late(self) -> bool:
         return time.perf_counter() > self._end
 
-    def attempt(self, recipe: Recipe, below: float | None = None) -> _Version | None:
+    def attempt(self, recipe: Recipe, cut_from: _Version | None = None) -> _Version | None:
         """Build and check one version. None when it does not pass or saves nothing.
 
-        `below` is the volume it has to beat. Without it, the original part counts.
+        A recess or a smaller rib is cut from an earlier version. It has to save weight against
+        that one, and must not touch the faces where the part is held and loaded.
         """
         key = recipe.model_dump_json(exclude={"name", "summary"})
         if key in self._seen:
@@ -117,7 +117,7 @@ class _Search:
         self.tried += 1
         self.tell(min(0.2 + 0.03 * self.tried, 0.8), f"Trying version {self.tried}")
         try:
-            version = self._check(recipe, below or self.original.volume)
+            version = self._check(recipe, cut_from)
         except Exception as error:
             self.tell.reason(error)  # a stop is passed on, everything else is just a failed try
             version = None
@@ -127,12 +127,14 @@ class _Search:
             self.good.append(version)
         return version
 
-    def _check(self, recipe: Recipe, below: float) -> _Version | None:
+    def _check(self, recipe: Recipe, cut_from: _Version | None) -> _Version | None:
         """The cheap tests come first."""
         part = self.build(recipe)
         before = self.original
         volume = part.solid.Volume()
-        if volume >= below * (1 - 1e-3):
+        if volume >= (cut_from.volume if cut_from else before.volume) * (1 - 1e-3):
+            return None
+        if cut_from is not None and not _keeps_faces(part, cut_from.part):
             return None
         surface = read_surface(part.solid)
         printed = MATERIALS[recipe.requirements.material].printed
@@ -141,7 +143,7 @@ class _Search:
             return None
         if held_wall(part, surface) < HELD_WALL_SHARE * before.held_wall - 1e-3:
             return None
-        if not _keeps_faces(part, before.kept_areas) or not before.good_rows <= good_rows(part):
+        if not before.good_rows <= good_rows(part):
             return None
         view: Printing | None = None
         if printed:
@@ -208,7 +210,6 @@ def make_lighter(
         thinnest=thinnest_wall(surface),
         held_wall=held_wall(part, surface),
         needs_supports=_needs_supports(first),
-        kept_areas=_kept_areas(part),
         good_rows=good_rows(part),
     )
     search = _Search(settings, build, tell, original)
@@ -326,20 +327,16 @@ def held_wall(part: BuiltPart, surface: Surface) -> float:
     return float(np.percentile(length[parallel], 20)) if parallel.any() else 0.0
 
 
-def _kept_areas(part: BuiltPart) -> dict[str, float]:
-    """Area of the faces where the part is held and where the load pulls."""
-    recipe = part.recipe
-    names = [*recipe.faces.fixed, *recipe.faces.load]
-    return {name: _area(part, name) for name in names}
+def _keeps_faces(part: BuiltPart, before: BuiltPart) -> bool:
+    """Are the held and the loaded faces as large as before?"""
+    faces = part.recipe.faces
+    return all(
+        _area(part, name) >= 0.99 * _area(before, name) for name in (*faces.fixed, *faces.load)
+    )
 
 
 def _area(part: BuiltPart, name: str) -> float:
     return sum(face.Area() for face in part.named_faces.get(name, []))
-
-
-def _keeps_faces(part: BuiltPart, areas: dict[str, float]) -> bool:
-    """A thinner wall may move a held or loaded face, but not take more than a tenth of it."""
-    return all(_area(part, name) >= 0.9 * area for name, area in areas.items())
 
 
 def good_rows(part: BuiltPart) -> set[str]:
@@ -436,7 +433,7 @@ def _smaller_ribs(search: _Search, start: _Version) -> _Version:
             data = best.recipe.model_dump(mode="json")
             legs = [_scaled(leg, share) for leg in feature.legs]
             _feature_data(data, feature.id)["legs"] = legs
-            version = search.attempt(Recipe.model_validate(data))
+            version = search.attempt(Recipe.model_validate(data), best)
             if version is None:
                 break
             best = _lighter(best, version)
@@ -473,7 +470,7 @@ def _pockets(search: _Search, start: _Version) -> _Version:
             if tries >= MAX_POCKET_TRIES or search.late:
                 return best
             tries += 1
-            version = search.attempt(_with_pocket(best.recipe, place, size), best.volume)
+            version = search.attempt(_with_pocket(best.recipe, place, size), best)
             if version is not None:
                 best = version
                 break

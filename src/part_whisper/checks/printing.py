@@ -5,6 +5,9 @@ The limits and their sources are in docs/ENGINEERING.md.
 Owner: engineering-checks.
 """
 
+# OCP comes without type information, so its names can't be checked.
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -31,9 +34,9 @@ DIRECTIONS: tuple[tuple[DirectionId, tuple[float, float, float], str], ...] = (
     ("y-", (0.0, -1.0, 0.0), "lying on its back"),
 )
 SAME_HEIGHT = 1e-3
-ANGLE_ROOM = 0.5
-"""Degrees. A face at exactly the limit still counts as printable, also when it is round and its
-flat triangles are a little steeper than the real surface."""
+ANGLE_ROOM = 1.5
+"""Degrees. A surface at exactly the limit still counts as printable, also when it is round and its
+flat triangles lean a little more than the real surface."""
 SMALLEST_OVERHANG = 0.5
 """mm2. Less than this is rounding."""
 LEDGE_LINES = 2.0

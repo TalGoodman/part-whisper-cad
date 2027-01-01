@@ -7,6 +7,9 @@ explained in docs/ENGINEERING.md.
 Owner: engineering-checks.
 """
 
+# OCP comes without type information, so its names can't be checked.
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence

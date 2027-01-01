@@ -269,7 +269,7 @@ def _stress_result(
     size = np.ptp(surface.points, axis=0)
     if buckles and case.buckling_spot is not None:
         spot = case.buckling_spot
-    share = (spot - surface.points.min(axis=0)) / np.maximum(size, 1e-9)
+    share = ((spot - surface.points.min(axis=0)) / np.maximum(size, 1e-9)).tolist()
     near, kind = _near(part, surface, case, spot)
     weak = WeakSpot(
         position=_vector(spot),
@@ -460,17 +460,18 @@ def choose(
     if view is None:
         return None
     factors, verdicts = _strengths(case)
-    required = case.required if case else 1.0
+    spares = _spares(factors, case)
     return min(
         range(len(DIRECTIONS)),
         key=lambda i: printing.rank(
-            view.views[i],
-            settings.printer,
-            verdicts[i],
-            None if factors[i] is None else factors[i] / required,
-            no_supports,
+            view.views[i], settings.printer, verdicts[i], spares[i], no_supports
         ),
     )
+
+
+def _spares(factors: list[float | None], case: StressCase | None) -> list[float | None]:
+    """Safety factor divided by the wanted one."""
+    return [None if f is None or case is None else f / case.required for f in factors]
 
 
 def _print_result(
@@ -482,7 +483,7 @@ def _print_result(
 ) -> PrintResult:
     printer = settings.printer
     factors, verdicts = _strengths(case)
-    spares = [None if f is None or case is None else f / case.required for f in factors]
+    spares = _spares(factors, case)
     best = view.views[chosen]
     thin = view.thinnest
     problems: list[Problem] = []

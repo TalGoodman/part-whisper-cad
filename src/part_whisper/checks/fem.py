@@ -9,7 +9,6 @@ Owner: engineering-checks.
 from __future__ import annotations
 
 import tempfile
-import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,7 +23,6 @@ from numpy.typing import NDArray
 from pyamg.multilevel import MultilevelSolver
 from pyamg.relaxation.smoothing import change_smoothers
 from scipy.linalg import cho_factor, cho_solve
-from scipy.sparse.linalg import lobpcg
 from scipy.spatial import KDTree
 from skfem import Basis, ElementTetP2, FacetBasis, MeshTet
 
@@ -38,6 +36,9 @@ netgen.SetMessageImportance(0)
 SOLVER_TOLERANCE = 1e-5
 MAX_STEPS = 400
 BUCKLING_SHAPES = 3
+BUCKLING_STEPS = 40
+FAR_AWAY = 5.0
+"""After 6 steps, a part this many times above the wanted factor is not calculated further"""
 VOIGT = ((0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1))
 
 
@@ -119,7 +120,7 @@ class Mesher:
             ]
         ]
         mesh = MeshTet(np.ascontiguousarray(points.T), np.ascontiguousarray(tets.T))
-        order = np.sort(mesh.facets, axis=0).T
+        order = np.sort(np.asarray(mesh.facets), axis=0).T
         big = np.int64(len(points) + 1)
         keys = (order[:, 0] * big + order[:, 1]) * big + order[:, 2]
         wanted = (corners[:, 0] * big + corners[:, 1]) * big + corners[:, 2]
@@ -307,16 +308,19 @@ def _multigrid(matrix: Any, nodes: Array, free: Ints, edges: Ints) -> Multilevel
     down = sparse.bsr_matrix(sparse.csr_matrix(up.T), blocksize=(3, 3))
     small = sparse.bsr_matrix(sparse.csr_matrix(down @ matrix @ up), blocksize=(3, 3))
 
-    levels = pyamg.smoothed_aggregation_solver(
+    # pyamg accepts more than its type information says.
+    build: Any = pyamg.smoothed_aggregation_solver
+    levels = build(
         small,
         B=_rigid_movements(nodes[free_corners]),
         strength=("symmetric", {"theta": 0.0}),
         smooth=("jacobi", {"omega": 4.0 / 3.0}),
         max_coarse=500,
     ).levels
-    first = MultilevelSolver.Level()
+    first: Any = MultilevelSolver.Level()
     first.A, first.P, first.R = matrix, up, down
-    solver = MultilevelSolver([first, *levels], coarse_solver=_Coarsest())
+    coarsest: Any = _Coarsest()
+    solver = MultilevelSolver([first, *levels], coarse_solver=coarsest)
     smoother = [("block_gauss_seidel", {"sweep": "symmetric"})]
     change_smoothers(solver, smoother, smoother)
     return solver
@@ -325,7 +329,7 @@ def _multigrid(matrix: Any, nodes: Array, free: Ints, edges: Ints) -> Multilevel
 def _solve(matrix: Any, force: Array, solver: MultilevelSolver) -> tuple[Array, int]:
     """Conjugate gradients, with one multigrid cycle per step."""
     history: list[float] = []
-    answer = solver.solve(
+    answer: Any = solver.solve(
         force.ravel(), tol=SOLVER_TOLERANCE, accel="cg", maxiter=MAX_STEPS, residuals=history
     )
     left = np.linalg.norm(force.ravel() - matrix @ answer) / np.linalg.norm(force)
@@ -340,30 +344,61 @@ def buckling(solution: Solution, enough: float) -> tuple[float, Array]:
     Linear buckling: the smallest factor at which the stress of the load takes away all the
     stiffness against some movement. The answer is infinite when nothing is pressed together. A
     part that is far above `enough` is not calculated to the end.
+
+    The method is LOBPCG (Knyazev 2001) with the multigrid cycle of the stress calculation. The
+    version in SciPy does not give the value of its last step, which is needed here.
     """
     system = solution.system
     if system is None:
         raise ValueError("the equations of this solution are gone")
-    size = len(system.free)
-    softening = -_stress_stiffness(solution, system.free)
+    stiffness, softening = system.stiffness, -_stress_stiffness(solution, system.free)
     cycle = system.solver.aspreconditioner()
-    start = np.random.default_rng(0).normal(size=(3 * size, BUCKLING_SHAPES))
-    shapes = np.column_stack([cycle @ column for column in start.T])
-    factor, before = np.inf, np.inf
-    for _ in range(6):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # it reports that it stopped early, as intended
-            values, shapes = lobpcg(
-                softening, shapes, B=system.stiffness, M=cycle, largest=True, maxiter=8, tol=1e-4
-            )[:2]
-        top = int(np.argmax(values))
-        factor = 1 / values[top] if values[top] > 1e-9 else np.inf
-        # The value falls from step to step, so stop when it is far away or stands still.
-        if factor > 5 * enough or factor > 0.99 * before:
+
+    def smooth(shapes: Array) -> Array:
+        return np.column_stack([cycle @ shape for shape in shapes.T])
+
+    def best(shapes: Array, soft: Array, stiff: Array) -> tuple[Array, Array]:
+        """The mixtures of `shapes` that buckle first, and how much of each shape they take."""
+        scale = 1 / np.sqrt(np.maximum((shapes * stiff).sum(axis=0), 1e-300))
+        inner = scale[:, None] * (shapes.T @ stiff) * scale
+        size, turn = np.linalg.eigh((inner + inner.T) / 2)
+        keep = size > 1e-10 * size.max()  # leaves out shapes that are mixtures of the others
+        basis = scale[:, None] * turn[:, keep] / np.sqrt(size[keep])
+        small = basis.T @ (shapes.T @ soft) @ basis
+        values, mix = np.linalg.eigh((small + small.T) / 2)
+        return values[::-1][:BUCKLING_SHAPES], (basis @ mix)[:, ::-1][:, :BUCKLING_SHAPES]
+
+    start = np.random.default_rng(0).normal(size=(3 * len(system.free), BUCKLING_SHAPES))
+    shapes = smooth(smooth(start))
+    soft, stiff = softening @ shapes, stiffness @ shapes
+    values, mix = best(shapes, soft, stiff)
+    shapes, soft, stiff = shapes @ mix, soft @ mix, stiff @ mix
+    ways: list[Array] = []
+    factors: list[float] = []
+    for step in range(BUCKLING_STEPS):
+        change = smooth(soft - stiff * values)
+        parts = [
+            np.hstack(group)
+            for group in zip(
+                (shapes, soft, stiff),
+                (change, softening @ change, stiffness @ change),
+                *([ways] if ways else []),
+                strict=True,
+            )
+        ]
+        values, mix = best(*parts)
+        only_new = mix.copy()
+        only_new[: shapes.shape[1]] = 0
+        ways = [part @ only_new for part in parts]
+        shapes, soft, stiff = (part @ mix for part in parts)
+        factors.append(1 / values[0] if values[0] > 1e-6 else np.inf)
+        # Every step comes closer to the real value from above.
+        if step >= 5 and (factors[-1] > FAR_AWAY * enough or factors[-1] > 0.995 * factors[-3]):
             break
-        before = factor
-    moves = np.linalg.norm(np.asarray(shapes)[:, top].reshape(-1, 3), axis=1)
-    return float(factor), solution.nodes[system.free][int(np.argmax(moves))]
+    if not np.isfinite(shapes).all():
+        raise CalculationError("The buckling calculation did not reach a result.")
+    moves = np.linalg.norm(shapes[:, 0].reshape(-1, 3), axis=1)
+    return float(factors[-1]), solution.nodes[system.free][int(np.argmax(moves))]
 
 
 def _stress_stiffness(solution: Solution, free: Ints) -> Any:
