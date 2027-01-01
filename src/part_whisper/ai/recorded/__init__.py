@@ -77,7 +77,11 @@ def answer(request: ChatRequest) -> ChatResult | None:
 
 
 def recorded_steps(example_id: str) -> list[RecordedStep]:
-    """All steps of a recorded chat, each with the recipe after it. Empty when there is none."""
+    """All steps of the recorded chat of an example part, in order. Empty when there is none.
+
+    Each step has the message, the reply, the recipe after it, the changed parameters and the
+    action. With "make_lighter" the recipe is unchanged, and the browser starts the search.
+    """
     result: list[RecordedStep] = []
     recipe: Recipe | None = None
     for step in _chats().get(example_id, []):
@@ -91,6 +95,7 @@ def recorded_steps(example_id: str) -> list[RecordedStep]:
                 reply=step.reply,
                 recipe=recipe,
                 changed_parameters=played.changed_parameters,
+                action=played.action,
             )
         )
     return result

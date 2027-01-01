@@ -441,6 +441,13 @@ def test_without_an_ai_the_recorded_chat_plays() -> None:
     assert third.changed_parameters == ["inner_radius"]
 
 
+def test_the_recorded_steps_tell_the_browser_when_to_search() -> None:
+    steps = recorded_steps("wall_bracket")
+    assert [step.action for step in steps] == ["none", "make_lighter", "none"]
+    assert steps[1].recipe == steps[0].recipe
+    assert recorded_steps("no_such_part") == []
+
+
 def test_without_an_ai_other_texts_are_answered_honestly() -> None:
     result = send(None, "a hook for my coat")
     assert (result.kind, result.message) == ("error", replies.NO_AI)
