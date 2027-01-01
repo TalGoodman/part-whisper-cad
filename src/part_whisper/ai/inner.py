@@ -33,8 +33,8 @@ _AFTER = re.compile(
 _AND_DEEP = re.compile(
     rf",? (?:and|und) {_NUMBER} ?{_UNIT} (?:deep|high|tall|tief|hoch)\b", re.IGNORECASE
 )
-""" "Inside 3 by 2 inches and 1.5 inches deep". In "92 x 64 mm inside, 30 mm deep", the 30 mm can also
-be the whole height, and then the plan decides."""
+""" "Inside 3 by 2 inches and 1.5 inches deep". In "92 x 64 mm inside, 30 mm deep", the 30 mm can
+also be the whole height, and then the plan decides."""
 
 
 def inner_sizes(text: str) -> list[float]:
