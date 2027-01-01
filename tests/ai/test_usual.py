@@ -136,6 +136,7 @@ def test_a_wish_that_is_not_usual_goes_to_the_ai() -> None:
         ("וו למעיל", "plate", "hook"),
         ("knob for a shaft", "cap", "knob"),
         ("Halter für ein Rohr", "bracket", "clip"),
+        ("holder for my headphones", "stand", "hook"),
         ("Deckel für ein Marmeladenglas", "round", "cap"),
         ("holder for 6 batteries", "box", "rack"),
         ("a wall bracket for a shelf", "bracket", "bracket"),
