@@ -7,6 +7,9 @@ instead, so a wrong size shows up as a wrong number. When nothing is there, the 
 Owner: geometry.
 """
 
+# OCP comes without type information, so its names can't be checked.
+# pyright: reportAttributeAccessIssue=false
+
 from __future__ import annotations
 
 import copy
@@ -16,6 +19,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 import cadquery as cq
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
 
 from part_whisper.built_part import BuiltPart
 from part_whisper.contracts import MeasuredHole, Vec3
@@ -70,8 +75,6 @@ class FoundHole:
     """Where the round wall starts, along the axis from the origin"""
     high: float
     walls: list[_Surface]
-    roundness: float
-    """Share of the full circle that has a wall"""
 
     def point(self, along: float) -> cq.Vector:
         return self.origin + self.axis * along
@@ -100,6 +103,11 @@ class HoleAt(Spot):
     pieces: list[FoundHole] = field(default_factory=list)
     depth: float = 0.0
     head_diameter: float | None = None
+    recess: float = 0.0
+    """How deep the head sits: from the surface to the start of the narrow wall"""
+    cone: bool = False
+    """True when the recess is for a countersunk head"""
+    through: bool = False
     open_side: bool = False
     """True when the hole breaks through the side of the part"""
 
@@ -132,8 +140,8 @@ class Meter:
         if self.plan.shape is None or not self.plan.shape.isSame(self.solid):
             self.plan = copy.copy(tracked.plan)
             self.plan._set(self.solid)
-        self.box = self.solid.BoundingBox()
-        self.centre = self.box.center
+        self.low, self.high = _box(self.solid)
+        self.centre = (self.low + self.high) * 0.5
         self.surfaces = self.plan.surfaces()
         self.names: dict[int, list[str]] = {}
         """Names of every surface"""
@@ -237,12 +245,7 @@ class Meter:
                     _, end, index = spans.pop(0)
                     high = max(high, end)
                     walls.append(group[index])
-                hole = FoundHole(first.axis, first.origin, first.radius, low, high, walls, 0.0)
-                hole.roundness = max(
-                    len(self._wall_angles(hole, low + (high - low) * share)) / 24
-                    for share in (0.5, 0.02, 0.98, 0.25, 0.75)
-                )
-                holes.append(hole)
+                holes.append(FoundHole(first.axis, first.origin, first.radius, low, high, walls))
         return holes
 
     @staticmethod
@@ -261,6 +264,16 @@ class Meter:
             for number, point in enumerate(self._ring(hole, along, hole.radius))
             if any(wall.holds(point) for wall in hole.walls)
         }
+
+    def _is_round(self, hole: FoundHole) -> bool:
+        """Is there a depth at which the wall goes all the way round?"""
+        spans = (w.adaptor.LastUParameter() - w.adaptor.FirstUParameter() for w in hole.walls)
+        if sum(spans) < math.tau - 0.01:
+            return False
+        return any(
+            len(self._wall_angles(hole, hole.low + (hole.high - hole.low) * share)) == 24
+            for share in (0.5, 0.02, 0.98, 0.25, 0.75)
+        )
 
     def _drills(self) -> list[_Drill]:
         """Every place where the recipe wants a round hole."""
@@ -331,7 +344,8 @@ class Meter:
         first = pieces[0]
         ends = [(first.point(t) - base).dot(along) for t in (first.low, first.high)]
         start, end = min(ends), max(ends)
-        head, start = self._head(drill.feature, base, along, first.radius, start)
+        wall = start
+        head, start, cone = self._head(drill.feature, base, along, first.radius, start)
         middle = (first.low + first.high) / 2
         gaps = set(range(24)) - self._wall_angles(first, middle)
         outside = self._ring(first, middle, first.radius + 0.02)
@@ -342,15 +356,18 @@ class Meter:
             pieces=pieces,
             depth=end - start,
             head_diameter=head,
+            recess=wall - start,
+            cone=cone,
+            through=self.is_through(base + along * start, along, end - start),
             open_side=any(not self._inside(outside[gap]) for gap in gaps),
         )
 
     def _head(
         self, feature: str, base: cq.Vector, along: cq.Vector, radius: float, start: float
-    ) -> tuple[float | None, float]:
+    ) -> tuple[float | None, float, bool]:
         """Diameter of the recess around the same axis that ends where the hole starts.
 
-        Also returns where the recess starts.
+        Also returns where the recess starts, and whether it has a cone for a countersunk head.
         """
         around = []
         for surface in self.surfaces:
@@ -366,12 +383,13 @@ class Meter:
             offsets = [vertex.Center() - base for vertex in surface.face.Vertices()]
             widest = max((o - along * o.dot(along)).Length for o in offsets)
             if widest > radius + 1e-3:
-                around.append((*_extent([surface], along, base), widest))
-        head = None
-        for low, high, widest in sorted(around, key=lambda item: -item[1]):
+                ends = _extent([surface], along, base)
+                around.append((*ends, widest, not surface.round))
+        head, cone = None, False
+        for low, high, widest, slanted in sorted(around, key=lambda item: -item[1]):
             if abs(high - start) < 1e-3:
-                head, start = max(head or 0.0, widest * 2), low
-        return head, start
+                head, start, cone = max(head or 0.0, widest * 2), low, cone or slanted
+        return head, start, cone
 
     def _inside(self, point: cq.Vector) -> bool:
         return self.plan._inside(point)
@@ -392,12 +410,12 @@ class Meter:
                     holes.append(
                         MeasuredHole(
                             feature=feature,
-                            position=_vec(start),
-                            axis=_vec(spot.axis),
-                            diameter=_rounded(piece.radius * 2),
-                            depth=_rounded(length),
-                            through=self._is_through(start, spot.axis, length),
-                            head_diameter=_rounded(spot.head_diameter)
+                            position=vec(start),
+                            axis=vec(spot.axis),
+                            diameter=rounded(piece.radius * 2),
+                            depth=rounded(length),
+                            through=self.is_through(start, spot.axis, length),
+                            head_diameter=rounded(spot.head_diameter)
                             if spot.head_diameter and number == 0
                             else None,
                         )
@@ -409,7 +427,7 @@ class Meter:
                 for spot in copies.values()
                 if spot.head_diameter and abs(spot.head_diameter - piece.radius * 2) < 1e-2
             )
-            if id(piece) in owned or heads or piece.roundness < 0.99:
+            if id(piece) in owned or heads or not self._is_round(piece):
                 continue
             names = self.names.get(id(piece.walls[0]), [""])
             length = piece.high - piece.low
@@ -417,35 +435,35 @@ class Meter:
             holes.append(
                 MeasuredHole(
                     feature=names[0].partition(".")[0],
-                    position=_vec(start),
-                    axis=_vec(piece.axis),
-                    diameter=_rounded(piece.radius * 2),
-                    depth=_rounded(length),
-                    through=self._is_through(start, piece.axis, length),
+                    position=vec(start),
+                    axis=vec(piece.axis),
+                    diameter=rounded(piece.radius * 2),
+                    depth=rounded(length),
+                    through=self.is_through(start, piece.axis, length),
                 )
             )
         return holes
 
-    def _is_through(self, start: cq.Vector, axis: cq.Vector, length: float) -> bool:
+    def is_through(self, start: cq.Vector, axis: cq.Vector, length: float) -> bool:
         return not self._inside(start - axis * 0.02) and not self._inside(
             start + axis * (length + 0.02)
         )
 
     # ---- where the features are
 
-    def _real(self, feature: str) -> str:
+    def real(self, feature: str) -> str:
         """A pattern stands for the first feature that it repeats."""
         repeated = self.plan.groups.get(feature)
         return repeated[0] if repeated else feature
 
     def wanted(self, feature: str) -> int:
         """How many copies the recipe asks for."""
-        tools = self.plan.tools.get(self._real(feature))
+        tools = self.plan.tools.get(self.real(feature))
         return len({tool.copy for tool in tools}) if tools else 1
 
     def spots(self, feature: str) -> dict[int, Spot]:
         """Where the copies of a feature are in the finished part, by number from 0."""
-        feature = self._real(feature)
+        feature = self.real(feature)
         recipe_feature = self.recipe.feature(feature)
         if isinstance(recipe_feature, Hole):
             return dict(self.holes.get(feature, {}))
@@ -489,8 +507,8 @@ class Meter:
                 low = cq.Vector(*(min(p.toTuple()[i] for p in points) for i in range(3)))
                 high = cq.Vector(*(max(p.toTuple()[i] for p in points) for i in range(3)))
                 return (low + high) * 0.5
-        box = cq.Compound.makeCompound([surface.face for surface in pieces]).BoundingBox()
-        middle = box.center
+        low, high = _box(cq.Compound.makeCompound([surface.face for surface in pieces]))
+        middle = (low + high) * 0.5
         return middle + tool.axis * (tool.origin - middle).dot(tool.axis)
 
     # ---- the eight kinds of measuring
@@ -521,18 +539,18 @@ class Meter:
         return max(found, key=lambda reading: round(abs(reading.value - expected), 6))
 
     def _size(self, axis: str) -> Reading:
-        b = self.box
+        low, high = self.low, self.high
         ends = {
-            "x": ((b.xmin, b.ymin, b.zmin), (b.xmax, b.ymin, b.zmin), (0, -1, 0)),
-            "y": ((b.xmax, b.ymin, b.zmin), (b.xmax, b.ymax, b.zmin), (1, 0, 0)),
-            "z": ((b.xmin, b.ymin, b.zmin), (b.xmin, b.ymin, b.zmax), (-1, 0, 0)),
+            "x": ((low.x, low.y, low.z), (high.x, low.y, low.z), (0, -1, 0)),
+            "y": ((high.x, low.y, low.z), (high.x, high.y, low.z), (1, 0, 0)),
+            "z": ((low.x, low.y, low.z), (low.x, low.y, high.z), (-1, 0, 0)),
         }
         start, end, away = (cq.Vector(*point) for point in ends[axis])
         direction = AXES[axis]
         names = []
         for surface in self.surfaces:
-            low, high = _extent([surface], direction)
-            touches = low < start.dot(direction) + 0.01 or high > end.dot(direction) - 0.01
+            first, last = _extent([surface], direction)
+            touches = first < start.dot(direction) + 0.01 or last > end.dot(direction) - 0.01
             sideways = surface.flat and abs(surface.normal.dot(direction)) < 0.999
             if touches and not sideways:
                 names += self.names.get(id(surface), [])
@@ -581,8 +599,7 @@ class Meter:
         along = end - start
         along = along.normalized() if along.Length > 1e-9 else cq.Vector(0, 0, 0)
         middle = (start + end) * 0.5
-        low = (self.box.xmin, self.box.ymin, self.box.zmin)
-        high = (self.box.xmax, self.box.ymax, self.box.zmax)
+        low, high = self.low.toTuple(), self.high.toTuple()
         best = (math.inf, cq.Vector(0, 0, 1))
         for index, axis in enumerate(AXES.values()):
             if abs(axis.dot(along)) > 0.1:
@@ -604,7 +621,7 @@ class Meter:
         )
 
     def _diameter(self, feature: str, part: str) -> list[Reading]:
-        feature = self._real(feature)
+        feature = self.real(feature)
         kind = self.recipe.feature(feature).type
         words = feature.replace("_", " ")
         if kind == "hole":
@@ -644,7 +661,7 @@ class Meter:
         return readings
 
     def _radius(self, feature: str) -> list[Reading]:
-        feature = self._real(feature)
+        feature = self.real(feature)
         words = feature.replace("_", " ")
         name = f"{feature}.surface"
         if name not in self.plan.made:
@@ -696,7 +713,7 @@ class Meter:
 
     def _spot(self, feature: str, position: int) -> Spot:
         spots = self.spots(feature)
-        words = self._real(feature).replace("_", " ")
+        words = self.real(feature).replace("_", " ")
         if position - 1 not in spots:
             wanted = self.wanted(feature)
             raise NotFound(
@@ -716,7 +733,7 @@ class Meter:
         names = [
             name
             for name in self.plan.made
-            if name.startswith(f"{self._real(feature)}.") and self.plan.find(name)
+            if name.startswith(f"{self.real(feature)}.") and self.plan.find(name)
         ]
         return Reading(
             between.Length, one.centre, end, self._away(one.centre, end), "linear", names[:1]
@@ -732,7 +749,7 @@ class Meter:
             if abs(away.dot(spot.axis)) < 0.9 and abs(spot.axis.dot(surface.normal)) < 0.1:
                 away = (
                     spot.axis * -1
-                    if self.recipe.feature(self._real(feature)).type in {"hole", "slot", "pocket"}
+                    if self.recipe.feature(self.real(feature)).type in {"hole", "slot", "pocket"}
                     else spot.axis
                 )
             readings.append(Reading(abs(step), spot.centre, end, away, "linear", [face]))
@@ -740,13 +757,13 @@ class Meter:
         names = [
             name
             for name in self.plan.made
-            if name.startswith(f"{self._real(feature)}.") and self.plan.find(name)
+            if name.startswith(f"{self.real(feature)}.") and self.plan.find(name)
         ]
         nearest.faces = [*names[:1], face]
         return nearest
 
     def _depth(self, feature: str) -> list[Reading]:
-        feature = self._real(feature)
+        feature = self.real(feature)
         kind = self.recipe.feature(feature).type
         words = feature.replace("_", " ")
         readings = []
@@ -764,18 +781,10 @@ class Meter:
                     )
                 )
         elif kind in {"slot", "pocket"}:
-            walls, bottoms = self._pieces(f"{feature}.wall"), self._pieces(f"{feature}.bottom")
-            for number, spot in self.spots(feature).items():
-                pieces = [surface for n, surface in walls if n == number]
-                low, high = _extent(pieces, spot.axis)
-                below = [s for n, s in bottoms if n == number]
-                if below:
-                    high = self._on(below[0]).dot(spot.axis)
-                start = spot.centre + spot.axis * (low - spot.centre.dot(spot.axis))
-                end = start + spot.axis * (high - low)
+            for start, end in self._recesses(feature).values():
                 readings.append(
                     Reading(
-                        high - low,
+                        (end - start).Length,
                         start,
                         end,
                         self._away(start, end),
@@ -789,12 +798,37 @@ class Meter:
             raise NotFound(f"“{words}” is not in the finished part.")
         return readings
 
+    def _recesses(self, feature: str) -> dict[int, tuple[cq.Vector, cq.Vector]]:
+        """Where each copy of a slot or pocket starts and ends."""
+        walls, bottoms = self._pieces(f"{feature}.wall"), self._pieces(f"{feature}.bottom")
+        found = {}
+        for number, spot in self.spots(feature).items():
+            low, high = _extent([piece for n, piece in walls if n == number], spot.axis)
+            below = [piece for n, piece in bottoms if n == number]
+            if below:
+                high = self._on(below[0]).dot(spot.axis)
+            start = spot.centre + spot.axis * (low - spot.centre.dot(spot.axis))
+            found[number] = (start, start + spot.axis * (high - low))
+        return found
+
+    def slots(self, feature: str) -> tuple[dict[int, float], dict[int, float]]:
+        """Width and depth of every copy of a slot."""
+        widths = {
+            number: piece.radius * 2
+            for number, piece in self._pieces(f"{feature}.wall")
+            if piece.round
+        }
+        depths = {
+            number: (end - start).Length for number, (start, end) in self._recesses(feature).items()
+        }
+        return widths, depths
+
     def _count(self, feature: str) -> Reading:
         spots = self.spots(feature)
         names = [
             name
             for name in self.plan.made
-            if name.startswith(f"{self._real(feature)}.") and self.plan.find(name)
+            if name.startswith(f"{self.real(feature)}.") and self.plan.find(name)
         ]
         first = next(iter(spots.values()), None)
         place = first.centre if first else self.centre
@@ -820,10 +854,23 @@ def _extent(
                 )
             ]
         else:
-            corners = [vertex.Center() for vertex in surface.face.Vertices()]
-            middles = [edge.positionAt(t) for edge in surface.edges for t in (0.25, 0.5, 0.75)]
-            ends += [point.dot(direction) for point in (*corners, *middles)]
+            ends += [point.dot(direction) for point in surface.border]
     return min(ends) - base, max(ends) - base
+
+
+def _box(shape: cq.Shape) -> tuple[cq.Vector, cq.Vector]:
+    """Lowest and highest corner of the exact outer box.
+
+    The triangles of the 3D view must not be used for it, because they make round parts larger.
+    """
+    box = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape.wrapped, box, False, False)
+    low, high = box.CornerMin(), box.CornerMax()
+    gap = box.GetGap()
+    return (
+        cq.Vector(low.X() + gap, low.Y() + gap, low.Z() + gap),
+        cq.Vector(high.X() - gap, high.Y() - gap, high.Z() - gap),
+    )
 
 
 def _face_words(name: str) -> str:
@@ -831,11 +878,11 @@ def _face_words(name: str) -> str:
     return f"{face.replace('_', ' ')} of {feature.replace('_', ' ')}"
 
 
-def _rounded(value: float) -> float:
+def rounded(value: float) -> float:
     """Without the noise of the last digits."""
     return round(value, 6) + 0.0
 
 
-def _vec(vector: cq.Vector) -> Vec3:
-    x, y, z = (_rounded(value) for value in vector.toTuple())
+def vec(vector: cq.Vector) -> Vec3:
+    x, y, z = (rounded(value) for value in vector.toTuple())
     return x, y, z

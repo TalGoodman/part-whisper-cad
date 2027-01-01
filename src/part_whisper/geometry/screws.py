@@ -108,11 +108,12 @@ Source for the lengths: ISO 8764-2:2004, table 1, series B. Source for the diame
 round screwdrivers to ISO 8764 in the Wera 350 PH and Wiha catalogues.
 """
 
-PILOT = (0.70, 0.85)
+PILOT = (0.70, 0.90)
 """Hole for a screw that cuts its own thread in plastic, as a share of the thread diameter.
 
 Source: Westfield Fasteners, thread-forming screws for plastics, table 2. ABS 0.80, PET 0.75, the
-lowest value of all plastics 0.70 and the highest 0.85.
+lowest value of all plastics 0.70 and the highest 0.85. A little more is accepted here, because
+printed holes come out smaller than drawn.
 https://westfieldfasteners.co.uk/Standards/ThreadForming-PhilPan30.html
 """
 
@@ -122,70 +123,44 @@ def driver_for(size: str) -> tuple[float, float]:
     return _DRIVER[_RECESS[size]]
 
 
-@dataclass(frozen=True, slots=True)
-class Access:
-    """How well a screw can be reached from one side of its hole."""
+class Space:
+    """Looks for free room around the finished solid."""
 
-    head_fits: bool
-    driver_fits: bool
-    seat_is_whole: bool
-    """False when the head hangs over an edge"""
+    def __init__(self, solid: cq.Shape) -> None:
+        self.solid = solid
+        self._boxes = [_bounds(face) for face in solid.Faces()]
+        self._check = BRepClass3d_SolidClassifier(solid.wrapped)
 
-    @property
-    def score(self) -> int:
-        return 4 * self.head_fits + 2 * self.driver_fits + self.seat_is_whole
+    def is_free(
+        self, seat: cq.Vector, outward: cq.Vector, radius: float, low: float, high: float
+    ) -> bool:
+        """Is a round space above a point empty, between two heights?"""
+        if high - low < 1e-3:
+            return True
+        space = cq.Solid.makeCylinder(radius - 0.01, high - low, seat + outward * low, outward)
+        bounds = _bounds(space)
+        if all(box.IsOut(bounds) for box in self._boxes):
+            return not self.is_inside(seat + outward * ((low + high) / 2))
+        shared: Any = space.intersect(self.solid)
+        return shared.Volume() < 1e-3
 
+    def support(self, seat: cq.Vector, outward: cq.Vector, radius: float) -> float:
+        """Share of a ring around the hole that has material right below it."""
+        side = cq.Vector(0, 0, 1) if abs(outward.z) < 0.9 else cq.Vector(1, 0, 0)
+        u = outward.cross(side).normalized()
+        v = outward.cross(u)
+        angles = [math.tau * step / 16 for step in range(16)]
+        points = [
+            seat + (u * math.cos(a) + v * math.sin(a)) * radius - outward * 0.05 for a in angles
+        ]
+        return sum(self.is_inside(point) for point in points) / len(points)
 
-def access(
-    solid: cq.Shape,
-    seat: cq.Vector,
-    outward: cq.Vector,
-    head: Head,
-    driver: tuple[float, float],
-    needs_seat: bool,
-) -> Access:
-    """Look for room above a screw hole in the finished solid.
-
-    `seat` is the centre of the hole on its surface, `outward` the way the screw comes from.
-    """
-    low = 0.02
-    return Access(
-        head_fits=_is_free(solid, seat, outward, head.diameter / 2, low, head.height),
-        driver_fits=_is_free(
-            solid, seat, outward, driver[0] / 2, head.height, head.height + driver[1]
-        ),
-        seat_is_whole=not needs_seat or _has_seat(solid, seat, outward, head.diameter / 2),
-    )
-
-
-def _is_free(
-    solid: cq.Shape, seat: cq.Vector, outward: cq.Vector, radius: float, low: float, high: float
-) -> bool:
-    """Is a round space above the seat empty?"""
-    space = cq.Solid.makeCylinder(radius - 0.01, high - low, seat + outward * low, outward)
-    bounds = Bnd_Box()
-    BRepBndLib.Add_s(space.wrapped, bounds)
-    near = False
-    for face in solid.Faces():
-        box = Bnd_Box()
-        BRepBndLib.Add_s(face.wrapped, box)
-        near = near or not box.IsOut(bounds)
-    if not near:
-        return True
-    shared: Any = space.intersect(solid)
-    return shared.Volume() < 1e-3
+    def is_inside(self, point: cq.Vector) -> bool:
+        self._check.Perform(gp_Pnt(point.x, point.y, point.z), 1e-7)
+        return self._check.State() != TopAbs_State.TopAbs_OUT
 
 
-def _has_seat(solid: cq.Shape, seat: cq.Vector, outward: cq.Vector, radius: float) -> bool:
-    """Is there material under the whole border of the screw head?"""
-    side = cq.Vector(0, 0, 1) if abs(outward.z) < 0.9 else cq.Vector(1, 0, 0)
-    u = outward.cross(side).normalized()
-    v = outward.cross(u)
-    for step in range(16):
-        angle = math.tau * step / 16
-        point = seat + (u * math.cos(angle) + v * math.sin(angle)) * (radius - 0.05)
-        point = point - outward * 0.05
-        check = BRepClass3d_SolidClassifier(solid.wrapped, gp_Pnt(point.x, point.y, point.z), 1e-7)
-        if check.State() == TopAbs_State.TopAbs_OUT:
-            return False
-    return True
+def _bounds(shape: cq.Shape) -> Bnd_Box:
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape.wrapped, box)
+    return box

@@ -23,7 +23,7 @@ from typing import Any
 import cadquery as cq
 from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
-from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -235,6 +235,19 @@ class _Surface:
     @cached_property
     def edges(self) -> list[cq.Edge]:
         return self.face.Edges()
+
+    @cached_property
+    def border(self) -> list[cq.Vector]:
+        """Points along all edges"""
+        points = []
+        for edge in self.edges:
+            if BRep_Tool.Degenerated_s(edge.wrapped):
+                continue
+            curve = BRepAdaptor_Curve(edge.wrapped)
+            first, last = curve.FirstParameter(), curve.LastParameter()
+            shares = (0.0, 1.0) if edge.geomType() == "LINE" else (0.0, 0.25, 0.5, 0.75, 1.0)
+            points += [cq.Vector(curve.Value(first + (last - first) * t)) for t in shares]
+        return points
 
     @cached_property
     def _borders(self) -> BRepTopAdaptor_FClass2d:

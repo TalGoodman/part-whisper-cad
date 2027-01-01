@@ -15,7 +15,6 @@ import base64
 from dataclasses import dataclass
 from typing import Any
 
-import cadquery as cq
 import numpy as np
 from numpy.typing import NDArray
 from OCP.BRep import BRep_Tool
@@ -23,6 +22,7 @@ from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
 from OCP.TopAbs import TopAbs_Orientation
 from OCP.TopLoc import TopLoc_Location
+from scipy.spatial import cKDTree
 
 from part_whisper.built_part import BuiltPart, Triangles
 from part_whisper.contracts import SurfaceMesh
@@ -113,8 +113,6 @@ def _pieces(solid: Any, tolerance: float) -> _Pieces:
 
 def _weld(points: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
     """Join the corners that two faces share."""
-    from scipy.spatial import cKDTree
-
     if not len(points):
         return points, np.zeros(0, dtype=np.int64)
     parent = np.arange(len(points))
@@ -198,7 +196,3 @@ def surface_mesh(part: BuiltPart) -> tuple[SurfaceMesh, bool]:
         face_names=_face_names(part),
     )
     return mesh, pieces.watertight
-
-
-def is_closed(solid: cq.Shape) -> bool:
-    return _pieces(solid, TOLERANCE).watertight
