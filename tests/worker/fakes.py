@@ -28,6 +28,7 @@ from part_whisper.contracts import (
 )
 
 MARK = "PW_TEST_"
+KEPT: list[bytearray] = []
 
 
 def misbehave(name: str) -> None:
@@ -47,6 +48,8 @@ def misbehave(name: str) -> None:
         keep = []
         while True:
             keep.append(bytearray(b"x") * (32 << 20))
+    if name == "keep":
+        KEPT.append(bytearray(b"x") * (800 << 20))
     if name == "error":
         raise RuntimeError("a mistake in the code")
     if name == "noise":

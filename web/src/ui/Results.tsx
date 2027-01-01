@@ -121,6 +121,8 @@ export function Results({ onMode, changed = [] }: { onMode: (mode: ViewMode) => 
   const unit = live?.display_unit ?? 'mm'
   const stress = checks?.result.stress
   const printing = checks?.result.printing
+  const reasons = stress?.warnings.filter((warning) => warning.startsWith('Uncertain:')) ?? []
+  const doubts = stress?.uncertain && !reasons.length ? ['This result is uncertain.'] : reasons
   const show = summary(state)
   const old = current ? '' : ' outdated'
   const impossible = cannotBeBuilt(state)
@@ -193,7 +195,9 @@ export function Results({ onMode, changed = [] }: { onMode: (mode: ViewMode) => 
             <strong>{current ? show.strength.word : `Outdated: ${stress.headline}`}</strong>
           </p>
           {stress.reason && <p><Explained text={stress.reason} /></p>}
-          {stress.uncertain && <p>Two calculations with different detail did not agree well, so this result is uncertain.</p>}
+          {doubts.map((doubt) => (
+            <p key={doubt}><Explained text={doubt} /></p>
+          ))}
           <Facts
             items={[
               ['Load', stress.load_n === null ? null : `${plain(stress.load_n, 1)} N`],
@@ -215,7 +219,7 @@ export function Results({ onMode, changed = [] }: { onMode: (mode: ViewMode) => 
               <button type="button" onClick={() => onMode('bending')}>Show bending</button>
             </p>
           )}
-          {stress.warnings.map((warning) => (
+          {stress.warnings.filter((warning) => !doubts.includes(warning)).map((warning) => (
             <p key={warning} className="banner warn">
               <Icon name="warning" size={16} />
               <span><Explained text={warning} /></span>

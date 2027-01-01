@@ -261,6 +261,18 @@ def test_a_worker_that_dies_while_it_waits_is_replaced() -> None:
     run(test)
 
 
+def test_a_worker_that_keeps_much_memory_is_replaced_after_its_job() -> None:
+    async def test() -> None:
+        async with running(light=True, check_memory=2 * GIGABYTE) as workers:
+            first = int(row(await workers.checks(named("x"), SETTINGS, quiet), "pid"))
+            full = await workers.checks(named("check keep"), SETTINGS, quiet)
+            assert int(row(full, "pid")) == first, "A normal job leaves the process as it is."
+            after = await workers.checks(named("x"), SETTINGS, quiet)
+            assert int(row(after, "pid")) != first
+
+    run(test)
+
+
 def test_stopping_leaves_no_process_behind() -> None:
     async def test() -> None:
         before = {child.pid for child in psutil.Process().children(recursive=True)}
