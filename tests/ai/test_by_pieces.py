@@ -805,3 +805,36 @@ def test_the_height_of_standoffs_is_not_the_height_of_the_part() -> None:
 )
 def test_a_name_ends_before_the_sizes(task: str, name: str) -> None:
     assert part_name(task) == name
+
+
+def told(*features: dict[str, Any]) -> str:
+    data = example("wall_bracket").model_dump()
+    data |= {"name": "Thing", "features": list(features), "requirements": {}}
+    data["faces"] = {"fixed": [], "load": []}
+    data["parameters"] = [data["parameters"][0] | {"measure": None}]
+    recipe = Recipe.model_validate(data)
+    return describe(recipe, build_part(recipe))
+
+
+def test_a_cutout_is_described_as_it_looks_in_the_finished_part() -> None:
+    bar = {"id": "arm", "type": "block", "size": [80, 24, 8]}
+    square = {"id": "gap", "type": "block", "operation": "cut", "size": [10, 10, 8]}
+    assert "a rectangular opening, 10 x 10 mm" in told(bar, square | {"at": [-25, 0, 0]})
+    assert "an open slot, 10 mm wide" in told(bar, square | {"at": [-25, 8, 0]})
+
+
+def test_a_post_without_a_hole_is_no_ring() -> None:
+    bar = {"id": "bar", "type": "block", "size": [80, 24, 8]}
+    post = {"id": "grip", "type": "boss", "on": "bar.top", "diameter": 15, "height": 50}
+    assert "a round post" in told(bar, post)
+    assert "a raised ring" in told(bar, post | {"hole_diameter": 5, "hole_depth": 10})
+
+
+def test_drain_holes_do_not_make_a_box_a_tube() -> None:
+    box = {"id": "box", "type": "block", "size": [60, 40, 30]}
+    inside = {"id": "inside", "type": "hollow", "wall": 3, "open": ["box.top"]}
+    drain = {"id": "drain", "type": "hole", "on": "box.bottom", "at": [[0, 0]], "diameter": 6}
+    text = told(box, inside, drain)
+    assert "hollow" in text
+    assert "a round hole of 6 mm" in text
+    assert "open from end to end" not in text

@@ -79,6 +79,8 @@ def _word(feature: Any, size: Sequence[float]) -> str:
         return "bar" if middle < 0.35 * high else "block"
     if isinstance(feature, Profile):
         return f"{feature.shape.upper()}-shaped piece"
+    if isinstance(feature, Boss) and feature.hole_diameter is None:
+        return "round post"
     return _SHAPES.get(feature.type, "piece")
 
 
@@ -136,10 +138,36 @@ def _holes(recipe: Recipe, built: BuildResult) -> list[str]:
 _OPENING = re.compile(r"slot|notch|groove|channel|slit|cut|tooth|teeth|gap|open")
 
 
-def _openings(recipe: Recipe, layout: Layout) -> list[str]:
+def _seen(cut: Block, values: dict[str, float], scan: Scan) -> tuple[str, str] | None:
+    """What a block that is taken away leaves in the finished part: an opening with a closed edge,
+    or a slot that is open at a side. None when a look through it does not tell."""
+    size = np.array([evaluate(side, values) for side in cut.size])
+    at = np.array([evaluate(place, values) for place in cut.at])
+    low = np.maximum(at - size * (0.5, 0.5, 0.0), scan.low)
+    high = np.minimum(at + size * (0.5, 0.5, 1.0), scan.high)
+    centre = (low + high) / 2
+    free, closed = [], []
+    for axis in range(3):
+        across = [i for i in range(3) if i != axis]
+        runs = scan.material(axis, centre[None, across])[0]
+        if not runs:
+            free.append(axis)
+        elif any(b <= centre[axis] for _, b in runs) and any(a >= centre[axis] for a, _ in runs):
+            closed.append(axis)
+    if any(high[i] - low[i] < 0.99 * size[i] for i in closed):
+        return None  # it only trims the outside
+    if len(free) == 1 and len(closed) == 2:
+        return "rectangular opening", " x ".join(_mm(float(size[i])) for i in closed) + " mm"
+    if len(closed) == 1:
+        return "open slot", f"{_mm(float(size[closed[0]]))} mm wide"
+    return None
+
+
+def _openings(recipe: Recipe, layout: Layout, built: BuildResult | None) -> list[str]:
     """Slots, pockets, and blocks that are taken away."""
     found: dict[tuple[str, str], int] = {}
     values = recipe.values()
+    scan = Scan.of(built.mesh) if built and built.mesh else None
     for feature in recipe.features:
         number = layout.copies.get(feature.id, 1)
         if isinstance(feature, Slot):
@@ -151,6 +179,9 @@ def _openings(recipe: Recipe, layout: Layout) -> list[str]:
                    f"{_mm(across[0])} x {_mm(across[1])} mm")  # fmt: skip
         elif isinstance(feature, Block) and feature.operation == "cut":
             if feature.id.endswith("inside"):
+                continue
+            if scan and (key := _seen(feature, values, scan)):
+                found[key] = found.get(key, 0) + number
                 continue
             sides = [(str(side), evaluate(side, values)) for side in feature.size]
             own = re.sub(r"_\d+$", "", feature.id)
@@ -179,15 +210,21 @@ def _hollow(recipe: Recipe, built: BuildResult | None) -> str:
     floor = any(
         getattr(f, "on", "").endswith(".bottom") and isinstance(f, Slot) for f in recipe.features
     )
-    if not floor and (ends.open > 0.05 or _middle_is_free(built)):
+    if not floor and (ends.open > 0.05 or _middle_is_free(recipe, built)):
         return "open from end to end"
     return "hollow" if ends.hollow or floor else ""
 
 
-def _middle_is_free(built: BuildResult | None) -> bool:
-    """A narrow spout lets only the line through the very middle pass."""
+def _middle_is_free(recipe: Recipe, built: BuildResult | None) -> bool:
+    """A narrow spout lets only the line through the very middle pass. A drain hole there does not
+    make a box a tube."""
     if built is None or built.mesh is None:
         return False
+    drilled = {f.id for f in recipe.features if isinstance(f, Hole) and not f.id.endswith("inside")}
+    for hole in built.measurements.holes if built.measurements else []:
+        near = np.hypot(hole.position[0], hole.position[1]) < hole.diameter / 2
+        if near and abs(hole.axis[2]) > 0.99 and hole.feature in drilled:
+            return False
     return not Scan.of(built.mesh).material(2, np.zeros((1, 2)))[0]
 
 
@@ -231,7 +268,7 @@ def describe(recipe: Recipe, built: BuildResult | None, name: str | None = None)
     size = made.size if made else layout.size
     text = f"{name}, {' x '.join(_mm(side) for side in size)} mm"
     bodies = _bodies(recipe, layout)
-    openings = _openings(recipe, layout)
+    openings = _openings(recipe, layout, built)
     if built:
         openings = [*_holes(recipe, built), *openings]
     parts = []

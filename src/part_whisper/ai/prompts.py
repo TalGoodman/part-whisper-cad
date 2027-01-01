@@ -357,6 +357,10 @@ NOTES: dict[Shape, str] = {
 
 
 STRONG = (
+    '- "at" of a body is the middle of the bottom of the box around it. A cylinder along x or y '
+    "has its middle there, and its axis is half a diameter higher.\n"
+    '- A position can be negative: "0 - width / 2". The length of a slot includes its round ends. '
+    "The legs of a rib follow the order of its two faces.\n"
     "- Each body touches a body that stands before it in the list, and overlaps or meets it with a "
     "whole area.\n"
     "- A boss, a pocket and a round hole lie completely on their face. A half-open cradle is a "
