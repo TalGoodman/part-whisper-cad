@@ -9,6 +9,9 @@ export const plain = (value: number, digits = 2): string => {
   return text === '-0' ? '0' : text
 }
 
+/** A safety factor, rounded down, so that 2.97 never reads as 3.0. */
+export const factorText = (value: number): string => (Math.floor(value * 10 + 1e-6) / 10).toFixed(1)
+
 /** A measured number with its unit. A very small one is not zero: "under 0.01 mm". */
 export const amountText = (value: number, digits: number, unit: string): string => {
   const smallest = 10 ** -digits

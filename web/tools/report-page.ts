@@ -1,5 +1,5 @@
 import type { BuildResult, ChecksResult, Recipe, RequirementRow } from '../src/api/schema.ts'
-import { plain } from '../src/units.ts'
+import { factorText, plain } from '../src/units.ts'
 
 export interface ReportPart {
   id: string
@@ -44,7 +44,7 @@ export function reportPage(parts: ReportPart[], has: (picture: string) => boolea
     const facts = [
       measured && `${measured.size.map((value) => plain(value)).join(' x ')} mm`,
       build.weight_g !== null && `${plain(build.weight_g, 1)} g`,
-      stress && `Strength: ${cell(stress.headline)}${stress.safety_factor === null ? '' : `, safety factor ${plain(stress.safety_factor, 1)}`}${stress.max_bending_mm === null ? '' : `, bends ${plain(stress.max_bending_mm, 2)} mm`}`,
+      stress && `Strength: ${cell(stress.headline)}${stress.safety_factor === null ? '' : `, safety factor ${factorText(stress.safety_factor)}`}${stress.max_bending_mm === null ? '' : `, bends ${plain(stress.max_bending_mm, 2)} mm`}`,
       printing && `Printing: ${cell(printing.headline)}`,
     ]
     lines.push(...facts.filter(Boolean).map((fact) => `- ${fact}`), '')

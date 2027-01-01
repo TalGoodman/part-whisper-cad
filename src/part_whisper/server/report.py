@@ -8,7 +8,7 @@ from datetime import date
 from html import escape
 
 from part_whisper import __version__
-from part_whisper.checks.words import length_text, load_text
+from part_whisper.checks.words import length_text, load_text, times
 from part_whisper.contracts import BuildResult, ChecksResult, RequirementRow
 from part_whisper.recipe.schema import Parameter, Recipe
 from part_whisper.server.models import ReportPicture
@@ -95,7 +95,7 @@ def _checks(checks: ChecksResult | None, recipe: Recipe) -> str:
         facts.append(escape(stress.reason))
     if stress.safety_factor is not None and stress.required_factor is not None:
         facts.append(
-            f"Safety factor {stress.safety_factor:.1f}, wanted at least {stress.required_factor:.1f}."
+            f"Safety factor {times(stress.safety_factor)}, wanted at least {stress.required_factor:g}."
         )
     if stress.max_bending_mm is not None:
         facts.append(f"Bends up to {length_text(stress.max_bending_mm, recipe)}.")

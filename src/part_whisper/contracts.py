@@ -162,7 +162,7 @@ class StressResult(Contract):
     uncertain: bool = False
     headline: str
     reason: str | None = None
-    """Why it could not be checked or was not rated"""
+    """Why it could not be checked or was not rated, or what the verdict holds for"""
     material: Material
     print_direction: Vec3 | None = None
     load_n: float | None = None

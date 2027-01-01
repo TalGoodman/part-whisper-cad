@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Parameter } from '../../src/api/schema.ts'
-import { allowedValue, amountText, lengthText, plain, readNumber, shownNumber, typedValue, valueText, weightText } from '../../src/units.ts'
+import { allowedValue, amountText, factorText, lengthText, plain, readNumber, shownNumber, typedValue, valueText, weightText } from '../../src/units.ts'
 
 const mm = { unit: 'mm' as const }
 
@@ -63,4 +63,8 @@ it('writes numbers the way people do', () => {
   expect(weightText(4.26)).toBe('4.3 g')
   expect(weightText(43.2)).toBe('43 g')
   expect(weightText(1234)).toBe('1.23 kg')
+})
+
+it('rounds a safety factor down', () => {
+  expect([2.97, 3, 2.9999999, 0.04, 28.26].map(factorText)).toEqual(['2.9', '3.0', '3.0', '0.0', '28.2'])
 })
