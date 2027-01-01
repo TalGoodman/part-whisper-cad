@@ -149,6 +149,8 @@ def no_empty_plates(plan: Plan) -> None:
     for cut in list(plan.cuts):
         host = pieces[cut.into]
         a, b = (i for i in range(3) if i != AXIS_OF[cut.side])
+        if cut.kind == "rectangle" and cut.count == 1 and len(cut.widths) == 2 and not cut.length:
+            cut.length = cut.widths.pop()  # "60 x 40" is one opening with two sizes
         smaller = min(dims(host)[a], dims(host)[b])
         sides = [cut.widths[0], cut.length or cut.widths[0]]
         if cut.kind == "rectangle" and cut.count == 1 and min(sides) >= 0.95 * smaller:
@@ -286,6 +288,10 @@ def slots_at_both_ends(plan: Plan) -> None:
         both: list[Cut] = [slots[side] for side in pair]
         if both[0].into != both[1].into or "none" in {c.open_at for c in both}:
             continue
+        host = next(p for p in plan.pieces if p.id == both[0].into)
+        long = 0 if host.width >= host.depth else 1
+        if {AXIS_OF[str(c.open_at)] for c in both} == {long} and both[0].open_at != both[1].open_at:
+            continue  # they are at the two ends already, whatever they are called
         for side, cut in zip(pair, both, strict=True):
             if AXIS_OF[cut.side] != AXIS_OF[side]:
                 cut.open_at = side  # type: ignore[assignment]

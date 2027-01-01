@@ -274,6 +274,11 @@ class _Maker:
             room[axis] = clear if wall else None
             if round_:
                 found[1], room[1] = found[0], room[0]
+        if piece.inner_height and wall and found[2] is None:
+            clear = self.slider(
+                f"{prefix}inner_height", name_it("height inside"), piece.inner_height
+            )
+            found[2] = clear + wall
         if round_ and found[across[0]] is None:
             value = numbers[across[0]]
             size = self.like(parent, piece, across, value) if parent else None
@@ -874,6 +879,10 @@ class _Maker:
             value = wide if cut.open_at == "none" else min(0.6 * room, max(wide, 10))
         elif cut.open_at != "none":
             value = min(0.6 * room, max(1.5 * wide, 8))
+            across = {"left": "right", "right": "left", "front": "back", "back": "front"}
+            others = [c for c in self.plan.cuts if c is not cut and c.into == cut.into]
+            if any(c.open_at == across.get(cut.open_at) for c in others):
+                value = min(value, 0.35 * room)  # two notches do not meet in the middle
         else:
             value = max(min(0.6 * room, 6 * wide), 1.5 * wide)
         if cut.kind == "rectangle" and abs(value - cut.widths[0]) < 1e-6:

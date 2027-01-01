@@ -105,8 +105,8 @@ def all_there(made: Compiled, recipe: Recipe, built: BuildResult) -> list[Gap]:
                 Gap(f"{feature['id']} could not be built. Give it another size or place", name)
             )
     for cut in made.plan.cuts:
-        if cut.kind not in {"round_hole", "screw_hole"}:
-            continue
+        if cut.kind not in {"round_hole", "screw_hole"} or cut.hexagonal:
+            continue  # a hexagonal hole is no round one, so the measuring does not list it
         wanted = max(cut.count, len(cut.widths))
         found = sum(hole.feature.startswith(cut.id[:28]) for hole in built.measurements.holes)
         if found < wanted:

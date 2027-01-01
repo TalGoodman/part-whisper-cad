@@ -580,6 +580,8 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
             said.board_edge(text),
         }
         room = 1.0 if inside else 0.0
+        if said.is_frame_width(size.mm, text, lengths):
+            continue
         if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):
             missing.append(
                 Missing(

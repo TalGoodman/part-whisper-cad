@@ -25,19 +25,23 @@ _BEFORE = re.compile(
 )
 _AFTER = re.compile(
     rf"\b{_INSIDE} (?:{_WIDE} |size |measures? |dimensions? )?(?:of |is |: ?)?"
-    rf"{_NUMBER}(?: ?{_UNIT})?(?: ?(?:x|×|by) ?{_NUMBER})? ?{_UNIT}",
+    rf"{_NUMBER}(?: ?{_UNIT})?(?: ?(?:x|×|by) ?{_NUMBER})?(?: ?(?:x|×|by) ?{_NUMBER})? ?{_UNIT}",
     re.IGNORECASE,
 )
 
 
 def inner_sizes(text: str) -> list[float]:
-    """ "92 x 64 mm inside", "30 mm wide inside" and "an inner width of 30 mm", in mm."""
-    match = _BEFORE.search(text)
-    if match or (match := _AFTER.search(text)):
+    """ "92 x 64 mm inside", "30 mm wide inside" and "an inner width of 30 mm", in mm.
+    "Inner size 80 x 55 x 25 mm" has the inner height as its third number."""
+    third = None
+    if match := _BEFORE.search(text):
         first, _, second, unit = match.groups()
+    elif match := _AFTER.search(text):
+        first, _, second, third, unit = match.groups()
     else:
         return []
-    return [round(float(n.replace(",", ".")) * _mm_per(unit), 4) for n in (first, second) if n]
+    numbers = (first, second, third)
+    return [round(float(n.replace(",", ".")) * _mm_per(unit), 4) for n in numbers if n]
 
 
 def _mm_per(unit: str) -> float:
@@ -66,6 +70,10 @@ def inside_first(plan: Plan, text: str) -> None:
     for axis, size in enumerate(room):
         if size is not None:
             setattr(box, ("width", "depth")[axis], size + 2 * wall)
+    if len(sizes) == 3:
+        box.height = sizes[2] + (wall if box.inside == "open_top" else 0)
+        if box.inside == "open_top":
+            box.set_inner_height(sizes[2])
     box.set_room(room[0], room[1])
 
 

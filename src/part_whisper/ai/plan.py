@@ -85,6 +85,15 @@ class Piece(Answer):
     def set_room(self, width: float | None, depth: float | None, walls: int = 2) -> None:
         self._room, self._walls = (width, depth), walls
 
+    _inner_height: float | None = PrivateAttr(default=None)
+
+    def set_inner_height(self, height: float) -> None:
+        self._inner_height = height
+
+    @property
+    def inner_height(self) -> float | None:
+        return self._inner_height
+
     @property
     def room(self) -> tuple[float | None, float | None]:
         return self._room or (None, None)

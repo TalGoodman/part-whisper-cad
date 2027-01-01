@@ -126,3 +126,59 @@ def test_a_long_hexagon_stands_and_has_its_own_hole_only() -> None:
     found = solid(made(text, answer))
     assert size_of(found) == pytest.approx([10, 11.5, 30], abs=0.1)
     assert widths(found) == pytest.approx([4.5], abs=0.05)
+
+
+def test_an_inner_size_with_a_height_makes_the_box_larger_outside() -> None:
+    answer = plan(piece("mold", "block", (80, 55, 25), inside="open_top", wall=3))
+    found = solid(made("a box with inner size 80 x 55 x 25 mm and walls of 3 mm", answer))
+    assert size_of(found) == [86, 61, 28]
+
+
+def test_two_notches_do_not_meet_in_the_middle() -> None:
+    answer = plan(
+        piece("bar", "block", (20, 80, 4)),
+        cuts=(
+            cut("left_slot", "bar", "front", "slot", 15, open_at="front"),
+            cut("right_slot", "bar", "back", "slot", 15, open_at="back"),
+        ),
+    )
+    found = solid(made("a flat cable winder, 80 mm long, with a deep notch at both ends", answer))
+    assert volume(found) > 0.5 * 20 * 80 * 4
+    assert fit.places(found, "front", 2, (14.9, 15.1)) == 1
+    assert fit.places(found, "back", 2, (14.9, 15.1)) == 1
+    assert size_of(found) == [20, 80, 4]
+
+
+def test_a_frame_is_as_wide_as_the_text_says() -> None:
+    answer = plan(
+        piece("outer", "block", (146, 82, 5)),
+        cuts=(
+            cut("opening", "outer", "top", "rectangle", 60, 40),  # one opening, two sizes
+            cut("corner_holes", "outer", "top", "screw_hole", 4, count=4, arrange="corners"),
+        ),
+    )
+    text = "a frame around a 60 x 40 mm display, 8 mm wide all around, a screw hole in each corner"
+    found = solid(made(text, answer))
+    assert size_of(found) == [76, 56, 5]
+    assert len(widths(found)) == 4
+    assert fit.opening(found, "top") == pytest.approx((60, 40), abs=0.1)
+
+
+def test_missing_rungs_are_named() -> None:
+    answer = plan(
+        piece("foot", "block", (120, 60, 8)),
+        piece("post", "block", (120, 10, 112), on="foot"),
+        piece("rungs", "block", (120, 8, 6), on="post", side="front"),
+    )
+    result = made("a doll house ladder, 120 mm high, with six rungs", answer)
+    assert "6 rungs" in result.message
+
+
+def test_a_hexagonal_hole_is_not_called_missing() -> None:
+    answer = plan(
+        piece("base", "round", (80, 80, 6)),
+        cuts=(cut("hex_hole", "base", "top", "round_hole", 12),),
+    )
+    result = made("a disc, 80 mm wide, with a hexagonal hole of 12 mm", answer)
+    assert "hexagonal hole" in result.message
+    assert "Not done" not in result.message

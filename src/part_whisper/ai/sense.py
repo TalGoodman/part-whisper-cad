@@ -100,6 +100,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     ends.cross_handle(plan, text)
     ends.square_socket(plan, text)
     ends.many_holes(plan, text)
+    ends.frame_around(plan, text)
     ends.round_ends(plan, text)
     ends.hole_at_one_end(plan, text)
     forms.spacer(plan, facts, text)
@@ -732,7 +733,7 @@ _PARTS = re.compile(
     r"\b(?P<number>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twelve|zwei|drei|vier|fünf"
     r"|sechs|acht|zehn)\s+(?:(?!mm\b|cm\b|of\b|and\b|or\b|x\b|screws?\b|m\d)[a-z-]+\s+){0,2}?"
     r"(?P<thing>holes|slots|notches|slits|grooves|pegs|hooks|pins|arms|walls|legs|feet|ribs|steps"
-    r"|shelves|compartments|pockets|sockets|teeth|fins|posts|sides|openings|cutouts|bars|prongs"
+    r"|shelves|rungs|lobes|spokes|fingers|tines|blades|knobs|loops|compartments|pockets|sockets|teeth|fins|posts|sides|openings|cutouts|bars|prongs"
     r"|löcher|schlitze|stifte|haken|stufen|füße|fächer)\b",
     re.IGNORECASE,
 )
@@ -963,6 +964,8 @@ def _unused_sizes(plan: Plan, facts: Understanding, text: str, known: list[Stand
                               if v)]  # fmt: skip
         else:
             numbers_here = numbers
+        if said.is_frame_width(size.mm, text, numbers):
+            continue
         near = (size.mm, size.mm * 2, size.mm / 2 if "radius" in size.of else size.mm)
         if any(-0.6 <= number - value <= 1.1 for number in numbers_here for value in near[:2]):
             continue

@@ -7,7 +7,7 @@ the user, so it is checked here against the text, in English, German and Hebrew.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import pairwise
@@ -1039,3 +1039,24 @@ def board_edge(text: str) -> float | None:
     match = _BOARD_EDGE.search(text)
     found = next((group for group in match.groups() if group), None) if match else None
     return float(found.replace(",", ".")) if found else None
+
+
+_FRAME = re.compile(
+    rf"\b(?:frame|border|bezel)\b[^.;]{{0,45}}?{_MM} ?mm wide all (?:a)?round"
+    rf"|\b{_MM} ?mm wide (?:frame|border|bezel)\b",
+    re.IGNORECASE,
+)
+
+
+def frame_width(text: str) -> float | None:
+    """The width of a frame all around its opening."""
+    match = _FRAME.search(text)
+    found = next((group for group in match.groups() if group), None) if match else None
+    return float(found.replace(",", ".")) if found else None
+
+
+def is_frame_width(size: float, text: str, lengths: Collection[float]) -> bool:
+    """A frame has no size of its own width: its outside is twice that wider than its opening."""
+    if frame_width(text) != size:
+        return False
+    return any(abs(a - b - 2 * size) < 0.06 for a in lengths for b in lengths)

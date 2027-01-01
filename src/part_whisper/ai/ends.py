@@ -14,7 +14,7 @@ from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.inner import NAMES_OF_SIZES
 from part_whisper.ai.intent import Sides, piece, rename_needs
 from part_whisper.ai.plan import Cut, Plan
-from part_whisper.ai.room import AXIS_OF, along_of, dims, set_dim
+from part_whisper.ai.room import AXIS_OF, along_of, dims, face_axes, set_dim
 
 _NUMBER = r"(\d+(?:[.,]\d+)?)"
 
@@ -262,6 +262,24 @@ def many_holes(plan: Plan, text: str) -> None:
     rename_needs(plan, gone, "air_holes")
 
 
+def frame_around(plan: Plan, text: str) -> None:
+    """ "A frame around a 60 x 40 mm display, 8 mm wide all around": the outside is the opening
+    and twice that width."""
+    border = said.frame_width(text)
+    openings = [c for c in plan.cuts if c.kind == "rectangle" and len(plan.pieces) == 1]
+    if border is None or len(openings) != 1 or plan.pieces[0].shape != "block":
+        return
+    (opening,), host = openings, plan.pieces[0]
+    long = opening.length or (opening.widths[1] if len(opening.widths) == 2 else opening.widths[0])
+    for axis, size in zip(face_axes(opening.side), (opening.widths[0], long), strict=True):
+        set_dim(host, axis, size + 2 * border)
+    for cut in plan.cuts:
+        if cut.kind == "screw_hole" and cut.arrange == "corners":
+            cut.from_edge, cut.spacing = border / 2, None
+            if border < 10 and not re.search(rf"\bm{cut.widths[0]:g}\b", text, re.IGNORECASE):
+                cut.widths = [3.0]
+
+
 # --------------------------------------------------------------------------- the edge of a board
 
 
@@ -300,6 +318,7 @@ __all__ = [
     "POINTED",
     "ROUND_ENDS",
     "cross_handle",
+    "frame_around",
     "hole_at_one_end",
     "many_holes",
     "on_board_edge",
