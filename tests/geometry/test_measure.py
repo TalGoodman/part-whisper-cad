@@ -129,6 +129,12 @@ def test_a_pattern_stands_for_what_it_repeats() -> None:
 # ------------------------------------------------------------------- parts that are wrong
 
 
+def measured_example(name: str) -> tuple[BuildResult, Measurements]:
+    part = build_part(example(name))
+    assert isinstance(part, TrackedPart)
+    return measured(part)
+
+
 def changed(part: BuiltPart, solid: Any) -> tuple[BuildResult, Measurements]:
     """The same recipe, but with another solid."""
     solids = solid.Solids()
@@ -218,6 +224,34 @@ def test_a_wall_that_is_too_thin_shows_up() -> None:
     assert now.parameters["height"] == pytest.approx(58.5)
     assert now.size[2] == pytest.approx(58.5)
     assert "size_differs" in codes(result)
+
+
+STEPS = {"id": "low", "type": "block", "size": [20, 20, 5]}
+HIGH = {"id": "high", "type": "block", "size": [20, 20, "gap + 5"], "at": [20, 0, 0]}
+
+
+@pytest.mark.parametrize("names", [["low.top", "high.top"], ["high.top", "low.top"]])
+def test_the_distance_of_two_faces_that_look_in_the_same_direction(names: list[str]) -> None:
+    """Like the two pegs of the pegboard hook: from one upper side to the other."""
+    sliders = [slider("gap", 7.5, {"kind": "distance", "between": names}, source="user")]
+    part = built(STEPS, HIGH, sliders=sliders)
+    result, now = measured(part)
+    assert now.parameters["gap"] == pytest.approx(7.5)
+    line = next(line for line in result.dimensions if line.parameter == "gap")
+    assert math.dist(line.start, line.end) == pytest.approx(7.5)
+    assert rows(result)["parameter_gap"].status == "met"
+
+    cut = cq.Solid.makeBox(20, 20, 2, cq.Vector(10, -10, 10.5))
+    result, now = changed(part, part.solid.cut(cut))
+    assert now.parameters["gap"] == pytest.approx(5.5)
+    assert rows(result)["parameter_gap"].status == "not_met"
+
+
+def test_peg_spacing_and_knob_diameter_of_the_examples() -> None:
+    for name, slider_name, value in (("pegboard_hook", "spacing", 25.4), ("knob", "diameter", 40)):
+        result, now = measured_example(name)
+        assert now.parameters[slider_name] == pytest.approx(value)
+        assert rows(result)[f"parameter_{slider_name}"].status == "met"
 
 
 def test_a_wrong_locked_size_is_not_met() -> None:
