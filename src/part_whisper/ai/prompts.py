@@ -31,15 +31,15 @@ gear teeth. "organic_shape" for figures, faces, animals or free shapes. "sheet_m
 sheet with a flat pattern. "cad_import" to change an existing file. "not_a_part" if no object is \
 wanted. "unclear" if you can't tell which object is meant at all. Holes for screws are fine and \
 make a normal "part".
-shape: the closest base shape. plate = flat. bracket = L shape for a wall, shelf or corner. \
+shape: the closest base shape. plate = flat. bracket = L shape: wall bracket, any shelf, corner. \
 box = hollow, open at the top. round = disc, ring, spacer, flange, knob, pipe, cup. channel = U \
 shape. hook = something that sticks out of a wall: hook, peg, hanger, arm. outline = a bent side \
 view pushed sideways: clip, clamp, stand, holder. block = solid \
 or anything else.
 task: the wish in one English sentence, with every number.
 sizes: every length or angle of the part that the text names, each with the exact words in "said", \
-the number as written and its unit. A number without a unit is mm. Do not add sizes of your own. \
-Leave out screw sizes, loads and the largest allowed size.
+the number as written and its unit. A number without a unit is mm. How deep a box is means its \
+height. Do not add sizes of your own. Leave out screw sizes, loads and the largest allowed size.
 load: only if the text names a weight or force. screws: only if it names M-sizes, with the number \
 of holes (1 if none is given). max_size: only if the part must fit into a space.
 no_supports: true only if it says that it must print without supports.
@@ -281,6 +281,10 @@ def compact(data: Any) -> str:
 
 
 NOTES: dict[Shape, str] = {
+    "bracket": (
+        "- The part at the wall has a height of its own, at least 30 mm, so that screws fit above "
+        "the floor.\n"
+    ),
     "hook": (
         "- Build it like the towel hook below: a wall plate, an arm and a raised tip, all blocks. "
         "Two screw holes sit one above the other, with u = 0.\n"

@@ -7,6 +7,7 @@ hole sizes, and whether a value really came from the user.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
@@ -260,7 +261,7 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     except ValidationError as error:
         raise DraftProblem(validation_problems(error)) from None
 
-    if problems := lay_out(recipe).problems:
+    if problems := [*_solid_holes(recipe.features), *lay_out(recipe).problems]:
         raise DraftProblem(problems[:8])
     missing = unmet(recipe, facts, text)
     layout = lay_out(recipe)
@@ -333,6 +334,19 @@ def _made_for(features: Iterable[Any], size: str) -> list[Any]:
     return named or [f for f in features if isinstance(f, Boss) and f.hole_diameter is not None]
 
 
+_GOES_INSIDE = re.compile(r"\b(?:shaft|rod|axle|pipe|tube|pole|cable|dowel|pin)", re.IGNORECASE)
+_EMPTY = re.compile(r"(?:^|_)(?:holes?|bore|cutout|recess|opening|notch|slot)(?:_|$|\d)")
+
+
+def _solid_holes(features: list[Any]) -> list[str]:
+    """A body that is called a hole but adds material: the AI forgot to cut."""
+    return [
+        f'{f.id} adds material. Use a "hole" feature, or "operation":"cut"'
+        for f in features
+        if getattr(f, "operation", None) == "add" and _EMPTY.search(f.id)
+    ]
+
+
 def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
     """What the user asked for and the draft does not contain."""
     missing: list[Missing] = []
@@ -351,7 +365,9 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
             )
     lengths = [*(parameter.value for parameter in recipe.parameters), *layout.size]
     for size in checked_sizes(facts, text):
-        if not any(abs(size.mm - value) < 0.06 for value in lengths):
+        # A hole for a 6 mm shaft may be a little wider.
+        room = 1.0 if _GOES_INSIDE.search(size.of.replace("_", " ")) else 0.0
+        if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):
             missing.append(
                 Missing(
                     f"the user said {size.said!r} ({size.of}), which is {size.mm:g} mm. "

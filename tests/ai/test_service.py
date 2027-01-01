@@ -110,6 +110,15 @@ def test_a_small_model_that_repeats_itself_gets_another_try() -> None:
     assert "too long" in ai.asked[2].turns[-1].text
 
 
+def test_a_hole_that_adds_material_goes_back() -> None:
+    wrong = plate()
+    bore = {"type": "cylinder", "id": "shaft_hole", "diameter": 6, "length": 9, "axis": "z"}
+    wrong["features"].append(bore)
+    ai = Scripted(PLATE_FACTS, wrong, plate())
+    assert send(ai, PLATE_TEXT).kind == "recipe"
+    assert "shaft_hole adds material" in ai.asked[2].turns[-1].text
+
+
 def test_small_slips_are_repaired_without_asking_again() -> None:
     draft = plate()
     draft["parameters"][0] |= {"value": "70", "unit": "millimeters"}

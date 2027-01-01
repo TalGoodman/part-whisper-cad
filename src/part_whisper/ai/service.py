@@ -310,7 +310,8 @@ class _Service:
             if not best:
                 return self.result("not_understood", gave_up(problem))
             # A valid part that misses a wish is still useful. The table shows what is missing.
-            _, recipe, missing = min(best, key=lambda item: item[0])
+            # Of equally good ones, the last has been through the most corrections.
+            _, recipe, missing = min(reversed(best), key=lambda item: item[0])
             left_out = "; ".join(wish.for_user for wish in missing)
             note = f" Not done as you asked: {cut(left_out, 200)}."
         return self.result(

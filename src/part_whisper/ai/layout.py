@@ -253,10 +253,20 @@ class _Builder:
                     f"it does not touch the rest of the part. It reaches {_reach(box)}, "
                     f"the rest {_reach(self.layout.outer)}. Move it with `at`",
                 )
+            around = next((n for n in self.layout.boxes if self._contains(n, box)), None)
+            if around:
+                self.say(f, f"it lies completely inside {around}, so it adds nothing. Move it")
             self.layout.boxes[f.id] = [box]
         elif not any(_touch(box, b) for group in self.layout.boxes.values() for b in group):
             self.say(f, "it cuts nothing, because it lies outside the part")
         return box
+
+    def _contains(self, name: str, box: Box) -> bool:
+        """True when a plain block encloses the box."""
+        return isinstance(self.by_id[name], Block) and any(
+            all(low[i] <= box[0][i] + TOUCH and box[1][i] <= high[i] + TOUCH for i in range(3))
+            for low, high in self.layout.boxes[name]
+        )
 
     def profile(self, f: Profile) -> None:
         w, d, h, t = (self.number(v) for v in (f.width, f.depth, f.height, f.thickness))

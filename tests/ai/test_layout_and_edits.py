@@ -63,6 +63,13 @@ def test_problems_are_found_and_named(index: int, changes: dict[str, Any], words
     assert any(words in problem for problem in problems), problems
 
 
+def test_a_body_that_adds_nothing_is_noticed() -> None:
+    data = example("electronics_box").model_dump()
+    data["features"].insert(1, {"type": "block", "id": "tip", "size": [5, 5, 5], "at": [0, 0, 2]})
+    problems = lay_out(Recipe.model_validate(data)).problems
+    assert any("tip: it lies completely inside" in problem for problem in problems)
+
+
 def test_edges_that_do_not_exist_come_with_a_hint() -> None:
     data = example("wall_bracket").model_dump()
     edges = [{"kind": "between", "faces": ["body.back", "body.inner_wall"]}]
