@@ -1,5 +1,5 @@
 // Made-up answers that fit the message types of the real server. The numbers are rough guesses and
-// say nothing about real parts.
+// say nothing about real parts. The sentences are real ones, so that they are translated too.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,6 +18,7 @@ import type {
   StressField,
   Usage,
 } from '../src/api/schema.ts'
+import { factorText } from '../src/units.ts'
 import { buildMock, CantBuild, type MockPart } from './parts.ts'
 
 const DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, AL6061: 2.7, S235: 7.85 }
@@ -69,8 +70,8 @@ const change = (recipe: Recipe, values: Record<string, number>): Recipe => ({
 function recorded(recipe: Recipe): Example['recorded_chat'] {
   const wider = change(recipe, { width: 80 })
   return [
-    { message: 'Make the shelf wider, 80 mm', reply: 'The bracket is now 80 mm wide. The screw holes moved outward with it.', recipe: wider, changed_parameters: ['width'], action: 'none' },
-    { message: 'Make the rib a little stronger', reply: 'The rib is now 7 mm thick, so the shelf bends less.', recipe: change(wider, { rib_thickness: 7 }), changed_parameters: ['rib_thickness'], action: 'none' },
+    { message: 'A wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports.', reply: 'Here is an L-shaped bracket for 5 kg with a stiffening rib on its left side and two M4 holes. I chose the sizes and the material, they are listed under assumptions.', recipe: wider, changed_parameters: ['width'], action: 'none' },
+    { message: 'add a fillet', reply: 'I rounded the inner corner between the wall and the shelf with a radius of 4 mm, because the stress is highest there.', recipe: change(wider, { rib_thickness: 7 }), changed_parameters: ['rib_thickness'], action: 'none' },
   ]
 }
 
@@ -92,10 +93,10 @@ export function build(recipe: Recipe): BuildResult {
     const holes = part.holes.filter((hole) => screw.holes.includes(hole.feature))
     const diameter = holes[0]?.diameter ?? 0
     const fits = holes.length === screw.count && diameter >= Number(screw.size.slice(1))
-    rows.push({ id: `screws_${screw.size}`, asked: screw.said ?? `${screw.count} ${screw.size} screws`, got: `${holes.length} holes of ${round(diameter)} mm measured, ${screw.size} screws ${fits ? 'fit' : 'don’t fit'}`, status: fits ? 'met' : 'not_met', detail: null, target: screw.count, measured: holes.length })
+    rows.push({ id: `screws_${screw.size}`, asked: `Holes for ${screw.count} ${screw.size} screws`, got: `${holes.length} holes of ${round(diameter)} mm`, status: fits ? 'met' : 'not_met', detail: fits ? `${screw.size} screws fit.` : null, target: screw.count, measured: holes.length })
   }
   for (const parameter of recipe.parameters.filter((other) => other.source === 'user' && other.measure))
-    rows.push({ id: `parameter_${parameter.id}`, asked: `${parameter.label}: ${round(parameter.value)} ${parameter.unit === 'count' ? '' : 'mm'}`.trim(), got: `${round(part.measured[parameter.id]!)} ${parameter.unit === 'count' ? 'found' : 'mm measured'}`, status: 'met', detail: null, target: parameter.value, measured: part.measured[parameter.id]! })
+    rows.push({ id: `parameter_${parameter.id}`, asked: `${parameter.label}: ${round(parameter.value)} ${parameter.unit === 'count' ? '' : 'mm'}`.trim(), got: `${round(part.measured[parameter.id]!)} ${parameter.unit === 'count' ? '' : 'mm'}`.trim(), status: 'met', detail: null, target: parameter.value, measured: part.measured[parameter.id]! })
   return {
     ...empty,
     ok: true,
@@ -166,7 +167,13 @@ function stressField(part: MockPart, top: number, bending: number, sideways: boo
   }
 }
 
-const NOT_CHECKED = ['The screws and the wall they go into', 'Impact and dropped loads', 'Loads that come and go many times', 'Heat', 'Print quality']
+const NOT_CHECKED = [
+  'Wall screws, anchors and the wall itself. The calculation holds the whole marked face, but screws hold it only at a few points.',
+  'Impact, for example when something falls on the part or pulls at it suddenly.',
+  'Repeated loads. A part can break after many loads that it holds once.',
+  'Heat. PLA gets soft from about 55 °C.',
+  'The weight of the part itself.',
+]
 
 export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
   const recipe_hash = hash(recipe)
@@ -177,7 +184,7 @@ export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
   const rows: RequirementRow[] = []
   const common = { recipe_hash, uncertain: false, material, warnings: [] as string[], not_checked: NOT_CHECKED }
   let stress: ChecksResult['stress'] = {
-    ...common, verdict: 'could_not_check', headline: 'Could not check', reason: 'No load is given for this part. Say in the chat what it has to hold.', print_direction: null, load_n: null, safety_factor: null, required_factor: null, judged_stress: null, peak_stress: null, strength: null, max_bending_mm: null, weak_spot: null, mesh_elements: [], mesh_difference: null, field: null, seconds: 0,
+    ...common, verdict: 'could_not_check', headline: 'Could not check', reason: NO_LOAD, print_direction: null, load_n: null, safety_factor: null, required_factor: null, judged_stress: null, peak_stress: null, strength: null, max_bending_mm: null, weak_spot: null, mesh_elements: [], mesh_difference: null, field: null, seconds: 0,
   }
   if (load) {
     const force = load.force_n ?? load.mass_kg! * 9.81
@@ -196,12 +203,12 @@ export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
     stress = {
       ...common, verdict, headline, reason: null, print_direction: [1, 0, 0], load_n: round(force, 1), safety_factor: round(factor, 1), required_factor: required, judged_stress: round(judged), peak_stress: round(judged * 2.2), strength, max_bending_mm: round(bending, 3),
       weak_spot: sideways
-        ? { position: [max[0] * 0.5, 0, t], sentence: 'The weakest spot is where the hub meets the plate.', suggestion: 'A fillet there would help.' }
-        : { position: [max[0], max[1] - t, t], sentence: 'The weakest spot is the inner corner between the shelf and the wall plate.', suggestion: 'A fillet in that corner or a thicker shelf would help.' },
-      warnings: printed && load.constant ? [`${material} bends slowly under a constant load. Expect more bending after weeks or months.`] : [],
+        ? { position: [max[0] * 0.5, 0, t], sentence: 'The weakest spot is at a hole, near the top.', suggestion: 'To make it even stronger, make the part thicker there.' }
+        : { position: [max[0], max[1] - t, t], sentence: 'The weakest spot is where the floor meets the rib, on the left, at the front, near the bottom.', suggestion: 'To make it even stronger, raise “Thickness”, or round the sharp inner corner there with a fillet of about 7.5 mm radius if there is room for it, because a much smaller one does not help.' },
+      warnings: printed && load.constant ? [`${material} slowly gives way under a constant load. This part can bend more and more over weeks and months, also at room temperature, and may break later. This was not calculated. For a load that stays on, PETG or ABS in a thicker shape, or metal, is the better choice.`] : [],
       mesh_elements: [6120, 9874], mesh_difference: 0.04, field: stressField(part, judged * 1.1, bending, sideways), seconds: 6.3,
     }
-    rows.push({ id: 'load', asked: load.mass_kg ? `Holds ${load.mass_kg} kg` : `Holds ${round(force)} newtons`, got: `${headline}: safety factor ${round(factor, 1)}, wanted ${required}`, status: verdict === 'looks_ok' ? 'met' : verdict === 'borderline' ? 'warning' : 'not_met', detail: `Bends ${round(bending, 2)} mm at the outer end.`, target: required, measured: round(factor, 1) })
+    rows.push({ id: 'load', asked: load.mass_kg ? `Holds ${load.mass_kg} kg` : `Holds ${round(force)} newtons`, got: `${headline}: ${factorText(factor / required)} times the strength it needs${printed ? ' when it is printed lying on its left side' : ''}, bends ${round(bending, 2)} mm`, status: verdict === 'looks_ok' ? 'met' : verdict === 'borderline' ? 'warning' : 'not_met', detail: null, target: required, measured: round(factor, 1) })
 
 
   }
@@ -215,9 +222,9 @@ export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
   const directions = [
     direction('x+', [1, 0, 0], 'lying on its left side', isBracket ? 0 : 310, size[0]),
     direction('x-', [-1, 0, 0], 'lying on its right side', isBracket ? 1310 : 310, size[0]),
-    direction('y+', [0, 1, 0], 'standing on its front edge', 2400, size[1]),
+    direction('y+', [0, 1, 0], 'lying on its front', 2400, size[1]),
     direction('y-', [0, -1, 0], 'lying on its back', isBracket ? 0 : 900, size[1]),
-    direction('z+', [0, 0, 1], 'standing as it is used', isBracket ? 2310 : 0, size[2]),
+    direction('z+', [0, 0, 1], 'standing as drawn', isBracket ? 2310 : 0, size[2]),
     direction('z-', [0, 0, -1], 'upside down', 1900, size[2]),
   ]
   const chosen = isBracket ? directions[0]! : directions[4]!
@@ -230,15 +237,15 @@ export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
         reason: null,
         chosen: chosen.id,
         explanation: isBracket
-          ? 'Lying on its left side it needs no supports, and the layers run along the shelf, where it bends.'
-          : 'Standing on its bottom it needs no supports and has the largest contact with the print bed.',
+          ? 'Printed lying on its left side, the part needs no supports and is stronger than lying on its back, because there the load pulls more at the joints between the layers.'
+          : PRINTED_FLAT,
         directions,
         thinnest_wall_mm: round(Math.min(...['thickness', 'rib_thickness', 'wall'].map((id) => value(recipe, id) || 99))),
         overhang_triangles: toBase64(new Uint32Array(overhang)),
         problems: [],
       }
-    : { recipe_hash, status: 'not_printed', headline: 'Not printed', reason: 'This material is machined, not printed.', chosen: null, explanation: null, directions: [], thinnest_wall_mm: null, overhang_triangles: null, problems: [] }
-  if (recipe.requirements.no_supports) rows.push({ id: 'no_supports', asked: '3D-printable without supports', got: fits ? `No supports needed, ${chosen.label}` : 'Does not fit the printer', status: fits ? 'met' : 'not_met', detail: null, target: null, measured: null })
+    : { recipe_hash, status: 'not_printed', headline: 'Not printed', reason: 'Parts of aluminum 6061 are machined or welded, not printed. How well this shape can be made that way was not checked.', chosen: null, explanation: null, directions: [], thinnest_wall_mm: null, overhang_triangles: null, problems: [] }
+  if (recipe.requirements.no_supports) rows.push({ id: 'no_supports', asked: '3D-printable without supports', got: fits ? `No supports needed, printed ${chosen.label}` : 'Does not fit the printer', status: fits ? 'met' : 'not_met', detail: null, target: null, measured: null })
   return { recipe_hash, stress, printing, rows }
 }
 
@@ -249,29 +256,29 @@ export function lighter(recipe: Recipe): LighterResult {
   if (!thickness || thickness <= 4 || locked)
     return { found: false, recipe: null, before_g, after_g: null, tried: 14, passed: 0, explanation: 'No lighter version passed the strength and print checks.', changes: [] }
   const light = change(recipe, { thickness: 4, rib_thickness: 4 })
-  return { found: true, recipe: light, before_g, after_g: build(light).weight_g, tried: 14, passed: 5, explanation: 'The walls and the rib are thinner. It still passes both checks.', changes: [`Thickness: ${thickness} mm to 4 mm`, 'Rib thickness: 5 mm to 4 mm'] }
+  return { found: true, recipe: light, before_g, after_g: build(light).weight_g, tried: 14, passed: 5, explanation: LIGHTER, changes: [`Thickness: 4 mm instead of ${thickness} mm`, 'Rib thickness: 4 mm instead of 5 mm'] }
 }
 
 // ------------------------------------------------------------------ chat
 
 export function chat(request: ChatRequest, settings: SettingsView, examples: Example[]): ChatResult {
   const usage: Usage = settings.provider === 'anthropic' ? { provider: 'anthropic', model: settings.model || 'paid-model', input_tokens: 2140, output_tokens: 310, estimated_usd: 0.011, seconds: 2.1 } : { provider: 'ollama', model: settings.model || 'local-model', input_tokens: 2140, output_tokens: 310, estimated_usd: null, seconds: 4.2 }
-  const answer: ChatResult = { kind: 'not_understood', message: 'I did not understand what should change. Name a part of the shape and what it should be, for example “make it 80 mm wide”.', recipe: null, changed_parameters: [], changed_requirements: [], action: 'none', questions: [], alternative: null, usage }
+  const answer: ChatResult = { kind: 'not_understood', message: 'I did not understand what should change. Name the size or the feature, for example: make it 80 mm wide, or round the front corners.', recipe: null, changed_parameters: [], changed_requirements: [], action: 'none', questions: [], alternative: null, usage }
   const text = request.message.toLowerCase()
   const bracket = examples[0]!.recipe
-  if (text.includes('broken')) return { ...answer, kind: 'error', message: 'The AI did not answer in time. Try again, or choose a smaller model in the settings.' }
-  if (text.includes('expensive') && !request.cost_confirmed) return { ...answer, kind: 'confirm_cost', message: 'This request could cost about 0.12 US dollars, which is more than your limit of 0.05.', usage: { ...usage, estimated_usd: 0.12, input_tokens: 0, output_tokens: 0 } }
-  if (text.includes('gear')) return { ...answer, kind: 'out_of_scope', message: 'PartWhisper can’t make gears yet.', alternative: 'A round plate with a hub and a bore, 60 mm wide' }
-  if (text.includes('lighter')) return { ...answer, kind: 'recipe', message: 'I will look for a lighter version that still passes the checks.', action: 'make_lighter' }
+  if (text.includes('broken')) return { ...answer, kind: 'error', message: 'The AI did not answer in a form that PartWhisper can read. Try again.' }
+  if (text.includes('expensive') && !request.cost_confirmed) return { ...answer, kind: 'confirm_cost', message: 'This request will cost about $0.12 with paid-model, and at most $0.30.', usage: { ...usage, estimated_usd: 0.12, input_tokens: 0, output_tokens: 0 } }
+  if (text.includes('gear')) return { ...answer, kind: 'out_of_scope', message: "PartWhisper can't make gear teeth.", alternative: 'I can make a round disc with a bore, a hub and screw holes, such as a wheel or a pulley without teeth.' }
+  if (text.includes('lighter')) return { ...answer, kind: 'recipe', message: 'I am looking for a lighter version that still passes the strength and print checks.', action: 'make_lighter' }
   if (text.includes('hook') && !('size' in request.answers))
     return {
-      ...answer, kind: 'questions', message: 'Two things decide how this has to look.',
+      ...answer, kind: 'questions', message: 'Two things first.',
       questions: [
-        { id: 'size', text: 'How heavy is the thing it should hold?', choices: [{ id: 'light', label: 'Up to 2 kg' }, { id: 'medium', label: 'Up to 5 kg' }, { id: 'heavy', label: 'Up to 10 kg' }] },
+        { id: 'size', text: 'Which load should the part hold?', choices: [{ id: 'light', label: '2 kg' }, { id: 'medium', label: '5 kg' }, { id: 'heavy', label: '10 kg' }] },
         { id: 'fix', text: 'How is it fixed to the wall?', choices: [{ id: 'screws', label: 'With screws' }, { id: 'glue', label: 'With glue' }] },
       ],
     }
-  if (text.includes('bracket') || text.includes('hook')) return { ...answer, kind: 'recipe', message: 'Here is a wall bracket with a stiffening rib and two screw holes.', recipe: bracket, changed_parameters: [] }
+  if (text.includes('bracket') || text.includes('hook')) return { ...answer, kind: 'recipe', message: 'Wall bracket, 60 x 50 x 60 mm, made of a floor, a wall and a rib, with 2 holes for M4 screws.', recipe: bracket, changed_parameters: [] }
   const wide = /(\d+)\s*mm wide/.exec(text)
   if (request.recipe && (wide || text.includes('wider') || text.includes('expensive'))) {
     const width = request.recipe.parameters.find((parameter) => parameter.id === 'width' || parameter.id === 'plate_diameter')

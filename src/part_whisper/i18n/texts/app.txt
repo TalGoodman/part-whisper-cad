@@ -221,3 +221,13 @@ he: ערך
 en: Where it comes from
 de: Woher es kommt
 he: מאיפה זה מגיע
+
+# ---- written by the browser (web/src/api/client.ts) around an answer of the server
+[sentence]
+en: PartWhisper could not read this input. Details: {detail:raw}
+de: PartWhisper konnte diese Eingabe nicht lesen. Einzelheiten: {detail}
+he: לא ניתן היה לקרוא את הקלט הזה. פרטים: {detail}
+
+en: The server answered with error {status}.
+de: Der Server hat mit dem Fehler {status} geantwortet.
+he: השרת ענה בשגיאה {status}.

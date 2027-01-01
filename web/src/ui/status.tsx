@@ -1,4 +1,5 @@
 import type { ChecksResult, RequirementRow } from '../api/schema.ts'
+import type { PlainKey } from '../i18n/text.ts'
 import { Icon } from './icons.tsx'
 
 export type Tone = 'good' | 'warn' | 'bad' | 'unknown' | 'wait' | 'none'
@@ -21,12 +22,12 @@ export function Badge({ tone }: { tone: Tone }) {
   )
 }
 
-export const ROW_STATUS: Record<RequirementRow['status'], { tone: Tone; word: string }> = {
-  met: { tone: 'good', word: 'Met' },
-  warning: { tone: 'warn', word: 'Look at this' },
-  not_met: { tone: 'bad', word: 'Not met' },
-  could_not_check: { tone: 'unknown', word: 'Could not check' },
-  checking: { tone: 'wait', word: 'Checking' },
+export const ROW_STATUS: Record<RequirementRow['status'], { tone: Tone; word: PlainKey }> = {
+  met: { tone: 'good', word: 'row.met' },
+  warning: { tone: 'warn', word: 'row.warning' },
+  not_met: { tone: 'bad', word: 'row.notMet' },
+  could_not_check: { tone: 'unknown', word: 'couldNotCheck' },
+  checking: { tone: 'wait', word: 'checking' },
 }
 
 export const STRENGTH_TONE: Record<ChecksResult['stress']['verdict'], Tone> = {

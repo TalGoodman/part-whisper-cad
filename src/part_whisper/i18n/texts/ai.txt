@@ -128,7 +128,7 @@ he: לא ניתן היה ליצור מזה חלק תקין: {why}. כדאי לנ
 
 en: The AI did not answer in a form that PartWhisper can read. Try again.
 de: Die KI hat nicht in einer Form geantwortet, die PartWhisper lesen kann. Versuchen Sie es noch einmal.
-he: ה־AI לא ענה בצורה ש־PartWhisper יכולה לקרוא. אפשר לנסות שוב.
+he: התשובה של ה־AI הגיעה בצורה שלא ניתן לקרוא. אפשר לנסות שוב.
 
 en: No AI is connected.
 de: Es ist keine KI verbunden.
@@ -280,7 +280,7 @@ he: התקבלה מ־Ollama תשובה שאי אפשר לקרוא. אולי תו
 
 en: {model:code} runs in the cloud of Ollama, not on this computer. It would send your description away, so PartWhisper does not use it. Choose a local model, such as {local:code}.
 de: {model} läuft in der Cloud von Ollama, nicht auf diesem Computer. Es würde Ihre Beschreibung wegschicken, deshalb verwendet PartWhisper es nicht. Wählen Sie ein lokales Modell, zum Beispiel {local}.
-he: המודל {model} פועל בענן של Ollama ולא במחשב הזה. הוא היה שולח את התיאור שלך החוצה, ולכן PartWhisper לא משתמשת בו. יש לבחור מודל מקומי, למשל {local}.
+he: המודל {model} פועל בענן של Ollama ולא במחשב הזה. הוא היה שולח את התיאור שלך החוצה, ולכן לא נעשה בו שימוש כאן. יש לבחור מודל מקומי, למשל {local}.
 
 en: The model {model:raw} is not installed. Run: ollama pull {again:raw}
 de: Das Modell {model} ist nicht installiert. Führen Sie aus: ollama pull {again}

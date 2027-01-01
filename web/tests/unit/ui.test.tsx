@@ -23,6 +23,7 @@ const SETTINGS: SettingsView = {
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
   other_key_address: null,
+  language: null,
 }
 
 const shown = example('wall_bracket')

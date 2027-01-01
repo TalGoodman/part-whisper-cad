@@ -1,3 +1,6 @@
+import { learn } from '../i18n/answers.ts'
+import { en } from '../i18n/en.ts'
+import { language, type Language } from '../i18n/language.ts'
 import type {
   AppSettings,
   BuildResult,
@@ -16,12 +19,13 @@ import type {
   SavedParts,
   SavePartRequest,
   SettingsView,
+  Texts,
 } from './schema.ts'
 
 export type ExportKind = 'step' | 'stl' | '3mf' | 'script'
 export type KeyProvider = 'anthropic' | 'openai_compatible'
 
-/** An error in words for the user. `lost` means that the server did not answer at all. */
+/** An error in English words for the user, see `say`. `lost` means that the server did not answer at all. */
 export class ApiError extends Error {
   readonly code: string
   constructor(message: string, code: string) {
@@ -66,9 +70,9 @@ export interface Api {
   deleteKey(provider: KeyProvider): Promise<void>
   provider(): Promise<ProviderStatus>
   feedbackLinks(): Promise<FeedbackLinks>
+  /** English texts of earlier answers in another language, in the same order */
+  texts(language: Language, texts: string[]): Promise<string[]>
 }
-
-const LOST = 'PartWhisper is not answering. Check that it is still running in its window.'
 
 /** Tells the server which work belongs to this tab, so that two tabs don't stop each other. */
 const TAB = (() => {
@@ -94,19 +98,30 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new ApiError(LOST, 'lost')
+    throw new ApiError(en['error.lost'], 'lost')
   }
   if (response.ok) return response
   const answer = (await response.json().catch(() => null)) as { message?: unknown; code?: unknown } | null
-  throw new ApiError(
-    typeof answer?.message === 'string' ? answer.message : `The server answered with error ${response.status}.`,
-    typeof answer?.code === 'string' ? answer.code : 'error',
-  )
+  const code = typeof answer?.code === 'string' ? answer.code : 'error'
+  const told = typeof answer?.message === 'string' ? answer.message : `The server answered with error ${response.status}.`
+  // What is wrong with the input is a technical note in English. The sentence before it is not.
+  const message = code === 'invalid' ? `PartWhisper could not read this input. Details: ${told}` : told
+  await learn({ message }, texts)
+  throw new ApiError(message, code)
+}
+
+const texts = async (to: Language, wanted: string[]): Promise<string[]> => {
+  const response = await fetch('/api/texts', { method: 'POST', body: JSON.stringify({ language: to, texts: wanted }), headers: { 'content-type': 'application/json' } })
+  if (!response.ok) throw new ApiError(en['error.unknown'], 'error')
+  return ((await response.json()) as Texts).texts
 }
 
 async function json<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await send(method, path, body, signal)
-  return (await response.json()) as T
+  const answer = (await response.json()) as T
+  // Before the page gets it, so that no English sentence flashes up.
+  await learn(answer, texts)
+  return answer
 }
 
 async function file(path: string, body: unknown, fallback: string): Promise<FileAnswer> {
@@ -137,11 +152,12 @@ export const api: Api = {
   cancelJob: (id) => json('DELETE', `jobs/${encodeURIComponent(id)}`),
   chat: (request, signal) => json('POST', 'chat', request, signal),
   exportPart: (kind, recipe) => file(`export/${kind}`, { recipe }, `part${ENDINGS[kind]}`),
-  report: (recipe, pictures) => file('report', { recipe, pictures }, 'part-report.html'),
+  report: (recipe, pictures) => file('report', { recipe, pictures, language: language() }, 'part-report.html'),
   settings: () => json('GET', 'settings'),
   saveSettings: (settings) => json('PUT', 'settings', settings),
   saveKey: async (provider, key, address) => void (await send('PUT', `keys/${provider}`, { key, address })),
   deleteKey: async (provider) => void (await send('DELETE', `keys/${provider}`)),
   provider: () => json('GET', 'provider'),
   feedbackLinks: () => json('GET', 'feedback-links'),
+  texts,
 }

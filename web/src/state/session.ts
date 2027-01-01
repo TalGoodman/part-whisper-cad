@@ -20,6 +20,10 @@ import type {
   SettingsView,
   Usage,
 } from '../api/schema.ts'
+import { learn } from '../i18n/answers.ts'
+import { en } from '../i18n/en.ts'
+import { browserLanguage, language, setLanguage, type Language } from '../i18n/language.ts'
+import { said, type Words } from '../i18n/text.ts'
 import { valueText } from '../units.ts'
 import { unsavedSteps, type Work } from './library.ts'
 import { changedParameters, keepNewerValues, partKey, sameFeatures, withParameter } from './recipe.ts'
@@ -28,7 +32,7 @@ export interface Step {
   id: number
   recipe: Recipe
   /** What this step did, for the undo button: "Width: 60 mm to 80 mm" */
-  note: string
+  note: Words
   /** Slider that was moved, so that quick moves of one slider become one step */
   slider?: string
   at: number
@@ -48,7 +52,14 @@ export interface SaveWish {
 }
 
 export type ChatItem =
-  | { id: number; kind: 'user'; text: string; recorded?: boolean }
+  | {
+      id: number
+      kind: 'user'
+      text: string
+      recorded?: boolean
+      /** The chosen answers to questions, which are texts of the server */
+      labels?: string[]
+    }
   | {
       id: number
       kind: 'answer'
@@ -100,7 +111,7 @@ export interface State {
   links: FeedbackLinks | null
   /** Changes when another part is loaded, so that the camera is set again. */
   partNumber: number
-  notice: string | null
+  notice: Words | null
   works: Record<number, Work>
   /** The saved parts of this computer. Null until they were read. */
   library: SavedParts | null
@@ -170,7 +181,7 @@ const TIMES: Times = { checksAfter: 450, poll: 350, health: 700, sameMove: 1200 
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 const words = (error: unknown) =>
-  error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+  error instanceof Error ? error.message : en['error.unknown']
 
 /** Keeps the newest entries only. */
 class Recent<T> {
@@ -286,9 +297,11 @@ export class Session {
       this.#api.settings().catch(() => null),
       this.#api.feedbackLinks().catch(() => null),
     ])
+    // The page starts in the language that this browser showed last. The settings decide.
+    if (settings) await this.#speak(settings.language ?? browserLanguage(), { examples })
     this.#set({ examples, settings, links })
     void this.refreshParts()
-    if (this.#restore()) return
+    if (await this.#restore()) return
     const first = examples.find((example) => example.id === 'wall_bracket') ?? examples[0]
     if (first) await this.#load({ kind: 'example', id: first.id })
   }
@@ -311,7 +324,7 @@ export class Session {
     }
   }
 
-  #restore(): boolean {
+  async #restore(): Promise<boolean> {
     try {
       const saved = JSON.parse(this.#storage?.getItem(SAVED) ?? 'null') as Pick<
         State,
@@ -323,9 +336,10 @@ export class Session {
       saved.works ??= { 0: { saved: null, base: saved.example?.recipe ?? null } }
       for (const step of saved.steps) step.work ??= 0
       this.#nextId = Math.max(0, ...Object.keys(saved.works).map(Number), ...saved.steps.map((step) => step.id), ...saved.chat.map((item) => item.id)) + 1
+      await learn(saved, this.#api.texts)
       this.#set({ ...saved, live, partNumber: this.#state.partNumber + 1 })
       const last = saved.chat.at(-1)
-      if (last?.kind === 'user') this.#say({ kind: 'answer', problem: true, text: 'The page was loaded again before the answer came. Please send your message again.' })
+      if (last?.kind === 'user') this.#say({ kind: 'answer', problem: true, text: en['chat.reloaded'] })
       return true
     } catch {
       return false
@@ -391,7 +405,7 @@ export class Session {
   }
 
   /** Adds a step that can be undone. */
-  #commit(recipe: Recipe, note: string, slider?: string, newWork?: number): void {
+  #commit(recipe: Recipe, note: Words, slider?: string, newWork?: number): void {
     const now = Date.now()
     const { steps, at } = this.#state
     const last = steps[at]
@@ -408,12 +422,12 @@ export class Session {
     this.#keep()
   }
 
-  #moveNote(before: Recipe, after: Recipe, id: string): string {
+  #moveNote(before: Recipe, after: Recipe, id: string): Words {
     const old = before.parameters.find((parameter) => parameter.id === id)
     const now = after.parameters.find((parameter) => parameter.id === id)
     if (!old || !now) return ''
     const unit = after.display_unit
-    return `${now.label}: ${valueText(old.value, old, unit)} to ${valueText(now.value, now, unit)}`
+    return said('note.moved', { name: { say: now.label }, before: { size: valueText(old.value, old, unit) }, after: { size: valueText(now.value, now, unit) } })
   }
 
   /** `done` is false while the slider is still held. */
@@ -436,7 +450,7 @@ export class Session {
     const { live } = this.#state
     const parameter = live?.parameters.find((other) => other.id === id)
     if (!live || !parameter) return
-    this.#commit(withParameter(live, id, { source: locked ? 'user' : 'assumed' }), `${parameter.label}: ${locked ? 'locked' : 'unlocked'}`)
+    this.#commit(withParameter(live, id, { source: locked ? 'user' : 'assumed' }), said(locked ? 'note.locked' : 'note.unlocked', { name: { say: parameter.label } }))
   }
 
   undo(): void {
@@ -495,19 +509,19 @@ export class Session {
     const recipe = name === step.recipe.name ? step.recipe : { ...step.recipe, name }
     try {
       const request: SavePartRequest = { recipe, version: replace || !known ? null : known.version, ...(await this.#likeness(recipe)) }
-      let text = `Saved “${name}” in your parts.`
+      let text = said('save.done', { name: { say: name } })
       let info: SavedPartInfo
       try {
         info = known ? await this.#api.savePart(known.id, request) : await this.#api.saveNewPart(request)
       } catch (error) {
         if (!known || !(error instanceof ApiError) || error.code !== 'not_found') throw error
         info = await this.#api.saveNewPart({ ...request, version: null })
-        text = `“${name}” was deleted before, so it was saved as a new part.`
+        text = said('save.wasDeleted', { name: { say: name } })
       }
       // The sliders may have moved in the meantime. The base is what was really saved.
       this.#set({ works: { ...this.#state.works, [step.work]: { saved: { id: info.id, version: info.version }, base: recipe } }, notice: text })
       const now = this.#state.steps[this.#state.at]
-      if (now?.work === step.work && now.recipe.name !== name) this.#commit({ ...now.recipe, name }, `Name: ${now.recipe.name} to ${name}`)
+      if (now?.work === step.work && now.recipe.name !== name) this.#commit({ ...now.recipe, name }, said('note.name', { before: { say: now.recipe.name }, after: { say: name } }))
       this.#keep()
       void this.refreshParts()
       return true
@@ -622,7 +636,7 @@ export class Session {
     if (result.ok && result.mesh && (wanted || !partIsCurrent(this.#state))) this.#set({ built: { key, recipe, result } })
     if (!wanted) return
     this.#set({ failed: result.ok && result.mesh ? null : key })
-    const reason: Problem = { level: 'error', code: 'failed', message: 'This part can’t be built with these sizes.', feature: null, parameter: null }
+    const reason: Problem = { level: 'error', code: 'failed', message: en['build.failed'], feature: null, parameter: null }
     const problems = result.problems
     this.#set({ buildProblems: result.ok && result.mesh ? problems.filter((problem) => problem.level !== 'info') : problems.length ? problems : [reason] })
     if (result.ok && result.mesh && !checksAreCurrent(this.#state)) this.#startChecksSoon()
@@ -655,7 +669,7 @@ export class Session {
 
   #startChecksSoon(): void {
     this.#stopChecks()
-    this.#set({ checksError: null, checksJob: { progress: 0, message: 'Waiting for the last change' } })
+    this.#set({ checksError: null, checksJob: { progress: 0, message: en['checks.waiting'] } })
     this.#checksTimer = setTimeout(() => void this.#runChecks(), this.#times.checksAfter)
   }
 
@@ -681,7 +695,7 @@ export class Session {
       if (job.state === 'done' && job.checks) {
         this.#checks.set(key, job.checks)
         this.#set({ checks: { key, result: job.checks }, checksJob: null })
-      } else this.#set({ checksJob: null, checksError: job.message || 'The checks were stopped.' })
+      } else this.#set({ checksJob: null, checksError: job.message || en['checks.stopped'] })
     } catch (error) {
       if (run !== this.#checksRun) return
       this.#set({ checksJob: null, checksError: words(error) })
@@ -710,7 +724,7 @@ export class Session {
     const recipe = this.#state.live
     if (!recipe || this.#state.lighterJob) return
     const run = ++this.#lighterRun
-    this.#set({ lighterJob: { id: '', progress: 0, message: 'Starting the search' } })
+    this.#set({ lighterJob: { id: '', progress: 0, message: en['lighter.start'] } })
     try {
       const job = await this.#follow(await this.#api.startLighter(recipe), (now) => {
         if (run !== this.#lighterRun) return false
@@ -719,12 +733,12 @@ export class Session {
       })
       if (!job || run !== this.#lighterRun) return
       this.#set({ lighterJob: null })
-      if (partKey(recipe) !== this.#liveKey()) this.#say({ kind: 'answer', text: 'You changed the part, so the search for a lighter version was stopped. You can start it again.' })
-      else if (job.state === 'cancelled') this.#say({ kind: 'answer', text: 'The search was stopped. The part stays as it was.' })
-      else if (job.state !== 'done' || !job.lighter) this.#say({ kind: 'answer', problem: true, text: job.message || 'The search failed. The part stays as it was.' })
+      if (partKey(recipe) !== this.#liveKey()) this.#say({ kind: 'answer', text: en['lighter.changed'] })
+      else if (job.state === 'cancelled') this.#say({ kind: 'answer', text: en['lighter.stopped'] })
+      else if (job.state !== 'done' || !job.lighter) this.#say({ kind: 'answer', problem: true, text: job.message || en['lighter.failed'] })
       else {
         this.#say({ kind: 'lighter', result: job.lighter })
-        if (job.lighter.found && job.lighter.recipe) this.#commit({ ...job.lighter.recipe, name: this.#state.live!.name }, 'Made lighter')
+        if (job.lighter.found && job.lighter.recipe) this.#commit({ ...job.lighter.recipe, name: this.#state.live!.name }, said('note.lighter'))
       }
     } catch (error) {
       if (run !== this.#lighterRun) return
@@ -790,12 +804,9 @@ export class Session {
   async answer(itemId: number, answers: Record<string, string>): Promise<void> {
     const item = this.#state.chat.find((other) => other.id === itemId)
     if (item?.kind !== 'questions' || item.done || this.#state.chatBusySince !== null) return
-    const text = item.questions
-      .map((question) => question.choices.find((choice) => choice.id === answers[question.id])?.label)
-      .filter(Boolean)
-      .join(', ')
+    const labels = item.questions.flatMap((question) => question.choices.find((choice) => choice.id === answers[question.id])?.label ?? [])
     this.#closeQuestions()
-    this.#say({ kind: 'user', text })
+    this.#say({ kind: 'user', text: labels.join(', '), labels })
     // A yes to the cost was for the message before. This one is counted anew.
     await this.#ask({ ...item.request, answers: { ...item.request.answers, ...answers }, cost_confirmed: false, confirmed_usd: null })
   }
@@ -807,7 +818,7 @@ export class Session {
     if (yes) await this.#ask({ ...item.request, cost_confirmed: true, confirmed_usd: item.usage?.estimated_usd ?? null })
     else {
       const used = (item.usage?.input_tokens ?? 0) + (item.usage?.output_tokens ?? 0) > 0
-      this.#say({ kind: 'answer', text: used ? 'Nothing more was sent. What was used before this question may still be charged.' : 'Nothing was sent, and nothing was charged.' })
+      this.#say({ kind: 'answer', text: used ? en['chat.usedBefore'] : en['chat.nothingSent'] })
     }
   }
 
@@ -826,7 +837,7 @@ export class Session {
       if (!stop.signal.aborted) {
         this.#say({ kind: 'answer', problem: true, text: words(error) })
         this.#lost(error)
-      } else if (this.#chatStop === stop && this.#state.chat.length) this.#say({ kind: 'answer', text: 'Stopped. The part stays as it was.' })
+      } else if (this.#chatStop === stop && this.#state.chat.length) this.#say({ kind: 'answer', text: en['chat.stopped'] })
     }
     if (this.#chatStop === stop) this.#chatStop = null
     this.#set({ chatBusySince: null })
@@ -842,7 +853,7 @@ export class Session {
     const isChange = request.recipe !== null && now !== null
     if (isChange && result.recipe && !sameFeatures(request.recipe!, now)) {
       // For example an undo. The answer would bring back what the user just took away.
-      this.#say({ kind: 'answer', problem: true, usage, text: 'The part was changed in another way while I was working, so this answer doesn’t fit any more and was not used. Please send your message again.' })
+      this.#say({ kind: 'answer', problem: true, usage, text: en['chat.changedMeanwhile'] })
       return false
     }
     if (result.kind === 'questions' && result.questions.length) {
@@ -859,7 +870,7 @@ export class Session {
     if (result.action === 'make_lighter') void this.makeLighter()
     else if (result.kind === 'recipe' && result.recipe) {
       const recipe = isChange ? keepNewerValues(request.recipe!, now, result.recipe) : result.recipe
-      const note = `Chat: ${request.message.slice(0, 60)}`
+      const note = said('note.chat', { text: request.message.slice(0, 60) })
       if (isChange) this.#commit(recipe, note)
       else {
         const work = this.#nextId++
@@ -891,10 +902,25 @@ export class Session {
     }
     const recipe = before ? keepNewerValues(before, now, step.recipe) : step.recipe
     const renamed = now.name !== example.recipe.name
-    this.#commit(renamed ? { ...recipe, name: now.name } : recipe, `Recorded chat: ${step.message.slice(0, 60)}`)
+    this.#commit(renamed ? { ...recipe, name: now.name } : recipe, said('note.recorded', { text: { say: step.message } }))
   }
 
   // ------------------------------------------------------------------ settings
+
+  /** Everything inside stays English. Only what the page shows is fetched in the new language. */
+  async #speak(next: Language, shown: object = this.#state): Promise<void> {
+    if (next !== language()) await learn(shown, this.#api.texts, next)
+    setLanguage(next)
+  }
+
+  /** Keeps the choice and shows it at once. */
+  async chooseLanguage(next: Language): Promise<void> {
+    const { settings } = this.#state
+    if (!settings) return
+    const { has_key: _, other_key_address: __, ...stored } = settings
+    await this.saveSettings({ ...stored, language: next })
+    await this.#speak(next)
+  }
 
   async saveSettings(settings: AppSettings): Promise<void> {
     const before = this.#state.settings
@@ -912,7 +938,7 @@ export class Session {
     this.#set({ settings: await this.#api.settings() })
   }
 
-  notify(notice: string | null): void {
+  notify(notice: Words | null): void {
     this.#set({ notice })
   }
 }

@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Usage } from '../api/schema.ts'
+import { say, t, type Key } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork } from '../state/library.ts'
 import type { ChatItem } from '../state/session.ts'
-import { plain, weightText } from '../units.ts'
+import { weightText } from '../units.ts'
 import { Explained } from './explain.tsx'
 import { Icon } from './icons.tsx'
 
-const IDEAS = ['Make it lighter', 'Make it 80 mm wide', 'Round the inner corner']
+const IDEAS = ['chat.lighter', 'chat.wider', 'chat.round'] as const satisfies Key[]
 
 function usageText({ provider, model, input_tokens, output_tokens, estimated_usd }: Usage): string {
   if (provider === 'recorded') return ''
-  if (provider === 'ollama') return `${model}, on this computer`
-  const cost = estimated_usd === null ? 'cost not known' : `about ${estimated_usd.toFixed(estimated_usd < 0.01 ? 4 : 3)} US dollars`
-  return `${model}, ${input_tokens + output_tokens} tokens, ${cost}`
+  if (provider === 'ollama') return t('usage.local', { model: { code: model } })
+  const tokens = input_tokens + output_tokens
+  return estimated_usd === null ? t('usage.unknown', { model: { code: model }, tokens }) : t('usage.cost', { model: { code: model }, tokens, cost: { size: estimated_usd.toFixed(estimated_usd < 0.01 ? 4 : 3) } })
 }
 
 function Questions({ item, busy }: { item: Extract<ChatItem, { kind: 'questions' }>; busy: boolean }) {
@@ -29,11 +30,11 @@ function Questions({ item, busy }: { item: Extract<ChatItem, { kind: 'questions'
       {item.questions.map((question) => (
         <fieldset key={question.id} className="question" disabled={item.done || busy}>
           <legend>
-            <Explained text={question.text} />
+            <Explained text={say(question.text)} />
           </legend>
           {question.choices.map((choice) => (
             <button key={choice.id} type="button" aria-pressed={answers[question.id] === choice.id} onClick={() => choose(question, choice.id)}>
-              {choice.label}
+              {say(choice.label)}
             </button>
           ))}
         </fieldset>
@@ -44,12 +45,12 @@ function Questions({ item, busy }: { item: Extract<ChatItem, { kind: 'questions'
 
 function Message({ item, busy, onText }: { item: ChatItem; busy: boolean; onText: (text: string) => void }) {
   const session = useSession()
-  const tag = 'recorded' in item && item.recorded ? <span className="recorded">Recorded</span> : null
+  const tag = 'recorded' in item && item.recorded ? <span className="recorded">{t('recorded')}</span> : null
   if (item.kind === 'user')
     return (
       <li className="message user">
         {tag}
-        <p dir="auto">{item.text}</p>
+        <p dir="auto">{item.labels ? item.labels.map((label) => say(label)).join(', ') : item.recorded ? say(item.text) : item.text}</p>
       </li>
     )
   if (item.kind === 'lighter') {
@@ -59,24 +60,24 @@ function Message({ item, busy, onText }: { item: ChatItem; busy: boolean; onText
         {found && after_g !== null ? (
           <p>
             <strong>
-              {weightText(before_g)} before, {weightText(after_g)} now.
+              {t('lighter.weights', { before: { size: weightText(before_g) }, after: { size: weightText(after_g) } })}
             </strong>{' '}
-            <Explained text={explanation} />
+            <Explained text={say(explanation)} />
           </p>
         ) : (
           <p>
-            <Explained text={explanation} /> It stays at {weightText(before_g)}.
+            <Explained text={say(explanation)} /> {t('lighter.stays', { weight: { size: weightText(before_g) } })}
           </p>
         )}
         {changes.length > 0 && (
           <ul>
             {changes.map((change) => (
-              <li key={change}>{change}</li>
+              <li key={change}>{say(change)}</li>
             ))}
           </ul>
         )}
         <p className="muted">
-          {tried} versions tried, {passed} passed the checks.
+          {t('lighter.tried', { tried, passed })}
         </p>
       </li>
     )
@@ -86,22 +87,22 @@ function Message({ item, busy, onText }: { item: ChatItem; busy: boolean; onText
     <li className={`message${item.kind === 'answer' && item.problem ? ' problem' : ''}`}>
       {tag}
       <p dir="auto">
-        {item.kind === 'answer' && item.problem && <Icon name="warning" size={15} />} <Explained text={item.text} />
+        {item.kind === 'answer' && item.problem && <Icon name="warning" size={15} />} <Explained text={say(item.text)} />
       </p>
       {item.kind === 'questions' && <Questions item={item} busy={busy} />}
       {item.kind === 'cost' && !item.done && (
         <p className="buttons">
           <button type="button" className="main" onClick={() => void session.confirmCost(item.id, true)}>
-            Send anyway
+            {t('cost.yes')}
           </button>
           <button type="button" onClick={() => void session.confirmCost(item.id, false)}>
-            Don’t send
+            {t('cost.no')}
           </button>
         </p>
       )}
       {item.kind === 'answer' && item.alternative && (
-        <button type="button" onClick={() => onText(item.alternative!)}>
-          Try instead: {item.alternative}
+        <button type="button" onClick={() => onText(say(item.alternative!))}>
+          {t('chat.instead', { text: { say: item.alternative } })}
         </button>
       )}
       {usage && <p className="muted small">{usage}</p>}
@@ -156,30 +157,30 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
   }
 
   return (
-    <section className="chat" aria-label="Chat">
-      <div className="chat-list" ref={list} tabIndex={0} aria-label="Messages">
+    <section className="chat" aria-label={t('panel.chat')}>
+      <div className="chat-list" ref={list} tabIndex={0} aria-label={t('chat.messages')}>
         {chat.length === 0 && (
           <div className="welcome">
             {saved && live ? (
               <>
-                <h2>This is your saved part</h2>
+                <h2>{t('welcome.saved')}</h2>
                 <p dir="auto">
-                  <Explained text={live.summary} />
+                  <Explained text={say(live.summary)} />
                 </p>
-                <p>Move a slider to change it, or drag the part to turn it. “Save” keeps your changes.</p>
+                <p>{t('welcome.savedText')}</p>
               </>
             ) : example ? (
               <>
-                <h2>This is an example</h2>
+                <h2>{t('welcome.example')}</h2>
                 <p>
-                  <Explained text={example.info.description} />
+                  <Explained text={say(example.info.description)} />
                 </p>
-                <p>Move a slider to change it, or drag the part to turn it. Your own part starts with a sentence like the one above.</p>
+                <p>{t('welcome.exampleText')}</p>
               </>
             ) : (
               <>
-                <h2>Describe a part</h2>
-                <p>Say what it does, what it holds and how it is fixed.</p>
+                <h2>{t('welcome.new')}</h2>
+                <p>{t('welcome.newText')}</p>
               </>
             )}
           </div>
@@ -191,9 +192,9 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
           {busy && (
             <li className="message busy">
               <p>
-                <span className="dots" aria-hidden="true" /> Working on it, {seconds} s{' '}
+                <span className="dots" aria-hidden="true" /> {t('chat.working', { seconds })}{' '}
                 <button type="button" className="link" onClick={() => session.stopChat()}>
-                  Stop
+                  {t('stop')}
                 </button>
               </p>
             </li>
@@ -201,10 +202,10 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
           {lighterJob && (
             <li className="message busy">
               <div className="job">
-                <progress value={lighterJob.progress} max={1} aria-label="Search for a lighter version" />
-                <span>{lighterJob.message}</span>
+                <progress value={lighterJob.progress} max={1} aria-label={t('lighter.search')} />
+                <span>{say(lighterJob.message)}</span>
                 <button type="button" className="link" onClick={() => void session.cancelLighter()}>
-                  Stop
+                  {t('stop')}
                 </button>
               </div>
             </li>
@@ -215,10 +216,10 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
       {recorded && (
         <div className="replay">
           <p>
-            <span className="recorded">Recorded</span> See how a chat works. No AI is asked.
+            <span className="recorded">{t('recorded')}</span> {t('replay')}
           </p>
           <button type="button" onClick={() => session.playRecorded()} disabled={busy}>
-            <Icon name="play" size={14} /> “{recorded.message}”
+            <Icon name="play" size={14} /> {t('replay.play', { text: { say: recorded.message } })}
           </button>
         </div>
       )}
@@ -232,26 +233,26 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
       >
         {noAi ? (
           <p className="no-ai">
-            Describing your own part needs an AI. It can run for free on this computer.{' '}
+            {t('noAi')}{' '}
             <button type="button" className="link" onClick={onSettings}>
-              Set up the AI
+              {t('noAi.setUp')}
             </button>
           </p>
         ) : (
           <>
-            <div className="what" role="radiogroup" aria-label="What the message is about">
+            <div className="what" role="radiogroup" aria-label={t('chat.what')}>
               <label>
-                <input type="radio" name="what" checked={!fresh} onChange={() => setChoice('change')} /> Change this part
+                <input type="radio" name="what" checked={!fresh} onChange={() => setChoice('change')} /> {t('chat.change')}
               </label>
               <label>
-                <input type="radio" name="what" checked={fresh} onChange={() => setChoice('new')} /> New part
+                <input type="radio" name="what" checked={fresh} onChange={() => setChoice('new')} /> {t('chat.new')}
               </label>
             </div>
             {!fresh && chat.length === 0 && (
               <div className="ideas">
                 {IDEAS.map((idea) => (
-                  <button key={idea} type="button" onClick={() => write(idea)}>
-                    {idea}
+                  <button key={idea} type="button" onClick={() => write(t(idea))}>
+                    {t(idea)}
                   </button>
                 ))}
               </div>
@@ -265,8 +266,8 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
             dir="auto"
             maxLength={4000}
             value={text}
-            aria-label={fresh ? 'Describe a new part' : 'Say what should change'}
-            placeholder={fresh ? 'A wall bracket holding 5 kg, with two M4 screw holes' : 'Make the shelf 10 mm deeper'}
+            aria-label={fresh ? t('chat.describe') : t('chat.say')}
+            placeholder={fresh ? t('chat.describeExample') : t('chat.sayExample')}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -276,10 +277,10 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
             }}
           />
           <button type="submit" className="main" disabled={busy || !text.trim() || server !== 'ready'}>
-            <Icon name="send" size={16} /> Send
+            <Icon name="send" size={16} /> {t('chat.send')}
           </button>
         </div>
-        {text.length > 3500 && <p className="muted small">{plain(4000 - text.length)} characters left</p>}
+        {text.length > 3500 && <p className="muted small">{t('chat.left', { count: 4000 - text.length })}</p>}
       </form>
     </section>
   )

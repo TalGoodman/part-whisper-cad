@@ -4,6 +4,7 @@ import { CUT, LEFT_OUT, LOOKS, OVERHANG, STRESS_STEPS, TAPE, type LookName } fro
 import type { DimensionLine } from '../api/schema.ts'
 import { layoutDimensions, type DimensionWish, type DrawnDimension } from './dimensions.ts'
 import { bent, boxOf, center, isHidden, joinBoxes, radius, smoothNormals, type Box, type PartShape, type StressShape, type Vec3 } from './mesh.ts'
+import { t } from '../i18n/text.ts'
 import { drawDimensions, drawNotes, setDimensionFont, type Note } from './overlay.ts'
 import { gridLines, gridStep, matShape, sizeObject, type SizeObject } from './props.ts'
 
@@ -420,7 +421,7 @@ export class Viewer {
     mesh.castShadow = true
     this.#partGroup.add(mesh)
     if (scene.part) this.#partGroup.add(factor ? this.#edges(scene.part.edges, 0.75, LOOKS[this.#look].line) : this.#edges(scene.part.edges, 0.55))
-    if (scene.weakSpot && !factor) this.#notes.push({ at: new THREE.Vector3(...scene.weakSpot), text: 'Weakest spot', pin: true })
+    if (scene.weakSpot && !factor) this.#notes.push({ at: new THREE.Vector3(...scene.weakSpot), text: t('weakSpot'), pin: true })
     return factor ? boxOf(positions) : shape.box
   }
 

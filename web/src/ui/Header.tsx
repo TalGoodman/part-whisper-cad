@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { api, type ExportKind, type FileAnswer } from '../api/client.ts'
+import { en } from '../i18n/en.ts'
+import { said, t, tell, type Key } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { checksAreCurrent, partIsCurrent, type State } from '../state/session.ts'
 import { reportPictures } from '../view3d/pictures.ts'
@@ -8,12 +10,12 @@ import { Icon, Mark } from './icons.tsx'
 import { Menu } from './menu.tsx'
 import { PartsMenu, SaveButton, type Naming } from './Parts.tsx'
 
-const EXPORTS: { kind: ExportKind; name: string; text: string }[] = [
-  { kind: '3mf', name: '3MF', text: 'For 3D printing. The part already lies the right way.' },
-  { kind: 'stl', name: 'STL', text: 'For 3D printing. Open it in your slicer.' },
-  { kind: 'step', name: 'STEP', text: 'The exact shape, for CAD programs and workshops.' },
-  { kind: 'script', name: 'CadQuery script', text: 'A Python file that builds the same part.' },
-]
+const EXPORTS = [
+  { kind: '3mf', name: '3MF', text: 'export.3mf' },
+  { kind: 'stl', name: 'STL', text: 'export.stl' },
+  { kind: 'step', name: 'STEP', text: 'export.step' },
+  { kind: 'script', name: null, text: 'export.script' },
+] as const satisfies { kind: ExportKind; name: string | null; text: Key }[]
 
 /**
  * The 3MF file lies in the print direction that the checks chose, so it waits for them.
@@ -21,14 +23,14 @@ const EXPORTS: { kind: ExportKind; name: string; text: string }[] = [
  */
 function printFile(state: State): { possible: boolean; text: string } {
   if (!checksAreCurrent(state)) {
-    return { possible: false, text: state.checksError ? ' Not possible, because the checks did not work.' : ' Possible as soon as the checks are done.' }
+    return { possible: false, text: state.checksError ? t('export.noChecks') : t('export.afterChecks') }
   }
   const { result } = state.checks!
-  if (result.printing.status === 'not_printed') return { possible: false, text: ' Not for this part, because its material is not printed.' }
+  if (result.printing.status === 'not_printed') return { possible: false, text: t('export.notPrinted') }
   const direction = chosenDirection(result)
-  if (!direction) return { possible: false, text: ' Not possible, because the checks found no print direction.' }
+  if (!direction) return { possible: false, text: t('export.noDirection') }
   const material = state.live!.requirements.material
-  return { possible: true, text: ` In your slicer, choose ${direction.needs_supports ? `${material}, 100% infill and supports` : `${material} and 100% infill`}.` }
+  return { possible: true, text: t(direction.needs_supports ? 'export.slicerSupports' : 'export.slicer', { material }) }
 }
 
 function save({ name, data }: FileAnswer): void {
@@ -47,20 +49,20 @@ export function Header({ onSettings, onFeedback, onNaming }: { onSettings: () =>
   const ready = live !== null && partIsCurrent(state) && state.server === 'ready' && !busy
   // The file holds the part as it is drawn. Strength and supports were checked for one direction.
   const direction = checksAreCurrent(state) ? chosenDirection(state.checks!.result) : null
-  const turn = direction && direction.id !== 'z+' ? ` Turn it there: the checks count for a part that is printed ${direction.label}.` : ''
+  const turn = direction && direction.id !== 'z+' ? t('export.turn', { direction: { say: direction.label } }) : ''
   const print = printFile(state)
   const more: Partial<Record<ExportKind, string>> = { stl: turn, '3mf': print.text }
-  const undone = steps[at]?.note
-  const redone = steps[at + 1]?.note
+  const undone = tell(steps[at]?.note ?? '')
+  const redone = tell(steps[at + 1]?.note ?? '')
 
   const run = async (work: () => Promise<FileAnswer>) => {
     setBusy(true)
     try {
       const file = await work()
       save(file)
-      session.notify(`Saved ${file.name}`)
+      session.notify(said('export.done', { file: { code: file.name } }))
     } catch (error) {
-      session.notify(error instanceof Error ? error.message : 'This file could not be made.')
+      session.notify(error instanceof Error ? error.message : en['error.file'])
     }
     setBusy(false)
   }
@@ -74,30 +76,30 @@ export function Header({ onSettings, onFeedback, onNaming }: { onSettings: () =>
       <PartsMenu onNaming={onNaming} />
       <SaveButton />
       <div className="undo">
-        <button type="button" className="quiet" disabled={at < 1} onClick={() => session.undo()} title={undone ? `Undo: ${undone}` : 'Nothing to undo'} aria-label={undone && at > 0 ? `Undo: ${undone}` : 'Undo'}>
-          <Icon name="undo" /> <span className="wide-only">Undo</span>
+        <button type="button" className="quiet" disabled={at < 1} onClick={() => session.undo()} title={undone ? t('undo.what', { note: undone }) : t('undo.none')} aria-label={undone && at > 0 ? t('undo.what', { note: undone }) : t('undo')}>
+          <Icon name="undo" /> <span className="wide-only">{t('undo')}</span>
         </button>
-        <button type="button" className="quiet" disabled={at >= steps.length - 1} onClick={() => session.redo()} title={redone ? `Redo: ${redone}` : 'Nothing to redo'} aria-label={redone ? `Redo: ${redone}` : 'Redo'}>
-          <Icon name="redo" /> <span className="wide-only">Redo</span>
+        <button type="button" className="quiet" disabled={at >= steps.length - 1} onClick={() => session.redo()} title={redone ? t('redo.what', { note: redone }) : t('redo.none')} aria-label={redone ? t('redo.what', { note: redone }) : t('redo')}>
+          <Icon name="redo" /> <span className="wide-only">{t('redo')}</span>
         </button>
       </div>
       <div className="end">
-        <button type="button" className="quiet" onClick={onFeedback} aria-label="Send feedback" title="Send feedback">
-          <Icon name="feedback" /> <span className="wide-only">Send feedback</span>
+        <button type="button" className="quiet" onClick={onFeedback} aria-label={t('feedback')} title={t('feedback')}>
+          <Icon name="feedback" /> <span className="wide-only">{t('feedback')}</span>
         </button>
-        <button type="button" className="quiet" onClick={onSettings} aria-label="Settings" title="Settings">
-          <Icon name="settings" /> <span className="wide-only">Settings</span>
+        <button type="button" className="quiet" onClick={onSettings} aria-label={t('settings')} title={t('settings')}>
+          <Icon name="settings" /> <span className="wide-only">{t('settings')}</span>
         </button>
-        <button type="button" className="quiet" disabled={!ready} aria-label="Save a report" title="One page with views, table, checks and assumptions" onClick={() => void run(async () => api.report(live!, await reportPictures(built!.result, live!)))}>
-          <Icon name="report" /> <span className="wide-only">Report</span>
+        <button type="button" className="quiet" disabled={!ready} aria-label={t('report.save')} title={t('report.hint')} onClick={() => void run(async () => api.report(live!, await reportPictures(built!.result, live!)))}>
+          <Icon name="report" /> <span className="wide-only">{t('report')}</span>
         </button>
         <Menu
           className="main"
-          align="right"
-          label="Export the part"
+          align="end"
+          label={t('export.part')}
           button={
             <>
-              <Icon name="export" /> <span className="export-word">Export</span>
+              <Icon name="export" /> <span className="export-word">{t('export')}</span>
             </>
           }
         >
@@ -113,12 +115,12 @@ export function Header({ onSettings, onFeedback, onNaming }: { onSettings: () =>
                       void run(() => api.exportPart(kind, live!))
                     }}
                   >
-                    <strong>{name}</strong>
-                    <span>{text + (more[kind] ?? '')}</span>
+                    <strong>{name ?? t('export.scriptName')}</strong>
+                    <span>{[t(text), more[kind]].filter(Boolean).join(' ')}</span>
                   </button>
                 </li>
               ))}
-              {!ready && <li className="muted">{busy ? 'One file is being made.' : 'Possible as soon as the part is built.'}</li>}
+              {!ready && <li className="muted">{busy ? t('export.busy') : t('export.afterBuild')}</li>}
             </ul>
           )}
         </Menu>
