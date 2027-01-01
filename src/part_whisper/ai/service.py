@@ -15,6 +15,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ValidationError
 
 from part_whisper.ai import edits, keys, prompts, recorded, replies
+from part_whisper.ai.by_pieces import best_by_pieces, plan_ask
+from part_whisper.ai.describe import describe, part_name, with_size
 from part_whisper.ai.draft import (
     Draft,
     DraftProblem,
@@ -24,19 +26,21 @@ from part_whisper.ai.draft import (
     unmet,
     validation_problems,
 )
-from part_whisper.ai.facts import Understanding, said_count, settle_load, too_large
+from part_whisper.ai.facts import Shape, Understanding, said_count, settle_load, too_large
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.more_holes import more_screw_holes
+from part_whisper.ai.plan import Plan
 from part_whisper.ai.prices import FREE, Price, in_words, tokens_in
 from part_whisper.ai.providers.anthropic import MOST_OUTPUT, SUGGESTED, Anthropic
 from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Reply, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
-from part_whisper.ai.purpose import purpose_of
+from part_whisper.ai.purpose import Purpose, purpose_of
 from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows, lopsided
 from part_whisper.ai.said import weights
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
-from part_whisper.ai.tidy import asks_sunk, hole_larger_than_part, sharper_facts
+from part_whisper.ai.sense import Gap, cannot_do
+from part_whisper.ai.tidy import asks_hole, asks_sunk, hole_larger_than_part, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out, unsure
 from part_whisper.ai.wording import for_user
@@ -440,11 +444,62 @@ class _Service:
         return Made(recipe, missing, rows, built)
 
     async def design(self, facts: Understanding, text: str, answers: dict[str, str]) -> ChatResult:
+        usual = usual_design(facts, text)
+        if usual and (result := await self.from_usual(usual, facts, text)):
+            return result
+        if result := await self.from_pieces(facts, text, answers):
+            return result
+        return await self.from_draft(facts, text, answers)
+
+    async def from_pieces(
+        self, facts: Understanding, text: str, answers: dict[str, str]
+    ) -> ChatResult | None:
+        """The AI names the pieces, and our own code puts them together. See by_pieces.py."""
+        plain = facts.model_copy(update={"shape": neutral(facts, text)})
+
+        async def build(draft: Draft) -> Made:
+            return await self.repaired(draft, plain, text)
+
+        def look(part: Made) -> tuple[Recipe, BuildResult | None, list[Gap], int]:
+            wishes = [*part.missing, *left_out(part.recipe, plain, text, part.built)]
+            gaps = [Gap(wish.for_ai, wish.for_user) for wish in wishes if wish.for_ai]
+            if facts.shape in {"cup", "box"} and plain.shape == "outline" and part.built:
+                closed = Purpose(closed=True, holes_allowed=asks_hole(text))
+                named = purpose_of(facts.model_copy(update={"shape": kind_of(_TYPICAL, text)}), "", text)
+                wrong = closed.problem(part.built) if named.opening else None
+                gaps += [Gap(wrong)] if wrong else []
+            return part.recipe, part.built, [*gaps, *(Gap(row) for row in part.rows)], len(part.rows)
+
+        found = await best_by_pieces(
+            plan_ask(facts, text, answers),
+            facts,
+            text,
+            self.talk.ask,
+            lambda answer: parse(Plan, answer),
+            build,
+            look,
+        )
+        if found.best is None:
+            return None
+        part = found.best.part
+        known = {wish.for_user for wish in part.missing}
+        part.missing += [
+            Missing(gap.for_ai, gap.for_user)
+            for gap in found.best.gaps
+            if gap.for_user and gap.for_user not in known
+        ]
+        return self.made(part, plain, text, unsure(part.recipe, facts, text))
+
+    async def from_draft(
+        self, facts: Understanding, text: str, answers: dict[str, str]
+    ) -> ChatResult:
+        """The AI writes the features itself."""
         best: list[tuple[int, Made]] = []
         sent_back = False
 
         async def use(draft: Draft) -> Made:
             nonlocal sent_back
+            draft.assumptions = []  # only our own code says what was assumed
             part = await self.repaired(draft, facts, text)
             wishes = [w for w in left_out(part.recipe, facts, text, part.built) if w.for_ai]
             open_points = [*(w.for_ai for w in wishes), *part.rows]
@@ -462,9 +517,6 @@ class _Service:
                 raise DraftProblem(open_points)
             return part
 
-        usual = usual_design(facts, text)
-        if usual and (result := await self.from_usual(usual, facts, text)):
-            return result
         try:
             part = await self.talk.correct(self.design_ask(facts, text, answers), Draft, use)
         except DraftProblem as problem:
@@ -488,14 +540,31 @@ class _Service:
         wishes = [w for w in left_out(part.recipe, facts, text, part.built) if w.for_ai]
         if part.missing or part.rows or wishes:
             return None
-        return self.made(part, facts, text)
+        return self.made(part, facts, text, usual=True)
 
     def made(
-        self, part: Made, facts: Understanding, text: str, open_wishes: Sequence[str] = ()
+        self,
+        part: Made,
+        facts: Understanding,
+        text: str,
+        open_wishes: Sequence[str] = (),
+        *,
+        usual: bool = False,
     ) -> ChatResult:
         recipe = part.recipe
+        # No sentence of the AI reaches the user. Our own code looks at the part and describes it.
+        if usual:
+            summary = with_size(recipe.summary, recipe, part.built)
+        else:
+            name = part_name(facts.task)
+            recipe = recipe.model_copy(update={"name": name})
+            summary = describe(recipe, part.built)
+        recipe = recipe.model_copy(update={"summary": cut(summary, 300)})
         wishes = [*part.missing, *left_out(recipe, facts, text, part.built)]
-        names = list(dict.fromkeys(wish.for_user for wish in wishes if wish.for_user))
+        names = [wish.for_user for wish in wishes if wish.for_user]
+        if written := cannot_do(text):
+            names = [*written, *(name for name in names if not name.startswith("text or a picture"))]
+        names = list(dict.fromkeys(names))
         note = f" Not done as you asked: {cut('; '.join(names), 300)}." if names else ""
         if open_wishes:
             note += f" Please check yourself: {cut('; '.join(open_wishes), 200)}."
@@ -604,6 +673,13 @@ def errors_of(built: BuildResult) -> list[str]:
         if p.level == "error"
     ]
     return errors[:5] or ["the part can't be built"]
+
+
+def neutral(facts: Understanding, text: str) -> Shape:
+    """The rules for a plain plate or block don't fit a part of several pieces. Those for a cap, a
+    lid, a plug and an adapter do, when the words of the text name one."""
+    named = kind_of(facts.model_copy(update={"shape": "outline"}), text)
+    return named if named in {"cap", "lid", "plug", "adapter"} else "outline"
 
 
 _TYPICAL = Understanding(wish="part", shape="bracket", task="")

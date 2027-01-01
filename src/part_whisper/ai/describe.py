@@ -1,0 +1,217 @@
+"""The sentence that the user reads about a part, written from the built part and its recipe.
+
+No sentence of an AI is used here. A small model gladly writes "with five open slots" about a plain
+block. So every word comes from our own lists, every number from the finished solid or from a feature
+that is really there.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Sequence
+from typing import Any
+
+import numpy as np
+
+from part_whisper.ai.facts import mentions_material
+from part_whisper.ai.layout import Layout, lay_out
+from part_whisper.ai.scan import Scan, look_along
+from part_whisper.ai.usual import name_from
+from part_whisper.ai.wording import without_claims
+from part_whisper.contracts import BuildResult
+from part_whisper.recipe.formula import evaluate
+from part_whisper.recipe.schema import (
+    Block,
+    Boss,
+    Cylinder,
+    Extrude,
+    Hole,
+    Hollow,
+    Pocket,
+    Profile,
+    Recipe,
+    Rib,
+    Slot,
+)
+
+MOST_NAMES = 5
+_NAMES = (
+    "foot|base|floor|wall|plate|board|panel|shelf|post|pole|rod|arm|tip|bridge|peg|lip|rim|edge|ring"
+    "|hub|sleeve|tube|bar|block|stem|flange|step|leg|rib|body|front|back|side|top|bottom|cone|disc"
+    "|strip|rail|tray|box|cup|pin|column|roof|tongue|socket|collar|neck|tab|stop|fin|corner"
+)
+"""Words for pieces that say where or what they are, and promise nothing"""
+_FIRST = re.compile(r"^(?:front|back|side|top|bottom|upper|lower|left|right|middle|outer|inner|cross)$")
+_LAST = re.compile(rf"^(?:{_NAMES})s?$")
+_SHAPES = {"cylinder": "round piece", "revolve": "cone", "rib": "rib", "boss": "raised ring"}
+
+
+def _plural(count: int, word: str) -> str:
+    if count == 1:
+        article = "an" if word[0] in "aeiou" else "a"
+        return f"{article} {word}"
+    many = {"foot": "feet", "shelf": "shelves", "box": "boxes", "body": "bodies", "recess": "recesses",
+            "cross": "crosses"}
+    head, _, last = word.rpartition(" ")
+    last = many.get(last, last if last.endswith("s") else f"{last}s")
+    return f"{count} {head} {last}".replace("  ", " ") if head else f"{count} {last}"
+
+
+def _word(feature: Any, size: Sequence[float]) -> str:
+    """The name of a body from our own list, or its shape."""
+    words = [w for w in re.split(r"[_\d]+", feature.id) if w]
+    if words and _LAST.match(words[-1]):
+        last = words[-1] if words[-1] in {"cross"} else re.sub(r"(?<!s)s$", "", words[-1])
+        first = [w for w in words[:-1] if _FIRST.match(w)][-1:]
+        return " ".join([*first, last])
+    if isinstance(feature, Block | Extrude):
+        low, middle, high = sorted(size)
+        if low < 0.35 * middle:
+            return "flat piece"
+        return "bar" if middle < 0.35 * high else "block"
+    if isinstance(feature, Profile):
+        return f"{feature.shape.upper()}-shaped piece"
+    return _SHAPES.get(feature.type, "piece")
+
+
+def _list(items: list[str]) -> str:
+    if len(items) < 2:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _mm(value: float) -> str:
+    return f"{round(value, 1):g}"
+
+
+def _bodies(recipe: Recipe, layout: Layout) -> list[str]:
+    found: Counter[str] = Counter()
+    values = recipe.values()
+    for feature in recipe.features:
+        adds = getattr(feature, "operation", None) == "add" or isinstance(feature, Rib | Boss)
+        if not adds:
+            continue
+        size = [1.0, 1.0, 1.0]
+        if isinstance(feature, Block):
+            size = [evaluate(side, values) for side in feature.size]
+        found[_word(feature, size)] += layout.copies.get(feature.id, 1)
+    return [_plural(count, word) for word, count in found.items()]
+
+
+def _holes(recipe: Recipe, built: BuildResult) -> list[str]:
+    """Round holes as they were found in the finished solid."""
+    if built.measurements is None:
+        return []
+    features = {f.id: f for f in recipe.features}
+    screws: Counter[str] = Counter()
+    plain: list[float] = []
+    for hole in built.measurements.holes:
+        feature = features.get(hole.feature)
+        if isinstance(feature, Hole) and feature.for_screw:
+            screws[feature.for_screw] += 1
+        elif feature is None or not feature.id.endswith("inside"):
+            plain.append(round(hole.diameter, 1))
+    found = [f"{_plural(count, 'hole')} for {size} screws" if count > 1 else f"a hole for an {size} "
+             "screw" for size, count in screws.items()]  # fmt: skip
+    if plain:
+        sizes = sorted(set(plain))
+        shown = _list([_mm(size) for size in sizes[:6]])
+        found.append(f"{_plural(len(plain), 'round hole')} of {shown} mm")
+    return found
+
+
+_OPENING = re.compile(r"slot|notch|groove|channel|slit|cut|tooth|teeth|gap|open")
+
+
+def _openings(recipe: Recipe, layout: Layout) -> list[str]:
+    """Slots, pockets, and blocks that are taken away."""
+    found: dict[tuple[str, str], int] = {}
+    values = recipe.values()
+    for feature in recipe.features:
+        number = layout.copies.get(feature.id, 1)
+        if isinstance(feature, Slot):
+            size = f"{_mm(evaluate(feature.width, values))} mm wide"
+            key = ("slot", size)
+        elif isinstance(feature, Pocket):
+            across = [evaluate(side, values) for side in feature.size]
+            key = ("rectangular opening" if feature.depth == "through" else "recess",
+                   f"{_mm(across[0])} x {_mm(across[1])} mm")  # fmt: skip
+        elif isinstance(feature, Block) and feature.operation == "cut":
+            if feature.id.endswith("inside"):
+                continue
+            sides = [(str(side), evaluate(side, values)) for side in feature.size]
+            own = re.sub(r"_\d+$", "", feature.id)
+            wide = next((v for text, v in sides if f"{own[:20]}_width" in text), None)
+            name = "open slot" if _OPENING.search(feature.id) else "cutout"
+            key = (name, f"{_mm(min(v for _, v in sides) if wide is None else wide)} mm wide")
+        else:
+            continue
+        found[key] = found.get(key, 0) + number
+    return [f"{_plural(count, name)}, {size}," for (name, size), count in found.items()]
+
+
+def _hollow(recipe: Recipe, built: BuildResult | None) -> str:
+    """What a look through the finished part shows."""
+    carved = any(isinstance(f, Hollow) or f.id.endswith("inside") for f in recipe.features)
+    ends = look_along(built, 2) if built and carved else None
+    if ends is None:
+        return ""
+    if ends.open > 0.05 or _middle_is_free(built):
+        return "open from end to end"
+    return "hollow" if ends.hollow else ""
+
+
+def _middle_is_free(built: BuildResult | None) -> bool:
+    """A narrow spout lets only the line through the very middle pass."""
+    if built is None or built.mesh is None:
+        return False
+    return not Scan.of(built.mesh).material(2, np.zeros((1, 2)))[0]
+
+
+_BEFORE = re.compile(r"^(?:small|large|big|simple|custom|3d[- ]printed|printed)\s+", re.IGNORECASE)
+
+
+def part_name(task: str, fallback: str = "Part") -> str:
+    """What the user wants to make, without praise and without a material."""
+    name = name_from(task)
+    words = [w for w in name.split() if not mentions_material(w)]
+    name = " ".join(words)
+    if not name or without_claims(f"{name} for that thing.") != f"{name} for that thing.":
+        return fallback
+    name = _BEFORE.sub("", name)
+    return name[:1].upper() + name[1:]
+
+
+def describe(recipe: Recipe, built: BuildResult | None, name: str | None = None) -> str:
+    """One sentence about the built part."""
+    name = name or recipe.name
+    layout = lay_out(recipe)
+    made = built.measurements if built and built.ok else None
+    size = made.size if made else layout.size
+    text = f"{name}, {' x '.join(_mm(side) for side in size)} mm"
+    bodies = _bodies(recipe, layout)
+    openings = _openings(recipe, layout)
+    if built:
+        openings = [*_holes(recipe, built), *openings]
+    parts = []
+    if len(bodies) > 1 or (bodies and bodies[0].split(" ", 1)[0].isdigit()):
+        shown = bodies if len(bodies) <= MOST_NAMES else bodies[:MOST_NAMES]
+        parts.append(f"made of {_list(shown)}{' and more' if len(bodies) > MOST_NAMES else ''}")
+    if hollow := _hollow(recipe, built):
+        parts.append(hollow)
+    if openings:
+        parts.append(f"with {_list(openings[:4]).rstrip(',')}".replace(", and", " and"))
+    elif len(bodies) == 1 and not hollow:
+        parts.append("solid, without holes")
+    return f"{', '.join([text, *parts])}."
+
+
+def with_size(sentence: str, recipe: Recipe, built: BuildResult | None) -> str:
+    """Our own sentence about a usual thing, and its measured size."""
+    made = built.measurements if built and built.ok else None
+    size = made.size if made else lay_out(recipe).size
+    return f"{sentence.rstrip('.')}, {' x '.join(_mm(side) for side in size)} mm."
+
+
+__all__ = ["describe", "part_name", "with_size"]

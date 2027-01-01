@@ -123,7 +123,7 @@ def _by_field(recipe: Recipe, feature: Any, path: str, layout: Layout) -> Measur
     first = recipe.features[0]
     own = feature.id
     match feature, path:
-        case ((Cylinder(operation="add") | Hole() | Boss()), "diameter"):
+        case ((Cylinder() | Hole() | Boss()), "diameter"):
             return MeasureDiameter(feature=own)
         case Hole(), "head_diameter":
             return MeasureDiameter(feature=own, part="head")
