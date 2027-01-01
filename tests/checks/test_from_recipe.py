@@ -432,23 +432,18 @@ def test_when_the_second_calculation_fails_the_first_one_is_shown(
     assert result.rows[0].status == "warning"
 
 
-def thin_panel(force: float) -> Recipe:
-    """A panel of 60 x 60 x 1 mm between two bars, pushed along one of them: shear buckling."""
-    bars = [block("h", (10, 10, 60), (35, 0, 0)), block("g", (10, 10, 60), (-35, 0, 0))]
-    parts = [block("a", (60, 1, 60)), *bars]
-    return pulled(parts, force, held="g.left", at="h.right", material="PLA")
-
-
-@pytest.mark.slow
 def test_a_wall_that_gives_way_is_shown_also_when_everything_else_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The factor of 0.30 was known, and the app still said "Could not check"."""
+    """A panel of 30 x 30 x 1 mm between two bars, pushed along one of them. The direct solution
+    gives 0.443. In a larger panel such a value was known, and the app said "Could not check"."""
     only_the_first_calculation(monkeypatch)
     monkeypatch.setattr(StressCase, "neck_too_narrow", True)
-    result = check(thin_panel(60)).stress
+    bars = [block("h", (10, 10, 30), (20, 0, 0)), block("g", (10, 10, 30), (-20, 0, 0))]
+    panel = [block("a", (30, 1, 30)), *bars]
+    result = check(pulled(panel, 60, held="g.left", at="h.right", material="PLA")).stress
     assert result.verdict == "likely_too_weak"
-    assert result.safety_factor == pytest.approx(0.30, abs=0.02)
+    assert result.safety_factor == pytest.approx(0.443, rel=0.02)
     assert result.weak_spot is not None
     assert "gives way to the side" in result.weak_spot.sentence
 

@@ -322,7 +322,7 @@ too large is made smaller when the part is built, and the app says so.
 - A neck counts only when it is narrower than the walls at its corner. When a thin lip starts at **both**
   corners, a neck between them that is thicker than the lips is not looked at on its own.
 - In a neck that is bent in two directions, a second moment of less than a fifth of the first is not counted in
-  full. The result can then be up to about 15% too good.
+  full. In tests with three necks this made the factor up to 5% higher.
 - A way from the border of a held face to an inner corner is not looked at.
 - Necks that run at less than 60 degrees to the edge are not looked at.
 - A hole of less than about 2.4 mm that lies flat under a face, right beside a sharp corner, can be left out
