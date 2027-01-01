@@ -7,7 +7,7 @@ import { checksAreCurrent, partIsCurrent, Session } from '../../src/state/sessio
 import { examples, valueOf } from './examples.ts'
 
 const SETTINGS: SettingsView = {
-  provider: 'ollama', model: 'm', base_url: '', ask_above_usd: 0.05,
+  provider: 'ollama', model: 'm', base_url: '', ask_above_usd: 0.15, price_input_usd: null, price_output_usd: null,
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
 }
@@ -310,10 +310,10 @@ describe('a recorded chat with a search', () => {
   const recorded = () => {
     const first = structuredClone(examples[0]!)
     const [recipe, fillet] = [withParameter(first.recipe, 'width', { value: 64 }), withParameter(first.recipe, 'width', { value: 64 })]
-    const step = { reply: 'Done.', changed_parameters: [] }
+    const step = { reply: 'Done.', changed_parameters: [], action: 'none' as const }
     first.recorded_chat = [
       { ...step, message: 'A bracket', recipe },
-      { ...step, message: 'make it lighter', recipe },
+      { ...step, message: 'use less plastic', action: 'make_lighter', recipe },
       { ...step, message: 'make it higher', recipe: withParameter(fillet, 'height', { value: 70 }) },
     ]
     return first

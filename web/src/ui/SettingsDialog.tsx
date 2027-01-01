@@ -39,6 +39,18 @@ function NumberField({ label, value, min, max, step, unit, onValue }: NumberFiel
   )
 }
 
+/** May stay empty. Then the price is unknown. */
+function PriceField({ label, value, onValue }: { label: string; value: number | null; onValue: (value: number | null) => void }) {
+  return (
+    <label className="number">
+      <span>{label}</span>
+      <span>
+        <input type="number" min={0} max={10000} step="any" value={value ?? ''} onChange={(event) => onValue(Number.isNaN(event.target.valueAsNumber) ? null : event.target.valueAsNumber)} /> US dollars per million tokens
+      </span>
+    </label>
+  )
+}
+
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { settings } = useSessionState()
   if (!settings)
@@ -57,6 +69,8 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
     model: start.model,
     base_url: start.base_url,
     ask_above_usd: start.ask_above_usd,
+    price_input_usd: start.price_input_usd,
+    price_output_usd: start.price_output_usd,
     checks: start.checks,
   }))
   const [hasKey, setHasKey] = useState(start.has_key)
@@ -201,6 +215,14 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
             </label>
             {paid && (
               <NumberField label="Ask me before a message that costs more than" unit="US dollars" value={draft.ask_above_usd} min={0} max={100} step={0.01} onValue={(ask_above_usd) => setDraft({ ...draft, ask_above_usd })} />
+            )}
+            {provider === 'openai_compatible' && (
+              <details>
+                <summary>PartWhisper does not know the price of my model</summary>
+                <p className="muted small">Enter both prices, so that the app can estimate the cost. Without them it asks before every message.</p>
+                <PriceField label="Price for input" value={draft.price_input_usd} onValue={(price_input_usd) => setDraft({ ...draft, price_input_usd })} />
+                <PriceField label="Price for output" value={draft.price_output_usd} onValue={(price_output_usd) => setDraft({ ...draft, price_output_usd })} />
+              </details>
             )}
             <p className="buttons">
               <button type="button" disabled={busy} onClick={() => void test()}>

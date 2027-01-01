@@ -644,9 +644,9 @@ export class Session {
     this.#say({ kind: 'user', text: step.message, recorded: true })
     this.#say({ kind: 'answer', text: step.reply, recorded: true, changed: step.changed_parameters })
     this.#set({ recordedAt: recordedAt + 1 })
-    // A recorded step has no field for an action. This one changes nothing by itself, and its search is real.
-    if (before && partKey(before) === partKey(step.recipe)) {
-      if (/\blighter\b/i.test(step.message)) void this.makeLighter()
+    // The search is real, only the message is recorded.
+    if (step.action === 'make_lighter') {
+      void this.makeLighter()
       this.#save()
       return
     }

@@ -5,7 +5,7 @@ One line per task and per merge. Each agent has its own report file in this fold
 | Date | Agent | Model | Task | Result |
 | --- | --- | --- | --- | --- |
 | 2027-01-01 | main session | Opus 5.6 | Step 1: skeleton, recipe schema, formula rules, three recipes with reference parts, agent files, workflow | done, all local checks pass |
-| 2027-01-01 | web-ui | Opus 5.6 | Step 2: interface, 3D views, picture tools, gallery | done, not merged yet: 113 unit and 41 browser tests pass with made-up answers |
+| 2027-01-01 | web-ui | Opus 5.6 | Step 2: interface, 3D views, picture tools, gallery | done, merged as 74d3a42: 113 unit and 41 browser tests pass with made-up answers |
 | 2027-01-01 | geometry | Opus 5.6 | Step 2: formulas, CAD features, measuring, exports, workers | done, merged as 9d931b0: reference parts match, 12 examples x 200 random slider settings pass |
 | 2027-01-01 | geometry | Opus 5.6 | Follow-up: measures for slots, pockets and post holes | done, merged as ef9d402 |
 | 2027-01-01 | engineering-checks | Opus 5.6 | Step 2: stress, buckling, print check, lighter search, ENGINEERING.md | done, merged as 66f87fc: beam, plate and column match the formulas |

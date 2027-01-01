@@ -11,12 +11,13 @@ import { Chat } from '../../src/ui/Chat.tsx'
 import { Explained } from '../../src/ui/explain.tsx'
 import { FeedbackDialog } from '../../src/ui/FeedbackDialog.tsx'
 import { Results, summary } from '../../src/ui/Results.tsx'
+import { SettingsDialog } from '../../src/ui/SettingsDialog.tsx'
 import { Sliders } from '../../src/ui/Sliders.tsx'
 import { Session } from '../../src/state/session.ts'
 import { example, examples } from './examples.ts'
 
 const SETTINGS: SettingsView = {
-  provider: 'none', model: '', base_url: '', ask_above_usd: 0.05,
+  provider: 'none', model: '', base_url: '', ask_above_usd: 0.15, price_input_usd: null, price_output_usd: null,
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
 }
@@ -36,7 +37,7 @@ const ready = (change: Partial<State> = {}): State => ({
 
 /** The interface with a fixed state. Every action is recorded instead of done. */
 function show(element: React.ReactNode, state = ready()) {
-  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn() }
+  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn() }
   const session = { ...actions, getState: () => state, subscribe: () => () => undefined } as unknown as Session
   return { ...render(<SessionContext value={session}>{element}</SessionContext>), ...actions }
 }
@@ -158,4 +159,18 @@ it('explains a word by keyboard', () => {
   expect(screen.getByRole('tooltip').textContent).toContain('3D printer')
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+it('takes the price of an unknown model, and keeps an empty field as unknown', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+  const { saveSettings } = show(<SettingsDialog onClose={() => undefined} />, ready({ settings: { ...SETTINGS, provider: 'openai_compatible', base_url: 'https://example.com/v1', model: 'm' } }))
+  fireEvent.change(screen.getByLabelText(/Price for input/), { target: { value: '0.25' } })
+  fireEvent.change(screen.getByLabelText(/Price for output/), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText(/Price for output/), { target: { value: '' } })
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save and test' })
+  fireEvent.click(button)
+  expect(button.disabled).toBe(true)
+  await vi.waitFor(() => expect(button.disabled).toBe(false))
+  expect(saveSettings.mock.calls[0]![0]).toMatchObject({ price_input_usd: 0.25, price_output_usd: null })
+  vi.unstubAllGlobals()
 })

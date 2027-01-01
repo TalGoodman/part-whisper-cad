@@ -5,6 +5,8 @@ export interface AppSettings {
   base_url: string
   checks: CheckSettings
   model: string
+  price_input_usd: number | null
+  price_output_usd: number | null
   provider: "none" | "ollama" | "anthropic" | "openai_compatible"
 }
 
@@ -139,7 +141,7 @@ export interface DimensionRequirement {
   at_least: number | null
   at_most: number | null
   label: string
-  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureCount
+  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureCount
   said: string | null
   target: number | null
   tolerance: number
@@ -320,13 +322,20 @@ export interface MeasureDepth {
 export interface MeasureDiameter {
   feature: string
   kind: "diameter"
-  part: "main" | "head"
+  part: "main" | "head" | "hole"
 }
 
 /** Distance between two parallel flat faces, for example a wall thickness. */
 export interface MeasureDistance {
   between: string[]
   kind: "distance"
+}
+
+/** Full length or width of a slot or a pocket. A pocket has its length along U. */
+export interface MeasureExtent {
+  direction: "length" | "width"
+  feature: string
+  kind: "extent"
 }
 
 /** Radius of a fillet, or size of a chamfer. */
@@ -401,7 +410,7 @@ export interface Parameter {
   id: string
   label: string
   max: number
-  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureCount | null
+  measure: MeasureSize | MeasureDistance | MeasureDiameter | MeasureRadius | MeasureSpacing | MeasureToFace | MeasureDepth | MeasureExtent | MeasureCount | null
   min: number
   source: "user" | "standard" | "assumed"
   step: number
@@ -508,6 +517,7 @@ export interface RecipeRequest {
 
 /** One step of a recorded chat. It is always shown as recorded. */
 export interface RecordedStep {
+  action: "none" | "make_lighter"
   changed_parameters: string[]
   message: string
   recipe: Recipe
@@ -581,6 +591,8 @@ export interface SettingsView {
   checks: CheckSettings
   has_key: Record<string, boolean>
   model: string
+  price_input_usd: number | null
+  price_output_usd: number | null
   provider: "none" | "ollama" | "anthropic" | "openai_compatible"
 }
 

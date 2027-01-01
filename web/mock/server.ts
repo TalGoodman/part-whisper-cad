@@ -48,7 +48,7 @@ export function mockServer(options: MockOptions = {}): Server {
   const known = new Map<string, NonNullable<Job['checks']>>()
   let number = 0
   let settings: SettingsView = {
-    provider: 'none', model: '', base_url: '', ask_above_usd: 0.05,
+    provider: 'none', model: '', base_url: '', ask_above_usd: 0.15, price_input_usd: null, price_output_usd: null,
     checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
     has_key: { anthropic: false, openai_compatible: false },
   }

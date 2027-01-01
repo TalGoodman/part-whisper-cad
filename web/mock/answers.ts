@@ -69,8 +69,8 @@ const change = (recipe: Recipe, values: Record<string, number>): Recipe => ({
 function recorded(recipe: Recipe): Example['recorded_chat'] {
   const wider = change(recipe, { width: 80 })
   return [
-    { message: 'Make the shelf wider, 80 mm', reply: 'The bracket is now 80 mm wide. The screw holes moved outward with it.', recipe: wider, changed_parameters: ['width'] },
-    { message: 'Make the rib a little stronger', reply: 'The rib is now 7 mm thick, so the shelf bends less.', recipe: change(wider, { rib_thickness: 7 }), changed_parameters: ['rib_thickness'] },
+    { message: 'Make the shelf wider, 80 mm', reply: 'The bracket is now 80 mm wide. The screw holes moved outward with it.', recipe: wider, changed_parameters: ['width'], action: 'none' },
+    { message: 'Make the rib a little stronger', reply: 'The rib is now 7 mm thick, so the shelf bends less.', recipe: change(wider, { rib_thickness: 7 }), changed_parameters: ['rib_thickness'], action: 'none' },
   ]
 }
 
