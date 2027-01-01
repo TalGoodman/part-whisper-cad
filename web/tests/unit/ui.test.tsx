@@ -11,7 +11,7 @@ import { Chat } from '../../src/ui/Chat.tsx'
 import { Explained } from '../../src/ui/explain.tsx'
 import { FeedbackDialog } from '../../src/ui/FeedbackDialog.tsx'
 import { Header } from '../../src/ui/Header.tsx'
-import { Results, summary, SummaryStrip } from '../../src/ui/Results.tsx'
+import { Results, summary, SummaryStrip, tableRows } from '../../src/ui/Results.tsx'
 import { SettingsDialog } from '../../src/ui/SettingsDialog.tsx'
 import { Sliders } from '../../src/ui/Sliders.tsx'
 import { Session } from '../../src/state/session.ts'
@@ -21,6 +21,7 @@ const SETTINGS: SettingsView = {
   provider: 'none', model: '', base_url: '', ask_above_usd: 0.15, price_input_usd: null, price_output_usd: null,
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
+  other_key_address: null,
 }
 
 const shown = example('wall_bracket')
@@ -240,13 +241,36 @@ it('asks for the key again when the address of the service changes', async () =>
   expect(key.placeholder).toContain('A key is stored')
   fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'https://two.example.com/v1' } })
   expect(key.placeholder).toBe('')
-  expect(screen.getByText(/belongs to the old address/)).toBeTruthy()
+  expect(screen.getByText(/belongs to https:\/\/one.example.com and is not sent/)).toBeTruthy()
   fireEvent.change(key, { target: { value: 'made-up-key' } })
   const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save and test' })
   fireEvent.click(button)
   await vi.waitFor(() => expect(button.disabled).toBe(false))
   expect(sent).toEqual([{ url: expect.stringContaining('keys/openai_compatible'), body: { key: 'made-up-key', address: 'https://two.example.com/v1' } }])
   expect(key.placeholder).toContain('A key is stored')
+  vi.unstubAllGlobals()
+})
+
+it('names the load that is calculated with, not the words of the user', () => {
+  const state = ready({ checks: null })
+  const load = { ...state.live!.requirements.load!, said: 'holds 50 kg for many years', mass_kg: 0.5, force_n: null }
+  const rows = tableRows({ ...state, live: { ...state.live!, requirements: { ...state.live!.requirements, load } } })
+  expect(rows.find((row) => row.id === 'load')?.asked).toBe('Holds 0.5 kg')
+})
+
+it('can remove a key that is still stored for an earlier address', async () => {
+  const deleted: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'DELETE') deleted.push(String(url))
+    return init?.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ provider: 'openai_compatible', reachable: false, message: 'No key.', models: [] }), { headers: { 'content-type': 'application/json' } })
+  }))
+  show(<SettingsDialog onClose={() => undefined} />, ready({ settings: { ...SETTINGS, provider: 'openai_compatible', base_url: 'https://two.example.com/v1', model: 'm', other_key_address: 'https://one.example.com:443' } }))
+  expect(screen.getByLabelText<HTMLInputElement>('Key').placeholder).toBe('')
+  expect(screen.getByText(/belongs to https:\/\/one.example.com and is not sent/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete key' }))
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Delete key' })).toBeNull())
+  expect(deleted).toEqual([expect.stringContaining('keys/openai_compatible')])
+  expect(screen.queryByText(/belongs to/)).toBeNull()
   vi.unstubAllGlobals()
 })
 

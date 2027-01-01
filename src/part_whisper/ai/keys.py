@@ -72,6 +72,15 @@ def exists(provider: KeyProvider, address: str = "") -> bool:
     return get(provider, address) is not None
 
 
+def stored_for() -> str | None:
+    """The address that the stored key of the OpenAI-compatible service belongs to."""
+    try:
+        stored = keyring.get_password(SERVICE, "openai_compatible") or ""
+    except (KeyringError, OSError, ValueError):
+        return None
+    return origin(stored.partition(" ")[0])
+
+
 def get(provider: KeyProvider, address: str = "") -> str | None:
     """The key, for the provider code only. Never log it or put it into a result.
 

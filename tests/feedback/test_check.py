@@ -44,6 +44,14 @@ PRIVATE = [
     "gh\u200b" + f"p_{RANDOM}",
     "C:" + r"\Users\Somebody\file.step",
     "/ho" + "me/somebody",
+    "C:&#92;" + "Users&#92;Somebody",
+    # Cleaned three times, and GitHub would show the fourth as a path again.
+    "C:&amp;amp;amp;#92;" + "Users&amp;amp;amp;#92;Somebody",
+    "C:&amp;#92;" + "Users&amp;#92;Somebody",
+    "C:" + r"\Us*ers\Some*body",
+    "C:" + r"\Us`x`ers\Somebody",
+    "C:" + r"\Us<b></b>ers\Somebody",
+    "&#x2F;ho" + "me&#x2F;somebody",
     "somebody@" + "a-real-company.com",
 ]
 

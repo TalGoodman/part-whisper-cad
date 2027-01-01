@@ -599,6 +599,7 @@ export interface SettingsView {
   checks: CheckSettings
   has_key: Record<string, boolean>
   model: string
+  other_key_address: string | null
   price_input_usd: number | null
   price_output_usd: number | null
   provider: "none" | "ollama" | "anthropic" | "openai_compatible"

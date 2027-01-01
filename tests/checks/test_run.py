@@ -15,7 +15,7 @@ from part_whisper.checks import fem, run_checks, stress, weight_g, words
 from part_whisper.checks.materials import MATERIALS
 from part_whisper.checks.stress import verdict_for
 from part_whisper.contracts import CheckSettings, ChecksResult, PrinterSettings
-from part_whisper.recipe.schema import SpecialUse
+from part_whisper.recipe.schema import LoadRequirement, SpecialUse
 from tests.checks.parts import (
     BuiltPart,
     block,
@@ -397,6 +397,21 @@ def test_printed_materials_are_weaker_between_layers() -> None:
             assert data.layer_strength < data.strength
 
 
-def test_the_row_of_the_load_starts_with_a_capital_letter() -> None:
-    result = check(small({**LOAD, "said": "holding 2 kg"}))
-    assert [row.asked for row in result.rows if row.id == "load"] == ["Holding 2 kg"]
+@pytest.mark.parametrize(
+    ("load", "text"),
+    [
+        ({"force_n": 20}, "Holds 20 newtons"),
+        ({"mass_kg": 2.26796}, "Holds 2.27 kg"),
+        ({"mass_kg": 0.004}, "Holds 0.004 kg"),
+        ({"mass_kg": 10000}, "Holds 10000 kg"),
+    ],
+)
+def test_the_row_of_the_load_names_what_was_calculated(load: dict[str, float], text: str) -> None:
+    """The words of the user can name another number, also in a file from somebody else."""
+    wish = LoadRequirement.model_validate({**load, "said": "holds 50 kg for many years"})
+    assert words.load_text(wish) == text
+
+
+def test_the_checks_use_this_text() -> None:
+    result = check(small({**LOAD, "said": "holds 50 kg for many years"}))
+    assert [row.asked for row in result.rows if row.id == "load"] == ["Holds 20 newtons"]

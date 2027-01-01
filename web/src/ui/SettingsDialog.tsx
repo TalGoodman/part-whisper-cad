@@ -82,8 +82,9 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
     price_output_usd: start.price_output_usd,
     checks: start.checks,
   }))
-  const [hasKey, setHasKey] = useState(start.has_key)
-  const [keyFor, setKeyFor] = useState(start.base_url)
+  const other = start.other_key_address
+  const [hasKey, setHasKey] = useState(() => (other ? { ...start.has_key, openai_compatible: true } : start.has_key))
+  const [keyFor, setKeyFor] = useState(other ?? start.base_url)
   const [key, setKey] = useState('')
   const [status, setStatus] = useState<ProviderStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -197,7 +198,7 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
                     placeholder={keyIsStored ? 'A key is stored. Type a new one to replace it.' : ''}
                     onChange={(event) => setKey(event.target.value)}
                   />
-                  {keyIsStored && (
+                  {hasKey[provider] && (
                     <button
                       type="button"
                       disabled={busy}
@@ -214,7 +215,7 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
                     </button>
                   )}
                 </span>
-                {moved && hasKey[provider] && <span className="small">The stored key belongs to the old address and is not sent to this one. Enter the key for this address.</span>}
+                {moved && hasKey[provider] && <span className="small">The stored key belongs to {site(keyFor)} and is not sent to this address. Enter the key for this one.</span>}
                 <span className="muted small">It is kept in the password store of this computer, never in the browser, and is not shown again.</span>
               </div>
             )}

@@ -120,7 +120,8 @@ def create_app(
         has_key = {
             name: backend.has_key(name, settings.base_url) if backend else False for name in names
         }
-        return SettingsView(**settings.model_dump(), has_key=has_key)
+        other = backend.key_address() if backend and not has_key["openai_compatible"] else None
+        return SettingsView(**settings.model_dump(), has_key=has_key, other_key_address=other)
 
     async def start_backend(chosen: Backend) -> None:
         try:

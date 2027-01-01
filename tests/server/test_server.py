@@ -102,7 +102,10 @@ class StandIn:
         self.keys.pop(provider, None)
 
     def has_key(self, provider: str, address: str) -> bool:
-        return provider in self.keys
+        return provider in self.keys and address != "https://new.example.com/v1"
+
+    def key_address(self) -> str | None:
+        return "https://old.example.com:443" if "openai_compatible" in self.keys else None
 
 
 @pytest.fixture
@@ -164,6 +167,7 @@ def test_checks_are_remembered_until_something_changes(
 
     settings = client.get("/api/settings").json()
     settings.pop("has_key")
+    settings.pop("other_key_address")
     settings["checks"]["safety_factor_plastic"] = 4
     client.put("/api/settings", json=settings)
     wait(client, client.post("/api/checks", json=body).json(), "done")
@@ -240,6 +244,21 @@ def test_keys_are_never_sent_back(client: TestClient, backend: StandIn) -> None:
     assert settings.json()["has_key"] == {"anthropic": True, "openai_compatible": False}
     assert client.delete("/api/keys/anthropic").status_code == 204
     assert client.get("/api/settings").json()["has_key"]["anthropic"] is False
+
+
+def test_a_key_for_an_earlier_address_is_shown_so_that_it_can_be_removed(
+    client: TestClient,
+) -> None:
+    client.put("/api/keys/openai_compatible", json={"key": KEY, "address": "https://old"})
+    settings = client.get("/api/settings").json()
+    assert settings["other_key_address"] is None
+    del settings["has_key"], settings["other_key_address"]
+    settings |= {"provider": "openai_compatible", "base_url": "https://new.example.com/v1"}
+    now = client.put("/api/settings", json=settings).json()
+    assert now["has_key"]["openai_compatible"] is False
+    assert now["other_key_address"] == "https://old.example.com:443"
+    client.delete("/api/keys/openai_compatible")
+    assert client.get("/api/settings").json()["other_key_address"] is None
 
 
 def test_a_key_that_cannot_be_stored_is_explained(client: TestClient) -> None:
