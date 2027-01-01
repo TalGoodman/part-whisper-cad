@@ -106,13 +106,43 @@ Checked and found good: 8 examples with 4 slider settings each, with 31 times "L
 
 | # | Severity | New finding of the third review | State |
 | --- | --- | --- | --- |
-| N1 | high | "Screwed to the wall, not glued" removed the screw holes | fixed in `62c2d61`, to be confirmed in the next review |
-| N2 | high | The first number before "screws" counted for all screws | fixed in `62c2d61`, to be confirmed in the next review |
-| N3 | high | "It must hold 3 kg more" lowered the load to 3 kg | fixed in `62c2d61`, to be confirmed in the next review |
-| N4 | medium | With two loads in one sentence, their sum was not offered | fixed in `62c2d61`, to be confirmed in the next review |
+| N1 | high | "Screwed to the wall, not glued" removed the screw holes | fixed in `62c2d61`, see the fourth review |
+| N2 | high | The first number before "screws" counted for all screws | fixed in `62c2d61`, see the fourth review |
+| N3 | high | "It must hold 3 kg more" lowered the load to 3 kg | fixed in `62c2d61`, see the fourth review |
+| N4 | medium | With two loads in one sentence, their sum was not offered | fixed in `62c2d61`, see the fourth review |
 | N5 | medium | After "don't send", the app said that nothing was charged, although an earlier try had cost something | fixed in `3e3ae65` |
-| N6 | medium | "Add two M5 screw holes" made M4 holes | fixed in `62c2d61`, to be confirmed in the next review |
+| N6 | medium | "Add two M5 screw holes" made M4 holes | fixed in `62c2d61`, see the fourth review |
 | N7 | low | One yes to the cost also covered the message after a question, and marks stayed after Undo | fixed in `3e3ae65` |
-| N8 | low | An overlooked load in a chat change, a needless question, and names that are cut | fixed in `62c2d61`, to be confirmed in the next review |
+| N8 | low | An overlooked load in a chat change, a needless question, and names that are cut | fixed in `62c2d61`, see the fourth review |
 
 Tests in the third review: 1,095 Python tests and 135 tests of the interface passed.
+
+## 2027-01-01: fourth review, the new way to make unfamiliar parts
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `e946d11`
+- **Result:** not ready to merge, 5 high findings
+- **How:** hand-written correct plans, prepared answers and the real CAD core. How often the local AI
+  writes such plans was not measured.
+
+Earlier findings: N1 and N3 to N8 are fixed. N2 is fixed in part: "2 rows of 3 M4 screws" still gives
+three holes.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| R1 | high | "70 mm in diameter inside" is read as 70 inches, and "clear plastic" as a clear width | open |
+| R2 | high | A clip for a board edge replaces the whole plan, so the arm of a headphone hook is gone | open |
+| R3 | high | Holes in an upper shelf also go through the floor below | open |
+| R4 | high | Arms and holes around a round hub turn around the wrong axis | open |
+| R5 | high | On a round plate, the hole patterns of motors and screens use the side of the square as the diameter of the circle | open |
+| R6 | medium | Four kinds of plans end in a program error instead of a new try | open |
+| R7 | medium | A strong model that needs more than 20 seconds gets no correction | open |
+| R8 | medium | The description misses a window of another shape and a groove, and calls a pot with a drain hole open from end to end | open |
+| R9 | medium | Ten cases where a correct plan is replaced by a usual shape, some of them silently | open |
+| R10 | medium | "50 mm wide inside" is named as missing, although it is there | open |
+| R11 | medium | Dividers do not follow the size of their box | open |
+| R12 | medium | An 85 mm plate for a 75 mm screen pattern is refused | open |
+| R13 | low | "No screws, use tape" and "1,200 g" are misread, a foot height is marked as "you said so", an old summary after a change | open |
+
+Checked and good: the limits for paid services, chat changes, sliders of 12 parts, and 13,000 random
+plans (none took longer than 1.5 seconds). About 30 ordinary plans stay as they are.
