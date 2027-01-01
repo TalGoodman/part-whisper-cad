@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 const ITEMS = ['button', 'a', 'input'].map((kind) => `.menu-panel ${kind}:not(.no-arrows)`).join()
 
 /** A button with a small panel below it. It closes by Escape, by a click elsewhere and after a choice. */
-export function Menu({ button, label, className = 'quiet', align = 'left', size = 'usual', children }: {
+export function Menu({ button, label, className = 'quiet', align = 'start', size = 'usual', children }: {
   button: ReactNode
   label: string
   className?: string
-  align?: 'left' | 'right'
+  align?: 'start' | 'end'
   size?: 'usual' | 'wide'
   children: (close: () => void) => ReactNode
 }) {

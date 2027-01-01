@@ -9,6 +9,7 @@ import re
 
 from part_whisper.ai import said
 from part_whisper.ai.facts import Understanding, checked_sizes
+from part_whisper.ai.guard import free_name, many, rooms
 from part_whisper.ai.inner import NAMES_OF_SIZES, inner_sizes
 from part_whisper.ai.intent import lies, piece, rename_needs
 from part_whisper.ai.plan import Cut, Plan
@@ -32,6 +33,15 @@ _NO_BOX = re.compile(r"\bplates?\b|\bshel(?:f|ves)\b|\bdrawer divider|platte|reg
 _DIVIDES = re.compile(r"divid|wall|compart|partition|section|cell|mid|fach|wand")
 
 
+_UNEQUAL = re.compile(
+    r"\bin front\b|\bbehind\b|\b(?:larger|bigger|smaller|wider|narrower|longer|different|unequal)\b"
+    r"|\bone (?:long|large|big|small|wide|narrow)\b|\bvorne\b|\bdahinter\b"
+    r"|\b(?:größer|kleiner|breiter|länger|verschieden|unterschiedlich)\w*",
+    re.IGNORECASE,
+)
+""" "Three compartments in front and a long one behind" are not three equal ones"""
+
+
 def compartments(plan: Plan, facts: Understanding, text: str) -> None:
     """ "A box with three equal compartments": one hollow box with two thin walls in it. Small
     models plan three boxes on a plate, or a lying wall."""
@@ -47,11 +57,18 @@ def compartments(plan: Plan, facts: Understanding, text: str) -> None:
     inner = all(p.shape == "block" and _DIVIDES.search(p.id) for p in others)
     if shell.shape != "block" or not inner or shell.on:
         return
+    three = said.triple(text)
+    if number in rooms(plan) and (three is None or dims(shell) == [*three.sizes]):
+        return
+    if any(many(cut) == number and cut.side == "top" for cut in plan.cuts):
+        return  # pockets are compartments, too
+    if rooms(plan) and _UNEQUAL.search(text):
+        return
     high = max([p.height for p in plan.pieces])
     for size in checked_sizes(facts, text):
         if NAMES_OF_SIZES["height"].search(size.of) and size.of.lower() != "depth":
             high = size.mm
-    if three := said.triple(text):
+    if three:
         for axis, size in enumerate(three.sizes):
             set_dim(shell, axis, size)
         high = three.height
@@ -61,17 +78,40 @@ def compartments(plan: Plan, facts: Understanding, text: str) -> None:
     along = 0 if shell.width >= shell.depth else 1
     if dims(shell)[along] < number * (wall + 4) or high < wall + 4:
         return
-    size = [wall, wall, high - wall]
-    size[1 - along] = dims(shell)[1 - along] - 2 * wall
+    rows = _rows_of(number, text)
+    if dims(shell)[1 - along] < rows * (wall + 4):
+        return
     gone = {p.id for p in others}
     gone |= {cut.id for cut in plan.cuts if cut.into in gone or cut.kind == "rectangle"}
     plan.cuts = [cut for cut in plan.cuts if cut.id not in gone]
-    plan.pieces = [
-        shell,
-        piece("divider", "block", size, on=shell.id, side="inside", count=number - 1,
-              arrange="row" if number > 2 else "middle"),
-    ]  # fmt: skip
-    rename_needs(plan, gone, "divider")
+    plan.pieces = [shell]
+    first = ""
+    for axis, parts in ((along, number // rows), (1 - along, rows)):
+        if parts < 2:
+            continue
+        size = [wall, wall, high - wall]
+        size[1 - axis] = dims(shell)[1 - axis] - 2 * wall
+        name = free_name(plan, "divider" if axis == along else "long_divider")
+        first = first or name
+        plan.pieces.append(
+            piece(name, "block", size, on=shell.id, side="inside", count=parts - 1,
+                  arrange="row" if parts > 2 else "middle")
+        )  # fmt: skip
+    rename_needs(plan, gone, first)
+
+
+_ROWS = re.compile(
+    r"(?<![\d.,])([2-8]) ?(?:x|×|by|mal|auf) ?([2-8])\b(?! ?(?:mm|cm|[x×.,]\s?\d))", re.I
+)
+
+
+def _rows_of(number: int, text: str) -> int:
+    """ "6 compartments, 3 by 2" are two rows. The longer side gets more of them."""
+    for match in _ROWS.finditer(text):
+        sides = int(match[1]), int(match[2])
+        if sides[0] * sides[1] == number:
+            return min(sides)
+    return 1
 
 
 _A_BOX = re.compile(
@@ -105,7 +145,7 @@ def box_of_walls(plan: Plan, facts: Understanding, text: str) -> None:
         return
     thick = next((s.mm for s in checked_sizes(facts, text) if re.search("wall|wand", s.of)), None)
     if thick is None:
-        found = re.search(r"walls? (?:of )?(\d+(?:[.,]\d+)?) ?mm", text, re.IGNORECASE)
+        found = re.search(rf"walls? (?:of )?({said.NUMBER}) ?mm", text, re.IGNORECASE)
         thick = float(found[1].replace(",", ".")) if found else max(1.6, min(base.height, 4.0))
     base.height = max(p.height for p in walls)
     base.inside, base.wall = "open_top", thick
@@ -204,11 +244,12 @@ def rim_around(plan: Plan, text: str) -> None:
     plan.cuts = [c for c in plan.cuts if c.id not in gone]
     if base.height == high and said.times_said(high, text) == 1:
         base.height = 4.0
-    rim = piece("rim", base.shape, [base.width, base.depth, high], on=base.id, side="top",
+    size = [base.width, base.depth, high]
+    rim = piece(free_name(plan, "rim"), base.shape, size, on=base.id, side="top",
                 inside="open_both", wall=3)  # fmt: skip
     rim.keep_floor()
     plan.pieces.append(rim)
-    rename_needs(plan, gone, "rim")
+    rename_needs(plan, gone, rim.id)
 
 
 _IS_PLATE = re.compile(r"(?:^|_)(?:plate|disc|disk|cover|panel|board|lid|platte|scheibe)(?:_|$)")

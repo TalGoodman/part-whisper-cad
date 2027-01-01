@@ -20,6 +20,22 @@
      "checks": {
       "$ref": "#/components/schemas/CheckSettings"
      },
+     "language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "de",
+         "he"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
      "model": {
       "default": "",
       "maxLength": 200,
@@ -3667,6 +3683,16 @@
    "ReportRequest": {
     "additionalProperties": false,
     "properties": {
+     "language": {
+      "default": "en",
+      "enum": [
+       "en",
+       "de",
+       "he"
+      ],
+      "title": "Language",
+      "type": "string"
+     },
      "pictures": {
       "items": {
        "$ref": "#/components/schemas/ReportPicture"
@@ -4256,6 +4282,22 @@
       "title": "Has Key",
       "type": "object"
      },
+     "language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "de",
+         "he"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
      "model": {
       "default": "",
       "maxLength": 200,
@@ -4758,6 +4800,53 @@
      "face_names"
     ],
     "title": "SurfaceMesh",
+    "type": "object"
+   },
+   "Texts": {
+    "additionalProperties": false,
+    "properties": {
+     "texts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Texts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "texts"
+    ],
+    "title": "Texts",
+    "type": "object"
+   },
+   "TextsRequest": {
+    "additionalProperties": false,
+    "description": "English texts of earlier answers, for an interface in another language.",
+    "properties": {
+     "language": {
+      "enum": [
+       "en",
+       "de",
+       "he"
+      ],
+      "title": "Language",
+      "type": "string"
+     },
+     "texts": {
+      "items": {
+       "maxLength": 10000,
+       "type": "string"
+      },
+      "maxItems": 2000,
+      "title": "Texts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "language",
+     "texts"
+    ],
+    "title": "TextsRequest",
     "type": "object"
    },
    "Usage": {
@@ -6222,6 +6311,65 @@
      }
     },
     "summary": "Save Settings"
+   }
+  },
+  "/api/texts": {
+   "post": {
+    "description": "Everything inside is English. The browser asks here for the language of its user.",
+    "operationId": "texts_api_texts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TextsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Texts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Texts"
    }
   }
  }

@@ -1,0 +1,233 @@
+# Texts of the local server (src/part_whisper/server/) and of the one-page report.
+
+en: PartWhisper is still starting. Please wait a moment.
+de: PartWhisper startet noch. Bitte warten Sie einen Moment.
+he: PartWhisper עדיין בהפעלה. נא להמתין רגע.
+
+en: Only this computer may use PartWhisper.
+de: Nur dieser Computer darf PartWhisper benutzen.
+he: רק המחשב הזה יכול להשתמש ב־PartWhisper.
+
+en: This request is too large.
+de: Diese Anfrage ist zu groß.
+he: הבקשה הזאת גדולה מדי.
+
+en: This request has the wrong type.
+de: Diese Anfrage hat das falsche Format.
+he: הסוג של הבקשה הזאת שגוי.
+
+en: Something went wrong inside PartWhisper.
+de: In PartWhisper ist etwas schiefgegangen.
+he: משהו השתבש בתוך PartWhisper.
+
+en: This example does not exist.
+de: Dieses Beispiel gibt es nicht.
+he: הדוגמה הזאת לא קיימת.
+
+en: This part has no picture.
+de: Dieses Teil hat kein Bild.
+he: לחלק הזה אין תמונה.
+
+en: This calculation is no longer known. Please start it again.
+de: Diese Berechnung ist nicht mehr bekannt. Bitte starten Sie sie neu.
+he: החישוב הזה כבר לא שמור. יש להתחיל אותו מחדש.
+
+en: This calculation is no longer known.
+de: Diese Berechnung ist nicht mehr bekannt.
+he: החישוב הזה כבר לא שמור.
+
+en: Stopped.
+de: Gestoppt.
+he: נעצר.
+
+en: The part can't be built.
+de: Das Teil lässt sich nicht bauen.
+he: אי אפשר לבנות את החלק.
+
+en: This address does not exist.
+de: Diese Adresse gibt es nicht.
+he: הכתובת הזאת לא קיימת.
+
+en: This could not be calculated. Change the part a little and try again.
+de: Das konnte nicht berechnet werden. Ändern Sie das Teil ein wenig und versuchen Sie es noch einmal.
+he: לא ניתן היה לחשב את זה. יש לשנות מעט את החלק ולנסות שוב.
+
+en: This saved part does not exist any more.
+de: Dieses gespeicherte Teil gibt es nicht mehr.
+he: החלק השמור הזה כבר לא קיים.
+
+en: {file:raw} is not a normal file, so it is not shown.
+de: {file} ist keine normale Datei und wird deshalb nicht angezeigt.
+he: {file} הוא לא קובץ רגיל, ולכן הוא לא מוצג.
+
+en: The file {file:raw} is too large, so this part is not shown.
+de: Die Datei {file} ist zu groß, deshalb wird dieses Teil nicht angezeigt.
+he: הקובץ {file} גדול מדי, ולכן החלק הזה לא מוצג.
+
+en: The file {file:raw} can't be read, so this part is not shown.
+de: Die Datei {file} lässt sich nicht lesen, deshalb wird dieses Teil nicht angezeigt.
+he: אי אפשר לקרוא את הקובץ {file}, ולכן החלק הזה לא מוצג.
+
+en: The file {file:raw} comes from a newer version of PartWhisper, so this part is not shown. Update PartWhisper to open it.
+de: Die Datei {file} stammt aus einer neueren Version von PartWhisper, deshalb wird dieses Teil nicht angezeigt. Aktualisieren Sie PartWhisper, um es zu öffnen.
+he: הקובץ {file} נוצר בגרסה חדשה יותר של PartWhisper, ולכן החלק הזה לא מוצג. יש לעדכן את PartWhisper כדי לפתוח אותו.
+
+en: The file {file:raw} is damaged, so this part is not shown. The file was not changed.
+de: Die Datei {file} ist beschädigt, deshalb wird dieses Teil nicht angezeigt. Die Datei wurde nicht verändert.
+he: הקובץ {file} פגום, ולכן החלק הזה לא מוצג. הקובץ לא שונה.
+
+en: This part was saved in another window.
+de: Dieses Teil wurde in einem anderen Fenster gespeichert.
+he: החלק הזה נשמר בחלון אחר.
+
+en: This part can't be brought back any more.
+de: Dieses Teil lässt sich nicht mehr zurückholen.
+he: כבר אי אפשר לשחזר את החלק הזה.
+
+en: You have {most} saved parts, and that is the most that fit. Delete one that you no longer need, then save again.
+de: Sie haben {most} gespeicherte Teile, mehr passen nicht. Löschen Sie eines, das Sie nicht mehr brauchen, und speichern Sie dann noch einmal.
+he: יש לך {most} חלקים שמורים, וזה המספר הגדול ביותר האפשרי. יש למחוק חלק שכבר לא נחוץ ואז לשמור שוב.
+
+en: This part is too large to be saved.
+de: Dieses Teil ist zu groß zum Speichern.
+he: החלק הזה גדול מדי לשמירה.
+
+en: Your saved parts are in use. Please try again.
+de: Ihre gespeicherten Teile werden gerade verwendet. Bitte versuchen Sie es noch einmal.
+he: החלקים השמורים שלך נמצאים בשימוש. נא לנסות שוב.
+
+en: The folder with your saved parts can't be used. Check that the disk has room and that PartWhisper may write there.
+de: Der Ordner mit Ihren gespeicherten Teilen lässt sich nicht verwenden. Prüfen Sie, ob auf dem Datenträger Platz ist und ob PartWhisper dort schreiben darf.
+he: אי אפשר להשתמש בתיקייה של החלקים השמורים שלך. יש לבדוק שיש מקום בדיסק ושל־PartWhisper מותר לכתוב שם.
+
+# ---- the one-page report
+
+en: Met
+de: Erfüllt
+he: מתקיים
+
+en: Look at this
+de: Bitte ansehen
+he: כדאי לבדוק
+
+en: Not met
+de: Nicht erfüllt
+he: לא מתקיים
+
+en: Not checked yet
+de: Noch nicht geprüft
+he: עדיין לא נבדק
+
+en: you said so
+de: von Ihnen
+he: לפי דבריך
+
+en: standard
+de: Standard
+he: תקן
+
+en: assumed
+de: angenommen
+he: הנחה
+
+en: The checks were not finished when this report was made
+de: Die Prüfungen waren noch nicht fertig, als dieser Bericht erstellt wurde
+he: הבדיקות לא הסתיימו כשהדוח הזה נוצר
+
+en: The strength and print checks were not finished when this report was made.
+de: Die Festigkeitsprüfung und die Druckprüfung waren noch nicht fertig, als dieser Bericht erstellt wurde.
+he: בדיקת החוזק ובדיקת ההדפסה לא הסתיימו כשהדוח הזה נוצר.
+
+en: Strength: {head:headline}
+de: Festigkeit: {head}
+he: חוזק: {head}
+
+en: Printing: {head:headline}
+de: Druck: {head}
+he: הדפסה: {head}
+
+en: This result is uncertain.
+de: Dieses Ergebnis ist unsicher.
+he: התוצאה הזאת לא ודאית.
+
+en: Safety factor {factor}, wanted at least {wanted}.
+de: Sicherheitsfaktor {factor}, gewünscht mindestens {wanted}.
+he: מקדם ביטחון {factor}, רצוי לפחות {wanted}.
+
+en: Bends up to {bends}.
+de: Biegt sich um bis zu {bends}.
+he: מתכופף עד {bends}.
+
+en: Not checked
+de: Nicht geprüft
+he: מה לא נבדק
+
+en: Weight about {weight}.
+de: Gewicht etwa {weight}.
+he: משקל: {weight} בערך.
+
+en: {name:raw} - PartWhisper report
+de: {name} - Bericht von PartWhisper
+he: {name} - דוח של PartWhisper
+
+en: This is a rough guide. It can't prove that the part is strong enough for real use.
+de: Das ist eine grobe Orientierung. Sie kann nicht beweisen, dass das Teil für den wirklichen Einsatz fest genug ist.
+he: זו הערכה גסה בלבד. היא לא יכולה להוכיח שהחלק חזק מספיק לשימוש אמיתי.
+
+en: What you asked for / what you got
+de: Was Sie wollten / was Sie bekommen
+he: מה ביקשת / מה קיבלת
+
+en: Asked for
+de: Gewünscht
+he: מה ביקשת
+
+en: Got, measured on the finished part
+de: Bekommen, am fertigen Teil gemessen
+he: מה קיבלת, לפי מדידה של החלק המוגמר
+
+en: Result
+de: Ergebnis
+he: תוצאה
+
+en: Checks
+de: Prüfungen
+he: בדיקות
+
+en: Assumptions
+de: Annahmen
+he: הנחות
+
+en: None.
+de: Keine.
+he: אין.
+
+en: Written when the part was made. The dimensions below are the newest ones.
+de: Geschrieben, als das Teil entstand. Die Maße unten sind die neuesten.
+he: נכתב כשהחלק נוצר. המידות שלמטה הן העדכניות ביותר.
+
+en: Dimensions
+de: Maße
+he: מידות
+
+en: Name
+de: Name
+he: שם
+
+en: Value
+de: Wert
+he: ערך
+
+en: Where it comes from
+de: Woher es kommt
+he: מאיפה זה מגיע
+
+# ---- written by the browser (web/src/api/client.ts) around an answer of the server
+[sentence]
+en: PartWhisper could not read this input. Details: {detail:raw}
+de: PartWhisper konnte diese Eingabe nicht lesen. Einzelheiten: {detail}
+he: לא ניתן היה לקרוא את הקלט הזה. פרטים: {detail}
+
+en: The server answered with error {status}.
+de: Der Server hat mit dem Fehler {status} geantwortet.
+he: השרת ענה בשגיאה {status}.

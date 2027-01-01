@@ -7,8 +7,10 @@ once more from the beginning. The best of these parts is the answer.
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,6 +26,9 @@ from part_whisper.ai.sense import Gap, plan_problems, sensible
 from part_whisper.ai.standards import standards_in
 from part_whisper.contracts import BuildResult
 from part_whisper.recipe.schema import Recipe
+from part_whisper.worker.workers import WorkerError
+
+log = logging.getLogger(__name__)
 
 TRIES = 3
 ENOUGH_TIME = 32.0
@@ -120,6 +125,22 @@ def all_there(made: Compiled, recipe: Recipe, built: BuildResult) -> list[Gap]:
     return gaps
 
 
+@contextmanager
+def our_slips(others: tuple[type[Exception], ...]) -> Generator[None]:
+    """An error in our own rules is a failed try with a plain message, and never an error of the
+    program. What the worker or the service reports goes on as it is."""
+    try:
+        yield
+    except (DraftProblem, CutOff, WorkerError, OSError, *others):
+        raise
+    except Exception as error:
+        # No text of the error, because it can hold words of the user.
+        log.warning("a plan could not be made: %s", type(error).__name__)
+        raise DraftProblem(
+            ["this plan could not be built. Plan fewer and simpler pieces, each on an earlier one"]
+        ) from None
+
+
 async def best_by_pieces[Part](
     ask: Ask,
     facts: Understanding,
@@ -141,12 +162,13 @@ async def best_by_pieces[Part](
         answer = "{}"
         try:
             answer = await send(Ask(ask.name, ask.system, turns, ask.schema, attempt))
-            plan = read(answer)
-            made, gaps = await asyncio.to_thread(compiled, plan, facts, text)
-            part = await build(Draft.model_validate(made.draft))
-            recipe, built, more, rows = look(part)
-            if built is not None:
-                more = [*more, *all_there(made, recipe, built)]
+            with our_slips(stops):
+                plan = read(answer)
+                made, gaps = await asyncio.to_thread(compiled, plan, facts, text)
+                part = await build(Draft.model_validate(made.draft))
+                recipe, built, more, rows = look(part)
+                if built is not None:
+                    more = [*more, *all_there(made, recipe, built)]
             gaps = list({gap.for_ai: gap for gap in [*gaps, *more]}.values())
             score = ROW * rows + sum(SURE if gap.for_user else UNSURE for gap in gaps)
             if result.best is None or score < result.best.score:

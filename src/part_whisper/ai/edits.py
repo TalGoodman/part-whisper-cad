@@ -238,10 +238,12 @@ class _Editor:
     def store(self, parameter: Parameter) -> None:
         self.parameters = [parameter if p.id == parameter.id else p for p in self.parameters]
 
-    def locked(self, what: str, value: str) -> LockedValue:
+    def locked(self, what: str, value: str = "") -> LockedValue:
+        """`what` is a whole sentence when there is no value."""
+        kept = f"{what} is locked at {value}" if value else what
         return LockedValue(
             [
-                f"{what} is locked at {value}, because the user asked for it and the new message "
+                f"{kept}, because the user asked for it and the new message "
                 "does not change it. Leave it as it is and use other values"
             ]
         )
@@ -315,7 +317,7 @@ class _Editor:
         self.parameters += added
         self.fresh |= {p.id for p in added}
         if isinstance(feature, Hole) and str(feature.diameter) in {p.id for p in added}:
-            self.parameters = fit_screws([feature], self.parameters)
+            self.parameters = fit_screws([feature], self.parameters, self.text)
         return feature
 
     def add_feature(self, op: AddFeature) -> None:
@@ -361,7 +363,7 @@ class _Editor:
             raise DraftProblem([f"{op.id} can't be removed, because {needed[0]} is built on it"])
         wanted = [s for s in self.data["requirements"]["screws"] if op.id in s["holes"]]
         if wanted and not said.asks_to_remove(self.text):
-            raise self.locked(f"The holes for {wanted[0]['size']} screws", "their place")
+            raise self.locked(f"The holes for {wanted[0]['size']} screws have to stay")
         del self.features[index]
         self.touched.add(op.id)
 
@@ -399,6 +401,10 @@ class _Editor:
             new = load_requirement(load, " . ".join(texts))
         if choices:
             raise LoadUnclear(choices)
+        if new is None and said.own_weight(self.load_answer or text):
+            raise DraftProblem(
+                ["the weight is the one of the part itself, and no load. Leave set_load out"]
+            )
         if new is None:
             raise DraftProblem(["the load is outside the limits of PartWhisper"])
         if old:
@@ -440,7 +446,7 @@ class _Editor:
         if needs["no_supports"] == op.value:
             return
         if needs["no_supports"] and not allows_supports(self.text):
-            raise self.locked("Printing without supports", "yes")
+            raise self.locked("The part has to print without supports")
         if op.value and not asks_no_supports(self.text):
             raise DraftProblem(["the user said nothing about supports. Leave set_no_supports out"])
         needs["no_supports"] = op.value

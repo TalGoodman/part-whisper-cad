@@ -50,6 +50,7 @@ from part_whisper.export.drawing.views import (
     CORNER,
     FRONT,
     RIGHT,
+    TOO_MANY,
     TOP,
     Stroke,
     View,
@@ -243,7 +244,7 @@ def _layout(views: list[View], corner: View, sizes: Sizes, notes: list[str], fac
         if forms:
             break
     if not forms:
-        raise ExportError("This part has too many sizes for a drawing on one page.", "no_drawing")
+        raise ExportError(TOO_MANY, "no_drawing")
     best: tuple[float, Sheet] | None = None
     largest = 0.0
     for scale in SCALES:

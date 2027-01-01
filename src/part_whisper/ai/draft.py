@@ -30,7 +30,7 @@ from part_whisper.ai.facts import (
     screw_requirement,
     special_use_in,
 )
-from part_whisper.ai.fastening import no_screws, screw_notes, without_screw_holes
+from part_whisper.ai.fastening import PILOT, bites, no_screws, screw_notes, without_screw_holes
 from part_whisper.ai.finish import (
     CLEARANCE,
     direct_uses,
@@ -269,8 +269,9 @@ def to_parameter(draft: DraftParameter, text: str) -> Parameter:
     )
 
 
-def fit_screws(features: list[Any], parameters: list[Parameter]) -> list[Parameter]:
-    """Screw holes get the medium clearance of ISO 273, unless the user named a hole size."""
+def fit_screws(features: list[Any], parameters: list[Parameter], text: str) -> list[Parameter]:
+    """Screw holes get the medium clearance of ISO 273, unless the user named a hole size or says
+    that the screws cut their own thread."""
     by_id = {parameter.id: parameter for parameter in parameters}
     for feature in features:
         if not isinstance(feature, Hole) or not feature.for_screw:
@@ -283,6 +284,8 @@ def fit_screws(features: list[Any], parameters: list[Parameter]) -> list[Paramet
         named = parameter.source == "user" and parameter.value > float(feature.for_screw[1:])
         if not named:
             medium = CLEARANCE[feature.for_screw][1]
+            if bites(text) and feature.depth != "through":
+                medium = round(PILOT * float(feature.for_screw[1:]), 1)
             by_id[name] = parameter.model_copy(update={"value": medium, "source": "standard"})
     return [by_id[parameter.id] for parameter in parameters]
 
@@ -318,7 +321,7 @@ def complete(
         # There is nothing to cut yet, so this can only be a slip.
         features[0] = features[0].model_copy(update={"operation": "add"})
     drafts = _once(_mark_said(drafts, facts, text), facts, text)
-    parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
+    parameters = fit_screws(features, [to_parameter(p, text) for p in drafts], text)
     summary = honest_summary(draft.summary, features, text)
     ids = {feature.id for feature in features}
     fixed, loaded = (
@@ -556,6 +559,26 @@ def untrue_words(summary: str, features: list[Any]) -> list[str]:
     return [n for n, w in words.items() if re.search(w, summary, re.IGNORECASE) and not made[n]]
 
 
+_CLEAR = re.compile(r"inner|inside|clear|between|innen|lichte|פנימי", re.IGNORECASE)
+
+
+def _gaps(layout: Layout) -> set[float]:
+    """The room between two bodies that stand beside each other, such as two walls on a floor."""
+    boxes = [box for group in layout.boxes.values() for box in group][:60]
+    found = set()
+    for low in boxes:
+        for high in boxes:
+            for axis in range(3):
+                beside = all(
+                    min(low[1][i], high[1][i]) - max(low[0][i], high[0][i]) > 1
+                    for i in range(3)
+                    if i != axis
+                )
+                if beside and high[0][axis] - low[1][axis] > 0.5:
+                    found.add(round(high[0][axis] - low[1][axis], 2))
+    return found
+
+
 def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
     """What the user asked for and the draft does not contain."""
     missing: list[Missing] = []
@@ -580,6 +603,11 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
             said.board_edge(text),
         }
         room = 1.0 if inside else 0.0
+        if _CLEAR.search(size.of) and any(abs(gap - size.mm) < 1.1 for gap in _gaps(layout)):
+            continue
+        play = said.play_of_jaws(text)
+        if room and any(-0.06 < gap - size.mm < play + 0.06 for gap in _gaps(layout)):
+            continue  # the board goes between two jaws
         if said.is_frame_width(size.mm, text, lengths):
             continue
         if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):

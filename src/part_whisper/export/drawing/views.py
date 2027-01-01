@@ -163,6 +163,7 @@ class View:
         return float(left), float(bottom), float(right), float(top)
 
 
+TOO_MANY = "This part has too many sizes for a drawing on one page."
 NO_VIEWS = (
     "The PDF drawing could not be made, because the lines of this part can't be found. "
     "Change a size a little and try again, or save the STEP file."

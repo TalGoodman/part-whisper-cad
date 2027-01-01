@@ -15,6 +15,8 @@ from typing import Literal
 
 MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 
+NUMBER = r"(?<!\d)\d{1,6}(?:[.,]\d{1,6})?(?!\d)"
+"""A number for other patterns. With limits, because long rows of digits would be slow to read."""
 _UNITS = {
     "mm": r"mm|millimet(?:er|re)s?|millimetern?|מ[\"״']?מ|מילימטר(?:ים)?",
     "cm": r"cm|centimet(?:er|re)s?|zentimetern?|ס[\"״']?מ|סנטימטר(?:ים)?",
@@ -72,7 +74,8 @@ _MEASURE = re.compile(
 )
 _COUNTED = re.compile(
     r"\s+(?!(?:by|x|and|und|mal|to|bis|on|auf|in|from|at|for|the|wide|thick|long|high|tall|deep"
-    r"|across|outside|inside|outer|inner|diameter|radius|round|hoch|breit|lang|dick|tief|stark"
+    r"|across|outside|inside|outer|inner|diameter|radius"
+    r"|round(?! (?:[a-z]+ )?(?:feet|[a-z]{3,}s)\b)|hoch|breit|lang|dick|tief|stark"
     r"|außen|innen|rund|durchmesser|with|mit|please|bitte|instead|now|על|רוחב|גובה|אורך|קוטר"
     r"|עובי|עומק)\b)(?:[A-Z]{1,3}\s+)?[^\W\d_]{3,}",
     re.IGNORECASE,
@@ -404,7 +407,7 @@ SCREWS = (
     rf"|(?:[x×] ?)?{_ANY_WORD}?M ?\d\S* (?:holes?|[^\W\d_]*(?:löcher\w*|bohrung\w*))\b"
 )
 _SIZED_SCREW = re.compile(
-    rf"(?<![\w.,/#])(?P<before>{_SCREW_SIZE})[ -]?{_ANY_WORD}?(?:{_SCREW})"
+    rf"(?<![\w.,/#])(?P<before>{_SCREW_SIZE})[ -]?{_ANY_WORD}?(?:{_SCREW})(?![ -](?:hole )?circle)"
     rf"|(?:{_SCREW}),? ?\(?(?:of |von |size |größe |in )?(?P<after>{_SCREW_SIZE})"
     r"(?!\)?,? ?(?:apart|distance|abstand|entfernt|auseinander|long|lang|from|vom|von|between))",
     re.IGNORECASE,
@@ -471,7 +474,7 @@ def said_again(text: str) -> bool:
 _PLACE = re.compile(
     r"(?P<count>\d{1,3}|[^\W\d_]+)(?: more| others?| further| weitere\w*| of them| נוספים)?"
     r" (?:M ?\d{1,2} )?(?:"
-    r"(?:at|on|in|below|above|near|under|an|am|auf|im) (?!(?:each|every|all|both|either"
+    r"(?:at|on|in|into|below|above|near|under|an|am|auf|im) (?!(?:each|every|all|both|either"
     r"|jede\w*|beiden"
     r"|a row|one row|einer reihe|total|all)\b)(?:the |der |dem |den |die )?[^\W\d_]{3,}"
     r"|(?:oben|unten|links|rechts|vorne|hinten)\b|(?:למעלה|למטה|בצד|מימין|משמאל|ב[^\W\d_]{3,}))",
@@ -502,7 +505,8 @@ def screw_groups(text: str) -> tuple[ScrewGroup, ...]:
         before = text[max(0, match.start() - _JUST_BEFORE) : match.start()]
         whole = value and 1 <= value <= MOST_THINGS and value == int(value)
         if value and whole and not _NO_COUNT.search(before):
-            counted[match.start()] = int(value) * _sides(text, match.end())
+            times = _sides(text, match.end()) * rows_before(text, match.start())
+            counted[match.start()] = int(value) * times
     if not counted:
         return ()
     first = min(counted)
@@ -518,6 +522,42 @@ def screw_groups(text: str) -> tuple[ScrewGroup, ...]:
         again = said_again(text[max(0, start - 40) : start + 100])
         groups.append(ScrewGroup(counted[start], sizes[0].diameter if sizes else None, again))
     return tuple(groups)
+
+
+_A_LENGTH = r"\d[\d.,/ -]{0,8} ?-?(?:mm|cm|inch(?:es)?|in|zoll|[\"”″]|מ[\"״']?מ)"
+_HOLE_WORD = r"(?:holes?|bores?|[^\W\d_]*(?:löcher\w*|loch|bohrung\w*)|חור\w*)"
+_SIZED_HOLE = re.compile(
+    rf"(?<![\w.,/]){_A_LENGTH}[ -]"
+    r"(?:(?:round|through|wide|drill|drilled|diameter|mounting|small|large|big|clear|clearance"
+    r"|plain|cable|pilot|center|centre|central|runde?|große?|kleine?)[ -]){0,2}"
+    rf"{_HOLE_WORD}(?!\w)|(?<!\w){_HOLE_WORD},? "
+    r"(?:(?:of|with|are|is|von|mit|של|בקוטר|an?|the|diameter|durchmesser) ){0,4}"
+    rf"{_A_LENGTH}(?! ?(?:apart|from|deep|long|between|thick|above|below|away|off))",
+    re.IGNORECASE,
+)
+
+
+@lru_cache(maxsize=32)
+def hole_sizes(text: str) -> tuple[float, ...]:
+    """The widths that the text gives to holes: "two 5 mm holes", "a hole with a diameter of 8 mm".
+    The thickness of a plate with holes is none."""
+    return tuple(size for m in _SIZED_HOLE.finditer(text) for size in lengths_mm(m[0]))
+
+
+_ROWS_OF = re.compile(
+    r"(?:(?<![\w.,])(?P<first>\d{1,2}|[^\W\d_]+) )?(?<![\w.,])(?P<n>\d{1,2}|[^\W\d_]+) "
+    r"(?:rows?|columns?|lines|pairs|reihen|spalten|paare?)"
+    r"(?: (?:of|with|zu|von|mit|à|je|jeweils)){1,2} $",
+    re.IGNORECASE,
+)
+
+
+def rows_before(text: str, start: int) -> int:
+    """2 in "2 rows of 3 M4 screws", right before the 3. "4 pairs of shoes with four screws" has no
+    rows of screws."""
+    match = _ROWS_OF.search(text[max(0, start - 50) : start])
+    value = number_in(match["n"]) or number_in(match["first"] or "") if match else None
+    return int(value) if value and 2 <= value <= 12 and value == int(value) else 1
 
 
 _EACH_SIDE = re.compile(
@@ -688,12 +728,83 @@ class Weight:
         return f"{self.value:g} {names.get(self.unit, self.unit)}"
 
 
-_OWN_WEIGHT = re.compile(
-    r"(?:\b(?:weigh\w*|wieg\w*)\s+(?:no more than|not more than|less than|at most|under|below|up to"
-    r"|max\w*|weniger als|unter|höchstens|nicht mehr als|bis zu)|\blighter than|\bleichter als"
-    r"|(?:לשקול|שוקל|ישקול|משקל)\s+(?:עד|פחות מ|מתחת ל))\s*-?\s*$",
+# Who weighs it? "The bracket weighs less than 50 g" is about the part, and "a hook for a bag that
+# weighs up to 5 kg" is about the load. A load that is taken for the weight of the part would be
+# lost, so only clear words make a weight the one of the part. In between, the user gets a question.
+
+_WEIGHS = re.compile(
+    r"(?P<verb>\bweigh(?:s|ed|ing)?|\bwieg(?:t|en|e|end)|\blighter than|\bleichter als)"
+    r"(?P<limit>\s+(?:no more than|not more than|less than|at most|under|below|up to|max\w*"
+    r"|weniger als|unter|höchstens|nicht mehr als|bis zu))?"
+    r"(?:\s+(?:only|just|about|around|exactly|nur|etwa|ungefähr|genau))?\s*-?\s*$",
     re.IGNORECASE,
 )
+_HEBREW_LIMIT = r"\s+(?:עד|פחות מ|מתחת ל)\s*-?\s*$"
+_HEBREW_OWN = re.compile(rf"(?<!ש)(?:לשקול|ישקול|תשקול){_HEBREW_LIMIT}")
+_HEBREW_OPEN = re.compile(rf"(?:לשקול|שוקל\w*|ישקול|תשקול|משקל){_HEBREW_LIMIT}")
+_MUST = re.compile(
+    r"\b(?:must|should|shall|has to|have to|needs? to|ought to|soll(?:te)?|muss|darf)\s*$",
+    re.IGNORECASE,
+)
+_LITTLE = re.compile(
+    r"\b(?:will|would|can|could|may|might|to|be|is|are|not|only|just|also|now|then|always"
+    r"|kann|wird|auch|jetzt|nur)\s*$",
+    re.IGNORECASE,
+)
+_WHICH = re.compile(r",?\s*\b(?:that|which|who|(?<=, )(?:der|die|das))\s*$", re.IGNORECASE)
+_THE_PART = re.compile(
+    r"\b(?:brackets?|hooks?|holders?|part|mounts?|clips?|stand|handles?|hangers?|print|piece|design"
+    r"|halter|haken|teil|halterung|konsole|winkel|ständer|griff)$",
+    re.IGNORECASE,
+)
+_A_PLACE = (
+    r"(?:\s+(?:the|an?|this|that|these|my|your|its|our|dem|den|der|einem|einen|einer|meinem))?"
+    r"(?:\s+[\w-]+)?\s+[\w-]+$"
+)
+_ON_IT = re.compile(rf"\b(?:on|in|at|from|under|onto|inside|am|an|im|auf|unter){_A_PLACE}", re.I)
+_OF_IT = re.compile(rf"\b(?:for|of|with|by|für|von|mit){_A_PLACE}", re.IGNORECASE)
+_ITSELF = re.compile(r"\S+(?:\s+\S+)?\s+(?:itself|selbst)\b", re.IGNORECASE)
+_IT = re.compile(r"(?:\b(?P<asked>make|want|need|keep|get|let)\s+)?\b(?:it|this|es|er)$", re.I)
+_A_SENTENCE = re.compile(r"[.!?](?=\s)|[;\n]")
+
+
+def who_weighs(text: str, start: int) -> Literal["part", "thing", "open", ""]:
+    """Whether the weight at this place is the one of the part itself, or of a thing that it holds.
+    "open" when both can be meant, and nothing when no word for weighing stands before it."""
+    before = text[max(0, start - 160) : start]
+    before = before[max((m.end() for m in _A_SENTENCE.finditer(before)), default=0) :]
+    if _HEBREW_OWN.search(before):
+        return "part"
+    if _HEBREW_OPEN.search(before):
+        return "open"
+    match = _WEIGHS.search(before)
+    if match is None:
+        return ""
+    who, must, which = before[: match.start()].rstrip(), False, False
+    for _ in range(8):  # "a bracket that must not", "it should always"
+        if word := _MUST.search(who):
+            must = True
+        elif word := _WHICH.search(who):
+            which = True
+        elif not (word := _LITTLE.search(who)):
+            break
+        who = who[: word.start()].rstrip()
+    limit = bool(match["limit"]) or " " in match["verb"]
+    if re.search(r"\b(?:itself|selbst)$", who, re.IGNORECASE) or _ITSELF.match(text, start):
+        return "part"
+    if it := _IT.search(who):
+        if must or it["asked"]:
+            return "part"
+        return "open" if limit else ""
+    if not who or who.endswith((",", ":", "-")) or re.search(r"\b(?:and|but|und|aber)$", who, re.I):
+        return "part" if must else "open" if limit and not which else ""
+    if _THE_PART.search(who):
+        if _ON_IT.search(who):
+            return "thing"
+        return "open" if _OF_IT.search(who) else "part"
+    return "open" if must else "thing"
+
+
 _ONE = re.compile(
     r"(?<!half )\b(?P<a>an?) (?=kilo\w*|pound\b|newton\b|ton(?:ne)?\b)", re.IGNORECASE
 )
@@ -710,8 +821,10 @@ def weights(text: str) -> tuple[Weight, ...]:
     spots.sort(key=lambda spot: spot[:2])
     found: list[Weight] = []
     for index, (start, end, value, unit) in enumerate(spots):
-        if unit not in _NEWTONS or not value or _OWN_WEIGHT.search(text, max(0, start - 40), start):
+        if unit not in _NEWTONS or not value or who_weighs(text, start) == "part":
             continue
+        if unit == "g" and any(s == start and v > value and u == unit for s, _, v, u in spots):
+            continue  # "1,200 g" are 1200 g, and nobody means 1.2 g
         weight = Weight(abs(value), unit, " ".join(text[start:end].split()), start, end)
         following = spots[index + 1] if index + 1 < len(spots) else None
         if following and is_range(text, start, end, following[0]):
@@ -726,12 +839,55 @@ def weights(text: str) -> tuple[Weight, ...]:
 
 
 def own_weight(text: str) -> str:
-    """ "It must weigh less than 50 g": what the part itself may weigh."""
+    """ "It must weigh less than 50 g": what the part itself may weigh, or what it weighs."""
     for mention in mentions(text):
         start = mention.start
-        if mention.measure in _NEWTONS and _OWN_WEIGHT.search(text, max(0, start - 40), start):
+        if mention.measure in _NEWTONS and who_weighs(text, start) == "part":
             return " ".join(text[start : mention.end].split())
     return ""
+
+
+_LIMIT = re.compile(
+    r"\bmax\w*|\bhighest\b|\bat most\b|\b(?:no|not) more than\b|\bup to\b|\bunder\b|\bbelow\b"
+    r"|\bless than\b|\blimit|\bhöchst\w*|\bunter\b|\bnicht mehr als\b|\bbis zu\b"
+    r"|\b(?:reduc|lower|decreas|cut|bring|get|reduzier|senk|verringer)\w*\b[^.;]{0,20}"
+    r"\b(?:weight|gewicht)\b[^.;]{0,30}\b(?:to|auf)\b"
+    r"|לכל היותר|מקסימ|עד",
+    re.IGNORECASE,
+)
+_WEIGHT_WORD = re.compile(
+    r"\bweigh\w*|\bweights?\b|\bheavy\b|\bschwer\b|\bwieg\w*|\w*gewicht\b|משקל|שוקל|לשקול",
+    re.IGNORECASE,
+)
+_A_THING = re.compile(
+    r"\b(?:for|hang\w*|hung|put|stand\w*|on it|hold\w*|capacity|für|häng\w*|stell\w*"
+    r"|darauf|daran|trag\w*)\b"
+    r"|לתלות|תלוי|לשים",
+    re.IGNORECASE,
+)
+
+
+_NO_SUPPORTS = re.compile(
+    r"\b(?:without|no|avoid\w*|with|ohne|keine?|mit)\s+(?:[^\W\d_]+\s+){0,2}?supports?\b",
+    re.IGNORECASE,
+)
+"""Supports of a print, which carry no load"""
+_SHORT = re.compile(r"\b(max|min|approx|ca|abs|no|nr)\.(?=\s)", re.IGNORECASE)
+
+
+def unclear_weight(text: str) -> bool:
+    """ "Max weight 200 g" can be what the part carries, or what it may weigh itself. Only the user
+    knows, when no word of the sentence is about carrying or holding."""
+    for sentence in re.split(r"[.;!?](?=\s|$)|\n", _NO_SUPPORTS.sub(" ", _SHORT.sub(r"\1", text))):
+        found = weights(sentence)
+        if not found:
+            continue
+        who = {who_weighs(sentence, weight.start) for weight in found}
+        if "open" in who:
+            return not carries(sentence)
+        if _LIMIT.search(sentence) and _WEIGHT_WORD.search(sentence) and "thing" not in who:
+            return not (carries(sentence) or _A_THING.search(sentence))
+    return False
 
 
 _CARRIES = re.compile(
@@ -1012,8 +1168,8 @@ def quote(text: str, candidates: Iterable[str | None]) -> str | None:
 
 _OVER = re.compile(
     r"\b(?:hangs?|hooks?|hanging|clips?|fits?|sits?|slides?|goes|hung)\b[^.]{0,20}\b(?:over|around|onto)\b"
-    r"[^.]{0,40}?\b(?P<size>\d+(?:[.,]\d+)? ?(?:mm|cm))[ -]thick"
-    r"|\b(?:über|auf) (?:ein\w*|d\w+) (?P<dick>\d+(?:[.,]\d+)? ?(?:mm|cm)) dick",
+    rf"[^.]{{0,40}}?\b(?P<size>{NUMBER} ?(?:mm|cm))[ -]thick"
+    rf"|\b(?:über|auf) (?:ein\w*|d\w+) (?P<dick>{NUMBER} ?(?:mm|cm)) dick",
     re.IGNORECASE,
 )
 
@@ -1024,7 +1180,7 @@ def goes_over(text: str) -> float | None:
     return next(iter(lengths_mm(match["size"] or match["dick"])), None) if match else None
 
 
-_MM = r"(\d+(?:[.,]\d+)?)"
+_MM = rf"({NUMBER})"
 _BOARD_EDGE = re.compile(
     rf"\b(?:push\w*|slides?|slid|clips?|clamp\w*|fits?|goes|pressed|sits|snaps?)\b[^.;]{{0,25}}?"
     rf"\b(?:on ?to|on|over|to) (?:the )?(?:front |side |outer )?(?:edge|rim|border)[^.;]{{0,15}}?"
@@ -1039,6 +1195,14 @@ def board_edge(text: str) -> float | None:
     match = _BOARD_EDGE.search(text)
     found = next((group for group in match.groups() if group), None) if match else None
     return float(found.replace(",", ".")) if found else None
+
+
+_CLAMPS = re.compile(r"\bclamp\w*|\bvi[sc]e\b|zwinge|klemm", re.IGNORECASE)
+
+
+def play_of_jaws(text: str) -> float:
+    """How much wider than the board the jaws may be. A clamp has room for its screw."""
+    return 40.0 if _CLAMPS.search(text) else 2.5
 
 
 _FRAME = re.compile(

@@ -7,6 +7,7 @@ can never make things worse.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -16,6 +17,7 @@ from pydantic import ValidationError
 from part_whisper.ai import place
 from part_whisper.ai.draft import GENERATED, assumptions, with_fits
 from part_whisper.ai.edits import measured_on, refers_to
+from part_whisper.ai.fastening import PILOT
 from part_whisper.ai.finish import CLEARANCE, finish, names_used
 from part_whisper.ai.layout import Face, lay_out
 from part_whisper.ai.purpose import Purpose, closed_versions
@@ -34,9 +36,9 @@ from part_whisper.recipe.schema import (
 
 TryBuild = Callable[[Recipe], Awaitable[BuildResult]]
 MOST_BUILDS = 24
+MOST_SECONDS = 30.0
+"""After this time the search for a repair starts no further build"""
 """A build takes a fraction of a second, so this is far quicker than one more answer of an AI"""
-PILOT = 0.85
-"""Hole for a screw that cuts its own thread, as a share of its diameter. See geometry/screws.py"""
 RECESS: dict[str, float] = {
     "M2": 4.4, "M2.5": 5.5, "M3": 6.3, "M4": 9.4, "M5": 10.4, "M6": 12.6, "M8": 17.3, "M10": 20.0,
 }  # fmt: skip
@@ -124,6 +126,10 @@ class Repair:
     try_build: TryBuild
     purpose: Purpose
     sunk: bool = False
+    bites: bool = False
+    """The user said that the screws hold in the plastic itself"""
+    onto: bool = False
+    """The part is screwed onto a wall or another thing, so the screws go through it"""
     """The user asked for sunk screw heads"""
     builds: int = 0
     tried: set[str] = field(default_factory=set)
@@ -148,7 +154,8 @@ class Repair:
         built = await self.build(recipe)
         best = self.score(built)
         better = True
-        while better and any(best) and self.builds < MOST_BUILDS:
+        end = time.monotonic() + MOST_SECONDS
+        while better and any(best) and self.builds < MOST_BUILDS and time.monotonic() < end:
             better = False
             async for candidate in self.candidates(recipe, built):
                 key = candidate.model_dump_json()
@@ -160,7 +167,7 @@ class Repair:
                 if score < best:
                     recipe, built, best, better = candidate, new, score, True
                     break
-                if self.builds >= MOST_BUILDS:
+                if self.builds >= MOST_BUILDS or time.monotonic() >= end:
                     break
         return recipe, built
 
@@ -211,22 +218,30 @@ class Repair:
                 yield new
 
     def other_diameters(self, recipe: Recipe, size: str, holes: list[str]) -> Iterator[Recipe]:
-        """A screw goes through a wide hole, and holds in a narrow one."""
-        names = {
-            str(f.diameter).strip()
-            for f in recipe.features
-            if f.id in holes and isinstance(f, Hole)
-        }
-        for value in (round(PILOT * float(size[1:]), 1), CLEARANCE[size][1]):
+        """A screw goes through a wide hole. A narrow one, in which it cuts its own thread, is only
+        for a user who says so, or for a screw that ends in the part. What is screwed onto a wall
+        gets holes that go through."""
+        own = [f for f in recipe.features if f.id in holes and isinstance(f, Hole)]
+        names = {str(f.diameter).strip() for f in own}
+        ends = any(f.depth != "through" for f in own)
+        through = [
+            f.model_copy(update={"depth": "through"}) if f in own else f for f in recipe.features
+        ]
+        wide, narrow = CLEARANCE[size][1], round(PILOT * float(size[1:]), 1)
+        tries: list[tuple[float, list[Any]]] = [(wide, recipe.features)]
+        if ends and (self.bites or not self.onto):
+            tries.insert(0, (narrow, recipe.features))
+        elif ends:
+            tries.append((wide, through))
+        for value, features in tries:
             parameters = [
                 p.model_copy(update={"value": value, "source": "standard", "min": 0, "max": 2000})
                 if p.id in names and p.source != "user"
                 else p
                 for p in recipe.parameters
             ]
-            if parameters != recipe.parameters and (
-                new := changed(recipe, recipe.features, parameters)
-            ):
+            same = parameters == recipe.parameters and features == recipe.features
+            if not same and (new := changed(recipe, features, parameters)):
                 yield new
 
     async def moved(self, recipe: Recipe, name: str, size: str) -> AsyncIterator[Recipe]:

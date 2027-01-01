@@ -78,11 +78,14 @@ const SHAPES: Record<string, ReactNode> = {
   play: <path d="M6 4v12l10-6z" />,
 }
 
+/** These point along the line of text, so they turn around in Hebrew. */
+const POINTS_ALONG = new Set(['undo', 'redo', 'send'])
+
 export type IconName = keyof typeof SHAPES
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+    <svg className={POINTS_ALONG.has(name) ? 'icon along' : 'icon'} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
       {SHAPES[name]}
     </svg>
   )

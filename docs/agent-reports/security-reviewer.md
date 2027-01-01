@@ -92,14 +92,40 @@ Earlier findings: N1 to N4 are fixed, N5 and N6 in part.
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| S1 | medium | A plan can loop forever, when the AI gives a piece the same name as one that our code adds | open |
-| S2 | low | Some plans end in a program error, without a second try | open |
-| S3 | low | Thousands of digits in a description keep the server busy for seconds | open |
-| S4 | low | The name of a part is the AI's own text, for example a web address or a promise | open |
-| N5 | low | "Max weight 200 g" can change a locked load | open |
+| S1 | medium | A plan can loop forever, when the AI gives a piece the same name as one that our code adds | fixed in `b2999dd`, see the fifth review |
+| S2 | low | Some plans end in a program error, without a second try | fixed in `b2999dd`, see the fifth review |
+| S3 | low | Thousands of digits in a description keep the server busy for seconds | fixed in `b2999dd`, see the fifth review |
+| S4 | low | The name of a part is the AI's own text, for example a web address or a promise | fixed in `b2999dd`, see the fifth review |
+| N5 | low | "Max weight 200 g" can change a locked load | fixed in `b2999dd`, see the fifth review |
 | N6 | low | The report repeats promises from an opened file, such as "Tested for 500 kg" | fixed: the report always uses our own sentence, with a test |
 
 Checked and good: nothing from a description, plan or file is executed, the report escapes everything,
 the cost limits hold, and the largest normal plans take at most 0.4 seconds. 370 related tests pass.
 
 Not checked: a real AI model, the held-back descriptions, and very many copies under full load.
+
+## 2027-01-01: fifth review, before the merge of Milestone 1
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `c0b9001`
+- **Result:** no blocker, high or medium finding is open. From the security side, nothing stands against
+  the merge.
+
+Earlier findings: S1 (endless loop), S2 and S3 are fixed. S4, N5 and N6 are fixed in part, and the rest is
+low. 12,157 random plans that reuse the fixed names of our code all end within 0.21 seconds.
+
+| # | Severity | What remains or is new | State |
+| --- | --- | --- | --- |
+| N5 | low | "Reduce the weight to 200 g" can still change a locked load, when the AI misreads it. The answer names the new load | fixed: a question comes first |
+| S4 | low | Names such as "All checks passed bracket" still open our sentence | fixed for these names |
+| N6 | low | The report repeats the name and the assumptions of a recipe. Today no file from others can be opened | in the roadmap |
+| T1 | low | Two kinds of answers of the AI are shown word for word, and the architecture page said otherwise | fixed: promises are cut out, and the page is right |
+| T2 | low | The search for a repair counts tries, not seconds, and can take minutes | fixed: no new try after 30 seconds |
+| T3 | low | Three very long messages in a row block the server for up to 2.5 seconds | fixed: 4,000 characters in all |
+
+Checked and good: no data is executed, 447 text patterns with 4,000 hostile characters, all loops in the AI
+part, the workflow (least rights, no secrets, pinned actions), the lock files, licenses, and no private data in
+the new files and pictures.
+
+Not checked: a real AI or paid service, macOS and Linux, the live feedback service, and new security notices
+for dependencies.

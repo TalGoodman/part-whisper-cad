@@ -338,6 +338,8 @@ R8: one page that a person in a workshop can use, with three views and all slide
   number never stands on another text or on a line of the part. A size without a good place is only in
   the table, and the table says so.
 - **Export menu.** "PDF drawing" is a new entry. It does not wait for the checks.
+- **Three languages.** The menu entry and the two error messages are in English, German and Hebrew. The sheet
+  itself stays in English, like the other CAD files.
 - **Our own writer.** The PDF file is written by our own code with the standard fonts of PDF. The same part on
   the same day gives the same bytes. The file says nothing about the computer or the user.
 - **Hebrew names** of the part and of sliders are printed in the right order, also mixed with numbers and Latin
@@ -378,14 +380,21 @@ R8: one page that a person in a workshop can use, with three views and all slide
 - Interface: `web/src/ui/Header.tsx`, `web/src/api/client.ts`, `web/mock/server.ts`, `web/openapi.json`, their
   tests, and the built files in `src/part_whisper/web_dist/`.
 - For the font: `pyproject.toml`, `uv.lock`, `scripts/check_licenses.py`, `THIRD_PARTY_LICENSES.md`, `.gitattributes`.
-- One sentence each in `README.md` and `CHANGELOG.md`. The branch `roadmap-1` was merged into this one.
+- One sentence each in `README.md` and `CHANGELOG.md`. The branch `roadmap-1` was merged into this one twice, the
+  second time with the three languages (`a3b2a51`).
+- For the languages: `web/src/i18n/`, `src/part_whisper/i18n/texts/geometry.txt`, `tests/i18n/not_shown.txt`.
 
 ### Tests and results
 
 On Windows, with at most 2 test workers. The full suite was not run.
 
-- 133 tests of the drawing and 175 tests of the other exports, the workers, the server and the gallery pass.
-- 159 unit tests of the interface and all 45 browser tests pass, with the 11 picture comparisons.
+- 133 tests of the drawing pass. Of 241 tests of the other exports, the workers, the server, the languages and the
+  gallery, 240 pass.
+- **One test fails, and it fails on `roadmap-1` too**: `tests/i18n/test_sources.py` finds 12 texts in
+  `src/part_whisper/ai/` that have no translation. They came with the last merge of Milestone 1 and are not part
+  of this work. The texts of the drawing are complete.
+- 230 unit tests of the interface pass. Of 59 browser tests, 58 passed in the full run. One picture of the whole
+  window differed once. It passed in the next five runs, and the cause was not found.
 - Format, lint, types, licenses, private data, and lint, types and build of the front end pass.
 - In one run on a busy computer, two tests of a worker crash while checking failed. They passed alone and in
   the next full run of the worker tests. They don't use the drawing.
@@ -393,7 +402,7 @@ On Windows, with at most 2 test workers. The full suite was not run.
   size, each row of the table with the measured value, and check that no texts overlap or leave the frame.
 - 60 parts with random slider settings of the 12 examples, all 27 feature examples, parts from 0.2 mm to
   2,000 mm, 60 sliders with long names, hostile names and inches are covered.
-- `DRAWING_SETTINGS=17` tries 204 random settings. This passed once with the final code, in 2 min 43 s.
+- `DRAWING_SETTINGS=17` tries 204 random settings. This passed with the final code, in 1 min 47 s.
 - Seven mistakes were made on purpose (wrong scale, views in the wrong places, numbers on lines, values from the
   recipe, no hidden edges, no star, Hebrew in the wrong order). The tests noticed each of them.
 - The order of letters was compared with the browser Chromium for 11,990 random texts with Hebrew, Latin
@@ -404,7 +413,7 @@ On Windows, with at most 2 test workers. The full suite was not run.
 - An example takes 0.3 to 1.3 seconds, and the knob about 2. The real app gave three files over its own address,
   one of them with a Hebrew name.
 
-**Time of the tests.** The tests of the drawing took about 5 minutes and now take 38 to 71 seconds with 2 workers,
+**Time of the tests.** The tests of the drawing took about 5 minutes and now take 30 to 71 seconds with 2 workers,
 depending on what else the computer does. 60 random settings instead of 204, finished examples that several tests
 share, and no extra program start made the difference. The layout itself is quicker too. While doing this, a
 small flaw was found: a line through a corner was counted by chance as 0, 1 or 2 crossings. It now counts

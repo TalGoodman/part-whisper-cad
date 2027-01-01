@@ -402,6 +402,47 @@ def test_a_report_describes_the_part_with_its_newest_sizes(
     assert "9 holes" not in page
 
 
+def test_texts_come_in_the_language_of_the_browser(client: TestClient) -> None:
+    texts = ["Looks OK", "Wall thickness", "Omas Regal", ""]
+    answer = client.post("/api/texts", json={"language": "de", "texts": texts})
+    assert answer.json() == {"texts": ["Sieht gut aus", "Wandstärke", "Omas Regal", ""]}
+    assert client.post("/api/texts", json={"language": "en", "texts": texts}).json() == {
+        "texts": texts
+    }
+    for wrong in ({"language": "fr", "texts": []}, {"language": "de", "texts": ["a"] * 2001}):
+        assert client.post("/api/texts", json=wrong).status_code == 400
+
+
+def test_the_language_is_kept(client: TestClient) -> None:
+    settings = client.get("/api/settings").json()
+    assert settings["language"] is None
+    del settings["has_key"], settings["other_key_address"]
+    client.put("/api/settings", json=settings | {"language": "he"})
+    assert client.get("/api/settings").json()["language"] == "he"
+    assert client.put("/api/settings", json=settings | {"language": "fr"}).status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("language", "direction", "careful", "sign"),
+    [
+        ("de", "ltr", "nicht beweisen", "Sieht gut aus"),
+        ("he", "rtl", "הערכה גסה", "נראה בסדר"),
+    ],
+)
+def test_a_report_in_another_language(
+    client: TestClient, body: dict[str, Any], language: str, direction: str, careful: str, sign: str
+) -> None:
+    wait(client, client.post("/api/checks", json=body).json(), "done")
+    body["recipe"]["assumptions"] = ["<b>Something only an AI says"]
+    page = client.post("/api/report", json={**body, "language": language}).text
+    assert f'<html lang="{language}" dir="{direction}">' in page
+    assert careful in page
+    assert sign in page
+    assert "Checks" not in page
+    assert "<b>Something" not in page
+    assert ("<bdi>&lt;b&gt;Something" in page) == (direction == "rtl")
+
+
 def test_a_report_without_checks_shows_what_is_missing(
     client: TestClient, body: dict[str, Any]
 ) -> None:

@@ -27,6 +27,7 @@ from part_whisper.ai.draft import (
     validation_problems,
 )
 from part_whisper.ai.facts import Shape, Understanding, said_count, settle_load, too_large
+from part_whisper.ai.fastening import bites, screwed_on
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.more_holes import more_screw_holes
 from part_whisper.ai.plan import Plan
@@ -44,7 +45,7 @@ from part_whisper.ai.standards import standards_in
 from part_whisper.ai.tidy import asks_hole, asks_sunk, hole_larger_than_part, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out, unsure
-from part_whisper.ai.wording import for_user
+from part_whisper.ai.wording import for_user, without_claims
 from part_whisper.contracts import (
     BuildResult,
     ChatRequest,
@@ -59,12 +60,15 @@ from part_whisper.server.models import AppSettings, ProviderStatus
 TRIES = 3
 """The first answer, and at most two corrections"""
 PATIENCE = 20.0
-"""Seconds after which the last way to a part gets only one try"""
+"""Seconds after which the last way to a part gets only one try. Only for a model that has planned
+by pieces before. A large model may think longer about its first answer, and is corrected."""
 
 EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
 """Tokens of a usual answer, thinking included"""
 ROOM = 2
 """A yes of the user covers so many times the amount that the question named, never more"""
+MOST_WORDS = 4_000
+"""Characters of several messages in a row that are read together. One message has no more either"""
 _PER_TOKEN = Price(1e6, 1e6)
 """Counts tokens instead of dollars, for a model whose price is not known"""
 
@@ -325,7 +329,10 @@ class _Service:
             said = [m.text for m in self.request.history if m.role == "user"]
         if self.request.message not in said:
             said.append(self.request.message)
-        return prompts.clean(" . ".join(said[-3:]))
+        # The newest message is whole, and the earlier ones fill what is left.
+        room = max(0, MOST_WORDS - len(said[-1]))
+        earlier = " . ".join(said[-3:-1])[:room]
+        return prompts.clean(" . ".join(text for text in (earlier, said[-1]) if text))
 
     async def new_part(self) -> ChatResult:
         answers = self.request.answers
@@ -372,7 +379,8 @@ class _Service:
             return self.result("not_understood", replies.UNCLEAR)
         # After an answer the old words still contradict each other, but the user has decided.
         if facts.conflict and may_ask:
-            message = f"Two of your wishes do not fit together. {cut(facts.conflict, 300)}"
+            what = without_claims(cut(facts.conflict, 300))
+            message = f"Two of your wishes do not fit together. {what}".strip()
             return self.result("not_understood", message)
         return await self.design(facts, text, answers)
 
@@ -434,7 +442,9 @@ class _Service:
         misplaced: set[str] = set()
         recipe, missing = await asyncio.to_thread(complete, draft, facts, text, misplaced)
         purpose = purpose_of(facts, recipe.name, text)
-        repair = Repair(self.try_build, purpose, sunk=asks_sunk(text))
+        repair = Repair(
+            self.try_build, purpose, sunk=asks_sunk(text), bites=bites(text), onto=screwed_on(text)
+        )
         count = said_count(facts.screws[0], text) if len(facts.screws) == 1 else None
         holes = {name for needs in recipe.requirements.screws for name in needs.holes}
         if count and holes and sum(lay_out(recipe).copies.get(h, 1) for h in holes) != count:
@@ -526,7 +536,8 @@ class _Service:
         """The AI writes the features itself."""
         ask = self.design_ask(facts, text, answers)
         # The user should not wait a second time as long as for the plans before this.
-        tries = 1 if time.perf_counter() - self.talk.started > PATIENCE else TRIES
+        waited = not self.strong and time.perf_counter() - self.talk.started > PATIENCE
+        tries = 1 if waited else TRIES
         best: list[tuple[int, Made]] = []
         sent_back = False
 
@@ -639,7 +650,7 @@ class _Service:
             if edit.wish == "new_part":
                 return "new_part"
             if edit.wish == "unclear":
-                question = edits.one_sentence(edit.message) if edit.message else ""
+                question = without_claims(edits.one_sentence(edit.message)) if edit.message else ""
                 return self.result("not_understood", question or replies.UNCLEAR_CHANGE)
             load_answer = prompts.clean(self.request.answers.get(LOAD, ""))
             new, sentence = await asyncio.to_thread(edits.apply, recipe, edit, text, load_answer)

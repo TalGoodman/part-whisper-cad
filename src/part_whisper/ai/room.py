@@ -182,7 +182,7 @@ def ring_spots(count: int) -> list[tuple[float, float]]:
     """A middle one and rings of 6, 12, 18 around it, as shares of the distance between two."""
     found = [(0.0, 0.0)]
     ring = 0
-    while len(found) < min(count, 91):
+    while len(found) < count:
         ring += 1
         for index in range(6 * ring):
             angle = 2 * math.pi * index / (6 * ring)
@@ -193,6 +193,9 @@ def ring_spots(count: int) -> list[tuple[float, float]]:
 # --------------------------------------------------------------------------- making room
 
 
+_ON_CIRCLE = re.compile(
+    r"\bcircle\b|\bp\.?c\.?d\b|\w*lochkreis\w*|\bteilkreis\w*|מעגל", re.IGNORECASE
+)
 _OF_A_PIECE = re.compile(
     r"(?:high|tall|hohe[nrsm]?)\s+(?:[a-z]+\s+)?(?:lip|edge|rim|wall|border|ledge|post|rod|back|front|side"
     r"|arm|hook|kante|rand|wand)\b",
@@ -239,16 +242,22 @@ class _Room:
             if related and AXIS_OF.get(upper.side, 2) != axis and other.shape != "rib":
                 yield other
 
-    def grow(self, piece: Piece, axis: int, size: float, by: float | None, why: str) -> None:
-        """Make the piece so large along the axis, or say why it can't be."""
+    def grow(
+        self, piece: Piece, axis: int, size: float, by: float | None, why: str, least: float = MOST
+    ) -> None:
+        """Make the piece so large along the axis, or say why it can't be. A size that the user has
+        named is enough when it has `least`."""
         now = dims(piece)[axis]
         if now >= size - 1e-6:
             return
         inside = axis < 2 and piece.room[axis] is not None
         fixed = inside or piece.thing_inside or piece.goes_into
         if self.named(now, by) or (fixed and axis != along_of(piece)) or size > MOST:
+            if now >= least - 1e-6:
+                return
+            needed = math.ceil(10 * min(size, least)) / 10
             raise DraftProblem(
-                [f"{piece.id}: {why} need {size:.0f} mm, but it is only {now:g} mm. "
+                [f"{piece.id}: {why} need {needed:g} mm, but it is only {now:g} mm. "
                  "Use fewer or smaller ones, or put them on another piece"]
             )  # fmt: skip
         size = math.ceil(size)
@@ -433,6 +442,9 @@ class _Room:
             cut.arrange = "row"
         if cut.arrange == "two_sides" and number != 2:
             cut.arrange = "row"
+        on_circle = cut.spacing and number == 4 and _ON_CIRCLE.search(self.text)
+        if cut.arrange == "corners" and piece.shape == "round" and on_circle:
+            cut.arrange = "circle"
         if cut.arrange == "corners" and number < 4:
             cut.arrange = "two_sides" if number == 2 else "row"
         if cut.open_at != "none" and AXIS_OF[cut.open_at] == normal:
@@ -465,6 +477,7 @@ class _Room:
             cut.spacing = None
         self.deep_enough(piece, cut, normal)
         edge = 2 * LEAST_EDGE if cut.kind != "screw_hole" else HEAD[screw_for(wide)] - wide + 2
+        tight = wide + 2 * LEAST_EDGE
         long_hole = cut.kind in {"slot", "rectangle"}
         if number == 1:
             if long_hole and cut.length and not self.named(cut.length):
@@ -481,17 +494,20 @@ class _Room:
             return
         if cut.arrange == "circle" and cut.spacing:
             for axis in (a, b):
-                self.grow(piece, axis, cut.spacing + wide + edge, None, why)
+                self.grow(piece, axis, cut.spacing + wide + edge, None, why, cut.spacing + tight)
             return
         if cut.arrange == "corners":
-            needed = (cut.spacing or 2 * wide + 2) + wide + edge
+            apart = cut.spacing or 2 * wide + 2
+            if piece.shape in {"round", "cone", "hexagon"} and cut.spacing:
+                apart *= math.sqrt(2)  # the corners of a square on a round face
+            needed = apart + wide + edge
             blocked = [room_for_two(self.plan, piece, cut, axis) for axis in (a, b)]
             around = not cut.spacing and max(blocked) > 0 and on_same_side(self.plan, piece, cut)
             # Around what stands in the middle, one direction with room is enough.
             if around and all(dims(piece)[i] < blocked[k] for k, i in enumerate((a, b))):
                 self.grow(piece, a, blocked[0], None, why)
             for axis in (a, b):
-                self.grow(piece, axis, needed, None, why)
+                self.grow(piece, axis, needed, None, why, apart + tight if cut.spacing else MOST)
             return
         if cut.arrange in {"grid", "circle"}:
             return
@@ -524,7 +540,8 @@ class _Room:
         self.shrink(piece, axis, needed)
         long = (cut.length or 0) + edge if long_hole else 0.0
         self.shrink(piece, across, max(wide + edge, long, 0.35 * needed, 15.0))
-        self.grow(piece, axis, needed, None, why)
+        least = (number - 1) * cut.spacing + tight if cut.spacing else MOST
+        self.grow(piece, axis, needed, None, why, least)
         if not long_hole:
             self.grow(piece, across, wide + edge, cut.widths[0], why)
         elif cut.length and across == slot_axis(piece, cut) and cut.length > dims(piece)[across]:
@@ -663,6 +680,8 @@ class Free:
         if step is None:
             return [(0.0, 0.0)]
         values = maker.sliders.values
+        if step["type"] == "circular_pattern" and step["axis"] in {"xyz"[a], "xyz"[b]}:
+            return [(0.0, 0.0)]  # the copies are on other sides of a round piece
         if step["type"] == "circular_pattern":
             radius = math.hypot(*start)
             first = math.atan2(start[1], start[0])

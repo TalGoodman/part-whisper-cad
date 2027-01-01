@@ -16,7 +16,7 @@ _MORE = re.compile(
     r"(?:please |can you |could you |bitte )*(?:add|make|drill|put|füge?) (?:in )?"
     r"(?P<count>\d{1,2}|an?|another|one|two|three|four|ein|zwei|drei|vier)"
     r"(?: more| additional| extra| further| weitere[srn]?| zusätzliche[srn]?| mehr)*"
-    r"(?: (?P<size>M\d+))?"
+    r"(?: (?P<size>M\d{1,2}))?"
     r"[ -](?:screw[ -]?holes?"
     r"|schraub(?:en)?l(?:o|ö)ch(?:er)?)(?: more| hinzu| dazu| please)*[.! ]*",
     re.IGNORECASE,

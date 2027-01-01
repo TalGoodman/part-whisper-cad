@@ -8,6 +8,7 @@ feature that is really there.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from typing import Any
@@ -30,6 +31,7 @@ from part_whisper.recipe.schema import (
     Pocket,
     Profile,
     Recipe,
+    Revolve,
     Rib,
     Slot,
 )
@@ -163,6 +165,25 @@ def _seen(cut: Block, values: dict[str, float], scan: Scan) -> tuple[str, str] |
     return None
 
 
+def _drawn(cut: Extrude | Revolve, values: dict[str, float]) -> tuple[str, str]:
+    """An outline that is cut out: a triangular window, a hexagonal hole, a groove around a disc."""
+    points = [cut.outline.start, *(segment.to for segment in cut.outline.segments)]
+    spots = [(evaluate(u, values), evaluate(v, values)) for u, v in points]
+    if len(spots) > 2 and np.hypot(*np.subtract(spots[0], spots[-1])) < 1e-6:
+        spots.pop()  # the outline ends where it begins
+    wide, high = (max(s[i] for s in spots) - min(s[i] for s in spots) for i in (0, 1))
+    if isinstance(cut, Revolve):
+        around = min(u for u, _ in spots) > 0.1
+        return "groove all around" if around else "round recess", f"{_mm(high)} mm wide"
+    straight = all(segment.kind == "line" for segment in cut.outline.segments)
+    size = f"{_mm(wide)} x {_mm(high)} mm"
+    if straight and len(spots) == 6 and abs(high - 1.1547 * wide) < 0.02 * high:
+        return "hexagonal hole", f"{_mm(wide)} mm across its flats"
+    if straight and len(spots) == 3:
+        return "triangular opening", size
+    return "cutout", size
+
+
 def _openings(recipe: Recipe, layout: Layout, built: BuildResult | None) -> list[str]:
     """Slots, pockets, and blocks that are taken away."""
     found: dict[tuple[str, str], int] = {}
@@ -188,12 +209,10 @@ def _openings(recipe: Recipe, layout: Layout, built: BuildResult | None) -> list
             wide = next((v for text, v in sides if f"{own[:20]}_width" in text), None)
             name = "open slot" if _OPENING.search(feature.id) else "cutout"
             key = (name, f"{_mm(min(v for _, v in sides) if wide is None else wide)} mm wide")
-        elif isinstance(feature, Extrude) and feature.operation == "cut":
-            corners = [feature.outline.start, *(s.to for s in feature.outline.segments)]
-            if len(corners) != 6:
+        elif isinstance(feature, Extrude | Revolve) and feature.operation == "cut":
+            if feature.id.endswith("inside"):
                 continue
-            across = [evaluate(u, values) for u, _ in corners]
-            key = ("hexagonal hole", f"{_mm(max(across) - min(across))} mm across its flats")
+            key = _drawn(feature, values)
         else:
             continue
         found[key] = found.get(key, 0) + number
@@ -210,9 +229,26 @@ def _hollow(recipe: Recipe, built: BuildResult | None) -> str:
     floor = any(
         getattr(f, "on", "").endswith(".bottom") and isinstance(f, Slot) for f in recipe.features
     )
-    if not floor and (ends.open > 0.05 or _middle_is_free(recipe, built)):
+    if not floor and (_is_tube(recipe, built, ends.open) or _middle_is_free(recipe, built)):
         return "open from end to end"
     return "hollow" if ends.hollow or floor else ""
+
+
+def _is_tube(recipe: Recipe, built: BuildResult | None, share: float) -> bool:
+    """Light comes through, and not only through holes that are drilled into a floor."""
+    if share <= 0.05 or built is None or built.mesh is None or built.measurements is None:
+        return share > 0.05
+    drilled = {f.id for f in recipe.features if isinstance(f, Hole)}
+    holes = [h for h in built.measurements.holes if h.feature in drilled and abs(h.axis[2]) > 0.99]
+    if not holes:
+        return True
+    scan = Scan.of(built.mesh)
+    steps = np.linspace(0.2, 0.8, 25)
+    size = (scan.high - scan.low)[:2]
+    spots = np.array([[u, v] for u in steps for v in steps]) * size + scan.low[:2]
+    near = [np.hypot(*(spots - h.position[:2]).T) < h.diameter / 2 + 0.2 for h in holes]
+    left = spots[~np.any(near, axis=0)]
+    return sum(not line for line in scan.material(2, left)) > 0.05 * len(spots)
 
 
 def _middle_is_free(recipe: Recipe, built: BuildResult | None) -> bool:
@@ -235,12 +271,41 @@ _LONELY = re.compile(r"\b(?:out of|of|in|from) (?=(?:for|to|on|with|and|or)\b)",
 """What stays of a "sign plate of plastic for a door" without its material"""
 
 
+_ADDRESS = re.compile(
+    r"\b(?:https?|ftp)\b\S*|\bwww\.\S+|(?<!\S)[a-z][\w-]*(?:\.[\w-]+)*\.[a-z]{2,10}(?:[/?#]\S*)?(?!\S)"
+    r"|\S+@\S+|<[^<>]{0,60}>",
+    re.IGNORECASE,
+)
+_NOT_IN_A_NAME = re.compile(r"[^\w\s-]|_")
+_CHECKED = re.compile(
+    r"\b(?:tested|approved|verified|certif\w*|checks?|checked|pass(?:ed|es)?|inspected|proven|proof|warrant\w*|guarantee\w*"
+    r"|unbreakable|indestructible|official\w*|licen[sc]ed|part ?whisper\w*"
+    r"|geprüft\w*|getestet\w*|zertifizier\w*|zugelassen\w*|garantier\w*|unzerbrechlich\w*|bruchfest\w*"
+    r"|bruchsicher\w*|sicher\w*|stabil\w*|belastbar\w*|bestanden|tüv|tuev|tuv|ul|ce|iso|din)\b"
+    r"|(?<!\w)ה?(?:בדוק|נבדק|מאושר|בטוח|חזק|מובטח|בלתי שביר)",
+    re.IGNORECASE,
+)
+
+
+def _plain(task: str) -> str:
+    """The task without web addresses and without signs that nobody sees, such as those that turn
+    the direction of a text."""
+    seen = "".join(
+        c for c in task if unicodedata.category(c) not in {"Cf", "Cc", "Co", "Cs"} or c == "\n"
+    )
+    return re.sub(r"\S*\d/\d\S*|['’`´]", "", _ADDRESS.sub(" ", seen))
+
+
 def _claims(name: str) -> bool:
-    return without_claims(f"{name} for that thing.") != f"{name} for that thing."
+    return (
+        bool(_CHECKED.search(name))
+        or without_claims(f"{name} for that thing.") != f"{name} for that thing."
+    )
 
 
 def part_name(task: str, fallback: str = "Part") -> str:
     """What the user wants to make, without praise and without a material."""
+    task = _plain(task)
     task = re.sub(r"\b(NEMA|VESA|CR|AA|AAA) (?=\d)", "\\1\xad", task)  # no cut at this number
     first = re.split(
         r"\b(?:made|from|joining|that|consisting|featuring|converting)\b", task, maxsplit=1
@@ -256,8 +321,14 @@ def part_name(task: str, fallback: str = "Part") -> str:
         name = name_from(re.split(r"\b(?:to|for|for holding)\b", name, maxsplit=1)[0])
         if not name or _claims(name):
             return fallback
-    name = _BEFORE.sub("", name)
-    return name[:1].upper() + name[1:]
+    name = " ".join(_NOT_IN_A_NAME.sub(" ", _BEFORE.sub("", name)).split()).strip("- ")
+    return name[:1].upper() + name[1:] if len(name) > 1 else fallback
+
+
+def _cuts(feature: Any) -> bool:
+    """Whether a feature takes material away, whatever it looks like in the end."""
+    kinds = Hole | Pocket | Slot | Hollow
+    return isinstance(feature, kinds) or getattr(feature, "operation", "") == "cut"
 
 
 def describe(recipe: Recipe, built: BuildResult | None, name: str | None = None) -> str:
@@ -278,8 +349,9 @@ def describe(recipe: Recipe, built: BuildResult | None, name: str | None = None)
     if hollow := _hollow(recipe, built):
         parts.append(hollow)
     if openings:
-        parts.append(f"with {_list(openings[:4]).rstrip(',')}".replace(", and", " and"))
-    elif not parts:
+        with_them = f"with {_list(openings[:4]).rstrip(',')}"
+        parts.append(with_them.replace(",,", ",").replace(", and", " and"))
+    elif not parts and not any(_cuts(feature) for feature in recipe.features):
         parts.append("solid, without holes")
     return f"{', '.join([text, *parts])}."
 
@@ -294,6 +366,23 @@ def with_size(sentence: str, recipe: Recipe, built: BuildResult | None) -> str:
 _SIZE = re.compile(r", \d+(?:\.\d+)?(?: x \d+(?:\.\d+)?){2} mm(?=[,.])")
 
 
+_COUNTED = re.compile(r"\b(an?|one|two|three|four|five|six|eight|\d{1,2}) screw holes?\b", re.I)
+_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+
+
+def _recounted(recipe: Recipe, old: str) -> str:
+    """A sentence of somebody else with another number of screw holes. Empty when its number is
+    right, or when it has none."""
+    layout = lay_out(recipe)
+    screws = [f for f in recipe.features if isinstance(f, Hole) and f.for_screw]
+    number = sum(layout.copies.get(f.id, len(f.at)) for f in screws)
+    if len(_COUNTED.findall(old)) != 1 or not number:
+        return ""
+    words = "a screw hole" if number == 1 else f"{_WORDS.get(number, number)} screw holes"
+    new = _COUNTED.sub(words, old)
+    return "" if new == old else new
+
+
 def refreshed(recipe: Recipe, built: BuildResult | None, before: str | None = None) -> str:
     """The sentence after a slider or a wish has changed the part. `before` is the old sentence,
     when the recipe has lost it. A sentence that our code has not
@@ -301,7 +390,7 @@ def refreshed(recipe: Recipe, built: BuildResult | None, before: str | None = No
     old = before or recipe.summary
     match = _SIZE.search(old)
     if match is None:
-        return recipe.summary
+        return _recounted(recipe, old) or recipe.summary
     if old.startswith(f"{recipe.name},") and match.start() == len(recipe.name):
         return describe(recipe, built)
     return with_size(_SIZE.sub("", old) if recipe.summary == old else recipe.name, recipe, built)

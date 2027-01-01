@@ -216,12 +216,21 @@ def settle_load(
     they can mean several loads, these come back as choices for a question. `sure` is True when the
     first text answers such a question.
     """
+    if sure and said.own_weight(texts[0]):
+        return None, []  # the answer says that the weight is the one of the part itself
     text = next((text for text in texts if said.weights(text)), "")
     found = said.weights(text)
+    if load and not found and any(said.own_weight(text) for text in texts):
+        return None, []  # the only weight is the one of the part itself
+    if load and not sure and len(found) == 1 and said.unclear_weight(text):
+        return load, [f"{found[0]} in all", f"It may weigh at most {found[0]} itself"]
     if not found or (load is None and not sure and not said.carries(text)):
         return load, []
     if len(found) > 1:
-        return load, [*(str(weight) for weight in found[:4]), f"{_sum(found)} in all"]
+        choices = [str(weight) for weight in found[:4]]
+        # "1,200 kg" is one number that can be read in two ways, and not two loads.
+        apart = len({weight.start for weight in found}) == len(found)
+        return load, [*choices, f"{_sum(found)} in all"] if apart else choices
     weight = next(iter(found))
     each = said.for_each(weight, text) or 1
     times = round(newtons(load) / weight.newtons) if load else 1
@@ -443,7 +452,13 @@ def asks_no_supports(text: str) -> bool:
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
     groups = said.screw_groups(text)
-    times = _times(text) if len(groups) < 2 else 1
+    times = 1
+    if not groups:
+        times = max(
+            (said.rows_before(text, m.start()) for m in _HOLES_FOR.finditer(text)), default=1
+        )
+    if times == 1 and len(groups) < 2:
+        times = _times(text)
     if times > 1:
         one = groups[0].count if groups else screws.count
         if said.said_plain(one, text):
@@ -468,6 +483,12 @@ _HOLES_EACH = re.compile(
     re.IGNORECASE,
 )
 _SPELLED = {"two": 2, "zwei": 2, "three": 3, "drei": 3, "four": 4, "vier": 4}
+
+
+_HOLES_FOR = re.compile(
+    r"\b(?:\d{1,2}|[^\W\d_]+) (?:holes for|löcher für) (?:[^\W\d_]+ )?M ?\d", re.IGNORECASE
+)
+""" "2 rows of 3 holes for M4" """
 
 
 def _times(text: str) -> int:

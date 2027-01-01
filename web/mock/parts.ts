@@ -228,7 +228,7 @@ export function buildMock(recipe: Recipe): MockPart {
   if (has('rib_thickness', 'hole_top')) return bracket(values)
   if (has('plate_diameter', 'bolt_circle')) {
     if (values.bolt_circle! - values.bolt_hole! <= values.hub_diameter! + 1)
-      throw new CantBuild('The bolt holes run into the hub. Make the bolt circle larger or the hub smaller.', 'bolt_circle')
+      throw new CantBuild('These sizes give a shape with errors. Try slightly different sizes.', 'bolt_circle')
     return flange(values)
   }
   if (has('post_inset', 'cable_width')) return box(values)

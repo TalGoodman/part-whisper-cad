@@ -149,11 +149,11 @@ test.describe('with made-up answers', () => {
 
   test('questions are buttons, and the answers give a part', async ({ app, page }) => {
     await say(page, 'A hook for my coat')
-    await page.getByRole('button', { name: 'Up to 5 kg' }).click()
+    await page.getByRole('button', { name: '5 kg', exact: true }).click()
     await page.getByRole('button', { name: 'With screws' }).click()
-    await expect(page.locator('.chat')).toContainText('Here is a wall bracket')
+    await expect(page.locator('.chat')).toContainText('Wall bracket, 60 x 50 x 60 mm')
     await app.checked()
-    await expect(page.getByRole('button', { name: 'Up to 2 kg' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '2 kg', exact: true })).toBeDisabled()
   })
 
   test('a chat change is one step that can be undone', async ({ app, page }) => {
@@ -185,7 +185,7 @@ test.describe('with made-up answers', () => {
   test('what is not possible comes with an alternative', async ({ app, page }) => {
     await say(page, 'A gear')
     await page.getByRole('button', { name: /^Try instead/ }).click()
-    await expect(page.locator('.compose textarea')).toHaveValue(/A round plate/)
+    await expect(page.locator('.compose textarea')).toHaveValue(/a round disc/)
     await app.built()
   })
 
@@ -231,6 +231,6 @@ test.describe('with made-up answers', () => {
     await expect(page.locator('dialog')).toHaveCount(0)
     await app.checked()
     await page.getByRole('tab', { name: 'Results' }).click()
-    await expect(page.getByRole('table')).toContainText('wanted 20')
+    await expect(page.locator('.results')).toContainText('wanted 20')
   })
 })

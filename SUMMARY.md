@@ -35,10 +35,12 @@
 
 - Milestone 1, on the branch `milestone-1`. Nothing is merged into `main` before all serious findings are
   fixed and checked again.
-- The reviews of the new AI part found no security hole, but five mistakes that must be fixed first. For
-  example, holes in an upper shelf also went through the floor below. The fixes are being made.
-- The first roadmap tasks are being built on their own branches: fall-over warning, 3MF export, a page
-  about the stress check and examples of every feature.
+- The reviews of the new AI part found no serious security hole, but five mistakes that had to be fixed.
+  For example, holes in an upper shelf also went through the floor below. They are fixed, and the
+  reviewers check the fixes now.
+- Roadmap tasks on their own branch: the fall-over warning, 3MF export, the library of saved parts, a
+  page about the stress check and examples of every feature are built. The PDF drawing and the Hebrew and
+  German interface are being built.
 
 ## Next
 

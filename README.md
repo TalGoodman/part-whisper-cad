@@ -43,6 +43,8 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
   (one page to print, with three views and the sizes) or a CadQuery script (a Python file that builds
   the same part). It can also save a one-page report with pictures and check results.
 - Save your parts on this computer, find them again and open them later, also without an AI.
+- Speak English, German or Hebrew. Choose the language in the settings. Files for CAD programs and
+  printers stay in English.
 
 ### It cannot
 
@@ -51,8 +53,6 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
   metal.
 - Open or change existing CAD files, also not the ones it exported.
 - Run online. There is no hosted version and there are no accounts.
-
-The app is in English.
 
 ## Install and start
 

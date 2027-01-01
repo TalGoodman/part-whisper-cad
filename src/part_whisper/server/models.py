@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from part_whisper.contracts import CheckSettings, ChecksResult, ExampleInfo, LighterResult
+from part_whisper.i18n import Language
 from part_whisper.recipe.schema import Recipe
 
 
@@ -35,6 +36,19 @@ class ReportPicture(Message):
 class ReportRequest(Message):
     recipe: Recipe
     pictures: Annotated[list[ReportPicture], Field(max_length=8)] = Field(default_factory=list)
+    language: Language = "en"
+
+
+class TextsRequest(Message):
+    """English texts of earlier answers, for an interface in another language."""
+
+    language: Language
+    texts: Annotated[list[Annotated[str, Field(max_length=10_000)]], Field(max_length=2_000)]
+
+
+class Texts(Message):
+    texts: list[str]
+    """In the same order. A text that PartWhisper did not write comes back as it is."""
 
 
 class RecordedStep(Message):
@@ -127,6 +141,8 @@ class AppSettings(Message):
     """For a model whose price PartWhisper does not know: US dollars per million tokens"""
     price_output_usd: Annotated[float | None, Field(ge=0, le=10_000)] = None
     checks: CheckSettings = Field(default_factory=CheckSettings)
+    language: Language | None = None
+    """None until the user chooses one. Then the language of the browser decides."""
 
 
 class SettingsView(AppSettings):

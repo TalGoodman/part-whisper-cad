@@ -4,6 +4,7 @@ import { CUT, LEFT_OUT, LOOKS, OVERHANG, STRESS_STEPS, TAPE, type LookName } fro
 import type { DimensionLine } from '../api/schema.ts'
 import { layoutDimensions, type DimensionWish, type DrawnDimension } from './dimensions.ts'
 import { bent, boxOf, center, isHidden, joinBoxes, radius, smoothNormals, type Box, type PartShape, type StressShape, type Vec3 } from './mesh.ts'
+import { t } from '../i18n/text.ts'
 import { drawDimensions, drawNotes, setDimensionFont, type Note } from './overlay.ts'
 import { gridLines, gridStep, matShape, sizeObject, type SizeObject } from './props.ts'
 
@@ -146,6 +147,8 @@ export class Viewer {
   #frame = 0
   #flight = 0
   #stress = stressTexture()
+  /** The camera stands where `lookFrom` put it, and no user has moved it since. */
+  #untouched = false
   #home = { target: new THREE.Vector3(), radius: 50 }
   #hovered: string | null = null
   #room = { top: 0, bottom: 0 }
@@ -176,7 +179,10 @@ export class Viewer {
       this.#controls = new OrbitControls(this.#camera, this.canvas)
       this.#controls.enableDamping = false
       this.#controls.addEventListener('change', () => this.#requestFrame())
-      this.#controls.addEventListener('start', () => cancelAnimationFrame(this.#flight))
+      this.#controls.addEventListener('start', () => {
+        this.#untouched = false
+        cancelAnimationFrame(this.#flight)
+      })
       this.canvas.addEventListener('pointermove', this.#move)
       this.canvas.addEventListener('pointerleave', this.#leave)
       this.canvas.addEventListener('click', this.#click)
@@ -185,6 +191,7 @@ export class Viewer {
   }
 
   dispose(): void {
+    this.#untouched = false
     cancelAnimationFrame(this.#frame)
     cancelAnimationFrame(this.#flight)
     this.#controls?.dispose()
@@ -239,6 +246,7 @@ export class Viewer {
 
   /** Looks at the whole part from a direction. Without a direction the current one is kept. */
   lookFrom(direction: Vec3 | null, animate = false, room = 1.28): void {
+    this.#untouched = true
     const { target, radius: size } = this.#home
     const from = this.#camera.position.clone()
     const oldTarget = this.#controls?.target.clone() ?? target.clone()
@@ -295,8 +303,14 @@ export class Viewer {
     this.#flight = requestAnimationFrame(fly)
   }
 
+  /** Fits the part again after the layout around it has settled, unless the user has moved the camera. */
+  settle(): void {
+    if (this.#untouched) this.lookFrom(null)
+  }
+
   /** Turns or zooms by keyboard. */
   turn(around: number, up: number, zoom = 1): void {
+    this.#untouched = false
     const target = this.#controls?.target ?? this.#home.target
     const way = new THREE.Spherical().setFromVector3(
       this.#camera.position.clone().sub(target).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))),
@@ -420,7 +434,7 @@ export class Viewer {
     mesh.castShadow = true
     this.#partGroup.add(mesh)
     if (scene.part) this.#partGroup.add(factor ? this.#edges(scene.part.edges, 0.75, LOOKS[this.#look].line) : this.#edges(scene.part.edges, 0.55))
-    if (scene.weakSpot && !factor) this.#notes.push({ at: new THREE.Vector3(...scene.weakSpot), text: 'Weakest spot', pin: true })
+    if (scene.weakSpot && !factor) this.#notes.push({ at: new THREE.Vector3(...scene.weakSpot), text: t('weakSpot'), pin: true })
     return factor ? boxOf(positions) : shape.box
   }
 
