@@ -14,6 +14,7 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | docs-writer | Sonnet 5.6 | Step 4: README, contributing, security, changelog and other documents | done: README followed in a fresh folder on Windows, macOS and Linux not tested, merged as baddd17 |
 | 2027-01-01 | feedback-builder | Opus 5.6 | Step 4: issue forms, anonymous service, feedback scripts and skill | done, merged as 6c272db: 147 tests pass, not deployed, real Cloudflare and GitHub calls not tested yet |
 | 2027-01-01 | main session | Opus 5.6 | Step 4: gallery with the 12 example parts, small fixes | done: drawing a part first changed its strength result by up to 7%, fixed with a test |
-| 2027-01-01 | part-inspector | Opus 5.6 | Step 5: the 12 example parts, from files and pictures only | 10 match, 2 do not: a pegboard hook that did not go into the board, and a phone stand without room for a plug. Both rebuilt and tested, second inspection follows |
+| 2027-01-01 | part-inspector | Opus 5.6 | Step 5: the 12 example parts, from files and pictures only | 10 match, 2 do not: a pegboard hook that did not go into the board, and a phone stand without room for a plug. Both rebuilt and tested |
 | 2027-01-01 | feedback-builder | Opus 5.6 | Follow-up: the round stops when the guard did not run | done, merged as 4c4b35e. Found with a real run of feedback-manager in a folder without trust |
 | 2027-01-01 | feedback-manager, product-decider | Opus 5.6 | Trial round with 40 made-up messages | all 36 different messages were sorted as expected, 4 exact copies found. All decisions within the limits |
+| 2027-01-01 | part-inspector | Opus 5.6 | Second inspection of the five changed parts | all five match, no high finding left |

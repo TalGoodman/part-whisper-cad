@@ -119,10 +119,10 @@
       "description": "A stand that leans a phone back, with room for a charging cable.",
       "stl": "parts/phone_stand.stl",
       "material": "PLA",
-      "weight_g": 110.5,
+      "weight_g": 121.4,
       "facts": [
         "Room for the plug under the phone: at least 25 mm: 32 mm",
-        "Holds 5 newtons: Looks OK: 16.5 times the strength it needs, bends 0.43 mm",
+        "Holds 5 newtons: Looks OK: 17.0 times the strength it needs, bends 0.43 mm",
         "3D-printable without supports: No supports needed, printed standing as drawn"
       ]
     },
