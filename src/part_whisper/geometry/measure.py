@@ -412,7 +412,8 @@ class Meter:
     def _cut_open(self, hole: str, openings: list[cq.Vector]) -> bool:
         """Did another feature cut all of these places away? A screw hole always needs its wall."""
         feature = self.recipe.feature(hole)
-        if not isinstance(feature, Hole) or feature.for_screw:
+        screws = {name for wish in self.recipe.requirements.screws for name in wish.holes}
+        if not isinstance(feature, Hole) or feature.for_screw or hole in screws:
             return False
         cuts = [
             BRepClass3d_SolidClassifier(tool.body(self.solid).solid.wrapped)

@@ -612,6 +612,16 @@ def test_a_cut_through_the_side_of_a_screw_hole_is_reported() -> None:
     assert "open_hole" in codes(describe(built(RING, screw, mouth)))
 
 
+def test_a_hole_that_a_wish_for_screws_names_is_a_screw_hole_too() -> None:
+    hole = {**ROD_HOLE, "diameter": 9}
+    mouth = {**MOUTH, "size": [6, 16, 20], "at": [0, -12, 0]}
+    assert "open_hole" not in codes(describe(built(RING, hole, mouth)))
+    wish = {"screws": [{"size": "M8", "count": 1, "holes": ["rod_hole"]}]}
+    result = describe(built(RING, hole, mouth, requirements=wish))
+    assert "open_hole" in codes(result)
+    assert {row.status for row in result.rows if "M8" in row.asked} == {"warning"}
+
+
 # ------------------------------------------------------------------- the rest
 
 
