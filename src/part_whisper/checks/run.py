@@ -280,14 +280,17 @@ def _stress_result(
     factor, material_factor = case.factor(up), case.strength_factor(up)
     if not np.isfinite(factor):
         raise CalculationError("The stress calculation did not reach a result.")
+    if case.neck_too_narrow:
+        # The stress is not known. A wall that gives way far too early is shown all the same,
+        # because nothing else can make the part better.
+        if case.buckling is None or verdict_for(case.buckling, case.required) != "likely_too_weak":
+            raise CalculationError(
+                "The part has a place that is too narrow for this calculation, and the load goes "
+                "through it."
+            )
+        factor, material_factor = case.buckling, max(material_factor, case.buckling)
     verdict = verdict_for(factor, case.required)
-    buckles = factor < material_factor
-    # A wall that gives way far too early is always shown. Nothing else can make the part better.
-    if case.neck_too_narrow and not (buckles and verdict == "likely_too_weak"):
-        raise CalculationError(
-            "The part has a place that is too narrow for this calculation, and the load goes "
-            "through it."
-        )
+    buckles = factor < material_factor or case.neck_too_narrow
     factor, material_factor = min(factor, LARGEST_FACTOR), min(material_factor, LARGEST_FACTOR)
     difference = case.difference(up)
     doubts = []

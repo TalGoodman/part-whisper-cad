@@ -107,6 +107,11 @@ The values are for the temper T6. The app says so, because softer tempers are mu
   the force then pulls at 5/6 L instead of 1/2 L, so the bending moment is 5/3 as high. A test checks this.
 - When the whole load face is equally far away from where the part is held, the third at one end of its
   longer side is used. **Own decision.**
+- A face name can stand for several copies, such as the arms of a pattern or the pegs of one feature with
+  several positions. The load is the whole load, so they share it. The app then says so next to the verdict and in the
+  row of the load: "The load is shared by 3 places. Each one carries 48.9 newtons." Two areas of the same
+  copy, and copies that touch each other, are one place. If each arm has to carry the full load alone, the
+  user has to enter three times the load.
 - The weight of the part itself is left out.
 
 ## 4. Stress calculation
@@ -115,14 +120,23 @@ The values are for the temper T6. The app says so, because softer tempers are mu
   law) [18]: `σ = E / (1 + ν) · (ε + ν / (1 − 2ν) · tr(ε) · I)`.
 - Netgen makes the mesh, scikit-fem supplies the element functions, pyamg the multigrid method. The
   equations are solved with conjugate gradients to a relative error of 1e-5.
-- Long slender parts and thin webs need hundreds of steps for this, or never get there. When more than half
-  of the error is left after 20 steps, or after 80 steps at the latest, the equations are solved directly
-  with SuperLU [48]. This is done for up to 150,000 unknowns, because it takes much memory. A larger part
-  gets "could not check". **Own decisions**, from measurements with the example parts: compact parts need 10
-  to 45 steps.
+- Long slender parts and thin webs need hundreds of steps for this. When more than half of the error is left
+  after 20 steps, or after 80 steps at the latest, the equations are solved directly with SuperLU [48],
+  because that is faster. This is done for up to 150,000 unknowns, because it takes much memory. When a part is
+  larger, or the memory is not enough, the steps go on from where they are, up to 400. Only after that the
+  result is "could not check". **Own decisions**, from measurements: compact parts need 10 to 45 steps, and
+  open boxes with walls of 1.2 to 2 mm need 130 to 170.
 - SuperLU reserves much more memory than it uses. For a shelf support with a thin web it used 1.8 GB and
   reserved up to 8.7 GB. Under the limit of the app (6 GB reserved) it makes do with less, and the same check
-  reaches the same result. If the memory is not enough, the result is "could not check".
+  reaches the same result.
+- When SuperLU runs out of memory, it never gives back what it has, up to 4 GB in a test. Everything that the
+  same process calculates later then lacks this memory. So the free memory is looked up first. SuperLU asks for 720 bytes per
+  entry of the matrix (30 times its size) and halves this until it fits. In three thin parts it needed a
+  sixth to a quarter of it. It starts only when a quarter and 300 MB more are free, and is made to take less when
+  almost nothing would be left beside it. **Own decisions**, from measurements with SciPy 1.18.
+- After 140 seconds no calculation goes on, and the app uses what is done by then. Without this, the limit of
+  180 seconds for a whole check would end it without any result. The direct solution can't be stopped, so it
+  is not started in the last 45 of the 140 seconds. **Own decisions.**
 - Every node on a held face is fixed in all directions. **The whole marked face is held**, not only the
   screws. In reality a wall bracket is held at its screws, so the stress around them is not shown. When a
   held face has a hole in it, the app says this right below the verdict. See "Held only at the screws" below.
@@ -140,7 +154,10 @@ elements. If the highest used share of the strength differs by more than 10%, a 
 favorable one is shown. The limit of 10% comes from the build prompt.
 
 A mesh may have at most 60,000 elements, and the first one a third of that. A part with too many small
-details for this gets "could not check", or "uncertain" when only one calculation was possible.
+details for this gets "could not check".
+
+When only the first calculation is possible, its result is shown and called "uncertain". This can happen when
+the second one takes too long, needs too much memory or has too many elements.
 
 ### Held only at the screws
 
@@ -215,6 +232,15 @@ moment there. In two stepped joints with known moment, 20 to 30% were missing. S
 - only the stress that acts on the cross-section of the neck counts, as in a calculation by hand,
 - this stress is multiplied by 1.25.
 
+When a neck is bent in two directions at once, the highest stress is in its corner. No line lies there: the
+outermost one stands in the middle of its share of the edge, which can be a sixth of the edge length away from the
+end, and it is averaged with its neighbor. In a neck of 3 × 3 mm that alone lowers 112 MPa to less than 75. So
+the second bending moment is taken from the whole cross-section, at 15 × 15 points, and the part of its stress
+that the outermost line does not show is added there. For a long neck, only the part next to the corner counts,
+up to five times as long as the neck is thick. This is done only when the smaller moment causes at least a
+tenth of the stress of the larger one, and in full from a fifth on. Below that, it is no more than the error of the
+calculation, and the result would be too strict.
+
 A neck needs at least two elements across. If that is not possible, and the load through the neck matters (its
 stress, taken three times, would be too high), the result is "could not check" and no number is shown. All
 of this is an **own decision**.
@@ -227,8 +253,20 @@ of this is an **own decision**.
 | PLA, 4 × 2 mm overlap (diagonal), 14 N | 5.9 | 8.1, looks OK | 7.1, looks OK |
 | S235, 10 mm plates, 1 mm overlap, 10 N | 1.50 | 2.96, looks OK | 1.30, likely too weak |
 
-By hand: `σ = 6 F l / (b n²)` with the width `b` and the neck `n` [41]. The app can be up to about 30% too
-strict here, and in the fourth case it is 20% less strict than the simple formula.
+By hand: `σ = 6 F l / (b n²)` with the width `b` and the neck `n` [41]. For a neck that is bent in two
+directions, the stresses of both are added. The app can be up to about 30% too strict here, and in the fourth case
+it is 20% less strict than the simple formula.
+
+Two blocks of S235, 20 × 20 mm, that touch on a small area at one edge. The force at the end of one block,
+25 mm away, is chosen so that the factor by hand is 2.00 each time:
+
+| Width × height of the area | Bent in both directions, before | Bent in both directions, now | Bent in one direction, before and now |
+| --- | --- | --- | --- |
+| 3 × 3 mm | 2.46 | 1.83 | 2.01 |
+| 2 × 2 mm | 2.41 | 2.14 | - |
+| 5 × 5 mm | 2.44 | 2.01 | 1.96 |
+| 1.5 × 3 mm | 2.57 | 1.89 | - |
+| 4 × 2 mm | 2.54 | 1.86 | 1.78 |
 
 The second kind of way finds a small hole beside a corner that no line meets. With a hole of 2 mm that runs
 1.2 mm beside the corner of a step, the stress was 138 MPa without it, because the hole was left out together
@@ -283,6 +321,8 @@ too large is made smaller when the part is built, and the app says so.
   much shorter than this can be missed on a long edge.
 - A neck counts only when it is narrower than the walls at its corner. When a thin lip starts at **both**
   corners, a neck between them that is thicker than the lips is not looked at on its own.
+- In a neck that is bent in two directions, a second moment of less than a fifth of the first is not counted in
+  full. The result can then be up to about 15% too good.
 - A way from the border of a held face to an inner corner is not looked at.
 - Necks that run at less than 60 degrees to the edge are not looked at.
 - A hole of less than about 2.4 mm that lies flat under a face, right beside a sharp corner, can be left out
@@ -331,10 +371,21 @@ one print direction only, and its text and the row of the load name this directi
 The factors 3 and 2 and the limit at two thirds are decisions of the project owner. No binding source for
 safety factors of printed parts was found. The user can change both factors.
 
+### Uncertain
+
+A verdict gets the word "uncertain", and a warning with the reason, when
+
+- two calculations differ by more than 10% (section 4),
+- only one calculation was possible (section 4),
+- there is no buckling value (section 7), unless the verdict is "Likely too weak" anyway.
+
+The row of the load then shows a warning sign, also for "Looks OK". The search for a lighter version does not
+accept such a result.
+
 ### No verdict
 
 - **Could not check**: no load was given, it is not known where the part is held or loaded, or the
-  calculation failed. The reason is always shown.
+  first calculation failed. The reason is always shown.
 - **Not rated**: parts that hold people, and parts for vehicles, climbing, pressure, lifting equipment or
   medical use. Nothing is calculated for them, and no number is shown.
 
@@ -355,9 +406,14 @@ alone still gave a factor of 3.3.
   of the value. **Own decision.**
 - A part that is surely far above every other limit is not calculated to the end. The app then uses a value
   that lies below the real one.
-- If the residual is not reached in 40 steps, or if the stress had to be solved directly, the value is found
-  with the Lanczos method of ARPACK [49] and the direct solution. If that fails too, buckling is added to the
-  list of what was not checked.
+- If the residual is not reached in 40 steps, or if the stress was solved directly, the value is found
+  with the Lanczos method of ARPACK [49] and the direct solution. If the direct solution is not possible, the
+  search goes on up to 400 steps.
+- If that fails too, buckling is added to the list of what was not checked, and a verdict of "Looks OK" or
+  "Borderline" is called "uncertain". A thin wall can give way at a small part of the load that its material
+  can take, so a good result without this value means little.
+- A buckling factor that means "Likely too weak" is always shown, also when the second calculation fails or
+  when a neck is too narrow for a number. Nothing else can make the part stronger.
 - A test proves the value for the thin web without any search. Just below it the part still resists every
   movement, just above it no longer. This is counted from the signs in the factorized matrix [50].
 - It is compared with the same factors as the strength. Real parts are never perfectly straight, so a linear
@@ -524,9 +580,10 @@ Limits of the search:
 No source was found for these. They were chosen and then tested with the example parts:
 
 - the third at one end when the load face is equally far away everywhere (section 3),
-- element sizes, and when the equations are solved directly (section 4),
+- element sizes, when the equations are solved directly, the largest number of steps, and the time after which
+  no calculation goes on (section 4),
 - `0.25 a`, the start and the end of the lines through the wall, and averaging neighbors (section 5),
-- everything about narrow necks, among it the factor 1.25 (section 5),
+- everything about narrow necks, among it the factor 1.25, and when a second bending moment counts (section 5),
 - the fillet radius of one and a half times the wall thickness (section 5),
 - shear between layers with the factor 3 (section 6),
 - using the normal safety factors for buckling, and the limit of 0.5% for its residual (section 7),

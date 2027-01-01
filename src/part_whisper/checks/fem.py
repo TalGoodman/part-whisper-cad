@@ -49,6 +49,12 @@ DIRECT_LIMIT = 150_000
 that needs more memory than there is, goes on with the iteration."""
 DIRECT_SECONDS = 45.0
 """The direct solution can't be stopped, so it is not started with less time than this left"""
+DIRECT_BYTES = 720
+"""SuperLU first asks for this much memory per entry of the matrix, and halves it until it fits"""
+DIRECT_LEAST = 1 / 4
+"""The direct solution needs at least this share of it. Measured: 1/6 to 1/4."""
+DIRECT_ROOM = 300 * 1024**2
+"""Memory that has to stay free beside it, for the work of the direct solution"""
 BUCKLING_SHAPES = 3
 BUCKLING_STEPS = 40
 PATIENCE = 10
@@ -397,10 +403,8 @@ def _solve(
         if tried or not (slow or len(history) > USUAL_STEPS):
             return
         tried = True
-        if time.perf_counter() + DIRECT_SECONDS > deadline:
-            return
         try:
-            factor = _factorize(matrix)
+            factor = _factorize(matrix, deadline)
             answer = factor.solve(force.ravel())
         except (RuntimeError, MemoryError):
             return
@@ -430,16 +434,46 @@ def _rest(matrix: Any, answer: Array, force: Array) -> float:
     return left if np.isfinite(left) else np.inf
 
 
-def _factorize(matrix: Any) -> Any:
+def _factorize(matrix: Any, deadline: float) -> Any:
     """Direct solution of the equations. Takes much memory, so not for every size."""
+    check_time(deadline - DIRECT_SECONDS)
     if matrix.shape[0] > DIRECT_LIMIT:
         raise CalculationError("The part is too large and too thin for this calculation.")
-    return splu(
-        sparse.csc_matrix(matrix),
-        permc_spec="MMD_AT_PLUS_A",
-        diag_pivot_thresh=0.0,
-        options={"SymmetricMode": True},
-    )
+    matrix = sparse.csc_matrix(matrix)
+    kept = _keep_room(DIRECT_BYTES * matrix.nnz)
+    try:
+        return splu(
+            matrix,
+            permc_spec="MMD_AT_PLUS_A",
+            diag_pivot_thresh=0.0,
+            options={"SymmetricMode": True},
+        )
+    finally:
+        del kept
+
+
+def _keep_room(wanted: float) -> Any:
+    """Makes sure that SuperLU has enough memory. Raises MemoryError when it has not.
+
+    When SuperLU runs out of memory, it never gives back what it has, up to several gigabytes. Then
+    there is not enough left for anything else. So it must not start without enough memory. It also
+    must not take all but the last few megabytes. When that would happen, this gives back a block
+    of memory to hold meanwhile, so that SuperLU has to be content with half as much.
+    """
+    if not _is_free(DIRECT_LEAST * wanted + DIRECT_ROOM):
+        raise MemoryError
+    while not _is_free(wanted):
+        wanted /= 2
+    return None if _is_free(wanted + DIRECT_ROOM) else np.empty(DIRECT_ROOM, np.uint8)
+
+
+def _is_free(size: float) -> bool:
+    """Could this many bytes be reserved now? They are not used, so this takes no time."""
+    try:
+        np.empty(int(size), np.uint8)
+    except MemoryError:
+        return False
+    return True
 
 
 # ----------------------------------------------------------------------------- buckling
@@ -477,19 +511,20 @@ def _buckling_slowly(
     system: _System, softening: Any, enough: float, deadline: float
 ) -> tuple[float, Array]:
     """With the direct solution, or with many more steps when the part is too large for it."""
-    if system.factor is None:
-        try:
-            system.factor = _factorize(system.stiffness)
-        except (RuntimeError, MemoryError) as error:
-            found = _buckling_steps(system, softening, enough, deadline, PATIENCE * BUCKLING_STEPS)
-            if found is None:
-                raise CalculationError("The buckling calculation takes too long.") from error
-            return found
-    return _buckling_direct(system, softening, enough, deadline)
+    try:
+        if system.factor is None:
+            system.factor = _factorize(system.stiffness, deadline)
+        return _buckling_direct(system, softening, enough, deadline)
+    except (RuntimeError, MemoryError) as error:
+        system.factor = None
+        found = _buckling_steps(system, softening, enough, deadline, PATIENCE * BUCKLING_STEPS)
+        if found is None:
+            raise CalculationError("The buckling calculation takes too long.") from error
+        return found
 
 
 def _buckling_direct(
-    system: _System, softening: Any, enough: float, deadline: float = np.inf
+    system: _System, softening: Any, enough: float, deadline: float
 ) -> tuple[float, Array]:
     """The largest share of the stiffness that the load takes away, with the direct solution."""
     size = softening.shape[0]
@@ -517,14 +552,14 @@ def _buckling_direct(
         pass
     # No single shape stands out. This is normal when almost nothing is pressed together.
     system.factor = None  # two of them at once could be too much for the memory
-    if _stays_stiff(system.stiffness - enough * softening):
+    if _stays_stiff(system.stiffness - enough * softening, deadline):
         return 1 / enough, np.zeros(size)
     raise CalculationError("The buckling calculation did not reach a result.")
 
 
-def _stays_stiff(matrix: Any) -> bool:
+def _stays_stiff(matrix: Any, deadline: float = np.inf) -> bool:
     """Does the part still resist every movement? Then no pivot of the equations is negative."""
-    factor = _factorize(matrix)
+    factor = _factorize(matrix, deadline)
     return bool(np.array_equal(factor.perm_r, factor.perm_c) and (factor.U.diagonal() > 0).all())
 
 

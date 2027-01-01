@@ -13,8 +13,9 @@ import numpy as np
 import pytest
 
 import part_whisper.geometry as real_geometry
-from part_whisper.checks import fem, lighter, make_lighter, run_checks, stress
+from part_whisper.checks import fem, lighter, make_lighter, run, run_checks, stress, words
 from part_whisper.checks.run import stress_case
+from part_whisper.checks.shared import shares_of_load
 from part_whisper.checks.solid import read_surface
 from part_whisper.checks.stress import StressCase
 from part_whisper.contracts import CheckSettings, ChecksResult
@@ -44,7 +45,7 @@ def pulled(
     *,
     held: str = "a.left",
     at: str = "a.right",
-    direction: tuple[int, int, int] = DOWN,
+    direction: tuple[float, float, float] = DOWN,
     area: str = "whole_face",
     material: str = "S235",
 ) -> Recipe:
@@ -112,6 +113,41 @@ def test_the_neck_of_a_stepped_joint_in_steel() -> None:
     assert result.verdict in ("borderline", "likely_too_weak")
     assert result.safety_factor is not None
     assert 0.65 * 1.5 < result.safety_factor < 1.1 * 1.5
+
+
+def touching(wide: float, high: float, *directions: str) -> Recipe:
+    """Two steel blocks of 20 x 20 mm that touch on a small area at one edge.
+
+    By hand, every direction that they are bent in causes the same stress, and together they cause
+    half of what S235 can take, 112.5 MPa. So the factor is 2.
+    """
+    push = {"y": wide, "z": high}  # the stress is 6 x force x 25 mm / (area x size that way)
+    each = 112.5 / len(directions)
+    y, z = (each * wide * high * push[way] / 150 * (way in directions) for way in "yz")
+    parts = [
+        block("a", (25, 20, 20), (-12.5, 0, 0)),
+        block("b", (25, 20, 20), (12.5, 20 - wide, 20 - high)),
+    ]
+    return pulled(parts, float(np.hypot(y, z)), at="b.right", direction=(0, -y, -z))
+
+
+@pytest.mark.parametrize(
+    ("wide", "high"), [(3, 3), (2, 2), (5, 5), (1.5, 3), (4, 2)], ids=lambda size: f"{size:g}"
+)
+def test_a_neck_that_is_bent_in_two_directions(wide: float, high: float) -> None:
+    """The highest stress is in the corner of the neck, where no line lies. It was 2.4 to 2.6."""
+    factor = check(touching(wide, high, "y", "z")).stress.safety_factor
+    assert factor == pytest.approx(2, rel=0.2)
+
+
+@pytest.mark.parametrize(
+    ("wide", "high", "before"), [(3, 3, 2.01), (5, 5, 1.96), (4, 2, 1.78)], ids=str
+)
+def test_a_neck_that_is_bent_in_one_direction_is_not_judged_more_strictly(
+    wide: float, high: float, before: float
+) -> None:
+    factor = check(touching(wide, high, "z")).stress.safety_factor
+    assert factor == pytest.approx(before, rel=0.03)
 
 
 def test_a_neck_between_slots_from_both_sides() -> None:
@@ -246,7 +282,7 @@ def test_an_iteration_that_gives_up_does_not_change_the_result(
     recipe = pulled([block("a", (60, 20, 6))], 50)
     usual = case_of(recipe)
     usual.calculate()
-    monkeypatch.setattr(fem, "MAX_STEPS", 1)
+    monkeypatch.setattr(fem, "USUAL_STEPS", 1)
     direct = case_of(recipe)
     direct.calculate()
     system = direct.results[0].solution.system
@@ -254,6 +290,52 @@ def test_an_iteration_that_gives_up_does_not_change_the_result(
     assert system.factor is not None
     moved, expected = (case.results[0].solution.displacement for case in (direct, usual))
     assert np.abs(moved - expected).max() < 1e-3 * np.abs(expected).max()
+
+
+@pytest.mark.parametrize("why", ["too large", "no memory"])
+def test_the_iteration_goes_on_when_the_direct_solution_is_not_possible(
+    monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    """Thin boxes need 130 to 170 steps, and some of them are too large for the direct solution."""
+    recipe = pulled([block("a", (60, 20, 6))], 50)
+    usual = check(recipe).stress
+    tried: list[int] = []
+
+    def no_memory(*_: Any, **__: Any) -> None:
+        tried.append(1)
+        raise MemoryError
+
+    monkeypatch.setattr(fem, "USUAL_STEPS", 1)
+    if why == "too large":
+        monkeypatch.setattr(fem, "DIRECT_LIMIT", 100)
+    else:
+        monkeypatch.setattr(fem, "splu", no_memory)
+    result = check(recipe).stress
+    assert result.safety_factor == pytest.approx(usual.safety_factor, rel=1e-3)
+    assert not result.uncertain
+    assert len(tried) == (2 if why == "no memory" else 0)  # once per calculation, not once per step
+
+
+def test_the_direct_solution_starts_only_with_enough_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SuperLU keeps its memory for good when it fails, up to 4 GB. The next part in the same worker
+    then got "Looks OK, 4.1", because its buckling factor of 0.30 could not be calculated.
+
+    It takes what it wants, or half of it, and so on. It must not take all but the last megabytes.
+    """
+    megabyte, free = 1024**2, 0
+
+    def is_free(size: float) -> bool:
+        return size <= free * megabyte
+
+    monkeypatch.setattr(fem, "_is_free", is_free)
+    for free, holds in ((5000, False), (4190, True), (4000, False), (2100, True), (1400, False)):
+        kept = fem._keep_room(4170 * megabyte)
+        assert (kept is not None) is holds, free
+    free = 1300  # a quarter is 1042, and 300 more are needed
+    with pytest.raises(MemoryError):
+        fem._keep_room(4170 * megabyte)
 
 
 def test_a_part_that_is_too_large_for_the_direct_solution_gives_a_reason(
@@ -269,7 +351,7 @@ def test_a_part_that_is_too_large_for_the_direct_solution_gives_a_reason(
 def test_only_one_direct_solution_is_kept_in_memory(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each takes gigabytes in a large part, and a worker may only use 6 GB."""
     case = case_of(pulled([block("a", (60, 20, 6))], 50))
-    monkeypatch.setattr(fem, "MAX_STEPS", 1)  # solved directly
+    monkeypatch.setattr(fem, "USUAL_STEPS", 1)  # solved directly
     case.calculate()
     system = case.results[0].solution.system
     assert system is not None
@@ -277,9 +359,9 @@ def test_only_one_direct_solution_is_kept_in_memory(monkeypatch: pytest.MonkeyPa
     kept: list[bool] = []
     proof = fem._stays_stiff
 
-    def look(matrix: Any) -> bool:
+    def look(*matrix: Any) -> bool:
         kept.append(system.factor is not None)
-        return proof(matrix)
+        return proof(*matrix)
 
     def no_shape(*_: Any, **__: Any) -> None:
         raise fem.ArpackError(-9999)
@@ -290,15 +372,101 @@ def test_only_one_direct_solution_is_kept_in_memory(monkeypatch: pytest.MonkeyPa
     assert kept == [False]
 
 
-def test_buckling_that_does_not_get_close_enough_stays_on_the_list(
+def test_without_a_buckling_value_a_good_result_is_uncertain(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Few steps and no direct solution: then there is no buckling value at all."""
     monkeypatch.setattr(fem, "BUCKLING_STEPS", 3)
+    monkeypatch.setattr(fem, "PATIENCE", 1)
     monkeypatch.setattr(fem, "DIRECT_LIMIT", 100)
-    result = check(pulled([block("a", (60, 20, 6))], 50)).stress
-    assert result.verdict == "looks_ok"
-    assert any("buckling" in text for text in result.not_checked)
+    result = check(pulled([block("a", (60, 20, 6))], 50))
+    assert result.stress.verdict == "looks_ok"
+    assert result.stress.uncertain
+    assert any("buckling" in text for text in result.stress.not_checked)
+    assert any(
+        text.startswith("Uncertain") and "buckling" in text for text in result.stress.warnings
+    )
+    assert result.rows[0].status == "warning"
+
+
+def test_the_buckling_search_goes_on_when_the_direct_solution_is_not_possible(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recipe = pulled([block("a", (60, 20, 6))], 50)
+    case = case_of(recipe)
+    case.calculate()
+    case.calculate_buckling()
+    expected = case.buckling
+    monkeypatch.setattr(fem, "BUCKLING_STEPS", 3)
+    monkeypatch.setattr(fem, "DIRECT_LIMIT", 100)
+    slow = case_of(recipe)
+    slow.calculate()
+    slow.calculate_buckling()
+    assert slow.buckling == pytest.approx(expected, rel=0.01)
+
+
+# --------------------------------------------------------- when a calculation is not possible
+
+
+def only_the_first_calculation(monkeypatch: pytest.MonkeyPatch) -> None:
+    calculate = StressCase.calculate
+
+    def once(case: StressCase, *more: Any) -> None:
+        if case.results:
+            raise fem.CalculationError("The calculation takes too long for this part.")
+        calculate(case, *more)
+
+    monkeypatch.setattr(StressCase, "calculate", once)
+
+
+def test_when_the_second_calculation_fails_the_first_one_is_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    only_the_first_calculation(monkeypatch)
+    result = check(pulled([block("a", (60, 20, 6))], 50))
+    assert result.stress.verdict == "looks_ok"
+    assert result.stress.safety_factor is not None
+    assert result.stress.uncertain
+    assert "Uncertain: only one calculation was possible for this part." in result.stress.warnings
+    assert result.stress.mesh_difference is None
+    assert result.rows[0].status == "warning"
+
+
+def thin_panel(force: float) -> Recipe:
+    """A panel of 60 x 60 x 1 mm between two bars, pushed along one of them: shear buckling."""
+    bars = [block("h", (10, 10, 60), (35, 0, 0)), block("g", (10, 10, 60), (-35, 0, 0))]
+    parts = [block("a", (60, 1, 60)), *bars]
+    return pulled(parts, force, held="g.left", at="h.right", material="PLA")
+
+
+@pytest.mark.slow
+def test_a_wall_that_gives_way_is_shown_also_when_everything_else_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The factor of 0.30 was known, and the app still said "Could not check"."""
+    only_the_first_calculation(monkeypatch)
+    monkeypatch.setattr(StressCase, "neck_too_narrow", True)
+    result = check(thin_panel(60)).stress
+    assert result.verdict == "likely_too_weak"
+    assert result.safety_factor == pytest.approx(0.30, abs=0.02)
+    assert result.weak_spot is not None
+    assert "gives way to the side" in result.weak_spot.sentence
+
+
+def test_no_calculation_goes_on_after_its_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The app ends a check after 180 seconds. What is done by then must still be shown."""
+    recipe = pulled([block("a", (60, 20, 6))], 50)
+    case = case_of(recipe)
+    case.calculate()
+    case.deadline = 0
+    for step in (case.calculate, case.calculate_buckling):
+        with pytest.raises(fem.CalculationError, match="takes too long"):
+            step()
+    assert len(case.results) == 1
+    monkeypatch.setattr(run, "CALCULATION_SECONDS", 0)
+    result = check(recipe).stress
+    assert result.verdict == "could_not_check"
+    assert "takes too long" in (result.reason or "")
 
 
 # ------------------------------------------------------------------- what the texts say
@@ -325,6 +493,81 @@ def test_the_fillet_in_the_advice_makes_the_part_stronger() -> None:
     assert "make the rounded edge there larger" in small.weak_spot.suggestion
     factors = [result.safety_factor or 0 for result in (small, sharp, useful)]
     assert factors == sorted(factors)
+
+
+def arms(spacing: float = 60, **load: Any) -> Recipe:
+    """A plate of 200 x 10 x 60 mm, held at its back, with a row of three arms."""
+    parts = [
+        block("p", (200, 10, 60)),
+        block("arm", (12, 40, 8), (-60, -25, 52)),
+        {"id": "row", "type": "linear_pattern", "of": ["arm"], "axis": "x"}
+        | {"count": 3, "spacing": spacing},
+    ]
+    recipe = pulled(parts, 146.8, held="p.back", at="arm.top", material="PLA")
+    return change(recipe, load=load) if load else recipe
+
+
+def test_a_load_that_is_shared_by_a_pattern_is_mentioned() -> None:
+    result = check(arms())
+    sentence = "The load is shared by 3 places. Each one carries 48.9 newtons."
+    assert sentence in (result.stress.reason or "")
+    assert sentence in (result.rows[0].detail or "")
+    assert result.stress.verdict == "looks_ok"
+    assert result.stress.safety_factor == pytest.approx(4.84, rel=0.03)
+
+
+def shared(recipe: Recipe) -> str:
+    """Only the sentence, without any calculation."""
+    part = run.own_faces(build_part(recipe))
+    case = stress_case(part, read_surface(part.solid), CheckSettings())
+    assert case is not None
+    load = recipe.requirements.load
+    assert load is not None
+    shares = shares_of_load(part, case)
+    return words.shared_load_text(load, shares) if shares else ""
+
+
+def test_only_separate_copies_are_called_places() -> None:
+    assert "3 places" in shared(arms())
+    assert shared(arms(spacing=12)) == ""  # they touch, so they are one shelf
+    plate, shelf = block("p", (200, 10, 60)), block("s", (200, 60, 8), (0, -35, 52))
+    flush = pulled([plate, shelf], 50, held="p.back", at="s.top", material="PLA")
+    assert shared(flush) == ""
+    halves = [block("a", (60, 60, 8), (-30, -35, 52)), block("b", (60, 60, 8), (30, -35, 52))]
+    both = pulled([plate, *halves], 50, held="p.back", at="a.top", material="PLA").model_dump()
+    both["faces"]["load"] = ["a.top", "b.top"]
+    assert shared(Recipe.model_validate(both)) == ""
+    groove = block("g", (6, 62, 4), (0, -36, 56), operation="cut")
+    divided = pulled([plate, shelf, groove], 50, held="p.back", at="s.top", material="PLA")
+    assert shared(divided) == ""
+
+
+def test_the_words_for_a_shared_load() -> None:
+    load = arms().requirements.load
+    assert load is not None
+    kilos = load.model_copy(update={"mass_kg": 5.0, "force_n": None})
+    assert words.shared_load_text(kilos, [0.5, 0.5]).endswith("Each one carries 2.5 kg.")
+    large = load.model_copy(update={"force_n": 2999.0})
+    assert words.shared_load_text(large, [1 / 3] * 3).endswith("Each one carries 1000 newtons.")
+    unequal = words.shared_load_text(load, [0.6, 0.4])
+    assert unequal.endswith("They carry different amounts, and the largest is 88.1 newtons.")
+
+
+def test_a_load_that_reaches_only_the_last_copy_is_not_shared() -> None:
+    """The outer third of three pegs in a row away from the wall is the last peg."""
+    parts = [
+        block("p", (40, 10, 60)),
+        block("bar", (20, 120, 10), (0, -65, 0)),
+        block("peg", (10, 10, 20), (0, -30, 10)),
+        {"id": "row", "type": "linear_pattern", "of": ["peg"], "axis": "y"}
+        | {"count": 3, "spacing": -40},
+    ]
+    whole, outer = (
+        pulled(parts, 30, held="p.back", at="peg.top", material="PLA", area=area)
+        for area in ("whole_face", "outer_third")
+    )
+    assert "Each one carries 10 newtons." in shared(whole)
+    assert shared(outer) == ""
 
 
 def test_a_held_face_with_screw_holes_is_mentioned() -> None:
