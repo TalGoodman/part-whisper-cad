@@ -23,6 +23,10 @@ def read(measure: dict[str, Any], *features: dict[str, Any], value: float = 1) -
 
 
 HOLES = {"id": "h", "type": "hole", "on": "body.top", "diameter": 4, "at": [[-12, -5], [12, 5]]}
+SLOT = {"id": "s", "type": "slot", "on": "body.top", "length": 20, "width": 6}
+POCKET = {"id": "k", "type": "pocket", "on": "body.top", "size": [24, 12], "depth": 8}
+POSTS = {"id": "b", "type": "boss", "on": "body.top", "at": [[-10, 0], [10, 0]], "diameter": 8}
+POSTS |= {"height": 6, "hole_diameter": 3, "hole_depth": 5}
 L_SHAPE = {"id": "p", "type": "profile", "shape": "l", "width": 60, "depth": 40, "height": 50}
 L_SHAPE |= {"thickness": 5}
 
@@ -110,6 +114,14 @@ L_SHAPE |= {"thickness": 5}
             6,
         ),
         ({"kind": "count", "feature": "h"}, [BLOCK, HOLES], 2),
+        ({"kind": "extent", "feature": "s"}, [BLOCK, SLOT], 20),
+        ({"kind": "extent", "feature": "s", "direction": "width"}, [BLOCK, SLOT], 6),
+        ({"kind": "extent", "feature": "s"}, [BLOCK, {**SLOT, "length": 6}], 6),
+        ({"kind": "extent", "feature": "k"}, [BLOCK, POCKET], 24),
+        ({"kind": "extent", "feature": "k", "direction": "width"}, [BLOCK, POCKET], 12),
+        ({"kind": "extent", "feature": "k"}, [BLOCK, {**POCKET, "corner_radius": 6}], 24),
+        ({"kind": "diameter", "feature": "b", "part": "hole"}, [BLOCK, POSTS], 3),
+        ({"kind": "diameter", "feature": "b"}, [BLOCK, POSTS], 8),
     ],
 )
 def test_every_kind(measure: dict[str, Any], features: list[Any], expected: float) -> None:
@@ -267,6 +279,212 @@ def test_a_plain_built_part_is_measured_as_well() -> None:
     part = build_part(example("wall_bracket"))
     plain = BuiltPart(part.recipe, part.recipe_hash, part.solid, part.named_faces)
     assert describe(plain).measurements == describe(part).measurements
+
+
+# ------------------------------------------------------------------- slots, pockets, posts
+
+LENGTH = {"kind": "extent", "feature": "s"}
+WIDTH = {"kind": "extent", "feature": "s", "direction": "width"}
+POST_HOLE = {"kind": "diameter", "feature": "b", "part": "hole"}
+
+
+def with_size(measure: dict[str, Any], value: float, *features: dict[str, Any]) -> TrackedPart:
+    """A part with one size that the user gave."""
+    return built(*features, sliders=[slider("size", value, measure, source="user")])
+
+
+def box(x: float, y: float, z: float, *corner: float) -> cq.Solid:
+    return cq.Solid.makeBox(x, y, z, cq.Vector(*corner))
+
+
+@pytest.mark.parametrize("angle", [0, 30, 90, 135, -20])
+def test_a_slot_at_an_angle(angle: float) -> None:
+    for measure, expected, turn in ((LENGTH, 20, 0), (WIDTH, 6, 90)):
+        part = with_size(measure, expected, BLOCK, {**SLOT, "angle": angle, "at": [[2, 1]]})
+        result, now = measured(part)
+        assert now.parameters["size"] == pytest.approx(expected, abs=1e-5)
+        assert rows(result)["parameter_size"].status == "met"
+        line = result.dimensions[0]
+        assert line.faces == ["s.wall"]
+        assert line.offset_direction == (0, 0, 1)
+        start, end = cq.Vector(*line.start), cq.Vector(*line.end)
+        assert ((start + end) * 0.5).toTuple() == pytest.approx((2, 1, 20), abs=1e-5)
+        way = math.radians(angle + turn)
+        along = cq.Vector(math.cos(way), math.sin(way), 0) * expected
+        assert (end - start).cross(along).Length == pytest.approx(0, abs=1e-3)
+
+
+def test_slots_that_are_repeated() -> None:
+    small = {**SLOT, "length": 9, "width": 3, "angle": 25, "at": [[-12, 6]]}
+    mirror = {"id": "twin", "type": "mirror", "of": ["s"], "plane": "yz"}
+    row = {"id": "row", "type": "linear_pattern", "of": ["s"], "axis": "y", "count": 2}
+    part = with_size({**LENGTH, "feature": "row"}, 9, BLOCK, small, mirror, {**row, "spacing": -10})
+    assert measured(part)[1].parameters["size"] == pytest.approx(9)
+    # One of the four is changed: a pillar fills 2 mm at one end of the mirrored slot.
+    low_end = cq.Vector(12 + 4.5 * math.cos(math.radians(25)), 6 - 4.5 * math.sin(math.radians(25)))
+    filler = cq.Solid.makeCylinder(2, 20, cq.Vector(low_end.x, low_end.y, 0))
+    result, now = changed(part, part.solid.fuse(filler).clean())
+    assert now.parameters["size"] == pytest.approx(7, abs=0.01)
+    assert rows(result)["parameter_size"].status == "not_met"
+
+
+@pytest.mark.parametrize(
+    ("measure", "value", "cutter", "expected"),
+    [
+        (LENGTH, 20, box(8, 6, 30, 5, -3, -1), 23),
+        (LENGTH, 20, cq.Solid.makeCylinder(3, 30, cq.Vector(9, 0, -1)), 22),
+        (WIDTH, 6, box(14, 7, 30, -7, -3, -1), 7),
+        (WIDTH, 6, box(2, 2, 30, -1, 2, -1), 7),
+    ],
+    ids=["longer", "longer with a round end", "wider", "a notch in one side"],
+)
+def test_a_slot_that_is_too_large(
+    measure: dict[str, Any], value: float, cutter: cq.Solid, expected: float
+) -> None:
+    part = with_size(measure, value, BLOCK, SLOT)
+    result, now = changed(part, part.solid.cut(cutter))
+    assert now.parameters["size"] == pytest.approx(expected)
+    assert rows(result)["parameter_size"].status == "not_met"
+    assert "size_differs" in codes(result)
+
+
+def test_slots_that_are_different_after_a_cut() -> None:
+    """The slot that is farthest from the wanted size counts, no matter which one it is."""
+    for y in (-8, 8):
+        part = with_size(LENGTH, 20, BLOCK, {**SLOT, "at": [[0, -8], [0, 8]]})
+        result, now = changed(part, part.solid.fuse(box(5, 6, 20, 5, y - 3, 0)).clean())
+        assert now.parameters["size"] == pytest.approx(15)
+        assert rows(result)["parameter_size"].status == "not_met"
+        line = result.dimensions[0]
+        assert line.start == pytest.approx((-10, y, 20))
+        assert line.end == pytest.approx((5, y, 20))
+
+
+@pytest.mark.parametrize("feature", [SLOT, {**POCKET, "id": "s", "depth": "through"}])
+def test_a_slot_or_pocket_that_is_missing(feature: dict[str, Any]) -> None:
+    def plug_at(y: float) -> cq.Solid:
+        return box(24, 12, 20, -12, y - 6, 0)
+
+    for measure, value in ((LENGTH, 20), (WIDTH, 6)):
+        part = with_size(measure, value, BLOCK, feature)
+        result, now = changed(part, part.solid.fuse(plug_at(0)).clean())
+        row = rows(result)["parameter_size"]
+        assert (row.status, row.got) == ("not_met", "Not found")
+        assert row.detail == "“s” is not in the finished part."
+        assert "size" not in now.parameters
+        assert {"missing_copies", "not_measured"} <= codes(result)
+        assert result.dimensions == []
+
+    part = with_size(
+        LENGTH, 20, {**BLOCK, "size": [40, 60, 20]}, {**feature, "at": [[0, -9], [0, 9]]}
+    )
+    result, _ = changed(part, part.solid.fuse(plug_at(9)).clean())
+    row = rows(result)["parameter_size"]
+    assert row.status == "not_met"
+    assert row.detail == "The finished part has only 1 of 2 “s”."
+
+
+def test_what_stands_in_a_pocket_does_not_change_its_size() -> None:
+    pocket = {**POCKET, "id": "s"}
+    post = {"id": "post", "type": "boss", "on": "s.bottom", "diameter": 6, "height": 8}
+    cable = {"id": "cable", "type": "hole", "on": "body.right", "diameter": 6, "at": [[0, 6]]}
+    for more in (post, cable):
+        assert read(LENGTH, BLOCK, pocket, more) == pytest.approx(24)
+        assert read(WIDTH, BLOCK, pocket, more) == pytest.approx(12)
+    crossing = {**SLOT, "id": "other", "length": 14, "angle": 90}
+    assert read(LENGTH, BLOCK, SLOT, crossing) == pytest.approx(20)
+    assert read(WIDTH, BLOCK, SLOT, crossing) == pytest.approx(6)
+
+
+def test_a_wall_across_a_slot_makes_it_shorter() -> None:
+    wall = {"id": "wall", "type": "block", "size": [1, 10, 20], "at": [2.5, 0, 0]}
+    part = with_size(LENGTH, 20, BLOCK, SLOT, wall)
+    result, now = measured(part)
+    assert now.parameters["size"] == pytest.approx(12)
+    assert rows(result)["parameter_size"].status == "not_met"
+
+
+def test_a_pocket_beside_a_wall() -> None:
+    """The side of the pocket and the wall of the profile are one large face."""
+    floor = {"id": "s", "type": "pocket", "on": "p.inner_floor", "size": [20, 10], "depth": 3}
+    features = (L_SHAPE, {**floor, "at": [[4, 12.5]]})
+    assert read(LENGTH, *features) == pytest.approx(20)
+    assert read(WIDTH, *features) == pytest.approx(10)
+
+
+def test_a_slot_through_both_walls_of_a_box() -> None:
+    shell = {"id": "shell", "type": "hollow", "wall": 2, "open": ["body.top"]}
+    slot = {**SLOT, "on": "body.right", "length": 10, "width": 4}
+    part = with_size(LENGTH, 10, BLOCK, shell, slot)
+    assert measured(part)[1].parameters["size"] == pytest.approx(10)
+    # The far wall counts too: its slot is 3 mm longer now.
+    result, now = changed(part, part.solid.cut(box(4, 5, 4, -21, 3, 8)))
+    assert now.parameters["size"] == pytest.approx(13)
+    assert rows(result)["parameter_size"].status == "not_met"
+
+
+def test_a_slot_that_is_open_at_the_edge_ends_there() -> None:
+    assert read(LENGTH, BLOCK, {**SLOT, "at": [[18, 0]]}) == pytest.approx(12)
+    assert read(WIDTH, BLOCK, {**SLOT, "at": [[18, 0]]}) == pytest.approx(6)
+
+
+def test_a_slot_that_runs_into_a_hole_has_no_clear_length() -> None:
+    hole = {"id": "h", "type": "hole", "on": "body.top", "diameter": 9, "at": [[9, 0]]}
+    part = with_size(LENGTH, 20, BLOCK, SLOT, hole)
+    wanted = {"label": "Slot", "measure": LENGTH, "at_least": 20}
+    part.recipe.requirements.dimensions = [DimensionRequirement.model_validate(wanted)]
+    table = rows(describe(part))
+    for name in ("parameter_size", "dimension_1"):
+        assert (table[name].status, table[name].got) == ("could_not_check", "Not measured")
+        assert "runs into another opening" in (table[name].detail or "")
+    assert read(WIDTH, BLOCK, SLOT, hole) == pytest.approx(6)
+
+
+def test_only_slots_and_pockets_have_a_length() -> None:
+    part = with_size({**LENGTH, "feature": "h"}, 20, BLOCK, HOLES)
+    assert rows(describe(part))["parameter_size"].detail == "“h” is not a slot or a pocket."
+
+
+def test_the_hole_in_a_post() -> None:
+    def core(x: float, diameter: float) -> cq.Solid:
+        return cq.Solid.makeCylinder(diameter / 2, 5, cq.Vector(x, 0, 21))
+
+    part = with_size(POST_HOLE, 3, BLOCK, POSTS)
+    result, now = measured(part)
+    assert now.parameters["size"] == pytest.approx(3)
+    assert rows(result)["parameter_size"].status == "met"
+    line = result.dimensions[0]
+    assert (line.kind, line.faces, line.offset_direction) == ("diameter", ["b.hole"], (0, 0, 1))
+    assert line.start == pytest.approx((-11.5, 0, 26))
+    assert line.end == pytest.approx((-8.5, 0, 26))
+
+    whole = part.solid
+    result, now = changed(part, whole.cut(core(10, 3.6)))
+    assert now.parameters["size"] == pytest.approx(3.6)
+    assert rows(result)["parameter_size"].status == "not_met"
+
+    result, now = changed(part, whole.fuse(core(10, 3)).clean())
+    row = rows(result)["parameter_size"]
+    assert (row.status, row.got) == ("not_met", "Not found")
+    assert row.detail == "The finished part has only 1 of 2 holes in “b”."
+
+
+def test_a_post_without_a_hole() -> None:
+    plain = {key: value for key, value in POSTS.items() if not key.startswith("hole")}
+    for feature in (plain, {**SLOT, "id": "b"}):
+        row = rows(describe(with_size(POST_HOLE, 3, BLOCK, feature)))["parameter_size"]
+        assert row.status == "not_met"
+        assert row.detail == "There is no hole in the centre of “b”."
+
+
+@pytest.mark.parametrize("width", [6, 12, 20])
+def test_the_cable_opening_of_the_electronics_box(width: float) -> None:
+    part = build_part(example("electronics_box", cable_width=width))
+    assert isinstance(part, TrackedPart)
+    result, now = measured(part)
+    assert now.parameters["cable_width"] == pytest.approx(width)
+    assert any(line.parameter == "cable_width" for line in result.dimensions)
+    assert result.problems == []
 
 
 # ------------------------------------------------------------------- holes
