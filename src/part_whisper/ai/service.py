@@ -494,9 +494,12 @@ async def provider_status(settings: AppSettings) -> ProviderStatus:
         return ProviderStatus(provider=name, reachable=False, message=str(error), models=suggested)
     if name == "ollama":
         wanted = settings.model or DEFAULT_MODEL
-        if wanted not in models and f"{wanted}:latest" not in models:
-            message = f"Ollama runs, but the model {wanted} is missing. Run: ollama pull {wanted}"
-            return ProviderStatus(provider=name, reachable=False, message=message, models=models)
+        if isinstance(provider, Ollama) and not {wanted, f"{wanted}:latest"} & set(models):
+            try:
+                await provider.check_local()  # says whether it is missing or a cloud model
+            except AiError as error:
+                text = str(error)
+                return ProviderStatus(provider=name, reachable=False, message=text, models=models)
     message = (
         f"Connected with {provider.model}." if provider.model else "Connected. Choose a model."
     )

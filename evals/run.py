@@ -46,10 +46,10 @@ class Case(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
 
 
-def load_cases(folder: Path = FOLDER / "cases") -> list[Case]:
+def load_cases(folder: Path = FOLDER / "cases", only: str = "*") -> list[Case]:
     """All cases of all files in the folder. A new file is enough to add cases."""
     cases: list[Case] = []
-    for file in sorted(folder.glob("*.json")):
+    for file in sorted(folder.glob(f"{only}.json")):
         cases += [Case.model_validate(item) for item in json.loads(file.read_text("utf-8"))]
     names = [case.id for case in cases]
     if twice := {name for name in names if names.count(name) > 1}:
@@ -122,7 +122,9 @@ async def evaluate(
             if spent >= most_usd:
                 print(f"Stopped: ${spent:.2f} spent, the limit is ${most_usd:.2f}.")
                 break
-            result = await chat(request_for(case), settings)
+            # The app does the same: errors of the CAD core go back to the AI.
+            tools = {"try_build": workers.build} if workers else {}
+            result = await chat(request_for(case), settings, **tools)
             built = await workers.build(result.recipe) if workers and result.recipe else None
             entry = judge(case, result, built)
             spent += entry["estimated_usd"] or 0.0
@@ -149,12 +151,13 @@ def main(arguments: list[str] | None = None) -> int:
     )
     parser.add_argument("--base-url", default="")
     parser.add_argument("--case", action="append", default=[], help="only this case, repeatable")
+    parser.add_argument("--set", default="*", help="only this file of evals/cases/")
     parser.add_argument("--build", action="store_true", help="build and measure every part")
     parser.add_argument("--most-usd", type=float, default=1.0)
     parser.add_argument("--output", type=Path, help="default: evals/results/<model>.json")
     options = parser.parse_args(arguments)
 
-    cases = load_cases()
+    cases = load_cases(only=options.set)
     if missing := set(options.case) - {case.id for case in cases}:
         parser.error(f"unknown case: {', '.join(sorted(missing))}")
     if options.case:
@@ -178,7 +181,9 @@ def main(arguments: list[str] | None = None) -> int:
         "results": results,
     }
     # A run with a few cases must not replace the file of a full run.
-    output = options.output or (None if options.case else file_for(options.model))
+    output = options.output or (
+        None if options.case or options.set != "*" else file_for(options.model)
+    )
     if output:
         output.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(report, indent=1, ensure_ascii=False)

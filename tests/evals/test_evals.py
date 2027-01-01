@@ -144,7 +144,7 @@ def test_an_answer_without_a_recipe_fails_the_checks_of_a_part() -> None:
 def test_a_run_writes_one_file_per_model(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    async def fake(request: Any, settings: Any) -> ChatResult:
+    async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
         return answer(request.recipe or BRACKET)
 
     monkeypatch.setattr(run, "chat", fake)
@@ -191,7 +191,7 @@ def test_parts_are_built_and_measured_on_request(
         async def stop(self) -> None:
             calls.append("stop")
 
-    async def fake(request: Any, settings: Any) -> ChatResult:
+    async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
         return answer()
 
     module = SimpleNamespace(Workers=Workers)
@@ -209,7 +209,7 @@ def test_parts_are_built_and_measured_on_request(
 def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[str] = []
 
-    async def fake(request: Any, settings: Any) -> ChatResult:
+    async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
         calls.append(request.message)
         usage = {"provider": "anthropic", "model": "m", "estimated_usd": 0.3}
         return answer(usage=usage)
