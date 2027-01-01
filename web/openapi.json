@@ -1,0 +1,5391 @@
+{
+ "components": {
+  "schemas": {
+   "AppSettings": {
+    "additionalProperties": false,
+    "properties": {
+     "ask_above_usd": {
+      "default": 0.05,
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Ask Above Usd",
+      "type": "number"
+     },
+     "base_url": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Base Url",
+      "type": "string"
+     },
+     "checks": {
+      "$ref": "#/components/schemas/CheckSettings"
+     },
+     "model": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Model",
+      "type": "string"
+     },
+     "provider": {
+      "default": "none",
+      "enum": [
+       "none",
+       "ollama",
+       "anthropic",
+       "openai_compatible"
+      ],
+      "title": "Provider",
+      "type": "string"
+     }
+    },
+    "title": "AppSettings",
+    "type": "object"
+   },
+   "ArcTo": {
+    "additionalProperties": false,
+    "description": "A circular arc through `via` to `to`.",
+    "properties": {
+     "kind": {
+      "const": "arc",
+      "default": "arc",
+      "title": "Kind",
+      "type": "string"
+     },
+     "to": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "To",
+      "type": "array"
+     },
+     "via": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Via",
+      "type": "array"
+     }
+    },
+    "required": [
+     "via",
+     "to"
+    ],
+    "title": "ArcTo",
+    "type": "object"
+   },
+   "Block": {
+    "additionalProperties": false,
+    "description": "A box. `at` is the centre of the bottom of its outer box.",
+    "properties": {
+     "at": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "At",
+      "type": "array"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "operation": {
+      "default": "add",
+      "enum": [
+       "add",
+       "cut"
+      ],
+      "title": "Operation",
+      "type": "string"
+     },
+     "size": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Size",
+      "type": "array"
+     },
+     "type": {
+      "const": "block",
+      "default": "block",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "size"
+    ],
+    "title": "Block",
+    "type": "object"
+   },
+   "Boss": {
+    "additionalProperties": false,
+    "description": "A raised round pillar on a flat face, with an optional hole in its centre.",
+    "properties": {
+     "at": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "maximum": 1000000.0,
+          "minimum": -1000000.0,
+          "type": "number"
+         },
+         {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+         }
+        ]
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "At",
+      "type": "array"
+     },
+     "diameter": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Diameter"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Height"
+     },
+     "hole_depth": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hole Depth"
+     },
+     "hole_diameter": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hole Diameter"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "on": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+      "title": "On",
+      "type": "string"
+     },
+     "type": {
+      "const": "boss",
+      "default": "boss",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "on",
+     "diameter",
+     "height"
+    ],
+    "title": "Boss",
+    "type": "object"
+   },
+   "BuildResult": {
+    "additionalProperties": false,
+    "properties": {
+     "build_seconds": {
+      "default": 0.0,
+      "title": "Build Seconds",
+      "type": "number"
+     },
+     "dimensions": {
+      "items": {
+       "$ref": "#/components/schemas/DimensionLine"
+      },
+      "title": "Dimensions",
+      "type": "array"
+     },
+     "measurements": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Measurements"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mesh": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SurfaceMesh"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/Problem"
+      },
+      "title": "Problems",
+      "type": "array"
+     },
+     "recipe_hash": {
+      "title": "Recipe Hash",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/RequirementRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "weight_g": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight G"
+     }
+    },
+    "required": [
+     "recipe_hash",
+     "ok"
+    ],
+    "title": "BuildResult",
+    "type": "object"
+   },
+   "Chamfer": {
+    "additionalProperties": false,
+    "description": "Cuts edges at 45 degrees.",
+    "properties": {
+     "edges": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "along": "#/components/schemas/EdgesAlong",
+         "around": "#/components/schemas/EdgesAround",
+         "between": "#/components/schemas/EdgesBetween"
+        },
+        "propertyName": "kind"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/EdgesBetween"
+        },
+        {
+         "$ref": "#/components/schemas/EdgesAround"
+        },
+        {
+         "$ref": "#/components/schemas/EdgesAlong"
+        }
+       ]
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Edges",
+      "type": "array"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Size"
+     },
+     "type": {
+      "const": "chamfer",
+      "default": "chamfer",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "edges",
+     "size"
+    ],
+    "title": "Chamfer",
+    "type": "object"
+   },
+   "ChatMessage": {
+    "additionalProperties": false,
+    "properties": {
+     "role": {
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "text": {
+      "maxLength": 4000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "role",
+     "text"
+    ],
+    "title": "ChatMessage",
+    "type": "object"
+   },
+   "ChatRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "answers": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Answers",
+      "type": "object"
+     },
+     "cost_confirmed": {
+      "default": false,
+      "title": "Cost Confirmed",
+      "type": "boolean"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/ChatMessage"
+      },
+      "maxItems": 40,
+      "title": "History",
+      "type": "array"
+     },
+     "message": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+     },
+     "recipe": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Recipe"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "title": "ChatRequest",
+    "type": "object"
+   },
+   "ChatResult": {
+    "additionalProperties": false,
+    "description": "Exactly one of these happens: a new recipe, questions, a refusal, or a cost question.",
+    "properties": {
+     "action": {
+      "default": "none",
+      "enum": [
+       "none",
+       "make_lighter"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "alternative": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alternative"
+     },
+     "changed_parameters": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed Parameters",
+      "type": "array"
+     },
+     "kind": {
+      "enum": [
+       "recipe",
+       "questions",
+       "not_understood",
+       "out_of_scope",
+       "confirm_cost",
+       "error"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/Question"
+      },
+      "maxItems": 2,
+      "title": "Questions",
+      "type": "array"
+     },
+     "recipe": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Recipe"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "usage": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Usage"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "kind",
+     "message"
+    ],
+    "title": "ChatResult",
+    "type": "object"
+   },
+   "CheckSettings": {
+    "additionalProperties": false,
+    "properties": {
+     "printer": {
+      "$ref": "#/components/schemas/PrinterSettings"
+     },
+     "safety_factor_metal": {
+      "default": 2.0,
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Safety Factor Metal",
+      "type": "number"
+     },
+     "safety_factor_plastic": {
+      "default": 3.0,
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Safety Factor Plastic",
+      "type": "number"
+     }
+    },
+    "title": "CheckSettings",
+    "type": "object"
+   },
+   "ChecksResult": {
+    "additionalProperties": false,
+    "description": "Strength and printing are decided together, because they share the print direction.",
+    "properties": {
+     "printing": {
+      "$ref": "#/components/schemas/PrintResult"
+     },
+     "recipe_hash": {
+      "title": "Recipe Hash",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/RequirementRow"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "stress": {
+      "$ref": "#/components/schemas/StressResult"
+     }
+    },
+    "required": [
+     "recipe_hash",
+     "stress",
+     "printing"
+    ],
+    "title": "ChecksResult",
+    "type": "object"
+   },
+   "Choice": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "Choice",
+    "type": "object"
+   },
+   "CircularPattern": {
+    "additionalProperties": false,
+    "description": "Repeats earlier features around an axis through `center`. The count includes the original.",
+    "properties": {
+     "angle": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 360.0,
+      "title": "Angle"
+     },
+     "axis": {
+      "default": "z",
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "center": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Center",
+      "type": "array"
+     },
+     "count": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Count"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "of": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Of",
+      "type": "array"
+     },
+     "type": {
+      "const": "circular_pattern",
+      "default": "circular_pattern",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "of",
+     "count"
+    ],
+    "title": "CircularPattern",
+    "type": "object"
+   },
+   "Cylinder": {
+    "additionalProperties": false,
+    "description": "A round bar or disc. `at` is the centre of the bottom of its outer box.",
+    "properties": {
+     "at": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "At",
+      "type": "array"
+     },
+     "axis": {
+      "default": "z",
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "diameter": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Diameter"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "length": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Length"
+     },
+     "operation": {
+      "default": "add",
+      "enum": [
+       "add",
+       "cut"
+      ],
+      "title": "Operation",
+      "type": "string"
+     },
+     "type": {
+      "const": "cylinder",
+      "default": "cylinder",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "diameter",
+     "length"
+    ],
+    "title": "Cylinder",
+    "type": "object"
+   },
+   "DimensionLine": {
+    "additionalProperties": false,
+    "description": "One dimension, drawn on the model and tied to a slider.",
+    "properties": {
+     "end": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "End",
+      "type": "array"
+     },
+     "faces": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Faces",
+      "type": "array"
+     },
+     "kind": {
+      "enum": [
+       "linear",
+       "diameter",
+       "radius",
+       "count"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "measured": {
+      "title": "Measured",
+      "type": "number"
+     },
+     "offset_direction": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Offset Direction",
+      "type": "array"
+     },
+     "parameter": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter"
+     },
+     "start": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Start",
+      "type": "array"
+     }
+    },
+    "required": [
+     "parameter",
+     "label",
+     "kind",
+     "start",
+     "end",
+     "offset_direction",
+     "measured"
+    ],
+    "title": "DimensionLine",
+    "type": "object"
+   },
+   "DimensionRequirement": {
+    "additionalProperties": false,
+    "description": "A size the user asked for. It is always compared with the finished part.",
+    "properties": {
+     "at_least": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At Least"
+     },
+     "at_most": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At Most"
+     },
+     "label": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+     },
+     "measure": {
+      "discriminator": {
+       "mapping": {
+        "count": "#/components/schemas/MeasureCount",
+        "depth": "#/components/schemas/MeasureDepth",
+        "diameter": "#/components/schemas/MeasureDiameter",
+        "distance": "#/components/schemas/MeasureDistance",
+        "radius": "#/components/schemas/MeasureRadius",
+        "size": "#/components/schemas/MeasureSize",
+        "spacing": "#/components/schemas/MeasureSpacing",
+        "to_face": "#/components/schemas/MeasureToFace"
+       },
+       "propertyName": "kind"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/MeasureSize"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureDistance"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureDiameter"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureRadius"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureSpacing"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureToFace"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureDepth"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureCount"
+       }
+      ],
+      "title": "Measure"
+     },
+     "said": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Said"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "tolerance": {
+      "default": 0.05,
+      "maximum": 10.0,
+      "minimum": 0.001,
+      "title": "Tolerance",
+      "type": "number"
+     }
+    },
+    "required": [
+     "label",
+     "measure"
+    ],
+    "title": "DimensionRequirement",
+    "type": "object"
+   },
+   "EdgesAlong": {
+    "additionalProperties": false,
+    "description": "All straight outer edges of one feature that run along an axis.",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "along",
+      "default": "along",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature",
+     "axis"
+    ],
+    "title": "EdgesAlong",
+    "type": "object"
+   },
+   "EdgesAround": {
+    "additionalProperties": false,
+    "description": "All edges of one named face.",
+    "properties": {
+     "face": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+      "title": "Face",
+      "type": "string"
+     },
+     "kind": {
+      "const": "around",
+      "default": "around",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "face"
+    ],
+    "title": "EdgesAround",
+    "type": "object"
+   },
+   "EdgesBetween": {
+    "additionalProperties": false,
+    "description": "The edges that two named faces share.",
+    "properties": {
+     "faces": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Faces",
+      "type": "array"
+     },
+     "kind": {
+      "const": "between",
+      "default": "between",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "faces"
+    ],
+    "title": "EdgesBetween",
+    "type": "object"
+   },
+   "ErrorMessage": {
+    "additionalProperties": false,
+    "description": "Every error the server sends, in words for the user.",
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message",
+     "code"
+    ],
+    "title": "ErrorMessage",
+    "type": "object"
+   },
+   "Example": {
+    "additionalProperties": false,
+    "properties": {
+     "info": {
+      "$ref": "#/components/schemas/ExampleInfo"
+     },
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     },
+     "recorded_chat": {
+      "items": {
+       "$ref": "#/components/schemas/RecordedStep"
+      },
+      "title": "Recorded Chat",
+      "type": "array"
+     }
+    },
+    "required": [
+     "info",
+     "recipe"
+    ],
+    "title": "Example",
+    "type": "object"
+   },
+   "ExampleInfo": {
+    "additionalProperties": false,
+    "properties": {
+     "category": {
+      "title": "Category",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "has_recorded_chat": {
+      "default": false,
+      "title": "Has Recorded Chat",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "category"
+    ],
+    "title": "ExampleInfo",
+    "type": "object"
+   },
+   "Extrude": {
+    "additionalProperties": false,
+    "description": "A drawn outline pushed along the third axis, from `offset` to `offset + length`.",
+    "properties": {
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "length": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Length"
+     },
+     "offset": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 0.0,
+      "title": "Offset"
+     },
+     "operation": {
+      "default": "add",
+      "enum": [
+       "add",
+       "cut"
+      ],
+      "title": "Operation",
+      "type": "string"
+     },
+     "outline": {
+      "$ref": "#/components/schemas/Outline"
+     },
+     "plane": {
+      "default": "xy",
+      "enum": [
+       "xy",
+       "xz",
+       "yz"
+      ],
+      "title": "Plane",
+      "type": "string"
+     },
+     "type": {
+      "const": "extrude",
+      "default": "extrude",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "outline",
+     "length"
+    ],
+    "title": "Extrude",
+    "type": "object"
+   },
+   "FaceRoles": {
+    "additionalProperties": false,
+    "description": "Names for the faces that matter for the checks.",
+    "properties": {
+     "fixed": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Fixed",
+      "type": "array"
+     },
+     "load": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Load",
+      "type": "array"
+     }
+    },
+    "title": "FaceRoles",
+    "type": "object"
+   },
+   "FeedbackLinks": {
+    "additionalProperties": false,
+    "properties": {
+     "anonymous_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Anonymous Url"
+     },
+     "github_url": {
+      "title": "Github Url",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "github_url"
+    ],
+    "title": "FeedbackLinks",
+    "type": "object"
+   },
+   "Fillet": {
+    "additionalProperties": false,
+    "description": "Rounds edges.",
+    "properties": {
+     "edges": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "along": "#/components/schemas/EdgesAlong",
+         "around": "#/components/schemas/EdgesAround",
+         "between": "#/components/schemas/EdgesBetween"
+        },
+        "propertyName": "kind"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/EdgesBetween"
+        },
+        {
+         "$ref": "#/components/schemas/EdgesAround"
+        },
+        {
+         "$ref": "#/components/schemas/EdgesAlong"
+        }
+       ]
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Edges",
+      "type": "array"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "radius": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Radius"
+     },
+     "type": {
+      "const": "fillet",
+      "default": "fillet",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "edges",
+     "radius"
+    ],
+    "title": "Fillet",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "Health": {
+    "additionalProperties": false,
+    "properties": {
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "ready"
+    ],
+    "title": "Health",
+    "type": "object"
+   },
+   "Hole": {
+    "additionalProperties": false,
+    "description": "A round hole into a flat face. `at` lists positions from the centre of that face.",
+    "properties": {
+     "at": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "maximum": 1000000.0,
+          "minimum": -1000000.0,
+          "type": "number"
+         },
+         {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+         }
+        ]
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "At",
+      "type": "array"
+     },
+     "depth": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "const": "through",
+        "type": "string"
+       }
+      ],
+      "default": "through",
+      "title": "Depth"
+     },
+     "diameter": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Diameter"
+     },
+     "for_screw": {
+      "anyOf": [
+       {
+        "enum": [
+         "M2",
+         "M2.5",
+         "M3",
+         "M4",
+         "M5",
+         "M6",
+         "M8",
+         "M10"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "For Screw"
+     },
+     "head_angle": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 90.0,
+      "title": "Head Angle"
+     },
+     "head_depth": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Head Depth"
+     },
+     "head_diameter": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Head Diameter"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "on": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+      "title": "On",
+      "type": "string"
+     },
+     "style": {
+      "default": "plain",
+      "enum": [
+       "plain",
+       "countersunk",
+       "counterbored"
+      ],
+      "title": "Style",
+      "type": "string"
+     },
+     "type": {
+      "const": "hole",
+      "default": "hole",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "on",
+     "diameter"
+    ],
+    "title": "Hole",
+    "type": "object"
+   },
+   "Hollow": {
+    "additionalProperties": false,
+    "description": "Hollows out everything built so far and leaves walls. `open` faces are removed.",
+    "properties": {
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "open": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 6,
+      "title": "Open",
+      "type": "array"
+     },
+     "type": {
+      "const": "hollow",
+      "default": "hollow",
+      "title": "Type",
+      "type": "string"
+     },
+     "wall": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Wall"
+     }
+    },
+    "required": [
+     "id",
+     "wall"
+    ],
+    "title": "Hollow",
+    "type": "object"
+   },
+   "Job": {
+    "additionalProperties": false,
+    "description": "Slow work. The browser asks for it again until it is done.",
+    "properties": {
+     "checks": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChecksResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "checks",
+       "lighter"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "lighter": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LighterResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+     },
+     "progress": {
+      "default": 0.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Progress",
+      "type": "number"
+     },
+     "recipe_hash": {
+      "title": "Recipe Hash",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "waiting",
+       "running",
+       "done",
+       "failed",
+       "cancelled"
+      ],
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "recipe_hash",
+     "state"
+    ],
+    "title": "Job",
+    "type": "object"
+   },
+   "KeyInput": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "maxLength": 500,
+      "minLength": 8,
+      "title": "Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "KeyInput",
+    "type": "object"
+   },
+   "LighterResult": {
+    "additionalProperties": false,
+    "description": "The result of the search for a lighter version.",
+    "properties": {
+     "after_g": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After G"
+     },
+     "before_g": {
+      "title": "Before G",
+      "type": "number"
+     },
+     "changes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "explanation": {
+      "title": "Explanation",
+      "type": "string"
+     },
+     "found": {
+      "title": "Found",
+      "type": "boolean"
+     },
+     "passed": {
+      "title": "Passed",
+      "type": "integer"
+     },
+     "recipe": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Recipe"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tried": {
+      "title": "Tried",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "found",
+     "before_g",
+     "tried",
+     "passed",
+     "explanation"
+    ],
+    "title": "LighterResult",
+    "type": "object"
+   },
+   "LineTo": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "const": "line",
+      "default": "line",
+      "title": "Kind",
+      "type": "string"
+     },
+     "to": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "To",
+      "type": "array"
+     }
+    },
+    "required": [
+     "to"
+    ],
+    "title": "LineTo",
+    "type": "object"
+   },
+   "LinearPattern": {
+    "additionalProperties": false,
+    "description": "Repeats earlier features in a row or a grid. Counts include the original.",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "count": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Count"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "of": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Of",
+      "type": "array"
+     },
+     "second_axis": {
+      "anyOf": [
+       {
+        "enum": [
+         "x",
+         "y",
+         "z"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Second Axis"
+     },
+     "second_count": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 1.0,
+      "title": "Second Count"
+     },
+     "second_spacing": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 0.0,
+      "title": "Second Spacing"
+     },
+     "spacing": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Spacing"
+     },
+     "type": {
+      "const": "linear_pattern",
+      "default": "linear_pattern",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "of",
+     "axis",
+     "count",
+     "spacing"
+    ],
+    "title": "LinearPattern",
+    "type": "object"
+   },
+   "LoadRequirement": {
+    "additionalProperties": false,
+    "description": "What the part must hold. Give either a mass or a force.",
+    "properties": {
+     "area": {
+      "default": "outer_third",
+      "enum": [
+       "outer_third",
+       "whole_face"
+      ],
+      "title": "Area",
+      "type": "string"
+     },
+     "constant": {
+      "default": true,
+      "title": "Constant",
+      "type": "boolean"
+     },
+     "direction": {
+      "items": {
+       "maximum": 1000000.0,
+       "minimum": -1000000.0,
+       "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Direction",
+      "type": "array"
+     },
+     "force_n": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 100000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Force N"
+     },
+     "mass_kg": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 10000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mass Kg"
+     },
+     "said": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Said"
+     },
+     "source": {
+      "default": "user",
+      "enum": [
+       "user",
+       "standard",
+       "assumed"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "title": "LoadRequirement",
+    "type": "object"
+   },
+   "MeasureCount": {
+    "additionalProperties": false,
+    "description": "How many times a feature is found in the finished part.",
+    "properties": {
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "count",
+      "default": "count",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureCount",
+    "type": "object"
+   },
+   "MeasureDepth": {
+    "additionalProperties": false,
+    "description": "Depth of a pocket, slot or blind hole.",
+    "properties": {
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "depth",
+      "default": "depth",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureDepth",
+    "type": "object"
+   },
+   "MeasureDiameter": {
+    "additionalProperties": false,
+    "description": "Diameter of a hole, cylinder or boss.",
+    "properties": {
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "diameter",
+      "default": "diameter",
+      "title": "Kind",
+      "type": "string"
+     },
+     "part": {
+      "default": "main",
+      "enum": [
+       "main",
+       "head"
+      ],
+      "title": "Part",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureDiameter",
+    "type": "object"
+   },
+   "MeasureDistance": {
+    "additionalProperties": false,
+    "description": "Distance between two parallel flat faces, for example a wall thickness.",
+    "properties": {
+     "between": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Between",
+      "type": "array"
+     },
+     "kind": {
+      "const": "distance",
+      "default": "distance",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "between"
+    ],
+    "title": "MeasureDistance",
+    "type": "object"
+   },
+   "MeasureRadius": {
+    "additionalProperties": false,
+    "description": "Radius of a fillet, or size of a chamfer.",
+    "properties": {
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "radius",
+      "default": "radius",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureRadius",
+    "type": "object"
+   },
+   "MeasureSize": {
+    "additionalProperties": false,
+    "description": "Outer size of the finished part along one axis.",
+    "properties": {
+     "axis": {
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "kind": {
+      "const": "size",
+      "default": "size",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "axis"
+    ],
+    "title": "MeasureSize",
+    "type": "object"
+   },
+   "MeasureSpacing": {
+    "additionalProperties": false,
+    "description": "Distance between the centres of two positions of one feature (counted from 1).",
+    "properties": {
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "first": {
+      "default": 1,
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "First",
+      "type": "integer"
+     },
+     "kind": {
+      "const": "spacing",
+      "default": "spacing",
+      "title": "Kind",
+      "type": "string"
+     },
+     "second": {
+      "default": 2,
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Second",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureSpacing",
+    "type": "object"
+   },
+   "MeasureToFace": {
+    "additionalProperties": false,
+    "description": "Distance from the centre of one position of a feature to a flat face.",
+    "properties": {
+     "face": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+      "title": "Face",
+      "type": "string"
+     },
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "to_face",
+      "default": "to_face",
+      "title": "Kind",
+      "type": "string"
+     },
+     "position": {
+      "default": 1,
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Position",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "feature",
+     "face"
+    ],
+    "title": "MeasureToFace",
+    "type": "object"
+   },
+   "MeasuredHole": {
+    "additionalProperties": false,
+    "properties": {
+     "axis": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Axis",
+      "type": "array"
+     },
+     "depth": {
+      "title": "Depth",
+      "type": "number"
+     },
+     "diameter": {
+      "title": "Diameter",
+      "type": "number"
+     },
+     "feature": {
+      "title": "Feature",
+      "type": "string"
+     },
+     "head_diameter": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Head Diameter"
+     },
+     "position": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Position",
+      "type": "array"
+     },
+     "through": {
+      "title": "Through",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "feature",
+     "position",
+     "axis",
+     "diameter",
+     "depth",
+     "through"
+    ],
+    "title": "MeasuredHole",
+    "type": "object"
+   },
+   "Measurements": {
+    "additionalProperties": false,
+    "description": "Read from the finished solid, never from the recipe.",
+    "properties": {
+     "area_mm2": {
+      "title": "Area Mm2",
+      "type": "number"
+     },
+     "center_of_mass": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Center Of Mass",
+      "type": "array"
+     },
+     "holes": {
+      "items": {
+       "$ref": "#/components/schemas/MeasuredHole"
+      },
+      "title": "Holes",
+      "type": "array"
+     },
+     "parameters": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Parameters",
+      "type": "object"
+     },
+     "size": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Size",
+      "type": "array"
+     },
+     "solid_count": {
+      "title": "Solid Count",
+      "type": "integer"
+     },
+     "valid": {
+      "title": "Valid",
+      "type": "boolean"
+     },
+     "volume_mm3": {
+      "title": "Volume Mm3",
+      "type": "number"
+     },
+     "watertight": {
+      "title": "Watertight",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "size",
+     "volume_mm3",
+     "area_mm2",
+     "center_of_mass",
+     "solid_count",
+     "valid",
+     "watertight",
+     "holes",
+     "parameters"
+    ],
+    "title": "Measurements",
+    "type": "object"
+   },
+   "Mirror": {
+    "additionalProperties": false,
+    "description": "Copies earlier features to the other side of a plane, and keeps the original.",
+    "properties": {
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "of": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Of",
+      "type": "array"
+     },
+     "offset": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 0.0,
+      "title": "Offset"
+     },
+     "plane": {
+      "enum": [
+       "xy",
+       "xz",
+       "yz"
+      ],
+      "title": "Plane",
+      "type": "string"
+     },
+     "type": {
+      "const": "mirror",
+      "default": "mirror",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "of",
+     "plane"
+    ],
+    "title": "Mirror",
+    "type": "object"
+   },
+   "Outline": {
+    "additionalProperties": false,
+    "description": "A closed outline. The last point is joined to `start` by a straight line.",
+    "properties": {
+     "segments": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "arc": "#/components/schemas/ArcTo",
+         "line": "#/components/schemas/LineTo"
+        },
+        "propertyName": "kind"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/LineTo"
+        },
+        {
+         "$ref": "#/components/schemas/ArcTo"
+        }
+       ]
+      },
+      "maxItems": 60,
+      "minItems": 2,
+      "title": "Segments",
+      "type": "array"
+     },
+     "start": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Start",
+      "type": "array"
+     }
+    },
+    "required": [
+     "start",
+     "segments"
+    ],
+    "title": "Outline",
+    "type": "object"
+   },
+   "Parameter": {
+    "additionalProperties": false,
+    "description": "One slider. `source` \"user\" means \"you said so\" and locks the value for AI edits.",
+    "properties": {
+     "group": {
+      "default": "Size",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Group",
+      "type": "string"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+     },
+     "max": {
+      "maximum": 1000000.0,
+      "minimum": -1000000.0,
+      "title": "Max",
+      "type": "number"
+     },
+     "measure": {
+      "anyOf": [
+       {
+        "discriminator": {
+         "mapping": {
+          "count": "#/components/schemas/MeasureCount",
+          "depth": "#/components/schemas/MeasureDepth",
+          "diameter": "#/components/schemas/MeasureDiameter",
+          "distance": "#/components/schemas/MeasureDistance",
+          "radius": "#/components/schemas/MeasureRadius",
+          "size": "#/components/schemas/MeasureSize",
+          "spacing": "#/components/schemas/MeasureSpacing",
+          "to_face": "#/components/schemas/MeasureToFace"
+         },
+         "propertyName": "kind"
+        },
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/MeasureSize"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureDistance"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureDiameter"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureRadius"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureSpacing"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureToFace"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureDepth"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureCount"
+         }
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measure"
+     },
+     "min": {
+      "maximum": 1000000.0,
+      "minimum": -1000000.0,
+      "title": "Min",
+      "type": "number"
+     },
+     "source": {
+      "default": "assumed",
+      "enum": [
+       "user",
+       "standard",
+       "assumed"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "step": {
+      "default": 0.5,
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000.0,
+      "title": "Step",
+      "type": "number"
+     },
+     "unit": {
+      "default": "mm",
+      "enum": [
+       "mm",
+       "deg",
+       "count"
+      ],
+      "title": "Unit",
+      "type": "string"
+     },
+     "value": {
+      "maximum": 1000000.0,
+      "minimum": -1000000.0,
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "value",
+     "min",
+     "max"
+    ],
+    "title": "Parameter",
+    "type": "object"
+   },
+   "Pocket": {
+    "additionalProperties": false,
+    "description": "A rectangular recess in a flat face.",
+    "properties": {
+     "at": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "maximum": 1000000.0,
+          "minimum": -1000000.0,
+          "type": "number"
+         },
+         {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+         }
+        ]
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "At",
+      "type": "array"
+     },
+     "corner_radius": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 0.0,
+      "title": "Corner Radius"
+     },
+     "depth": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "const": "through",
+        "type": "string"
+       }
+      ],
+      "title": "Depth"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "on": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+      "title": "On",
+      "type": "string"
+     },
+     "size": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Size",
+      "type": "array"
+     },
+     "type": {
+      "const": "pocket",
+      "default": "pocket",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "on",
+     "size",
+     "depth"
+    ],
+    "title": "Pocket",
+    "type": "object"
+   },
+   "PrintDirection": {
+    "additionalProperties": false,
+    "properties": {
+     "bed_contact_mm2": {
+      "title": "Bed Contact Mm2",
+      "type": "number"
+     },
+     "fits_printer": {
+      "title": "Fits Printer",
+      "type": "boolean"
+     },
+     "height_mm": {
+      "title": "Height Mm",
+      "type": "number"
+     },
+     "id": {
+      "enum": [
+       "x+",
+       "x-",
+       "y+",
+       "y-",
+       "z+",
+       "z-"
+      ],
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "needs_supports": {
+      "title": "Needs Supports",
+      "type": "boolean"
+     },
+     "overhang_mm2": {
+      "title": "Overhang Mm2",
+      "type": "number"
+     },
+     "strength_factor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength Factor"
+     },
+     "up": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Up",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "up",
+     "label",
+     "overhang_mm2",
+     "bed_contact_mm2",
+     "height_mm",
+     "fits_printer",
+     "needs_supports"
+    ],
+    "title": "PrintDirection",
+    "type": "object"
+   },
+   "PrintResult": {
+    "additionalProperties": false,
+    "properties": {
+     "chosen": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chosen"
+     },
+     "directions": {
+      "items": {
+       "$ref": "#/components/schemas/PrintDirection"
+      },
+      "title": "Directions",
+      "type": "array"
+     },
+     "explanation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Explanation"
+     },
+     "headline": {
+      "title": "Headline",
+      "type": "string"
+     },
+     "overhang_triangles": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Overhang Triangles"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/Problem"
+      },
+      "title": "Problems",
+      "type": "array"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "recipe_hash": {
+      "title": "Recipe Hash",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "warning",
+       "not_possible",
+       "could_not_check",
+       "not_printed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "thinnest_wall_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thinnest Wall Mm"
+     }
+    },
+    "required": [
+     "recipe_hash",
+     "status",
+     "headline"
+    ],
+    "title": "PrintResult",
+    "type": "object"
+   },
+   "PrinterSettings": {
+    "additionalProperties": false,
+    "properties": {
+     "bed_mm": {
+      "default": [
+       220.0,
+       220.0,
+       250.0
+      ],
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Bed Mm",
+      "type": "array"
+     },
+     "bridge_mm": {
+      "default": 10.0,
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Bridge Mm",
+      "type": "number"
+     },
+     "min_wall_mm": {
+      "default": 1.2,
+      "exclusiveMinimum": 0.0,
+      "maximum": 20.0,
+      "title": "Min Wall Mm",
+      "type": "number"
+     },
+     "nozzle_mm": {
+      "default": 0.4,
+      "exclusiveMinimum": 0.0,
+      "maximum": 2.0,
+      "title": "Nozzle Mm",
+      "type": "number"
+     },
+     "overhang_deg": {
+      "default": 45.0,
+      "maximum": 80.0,
+      "minimum": 20.0,
+      "title": "Overhang Deg",
+      "type": "number"
+     },
+     "unsupported_hole_mm": {
+      "default": 8.0,
+      "maximum": 50.0,
+      "minimum": 0.0,
+      "title": "Unsupported Hole Mm",
+      "type": "number"
+     }
+    },
+    "title": "PrinterSettings",
+    "type": "object"
+   },
+   "Problem": {
+    "additionalProperties": false,
+    "description": "Something the user should know, in plain words.",
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "feature": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Feature"
+     },
+     "level": {
+      "enum": [
+       "info",
+       "warning",
+       "error"
+      ],
+      "title": "Level",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "parameter": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parameter"
+     }
+    },
+    "required": [
+     "level",
+     "code",
+     "message"
+    ],
+    "title": "Problem",
+    "type": "object"
+   },
+   "Profile": {
+    "additionalProperties": false,
+    "description": "L, U or T profile. `at` is the centre of the bottom of its outer box.\n\nl: a wall at the back and a floor. u: a floor, a left and a right wall.\nt: a floor and a wall in the middle of the depth.",
+    "properties": {
+     "at": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "At",
+      "type": "array"
+     },
+     "depth": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Depth"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Height"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "shape": {
+      "enum": [
+       "l",
+       "u",
+       "t"
+      ],
+      "title": "Shape",
+      "type": "string"
+     },
+     "thickness": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Thickness"
+     },
+     "type": {
+      "const": "profile",
+      "default": "profile",
+      "title": "Type",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "id",
+     "shape",
+     "width",
+     "depth",
+     "height",
+     "thickness"
+    ],
+    "title": "Profile",
+    "type": "object"
+   },
+   "ProviderStatus": {
+    "additionalProperties": false,
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "models": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "provider": {
+      "enum": [
+       "none",
+       "ollama",
+       "anthropic",
+       "openai_compatible"
+      ],
+      "title": "Provider",
+      "type": "string"
+     },
+     "reachable": {
+      "title": "Reachable",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "provider",
+     "reachable",
+     "message"
+    ],
+    "title": "ProviderStatus",
+    "type": "object"
+   },
+   "Question": {
+    "additionalProperties": false,
+    "description": "A multiple-choice question for something essential. At most two per description.",
+    "properties": {
+     "choices": {
+      "items": {
+       "$ref": "#/components/schemas/Choice"
+      },
+      "maxItems": 5,
+      "minItems": 2,
+      "title": "Choices",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "text",
+     "choices"
+    ],
+    "title": "Question",
+    "type": "object"
+   },
+   "Recipe": {
+    "additionalProperties": false,
+    "description": "One solid part. See docs/RECIPE.md for the coordinate rules and the face names.",
+    "properties": {
+     "assumptions": {
+      "items": {
+       "maxLength": 300,
+       "minLength": 1,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Assumptions",
+      "type": "array"
+     },
+     "display_unit": {
+      "default": "mm",
+      "enum": [
+       "mm",
+       "in"
+      ],
+      "title": "Display Unit",
+      "type": "string"
+     },
+     "faces": {
+      "$ref": "#/components/schemas/FaceRoles"
+     },
+     "features": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "block": "#/components/schemas/Block",
+         "boss": "#/components/schemas/Boss",
+         "chamfer": "#/components/schemas/Chamfer",
+         "circular_pattern": "#/components/schemas/CircularPattern",
+         "cylinder": "#/components/schemas/Cylinder",
+         "extrude": "#/components/schemas/Extrude",
+         "fillet": "#/components/schemas/Fillet",
+         "hole": "#/components/schemas/Hole",
+         "hollow": "#/components/schemas/Hollow",
+         "linear_pattern": "#/components/schemas/LinearPattern",
+         "mirror": "#/components/schemas/Mirror",
+         "pocket": "#/components/schemas/Pocket",
+         "profile": "#/components/schemas/Profile",
+         "revolve": "#/components/schemas/Revolve",
+         "rib": "#/components/schemas/Rib",
+         "slot": "#/components/schemas/Slot"
+        },
+        "propertyName": "type"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/Block"
+        },
+        {
+         "$ref": "#/components/schemas/Cylinder"
+        },
+        {
+         "$ref": "#/components/schemas/Profile"
+        },
+        {
+         "$ref": "#/components/schemas/Extrude"
+        },
+        {
+         "$ref": "#/components/schemas/Revolve"
+        },
+        {
+         "$ref": "#/components/schemas/Hole"
+        },
+        {
+         "$ref": "#/components/schemas/Slot"
+        },
+        {
+         "$ref": "#/components/schemas/Pocket"
+        },
+        {
+         "$ref": "#/components/schemas/Boss"
+        },
+        {
+         "$ref": "#/components/schemas/Rib"
+        },
+        {
+         "$ref": "#/components/schemas/Fillet"
+        },
+        {
+         "$ref": "#/components/schemas/Chamfer"
+        },
+        {
+         "$ref": "#/components/schemas/Hollow"
+        },
+        {
+         "$ref": "#/components/schemas/LinearPattern"
+        },
+        {
+         "$ref": "#/components/schemas/CircularPattern"
+        },
+        {
+         "$ref": "#/components/schemas/Mirror"
+        }
+       ]
+      },
+      "maxItems": 60,
+      "minItems": 1,
+      "title": "Features",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "parameters": {
+      "items": {
+       "$ref": "#/components/schemas/Parameter"
+      },
+      "maxItems": 60,
+      "minItems": 1,
+      "title": "Parameters",
+      "type": "array"
+     },
+     "requirements": {
+      "$ref": "#/components/schemas/Requirements"
+     },
+     "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+     },
+     "summary": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "summary",
+     "parameters",
+     "features"
+    ],
+    "title": "Recipe",
+    "type": "object"
+   },
+   "RecipeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     }
+    },
+    "required": [
+     "recipe"
+    ],
+    "title": "RecipeRequest",
+    "type": "object"
+   },
+   "RecordedStep": {
+    "additionalProperties": false,
+    "description": "One step of a recorded chat. It is always shown as recorded.",
+    "properties": {
+     "changed_parameters": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed Parameters",
+      "type": "array"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     },
+     "reply": {
+      "title": "Reply",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message",
+     "reply",
+     "recipe"
+    ],
+    "title": "RecordedStep",
+    "type": "object"
+   },
+   "RequirementRow": {
+    "additionalProperties": false,
+    "description": "One row of \"What you asked for / what you got\".",
+    "properties": {
+     "asked": {
+      "title": "Asked",
+      "type": "string"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     },
+     "got": {
+      "title": "Got",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "measured": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Measured"
+     },
+     "status": {
+      "enum": [
+       "met",
+       "warning",
+       "not_met",
+       "could_not_check",
+       "checking"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     }
+    },
+    "required": [
+     "id",
+     "asked",
+     "got",
+     "status"
+    ],
+    "title": "RequirementRow",
+    "type": "object"
+   },
+   "Requirements": {
+    "additionalProperties": false,
+    "properties": {
+     "dimensions": {
+      "items": {
+       "$ref": "#/components/schemas/DimensionRequirement"
+      },
+      "maxItems": 40,
+      "title": "Dimensions",
+      "type": "array"
+     },
+     "load": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/LoadRequirement"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "material": {
+      "default": "PLA",
+      "enum": [
+       "PLA",
+       "PETG",
+       "ABS",
+       "AL6061",
+       "S235"
+      ],
+      "title": "Material",
+      "type": "string"
+     },
+     "material_source": {
+      "default": "assumed",
+      "enum": [
+       "user",
+       "standard",
+       "assumed"
+      ],
+      "title": "Material Source",
+      "type": "string"
+     },
+     "max_size": {
+      "anyOf": [
+       {
+        "items": {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Size"
+     },
+     "no_supports": {
+      "default": false,
+      "title": "No Supports",
+      "type": "boolean"
+     },
+     "screws": {
+      "items": {
+       "$ref": "#/components/schemas/ScrewRequirement"
+      },
+      "maxItems": 10,
+      "title": "Screws",
+      "type": "array"
+     },
+     "special_use": {
+      "anyOf": [
+       {
+        "enum": [
+         "holds_people",
+         "vehicle",
+         "climbing",
+         "pressure",
+         "lifting",
+         "medical"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Special Use"
+     }
+    },
+    "title": "Requirements",
+    "type": "object"
+   },
+   "Revolve": {
+    "additionalProperties": false,
+    "description": "A drawn outline turned around an axis. Outline points are [radius, position on axis].",
+    "properties": {
+     "angle": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 360.0,
+      "title": "Angle"
+     },
+     "axis": {
+      "default": "z",
+      "enum": [
+       "x",
+       "y",
+       "z"
+      ],
+      "title": "Axis",
+      "type": "string"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "operation": {
+      "default": "add",
+      "enum": [
+       "add",
+       "cut"
+      ],
+      "title": "Operation",
+      "type": "string"
+     },
+     "outline": {
+      "$ref": "#/components/schemas/Outline"
+     },
+     "type": {
+      "const": "revolve",
+      "default": "revolve",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "outline"
+    ],
+    "title": "Revolve",
+    "type": "object"
+   },
+   "Rib": {
+    "additionalProperties": false,
+    "description": "A triangular stiffener in the corner between two flat faces at a right angle.\n\n`legs` are its lengths along the first and the second face. `offset` moves it along the\ncorner line, measured from the middle of the corner.",
+    "properties": {
+     "between": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Between",
+      "type": "array"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "legs": {
+      "items": {
+       "anyOf": [
+        {
+         "maximum": 1000000.0,
+         "minimum": -1000000.0,
+         "type": "number"
+        },
+        {
+         "maxLength": 200,
+         "minLength": 1,
+         "type": "string"
+        }
+       ]
+      },
+      "maxItems": 2,
+      "minItems": 2,
+      "title": "Legs",
+      "type": "array"
+     },
+     "offset": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 0.0,
+      "title": "Offset"
+     },
+     "thickness": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Thickness"
+     },
+     "type": {
+      "const": "rib",
+      "default": "rib",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "between",
+     "legs",
+     "thickness"
+    ],
+    "title": "Rib",
+    "type": "object"
+   },
+   "ScrewRequirement": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "maximum": 100.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "holes": {
+      "items": {
+       "pattern": "^[a-z][a-z0-9_]{0,39}$",
+       "type": "string"
+      },
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Holes",
+      "type": "array"
+     },
+     "said": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Said"
+     },
+     "size": {
+      "enum": [
+       "M2",
+       "M2.5",
+       "M3",
+       "M4",
+       "M5",
+       "M6",
+       "M8",
+       "M10"
+      ],
+      "title": "Size",
+      "type": "string"
+     }
+    },
+    "required": [
+     "size",
+     "count",
+     "holes"
+    ],
+    "title": "ScrewRequirement",
+    "type": "object"
+   },
+   "SettingsView": {
+    "additionalProperties": false,
+    "description": "What the browser may see. Keys are never sent back, only whether one is stored.",
+    "properties": {
+     "ask_above_usd": {
+      "default": 0.05,
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Ask Above Usd",
+      "type": "number"
+     },
+     "base_url": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Base Url",
+      "type": "string"
+     },
+     "checks": {
+      "$ref": "#/components/schemas/CheckSettings"
+     },
+     "has_key": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "title": "Has Key",
+      "type": "object"
+     },
+     "model": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Model",
+      "type": "string"
+     },
+     "provider": {
+      "default": "none",
+      "enum": [
+       "none",
+       "ollama",
+       "anthropic",
+       "openai_compatible"
+      ],
+      "title": "Provider",
+      "type": "string"
+     }
+    },
+    "title": "SettingsView",
+    "type": "object"
+   },
+   "Slot": {
+    "additionalProperties": false,
+    "description": "A long hole with round ends. `length` is the full length, ends included.",
+    "properties": {
+     "angle": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "default": 0.0,
+      "title": "Angle"
+     },
+     "at": {
+      "items": {
+       "items": {
+        "anyOf": [
+         {
+          "maximum": 1000000.0,
+          "minimum": -1000000.0,
+          "type": "number"
+         },
+         {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+         }
+        ]
+       },
+       "maxItems": 2,
+       "minItems": 2,
+       "type": "array"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "At",
+      "type": "array"
+     },
+     "depth": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "const": "through",
+        "type": "string"
+       }
+      ],
+      "default": "through",
+      "title": "Depth"
+     },
+     "id": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Id",
+      "type": "string"
+     },
+     "length": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Length"
+     },
+     "on": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}\\.[a-z][a-z0-9_]{0,39}$",
+      "title": "On",
+      "type": "string"
+     },
+     "type": {
+      "const": "slot",
+      "default": "slot",
+      "title": "Type",
+      "type": "string"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": -1000000.0,
+        "type": "number"
+       },
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "id",
+     "on",
+     "length",
+     "width"
+    ],
+    "title": "Slot",
+    "type": "object"
+   },
+   "StressField": {
+    "additionalProperties": false,
+    "description": "Colors and bending for the 3D view. Arrays are base64, little endian.",
+    "properties": {
+     "color_max": {
+      "title": "Color Max",
+      "type": "number"
+     },
+     "displacement": {
+      "title": "Displacement",
+      "type": "string"
+     },
+     "excluded": {
+      "title": "Excluded",
+      "type": "string"
+     },
+     "indices": {
+      "title": "Indices",
+      "type": "string"
+     },
+     "positions": {
+      "title": "Positions",
+      "type": "string"
+     },
+     "stress": {
+      "title": "Stress",
+      "type": "string"
+     },
+     "suggested_exaggeration": {
+      "title": "Suggested Exaggeration",
+      "type": "number"
+     },
+     "triangle_count": {
+      "title": "Triangle Count",
+      "type": "integer"
+     },
+     "vertex_count": {
+      "title": "Vertex Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "positions",
+     "indices",
+     "stress",
+     "displacement",
+     "excluded",
+     "vertex_count",
+     "triangle_count",
+     "color_max",
+     "suggested_exaggeration"
+    ],
+    "title": "StressField",
+    "type": "object"
+   },
+   "StressResult": {
+    "additionalProperties": false,
+    "properties": {
+     "field": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StressField"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "headline": {
+      "title": "Headline",
+      "type": "string"
+     },
+     "judged_stress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Judged Stress"
+     },
+     "load_n": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Load N"
+     },
+     "material": {
+      "enum": [
+       "PLA",
+       "PETG",
+       "ABS",
+       "AL6061",
+       "S235"
+      ],
+      "title": "Material",
+      "type": "string"
+     },
+     "max_bending_mm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Bending Mm"
+     },
+     "mesh_difference": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mesh Difference"
+     },
+     "mesh_elements": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Mesh Elements",
+      "type": "array"
+     },
+     "not_checked": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Not Checked",
+      "type": "array"
+     },
+     "peak_stress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Peak Stress"
+     },
+     "print_direction": {
+      "anyOf": [
+       {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         },
+         {
+          "type": "number"
+         }
+        ],
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Print Direction"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "recipe_hash": {
+      "title": "Recipe Hash",
+      "type": "string"
+     },
+     "required_factor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Required Factor"
+     },
+     "safety_factor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Safety Factor"
+     },
+     "seconds": {
+      "default": 0.0,
+      "title": "Seconds",
+      "type": "number"
+     },
+     "strength": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Strength"
+     },
+     "uncertain": {
+      "default": false,
+      "title": "Uncertain",
+      "type": "boolean"
+     },
+     "verdict": {
+      "enum": [
+       "looks_ok",
+       "borderline",
+       "likely_too_weak",
+       "could_not_check",
+       "not_rated"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+     },
+     "weak_spot": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WeakSpot"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "recipe_hash",
+     "verdict",
+     "headline",
+     "material"
+    ],
+    "title": "StressResult",
+    "type": "object"
+   },
+   "SurfaceMesh": {
+    "additionalProperties": false,
+    "description": "Triangles for the 3D view. Arrays are base64, little endian.",
+    "properties": {
+     "edge_segment_count": {
+      "title": "Edge Segment Count",
+      "type": "integer"
+     },
+     "edges": {
+      "title": "Edges",
+      "type": "string"
+     },
+     "face_names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Face Names",
+      "type": "array"
+     },
+     "indices": {
+      "title": "Indices",
+      "type": "string"
+     },
+     "positions": {
+      "title": "Positions",
+      "type": "string"
+     },
+     "triangle_count": {
+      "title": "Triangle Count",
+      "type": "integer"
+     },
+     "triangle_faces": {
+      "title": "Triangle Faces",
+      "type": "string"
+     },
+     "vertex_count": {
+      "title": "Vertex Count",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "positions",
+     "indices",
+     "triangle_faces",
+     "edges",
+     "vertex_count",
+     "triangle_count",
+     "edge_segment_count",
+     "face_names"
+    ],
+    "title": "SurfaceMesh",
+    "type": "object"
+   },
+   "Usage": {
+    "additionalProperties": false,
+    "properties": {
+     "estimated_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Estimated Usd"
+     },
+     "input_tokens": {
+      "default": 0,
+      "title": "Input Tokens",
+      "type": "integer"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "output_tokens": {
+      "default": 0,
+      "title": "Output Tokens",
+      "type": "integer"
+     },
+     "provider": {
+      "enum": [
+       "ollama",
+       "anthropic",
+       "openai_compatible",
+       "recorded"
+      ],
+      "title": "Provider",
+      "type": "string"
+     },
+     "seconds": {
+      "default": 0.0,
+      "title": "Seconds",
+      "type": "number"
+     }
+    },
+    "required": [
+     "provider",
+     "model"
+    ],
+    "title": "Usage",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "WeakSpot": {
+    "additionalProperties": false,
+    "properties": {
+     "position": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "title": "Position",
+      "type": "array"
+     },
+     "sentence": {
+      "title": "Sentence",
+      "type": "string"
+     },
+     "suggestion": {
+      "title": "Suggestion",
+      "type": "string"
+     }
+    },
+    "required": [
+     "position",
+     "sentence",
+     "suggestion"
+    ],
+    "title": "WeakSpot",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "PartWhisper",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/build": {
+   "post": {
+    "description": "Build, measure and mesh a part. Used after every slider move.",
+    "operationId": "build_api_build_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BuildResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Build"
+   }
+  },
+  "/api/chat": {
+   "post": {
+    "operationId": "chat_api_chat_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Chat"
+   }
+  },
+  "/api/checks": {
+   "post": {
+    "description": "Start the stress and print checks in the background.",
+    "operationId": "start_checks_api_checks_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Start Checks"
+   }
+  },
+  "/api/examples": {
+   "get": {
+    "operationId": "examples_api_examples_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExampleInfo"
+         },
+         "title": "Response Examples Api Examples Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Examples"
+   }
+  },
+  "/api/examples/{example_id}": {
+   "get": {
+    "operationId": "example_api_examples__example_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "example_id",
+      "required": true,
+      "schema": {
+       "title": "Example Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Example"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Example"
+   }
+  },
+  "/api/export/{kind}": {
+   "post": {
+    "description": "The finished part as a file.",
+    "operationId": "export_api_export__kind__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "enum": [
+        "step",
+        "stl",
+        "script"
+       ],
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Export"
+   }
+  },
+  "/api/feedback-links": {
+   "get": {
+    "operationId": "feedback_links_api_feedback_links_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeedbackLinks"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Feedback Links"
+   }
+  },
+  "/api/health": {
+   "get": {
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Health"
+   }
+  },
+  "/api/jobs/{job_id}": {
+   "delete": {
+    "operationId": "cancel_job_api_jobs__job_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Cancel Job"
+   },
+   "get": {
+    "operationId": "job_api_jobs__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Job"
+   }
+  },
+  "/api/keys/{provider}": {
+   "delete": {
+    "operationId": "delete_key_api_keys__provider__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider",
+      "required": true,
+      "schema": {
+       "enum": [
+        "anthropic",
+        "openai_compatible"
+       ],
+       "title": "Provider",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete Key"
+   },
+   "put": {
+    "description": "Store a key in the credential store of this computer. It is never sent back.",
+    "operationId": "save_key_api_keys__provider__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "provider",
+      "required": true,
+      "schema": {
+       "enum": [
+        "anthropic",
+        "openai_compatible"
+       ],
+       "title": "Provider",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeyInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Save Key"
+   }
+  },
+  "/api/lighter": {
+   "post": {
+    "description": "Start the search for a lighter version.",
+    "operationId": "start_lighter_api_lighter_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Start Lighter"
+   }
+  },
+  "/api/provider": {
+   "get": {
+    "operationId": "provider_status_api_provider_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProviderStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Provider Status"
+   }
+  },
+  "/api/report": {
+   "post": {
+    "description": "A one-page HTML report with views, table, checks and assumptions.",
+    "operationId": "report_api_report_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RecipeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Report"
+   }
+  },
+  "/api/settings": {
+   "get": {
+    "operationId": "settings_api_settings_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Settings"
+   },
+   "put": {
+    "operationId": "save_settings_api_settings_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AppSettings"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingsView"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Save Settings"
+   }
+  }
+ }
+}

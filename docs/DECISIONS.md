@@ -1,0 +1,28 @@
+# Decisions
+
+Decisions made after the build prompt. Newest at the bottom.
+
+## Made by the owner with the plan, 2027-01-01
+
+- Ollama is installed on the development laptop, with `qwen3.5:9b` and `granite4.2:8b`.
+- Commits use the GitHub noreply address, in this project only.
+- The built front end is stored in the repo. The GitHub check confirms that it matches the source.
+- "Borderline" starts at two thirds of the full safety factor: 2 to 3 for printed plastic, 1.33 to 2
+  for metal. Below that the result is "Likely too weak".
+- All eight roadmap tasks R1 to R8 follow after Milestone 1.
+
+## Made by the main session
+
+- **Parameters are a list, not a table by name** (2027-01-01). The plan showed them by name. AI
+  providers can't limit free names in structured output, and a list also keeps the slider order.
+- **Parameter values are plain numbers, only features use formulas** (2027-01-01). Endless references
+  are then impossible.
+- **No rules that allow commands in `.claude/settings.json`** (2027-01-01). The build prompt suggests
+  them to save permission prompts. Agents should not loosen their own permissions, so the file only
+  holds limits: models, effort, no force-push and no reading of `.env`. The owner can add allow
+  rules.
+- **Strength and printing are checked in one step** (2027-01-01). They share the print direction, and
+  section 5.3 asks to choose it with both checks together.
+- **The model list works from the project file** (2027-01-01). Tested with a list that held only
+  haiku: a request for sonnet was not followed. The session ran on the account's default model
+  instead, without a message. Agent reports therefore name the model that ran.

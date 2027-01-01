@@ -1,0 +1,35 @@
+{
+  "info": {"id": "flange", "name": "Flange", "category": "Machine parts", "description": "An aluminum flange with a 20 mm bore and four M6 bolts on a 60 mm circle.", "has_recorded_chat": false},
+  "recipe": {
+    "schema_version": 1,
+    "name": "Flange",
+    "summary": "A round plate with a raised hub, a bore and bolt holes on a circle.",
+    "display_unit": "mm",
+    "parameters": [
+      {"id": "plate_diameter", "label": "Plate diameter", "value": 80, "min": 76, "max": 160, "step": 1, "group": "Size", "source": "assumed", "measure": {"kind": "diameter", "feature": "plate"}},
+      {"id": "plate_thickness", "label": "Plate thickness", "value": 8, "min": 3, "max": 20, "step": 0.5, "group": "Size", "source": "assumed", "measure": {"kind": "distance", "between": ["plate.bottom", "plate.top"]}},
+      {"id": "hub_diameter", "label": "Hub diameter", "value": 40, "min": 30, "max": 46, "step": 1, "group": "Hub", "source": "assumed", "measure": {"kind": "diameter", "feature": "hub"}},
+      {"id": "total_height", "label": "Total height", "value": 25, "min": 22, "max": 60, "step": 1, "group": "Hub", "source": "assumed", "measure": {"kind": "size", "axis": "z"}},
+      {"id": "bore_diameter", "label": "Bore", "value": 20, "min": 6, "max": 24, "step": 0.5, "group": "Hub", "source": "user", "measure": {"kind": "diameter", "feature": "bore"}},
+      {"id": "bolt_circle", "label": "Bolt circle", "value": 60, "min": 58, "max": 64, "step": 0.5, "group": "Bolts", "source": "user", "measure": {"kind": "spacing", "feature": "bolt_holes", "first": 1, "second": 3}},
+      {"id": "bolt_hole", "label": "Bolt hole", "value": 6.6, "min": 6.4, "max": 7, "step": 0.1, "group": "Bolts", "source": "standard", "measure": {"kind": "diameter", "feature": "bolt_holes"}},
+      {"id": "chamfer_size", "label": "Edge chamfer", "value": 1, "min": 0.2, "max": 3, "step": 0.1, "group": "Edges", "source": "assumed", "measure": {"kind": "radius", "feature": "hub_edge"}}
+    ],
+    "features": [
+      {"id": "plate", "type": "cylinder", "diameter": "plate_diameter", "length": "plate_thickness"},
+      {"id": "hub", "type": "cylinder", "diameter": "hub_diameter", "length": "total_height"},
+      {"id": "hub_edge", "type": "chamfer", "edges": [{"kind": "around", "face": "hub.top"}], "size": "chamfer_size"},
+      {"id": "bore", "type": "hole", "on": "hub.top", "diameter": "bore_diameter"},
+      {"id": "bolt_holes", "type": "hole", "on": "plate.top", "at": [["bolt_circle / 2", 0]], "diameter": "bolt_hole", "for_screw": "M6"},
+      {"id": "bolt_ring", "type": "circular_pattern", "of": ["bolt_holes"], "count": 4}
+    ],
+    "faces": {"fixed": ["plate.bottom"], "load": ["hub.top"]},
+    "requirements": {
+      "load": {"force_n": 500, "direction": [1, 0, 0], "area": "whole_face", "constant": false, "source": "assumed"},
+      "screws": [{"said": "four M6 bolts", "size": "M6", "count": 4, "holes": ["bolt_holes"]}],
+      "material": "AL6061",
+      "material_source": "user"
+    },
+    "assumptions": ["A sideways force of 500 N acts on the top of the hub.", "The plate is 8 mm thick."]
+  }
+}

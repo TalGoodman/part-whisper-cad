@@ -1,0 +1,80 @@
+[project]
+name = "part-whisper"
+version = "0.1.0"
+description = "Describe a mechanical part in plain words, then adjust it with sliders, check it and export it for 3D printing."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"]
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "PartWhisper contributors" }]
+dependencies = [
+    "anthropic>=2.25.0",
+    "cadquery>=2.8,<2.9",
+    "cadquery-ocp<8.0",
+    "fastapi>=0.170.9",
+    "httpx>=0.29.0",
+    "keyring>=25.7.0",
+    "netgen-mesher>=6.2.2608",
+    "numpy>=2.5.5",
+    "psutil>=7.2.2",
+    "pyamg>=5.4.1",
+    "pydantic>=2.12",
+    "scikit-fem>=13.1.0",
+    "scipy>=1.18.1",
+    "trimesh>=5.2.6",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+part-whisper = "part_whisper.cli:main"
+
+[project.urls]
+Repository = "https://github.com/TalGoodman/part-whisper-cad"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/part_whisper"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["src/part_whisper/web_dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "PT", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]
+"scripts/**" = ["S603", "S607"]
+"scripts/check_private.py" = ["E501", "S603", "S607"]
+
+[tool.pyright]
+include = ["src", "tests", "scripts"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: takes more than a few seconds",
+    "speed: measures time on the developer's computer, not run on GitHub",
+    "ollama: needs a local Ollama model, not run on GitHub",
+]
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.179.0",
+    "pillow>=13.0.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.9.0",
+    "ruff>=0.17.8",
+]

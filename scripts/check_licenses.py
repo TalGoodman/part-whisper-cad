@@ -1,0 +1,93 @@
+"""Checks the license of every dependency and writes THIRD_PARTY_LICENSES.md.
+
+python scripts/check_licenses.py           fail when a license is not allowed or the list is old
+python scripts/check_licenses.py --write   write the list again
+"""
+
+from __future__ import annotations
+
+import importlib.metadata
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = ROOT / "THIRD_PARTY_LICENSES.md"
+FORBIDDEN = re.compile(
+    r"(?<!L)(?<!Lesser )\bA?GPL|Affero|(?<!Lesser )General Public License|Proprietary|SSPL|BUSL",
+    re.I,
+)
+# Packages whose own data does not name the license clearly. Each was read by hand in its files.
+READ_BY_HAND = {"casadi": "LGPL-3.0-or-later"}
+# Only used on Windows, macOS or Linux, so the list must not depend on the computer that writes it.
+PLATFORM_ONLY = {
+    "pywin32-ctypes", "colorama", "secretstorage", "jeepney", "cryptography", "cffi", "pycparser",
+    "backports-tarfile", "uvloop",
+}  # fmt: skip
+
+
+def python_packages() -> dict[str, str]:
+    found: dict[str, str] = {}
+    for package in importlib.metadata.distributions():
+        data = package.metadata
+        name = re.sub(r"[-_.]+", "-", data["Name"]).lower()
+        if name == "part-whisper":
+            continue
+        trove = [
+            c.split("::")[-1].strip()
+            for c in data.get_all("Classifier") or []
+            if c.startswith("License ::")
+        ]
+        first_line = (data.get("License") or "").strip().splitlines()[:1]
+        text = READ_BY_HAND.get(name) or data.get("License-Expression") or "; ".join(trove)
+        found[name] = text or (first_line[0][:80] if first_line else "unknown")
+    return found
+
+
+def web_packages() -> dict[str, str]:
+    lock = ROOT / "web" / "package-lock.json"
+    if not lock.exists():
+        return {}
+    packages = json.loads(lock.read_text(encoding="utf-8"))["packages"]
+    return {
+        path.rsplit("node_modules/", 1)[-1]: str(entry.get("license", "unknown"))
+        for path, entry in packages.items()
+        if path and not entry.get("link")
+    }
+
+
+def main() -> int:
+    groups = {"Python": python_packages(), "Web": web_packages()}
+    bad = [
+        f"{name}: {text}"
+        for packages in groups.values()
+        for name, text in packages.items()
+        if text == "unknown" or (FORBIDDEN.search(text) and " OR " not in text)
+    ]
+    lines = [
+        "# Third-party licenses",
+        "",
+        "Written by `scripts/check_licenses.py`. Each package keeps its own license.",
+        "",
+    ]
+    for title, packages in groups.items():
+        rows = {n: t for n, t in packages.items() if n not in PLATFORM_ONLY}
+        if rows:
+            lines += [f"## {title}", "", "| Package | License |", "| --- | --- |"]
+            lines += [
+                f"| {name} | {text.replace('|', '/')} |" for name, text in sorted(rows.items())
+            ] + [""]
+    text = "\n".join(lines)
+    if "--write" in sys.argv:
+        TARGET.write_text(text, encoding="utf-8", newline="\n")
+    elif TARGET.read_text(encoding="utf-8") != text:
+        bad.append(
+            "THIRD_PARTY_LICENSES.md is old. Run: uv run python scripts/check_licenses.py --write"
+        )
+    print("\n".join(bad) or f"All licenses allowed ({sum(map(len, groups.values()))} packages).")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

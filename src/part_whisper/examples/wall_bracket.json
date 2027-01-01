@@ -1,0 +1,33 @@
+{
+  "info": {"id": "wall_bracket", "name": "Wall bracket", "category": "Brackets", "description": "A wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports.", "has_recorded_chat": true},
+  "recipe": {
+    "schema_version": 1,
+    "name": "Wall bracket",
+    "summary": "An L-shaped bracket with a stiffening rib on its left side and two screw holes.",
+    "display_unit": "mm",
+    "parameters": [
+      {"id": "width", "label": "Width", "value": 60, "min": 40, "max": 120, "step": 1, "group": "Size", "source": "assumed", "measure": {"kind": "size", "axis": "x"}},
+      {"id": "height", "label": "Height", "value": 60, "min": 45, "max": 120, "step": 1, "group": "Size", "source": "assumed", "measure": {"kind": "size", "axis": "z"}},
+      {"id": "depth", "label": "Shelf depth", "value": 50, "min": 30, "max": 100, "step": 1, "group": "Size", "source": "assumed", "measure": {"kind": "size", "axis": "y"}},
+      {"id": "thickness", "label": "Thickness", "value": 5, "min": 2, "max": 12, "step": 0.5, "group": "Size", "source": "assumed", "measure": {"kind": "distance", "between": ["body.bottom", "body.inner_floor"]}},
+      {"id": "rib_thickness", "label": "Rib thickness", "value": 5, "min": 2, "max": 12, "step": 0.5, "group": "Rib", "source": "assumed", "measure": {"kind": "distance", "between": ["rib.side_low", "rib.side_high"]}},
+      {"id": "hole_diameter", "label": "Screw hole", "value": 4.5, "min": 4.3, "max": 4.8, "step": 0.1, "group": "Screws", "source": "standard", "measure": {"kind": "diameter", "feature": "screw_holes"}},
+      {"id": "hole_edge", "label": "Hole to side edge", "value": 12, "min": 10, "max": 18, "step": 0.5, "group": "Screws", "source": "assumed", "measure": {"kind": "to_face", "feature": "screw_holes", "position": 2, "face": "body.right"}},
+      {"id": "hole_top", "label": "Hole to top edge", "value": 10, "min": 8, "max": 16, "step": 0.5, "group": "Screws", "source": "assumed", "measure": {"kind": "to_face", "feature": "screw_holes", "position": 1, "face": "body.top"}}
+    ],
+    "features": [
+      {"id": "body", "type": "profile", "shape": "l", "width": "width", "depth": "depth", "height": "height", "thickness": "thickness"},
+      {"id": "rib", "type": "rib", "between": ["body.inner_floor", "body.inner_wall"], "legs": ["depth - thickness - 5", "height - thickness - 20"], "thickness": "rib_thickness", "offset": "rib_thickness / 2 - width / 2"},
+      {"id": "screw_holes", "type": "hole", "on": "body.back", "at": [["hole_edge - width / 2", "height / 2 - hole_top"], ["width / 2 - hole_edge", "height / 2 - hole_top"]], "diameter": "hole_diameter", "depth": "thickness + 1", "for_screw": "M4"}
+    ],
+    "faces": {"fixed": ["body.back"], "load": ["body.inner_floor"]},
+    "requirements": {
+      "load": {"said": "holding 5 kg", "mass_kg": 5, "area": "outer_third", "constant": true, "source": "user"},
+      "screws": [{"said": "two M4 screw holes", "size": "M4", "count": 2, "holes": ["screw_holes"]}],
+      "no_supports": true,
+      "material": "PLA",
+      "material_source": "assumed"
+    },
+    "assumptions": ["The material is PLA, the most common plastic for 3D printing.", "The shelf is 60 mm wide and 50 mm deep.", "The load stays on the bracket all the time."]
+  }
+}

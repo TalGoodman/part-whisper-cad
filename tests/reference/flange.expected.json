@@ -1,0 +1,41 @@
+{
+  "volume_mm3": 52564.668,
+  "area_mm2": 15457.372,
+  "size": [
+    80.0,
+    80.0,
+    25.0
+  ],
+  "box_min": [
+    -40.0,
+    -40.0,
+    0.0
+  ],
+  "center_of_mass": [
+    -0.0,
+    -0.0,
+    7.7858
+  ],
+  "holes": [
+    {
+      "feature": "bore",
+      "count": 1,
+      "diameter": 20
+    },
+    {
+      "feature": "bolt_holes",
+      "count": 4,
+      "diameter": 6.6
+    }
+  ],
+  "parameters": {
+    "plate_diameter": 80,
+    "plate_thickness": 8,
+    "hub_diameter": 40,
+    "total_height": 25,
+    "bore_diameter": 20,
+    "bolt_circle": 60,
+    "bolt_hole": 6.6,
+    "chamfer_size": 1
+  }
+}

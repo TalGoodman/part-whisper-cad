@@ -1,0 +1,67 @@
+# Roadmap
+
+Milestone 1 is in development. These tasks come later. Size: S is small, M is medium, L is large.
+The tasks marked R1 to R8 are approved and follow right after Milestone 1.
+
+## Features
+
+| Task | Size | Done when |
+| --- | --- | --- |
+| R7: interface in Hebrew and German, with right-to-left layout for Hebrew | M | Every text is translated, and the main flow passes its tests in all three languages |
+| R2: 3MF export with print settings | S | A 3MF file opens in a slicer with the right size and print direction |
+| R6: library of saved parts | M | Parts can be saved, found, opened and deleted after a restart |
+| R8: dimensioned PDF drawing | M | A one-page PDF shows three views with all slider dimensions |
+| Heat-set inserts and captive nuts | M | Holes for M3 to M5 inserts and nuts follow published sizes and are measured |
+| Two-part designs such as box and lid | L | Both parts are built from one recipe, and the gap between them is measured |
+| Real screw threads | M | A printed M8 thread from the app takes a standard nut |
+| Describe a part with a photo or sketch | L | A sketch with three dimensions gives a recipe with these dimensions |
+| Read dimensions from an existing STEP file | L | Outer size and holes of ten sample files are listed correctly |
+| Voice input | S | A spoken description fills the chat box, without sending sound to a paid service |
+| Price and print-time estimate | M | The estimate is within 25% of a slicer for all example parts |
+| Online demo | L | The example parts work in the browser without an installation |
+
+## Bugs and edge cases
+
+| Task | Size | Done when |
+| --- | --- | --- |
+| R1: warn about parts that could fall over while printing | S | A tall, thin part gets a warning, and a flat part does not |
+| Very small and very large parts | M | Parts of 2 mm and 1,000 mm build, show and check correctly |
+| Contradictory requirements | M | Ten contradictory descriptions each get a clear explanation |
+| Slow graphics cards | S | The 3D view stays usable without hardware acceleration |
+| Long descriptions | S | A description of 4,000 characters gives a recipe or a clear message |
+
+## Refactors
+
+| Task | Size | Done when |
+| --- | --- | --- |
+| Plug-in interface for features | M | A new feature needs one new file and no change elsewhere |
+| Plug-in interface for materials and printers | S | A material can be added in a data file |
+| Shared picture renderer | S | Reports, gallery and README use the same code for pictures |
+
+## Tests
+
+| Task | Size | Done when |
+| --- | --- | --- |
+| Compare stress results with published examples | M | Five published cases are within 5% |
+| Property-based recipe tests | M | 10,000 random recipes give a valid part or a clear message |
+| Real print and load test with photos, by the owner or contributors | M | One bracket is printed, loaded and documented |
+| Larger evaluation set | M | 100 descriptions with results that code can check |
+
+## Docs
+
+| Task | Size | Done when |
+| --- | --- | --- |
+| R5: guide for people without CAD knowledge | M | A reader can make a first own part with the guide alone |
+| R4: how the stress check works | S | One page explains method, limits and sources in plain words |
+| R3: example of every feature | S | Every feature has a picture and a recipe that is tested |
+| How to add a feature | S | A contributor can follow it from schema to test |
+
+## DevOps
+
+| Task | Size | Done when |
+| --- | --- | --- |
+| Windows installer | L | The app starts on a fresh Windows computer without Git and uv |
+| Container image | M | The app runs with one command, and only on the own computer |
+| Windows test job, only after the owner agrees | S | All tests also pass on Windows on GitHub |
+| Release workflow, only after the owner agrees | S | A tag creates a tested release |
+| Dependency updates | S | Updates arrive as one tested pull request per month |

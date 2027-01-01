@@ -1,0 +1,98 @@
+"""Messages that only the browser and the local server exchange."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from part_whisper.contracts import CheckSettings, ChecksResult, ExampleInfo, LighterResult
+from part_whisper.recipe.schema import Recipe
+
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Health(Message):
+    version: str
+    ready: bool
+    """False while the CAD worker is still starting"""
+
+
+class RecipeRequest(Message):
+    recipe: Recipe
+
+
+class RecordedStep(Message):
+    """One step of a recorded chat. It is always shown as recorded."""
+
+    message: str
+    reply: str
+    recipe: Recipe
+    changed_parameters: list[str] = Field(default_factory=list)
+
+
+class Example(Message):
+    info: ExampleInfo
+    recipe: Recipe
+    recorded_chat: list[RecordedStep] = Field(default_factory=list)
+
+
+JobState = Literal["waiting", "running", "done", "failed", "cancelled"]
+
+
+class Job(Message):
+    """Slow work. The browser asks for it again until it is done."""
+
+    id: str
+    kind: Literal["checks", "lighter"]
+    recipe_hash: str
+    state: JobState
+    progress: Annotated[float, Field(ge=0, le=1)] = 0.0
+    message: str = ""
+    checks: ChecksResult | None = None
+    lighter: LighterResult | None = None
+
+
+Provider = Literal["none", "ollama", "anthropic", "openai_compatible"]
+KeyProvider = Literal["anthropic", "openai_compatible"]
+
+
+class AppSettings(Message):
+    provider: Provider = "none"
+    model: Annotated[str, Field(max_length=200)] = ""
+    base_url: Annotated[str, Field(max_length=500)] = ""
+    ask_above_usd: Annotated[float, Field(ge=0, le=100)] = 0.05
+    checks: CheckSettings = Field(default_factory=CheckSettings)
+
+
+class SettingsView(AppSettings):
+    """What the browser may see. Keys are never sent back, only whether one is stored."""
+
+    has_key: dict[str, bool] = Field(default_factory=dict)
+
+
+class KeyInput(Message):
+    key: Annotated[str, Field(min_length=8, max_length=500)]
+
+
+class ProviderStatus(Message):
+    provider: Provider
+    reachable: bool
+    message: str
+    models: list[str] = Field(default_factory=list)
+
+
+class FeedbackLinks(Message):
+    version: str
+    github_url: str
+    anonymous_url: str | None = None
+    """None until the anonymous service is live. The app then shows only the GitHub way."""
+
+
+class ErrorMessage(Message):
+    """Every error the server sends, in words for the user."""
+
+    message: str
+    code: str

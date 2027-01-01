@@ -1,0 +1,105 @@
+# The part recipe
+
+A recipe describes one solid part as data. The AI fills it in, our own code turns it into CadQuery
+calls, and nothing in it is ever executed. The schema is in
+[`src/part_whisper/recipe/schema.py`](../src/part_whisper/recipe/schema.py). This page holds the
+rules that a schema can't express.
+
+## Units and directions
+
+- Every length is in millimeters and every angle in degrees. Inches are converted when they are
+  read. `display_unit` only changes what the user sees.
+- **X** runs from left to right, **Y** from front to back, **Z** from bottom to top.
+- "Left", "right", "front" and "back" are seen by someone who stands in front of the part. A part
+  that is fixed to a wall has the wall at its back.
+
+## Parameters and formulas
+
+Every slider is a parameter with a plain number as its value. Sizes in features are numbers or
+formulas that use parameters, such as `"width / 2 - wall"`. Parameter values are never formulas, so
+endless references are impossible.
+
+```text
+formula  = term  { ("+" | "-") term }
+term     = factor { ("*" | "/") factor }
+factor   = ["-" | "+"] factor | number | name | call | "(" formula ")"
+call     = ("min" | "max") "(" formula "," formula { "," formula } ")"
+number   = digits [ "." digits ]
+name     = lower-case letter, then lower-case letters, digits or "_"
+```
+
+| Limit | Value |
+| --- | --- |
+| Length of a formula | 200 characters |
+| Nesting depth | 20 |
+| Largest number, also as a result between steps | 1,000,000 |
+| Values in one `min` or `max` | 2 to 8 |
+
+Not allowed: powers, scientific notation such as `1e5`, comparisons, quotes, dots after names, and
+every other function. Division by zero is an error with a clear message. The reader must not use
+`eval`, `exec`, `compile` or `ast`.
+
+`source` says where a value came from: `user` ("you said so"), `standard` or `assumed`. Values
+marked `user` are locked. Only the user can change them, by slider or by saying so.
+
+## Placement
+
+- Blocks, cylinders and profiles have an outer box. `at` is the **centre of the bottom of that
+  box**. The default `[0, 0, 0]` puts a part in the middle, standing on the ground.
+- Outlines of `extrude` use the coordinates of their plane directly: `xy` is `[x, y]` pushed along
+  Z, `xz` is `[x, z]` pushed along Y, `yz` is `[y, z]` pushed along X.
+- Outlines of `revolve` are `[radius, position on the axis]`. A radius is never negative.
+- Holes, slots, pockets and bosses sit on a named flat face. Their positions are `[u, v]` from the
+  **centre of that face** as its own feature made it, before anything was cut away. U and V always
+  point in the positive direction of the axes, no matter from which side the face is seen:
+
+| Face looks toward | U | V |
+| --- | --- | --- |
+| left or right | Y | Z |
+| front or back | X | Z |
+| bottom or top | X | Y |
+
+- `"through"` goes through the whole part. To cut one wall only, give a depth, for example
+  `"wall + 1"`.
+- The angle of a slot turns from U toward V.
+- The `offset` of a rib runs along the positive axis of the corner line, from the middle of the
+  shorter of the two faces.
+
+## Face names
+
+Faces are always called `<feature id>.<face name>`, never by number.
+
+| Feature | Face names |
+| --- | --- |
+| `block` | `left` `right` `front` `back` `bottom` `top` |
+| `cylinder` | `side`, and the two ends by direction: `bottom` `top`, `left` `right` or `front` `back` |
+| `profile` l | `back` `bottom` `left` `right` `top` (upper end of the wall) `front` (front end of the floor) `inner_floor` `inner_wall` |
+| `profile` u | `bottom` `left` `right` `front` `back` `top_left` `top_right` `inner_floor` `inner_left` `inner_right` |
+| `profile` t | `bottom` `left` `right` `front` `back` (ends of the floor) `top` `floor_front` `floor_back` `wall_front` `wall_back` |
+| `extrude` | `start` `end`, and `edge_1`, `edge_2` and so on in drawing order. The closing line is the last one. |
+| `revolve` | `edge_1`, `edge_2` and so on. Also `start` `end` when the angle is below 360. |
+| `hole` | `wall` `bottom` `head` |
+| `slot` | `wall` `bottom` |
+| `pocket` | `wall` `bottom` |
+| `boss` | `side` `top` `hole` |
+| `rib` | `slope` `side_low` `side_high` |
+| `fillet`, `chamfer` | `surface` |
+| `hollow` | `inner_` plus the name of the outer face of the first feature, such as `inner_bottom` |
+
+A name stands for every piece of its surface that is left in the finished part. When nothing is left
+of a face that is needed, the build reports it in plain words.
+
+## Order and patterns
+
+Features are built in the order of the list, and may only refer to earlier ones. The first feature
+must be a body that adds material. Patterns and mirrors repeat earlier features, and their counts
+include the original. Measurements and face names of a repeated feature cover all copies.
+
+## Requirements
+
+`requirements` holds what the user asked for, with their own words in `said`. After every build the
+finished solid is measured and compared with it. A parameter with the source `user` also becomes a
+row in the table "What you asked for / what you got", using its `measure`. A requirement is never
+reported as met because the recipe says so.
+
+`special_use` marks parts whose strength is not rated, such as parts that hold people.
