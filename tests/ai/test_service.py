@@ -44,6 +44,14 @@ def change(*operations: dict[str, Any], wish: str = "change", message: str = "")
     return {"wish": wish, "operations": list(operations), "message": message}
 
 
+def cover_plate() -> Recipe:
+    recipe = send(
+        Scripted(PLATE_FACTS, plate(features=plate()["features"][::2])), PLATE_TEXT
+    ).recipe
+    assert recipe is not None
+    return recipe
+
+
 def values(recipe: Recipe | None) -> dict[str, float]:
     assert recipe is not None
     return {parameter.id: parameter.value for parameter in recipe.parameters}
@@ -201,6 +209,18 @@ def test_a_feature_is_added() -> None:
     assert result.recipe.features[-1].id == "inner_corner"
     assert result.changed_parameters == ["inner_radius"]
     assert result.message == sentence
+
+
+def test_a_declared_size_is_used_even_when_the_ai_writes_the_number() -> None:
+    edges = [{"kind": "along", "feature": "body", "axis": "z"}]
+    fillet = {"type": "fillet", "id": "rounding", "edges": edges, "radius": "6"}
+    radius = {"id": "round_size", "label": "Rounding", "value": 6, "unit": "mm", "asked": "no"}
+    answer = change({"op": "add_feature", "feature": fillet, "parameters": [radius]}, message="x")
+    result = send(Scripted(answer), "round it with 6 mm", recipe=cover_plate())
+    assert result.recipe is not None
+    added = next(p for p in result.recipe.parameters if p.id == "round_size")
+    assert (added.value, added.source) == (6, "user")
+    assert result.recipe.features[-1].model_dump()["radius"] == "round_size"
 
 
 def test_a_feature_is_removed() -> None:

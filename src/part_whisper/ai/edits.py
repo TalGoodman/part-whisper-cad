@@ -221,7 +221,10 @@ class _Editor:
 
     def new_parameters(self, feature: Any, drafts: list[DraftParameter]) -> Any:
         known = {p.id: p for p in self.parameters}
-        fresh = [draft for draft in drafts if draft.id not in known]
+        # A new size in a short message is what the user just said, whatever the AI calls it.
+        fresh = [
+            draft.model_copy(update={"asked": "exact"}) for draft in drafts if draft.id not in known
+        ]
         for draft in drafts:
             if draft.id in known and to_parameter(draft, self.text).value != known[draft.id].value:
                 raise DraftProblem(
