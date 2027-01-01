@@ -122,6 +122,19 @@ def test_a_plate_gets_both_sides_that_were_said() -> None:
     assert size_of(solid(made("a cover, 80 x 80 mm", square))) == [80, 5, 80]
 
 
+def test_a_rod_of_the_part_needs_no_sleeve() -> None:
+    answer = plan(
+        piece("plate", "block", (60, 60, 8)),
+        piece("sleeve", "round", (56, 56, 25), on="plate", inside="open_both", thing_inside=50),
+        piece("rod", "round", (50, 70, 50), on="sleeve", side="inside"),
+        cuts=(cut("s", "plate", "top", "screw_hole", 5, count=4, arrange="corners"),),
+    )
+    text = "a 50 mm thick rod, 70 mm long, on a square plate with four M5 holes"
+    found = solid(made(text, answer))
+    assert size_of(found)[2] == 78
+    assert len(widths(found)) == 4
+
+
 def test_a_deep_groove_makes_the_part_high_enough() -> None:
     answer = plan(
         piece("foot", "round", (140, 140, 15)),

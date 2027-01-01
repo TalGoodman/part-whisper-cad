@@ -370,14 +370,16 @@ def places(
     count: int,
     width: list[float],
     sides: list[str],
-    deep: float = 2.0,
+    deep: float | list[float] = 2.0,
     at_least: bool = False,
     out: bool = False,
 ) -> Outcome:
-    """So many openings of this width side by side, open toward one of these sides."""
+    """So many openings of this width side by side, open toward one of these sides. With several
+    depths, one of them is enough, because two legs can be of different lengths."""
     found = [
-        fit.places(built, side, deep, (width[0], width[1]), out)  # type: ignore[arg-type]
+        fit.places(built, side, level, (width[0], width[1]), out)  # type: ignore[arg-type]
         for side in sides
+        for level in (deep if isinstance(deep, list) else [deep])
         if built and built.ok
     ]
     most = max(found, default=0)

@@ -198,7 +198,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "places", "count": 1, "width": [40, 43], "sides": ["bottom"], "deep": 15},
+   {"check": "places", "count": 1, "width": [40, 43], "sides": ["bottom"], "deep": [15, 50, 80]},
    {"check": "hooks", "count": 1}
   ]
  },

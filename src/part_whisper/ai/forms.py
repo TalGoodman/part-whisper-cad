@@ -34,6 +34,27 @@ def solid_around_bore(plan: Plan) -> None:
                 break
 
 
+def rod_in_its_own_sleeve(plan: Plan) -> None:
+    """A rod of the part that stands in a sleeve of the same part needs no sleeve. A sleeve is for
+    a thing that is not part of the part."""
+    pieces = {p.id: p for p in plan.pieces}
+    for rod in list(plan.pieces):
+        sleeve = pieces.get(rod.on or "")
+        if sleeve is None or not sleeve.thing_inside or rod.inside != "solid" or rod.count > 1:
+            continue
+        across = sorted(dims(rod))[:2]
+        if all(abs(size - sleeve.thing_inside) > 0.5 for size in across) or rod.shape != "round":
+            continue
+        rod.on, rod.side, rod.place = sleeve.on, sleeve.side, sleeve.place
+        plan.pieces.remove(sleeve)
+        plan.cuts = [cut for cut in plan.cuts if cut.into != sleeve.id]
+        for other in plan.pieces:
+            if other.on == sleeve.id:
+                other.on = rod.id
+        rename_needs(plan, {sleeve.id}, rod.id)
+        return
+
+
 _AROUND = re.compile(
     r"\b(?:groove|channel|track|nut|rille)\b[^.;]{0,40}?\b(?:around|round|along|um)\b[^.;]{0,20}?"
     r"\b(?:edge|rim|outside|circumference|side|rand|umfang|außen\w*)\b|\bpulley|seilrolle|גלגלת",
