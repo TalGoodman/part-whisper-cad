@@ -16,6 +16,7 @@ from part_whisper.ai.providers.base import (
     REFUSED,
     AiError,
     Ask,
+    CutOff,
     ProviderName,
     Reply,
     only_json,
@@ -29,6 +30,7 @@ DEFAULT_MODEL = "claude-opus-5-6"
 SUGGESTED = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
 WITHOUT_EFFORT = {"claude-haiku-4-5"}
 MOST_OUTPUT = 16000
+RETRIES = 2
 
 
 class Anthropic:
@@ -39,7 +41,11 @@ class Anthropic:
         self.model = model or DEFAULT_MODEL
         self.price: Price | None = ANTHROPIC.get(self.model)
         self._client = anthropic.AsyncAnthropic(
-            api_key=key, base_url=ADDRESS, timeout=180.0, max_retries=2, http_client=http_client
+            api_key=key,
+            base_url=ADDRESS,
+            timeout=180.0,
+            max_retries=RETRIES,
+            http_client=http_client,
         )
 
     async def ask(self, ask: Ask) -> Reply:
@@ -58,24 +64,21 @@ class Anthropic:
                 raise _explained(error, self.model) from None
         except anthropic.APIError as error:
             raise _explained(error, self.model) from None
+        tokens = message.usage.input_tokens, message.usage.output_tokens
         if message.stop_reason == "refusal":
-            raise AiError(REFUSED)
+            raise AiError(REFUSED, Reply("", *tokens))
         if message.stop_reason == "max_tokens":
-            raise AiError(CUT_OFF)
+            raise CutOff(CUT_OFF, Reply("", *tokens))
         texts = [block.text for block in message.content if block.type == "text"]
         # After "schema_enforcement_failed" the text is useless. An empty answer is asked again.
         usable = bool(texts) and message.stop_reason == "end_turn"
-        return Reply(
-            only_json(texts[-1]) if usable else "",
-            message.usage.input_tokens,
-            message.usage.output_tokens,
-        )
+        return Reply(only_json(texts[-1]) if usable else "", *tokens)
 
     async def _send(self, ask: Ask, system: str, config: dict[str, Any]) -> anthropic.types.Message:
         turns = [{"role": turn.role, "content": turn.text} for turn in ask.turns]
         return await self._client.messages.create(
             model=self.model,
-            max_tokens=MOST_OUTPUT,
+            max_tokens=min(MOST_OUTPUT, ask.most_output or MOST_OUTPUT),
             system=system,
             messages=cast(list[MessageParam], turns),
             output_config=config if config else anthropic.omit,  # type: ignore[arg-type]
@@ -93,7 +96,8 @@ class Anthropic:
 def _explained(error: anthropic.APIError, model: str) -> AiError:
     """Our own words only. The text of the provider is never shown."""
     if isinstance(error, anthropic.APITimeoutError):
-        return AiError("Anthropic took too long to answer. Try again later.")
+        text = "Anthropic took too long to answer. Try again later."
+        return AiError(text, Reply(""), requests=RETRIES + 1)
     if isinstance(error, anthropic.APIConnectionError):
         return AiError("Anthropic can't be reached. Check the internet connection.")
     if isinstance(error, anthropic.AuthenticationError | anthropic.PermissionDeniedError):

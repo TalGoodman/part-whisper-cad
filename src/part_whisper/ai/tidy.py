@@ -9,14 +9,14 @@ import re
 from typing import Any
 
 from part_whisper.ai.facts import (
-    SaidScrews,
     SaidSize,
     Shape,
     Understanding,
     checked_sizes,
     largest_size,
 )
-from part_whisper.ai.said import SCREWS, area, count_before, named_sizes, size_list
+from part_whisper.ai.fastening import no_screws, true_screws
+from part_whisper.ai.said import area, named_sizes, screw_sizes, size_list, times_said, triple
 from part_whisper.recipe.formula import FormulaError, evaluate
 from part_whisper.recipe.schema import (
     Block,
@@ -146,8 +146,11 @@ def _is_inner(faces: list[str], features: list[Any]) -> bool:
     return len(owners) == 2 and owners <= bodies
 
 
-def honest_summary(summary: str, features: list[Any]) -> str:
-    """The summary without the decoration that was left out."""
+def honest_summary(summary: str, features: list[Any], text: str = "") -> str:
+    """The summary without the decoration and the screw holes that were left out."""
+    if no_screws(text):
+        pattern = r",? (?:with|and|for) (?:[^\W\d_]+ ){0,3}?screws?\b[^,.]*"
+        summary = re.sub(pattern, "", summary, flags=re.IGNORECASE)
     if not any(isinstance(f, Fillet) for f in features):
         pattern = r",? (?:with|and) (?:\w+ )?(?:rounded|filleted) (?:\w+ )?(?:corners?|edges?)"
         summary = re.sub(pattern, "", summary)
@@ -177,14 +180,32 @@ def _right_name(size: SaidSize, found: list[tuple[str, float]]) -> SaidSize:
     return size.model_copy(update={"of": name})
 
 
+_LIST_NAMES = ("width", "depth", "height")
+
+
 def _box_names(facts: Understanding, text: str) -> Understanding:
-    """ "3 by 2 inches and 1.5 deep" is a width, a depth and a height, whatever the AI says."""
+    """ "80 x 60 x 40" and "3 by 2 inches and 1.5 deep" are a width, a depth and a height, in this
+    order, whatever the AI says."""
+    three = triple(text)
     flat = area(text)
+    if three and facts.shape in {"box", "lid", "block"}:
+        # The lid of a box needs no height of the box.
+        listed = list(three.sizes[:2] if facts.shape == "lid" else three.sizes)
+        left = list(facts.sizes)
+        for mm in three.sizes:
+            same = next((s for s in left if abs(s.mm - mm) < 1e-3), None)
+            if same:
+                left.remove(same)
+        named = [
+            SaidSize(said="", of=name, value=mm, unit="mm")
+            for name, mm in zip(_LIST_NAMES, listed, strict=False)
+        ]
+        return facts.model_copy(update={"sizes": [*named, *left]})
     if facts.shape not in {"box", "lid"} or flat is None:
         return facts
     left = list(facts.sizes)
-    named: list[SaidSize] = []
-    for name, mm in zip(("width", "depth"), flat, strict=True):
+    named = []
+    for name, mm in zip(_LIST_NAMES, flat, strict=False):
         size = next((s for s in left if abs(s.mm - mm) < 1e-3), None)
         if size is None:
             size = SaidSize(said="", of=name, value=mm, unit="mm")
@@ -207,6 +228,15 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
         # "At most 35 x 35 x 20 mm" is a limit, no size of the part.
         rest = [size for size in facts.sizes if size.mm not in limits]
         facts = facts.model_copy(update={"sizes": rest})
+    thick = [screw.diameter for screw in screw_sizes(text)]
+    if thick:
+        # "5 mm screws" names the screw, no size of the part.
+        rest = [
+            size
+            for size in facts.sizes
+            if times_said(size.mm, text) != 1 or all(abs(size.mm - mm) > 0.01 for mm in thick)
+        ]
+        facts = facts.model_copy(update={"sizes": rest})
     sizes = size_list(text)
     if sizes and facts.shape == "round":
         outer, inner, height = sizes
@@ -216,10 +246,11 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
             f"{facts.task.rstrip('.')}. The outer diameter is {outer:g} mm, the inner diameter "
             f"{inner:g} mm and the height {height:g} mm."
         )
-    elif facts.wish == "part" and facts.sizes:
+    elif facts.wish == "part" and (facts.sizes or triple(text)):
         # Small models overlook one of three sizes.
         facts = _box_names(facts, text)
-        found = [] if facts.shape in {"box", "lid"} and area(text) else named_sizes(text)
+        listed = facts.shape in {"box", "lid", "block"} and (area(text) or triple(text))
+        found = [] if listed else named_sizes(text)
         known = {round(size.mm, 4) for size in facts.sizes}
         new = [(name, mm) for name, mm in named_sizes(text) if round(mm, 4) not in known]
         renamed = [_right_name(size, found) for size in facts.sizes]
@@ -228,27 +259,21 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
         if new:
             more = [SaidSize(said="", of=n, value=round(mm, 4), unit="mm") for n, mm in new]
             changes["sizes"] = [*renamed, *more]
-    if facts.screws and not _ANY_SCREW.search(text):
-        # "Three hooks" are no three screws.
-        changes["screws"] = []
-    count = count_before(text, SCREWS)
-    named = _THREAD.search(text) is not None
-    if count and not named:
-        # Screws without a size: M4 is usual for things around the house.
-        changes["screws"] = [SaidScrews(said="", size="M4", count=count)]
-    elif count and len(facts.screws) == 1:
-        changes["screws"] = [facts.screws[0].model_copy(update={"count": count})]
-    return facts.model_copy(update=changes) if changes else facts
+        sizes_now = [(s.of, s.value, s.unit) for s in changes.get("sizes", facts.sizes)]
+        changes.setdefault("sizes", facts.sizes)
+        if triple(text) and facts.shape in {"box", "block"}:
+            listed = " x ".join(f"{value:g}" for _, value, _ in sizes_now[:3])
+            changes["task"] = (
+                f"{facts.task.rstrip('.')}. Width, depth and height are {listed} mm in this order."
+            )
+    changes["screws"] = true_screws(facts, text)
+    return facts.model_copy(update=changes)
 
 
-_THREAD = re.compile(r"(?<![a-z])M ?\d", re.IGNORECASE)
 _FIGURE = re.compile(
     r"\b(?:figures?|figurines?|statues?|statuettes?|sculptures?|figur(?:en)?|skulptur(?:en)?|statuen?)\b"
     r"(?! (?:stand|holder|base)|ständer|halter)|(?:^| )(?:פסל|פסלון|בובה|בובת)(?= |$)",
     re.IGNORECASE,
-)
-_ANY_SCREW = re.compile(
-    r"screw|bolt|schraub|gewinde|thread|ברג|בורג|(?<![a-z])M ?\d", re.IGNORECASE
 )
 
 

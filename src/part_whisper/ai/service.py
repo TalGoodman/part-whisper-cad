@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import math
 import re
 import time
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
@@ -21,19 +23,20 @@ from part_whisper.ai.draft import (
     unmet,
     validation_problems,
 )
-from part_whisper.ai.facts import Understanding, said_count
+from part_whisper.ai.facts import Understanding, said_count, settle_load, too_large
 from part_whisper.ai.layout import lay_out
-from part_whisper.ai.prices import Price, in_words, tokens_in
-from part_whisper.ai.providers.anthropic import SUGGESTED, Anthropic
-from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
+from part_whisper.ai.prices import FREE, Price, in_words, tokens_in
+from part_whisper.ai.providers.anthropic import MOST_OUTPUT, SUGGESTED, Anthropic
+from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Reply, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.purpose import purpose_of
 from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows, lopsided
-from part_whisper.ai.said import mentions
+from part_whisper.ai.said import weights
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.tidy import asks_sunk, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
+from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out
 from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
     BuildResult,
@@ -51,6 +54,10 @@ TRIES = 3
 
 EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
 """Tokens of a usual answer, thinking included"""
+ROOM = 2
+"""A yes of the user covers so many times the amount that the question named, never more"""
+_PER_TOKEN = Price(1e6, 1e6)
+"""Counts tokens instead of dollars, for a model whose price is not known"""
 
 _LIGHTER = re.compile(
     r"(?:please |can you |could you |now |and )*(?:make|get) (?:it|this|the \w+(?: \w+)?)"
@@ -70,18 +77,11 @@ def wants_lighter(text: str) -> bool:
     return bool(_LIGHTER.fullmatch(" ".join(re.sub(r"[.!?,]", " ", text).split())))
 
 
-_WEIGHT = re.compile(r"\blight|weigh|leicht|gewicht|wieg|משקל|\bקל", re.IGNORECASE)
-_NOT_LESS = re.compile(
-    r"heav|schwer|more weight|mehr gewicht|carr|hold|support|trag|trägt|halt|hält"
-    r"|יותר משקל|מחזיק|כבד",
-    re.IGNORECASE,
-)
-
-
 def means_lighter(text: str) -> bool:
-    """A wish for less weight without any number. Small models then change sizes on their own,
-    but only the search for a lighter version checks the strength."""
-    return bool(_WEIGHT.search(text)) and not _NOT_LESS.search(text) and not mentions(text)
+    """The whole message wishes for less weight and for nothing else. Small models then change
+    sizes on their own, but only the search for a lighter version checks the strength."""
+    words = re.findall(r"[^\W\d_]+|\d+", text.lower())
+    return bool(LESS_WEIGHT.search(text)) and all(word in ABOUT_WEIGHT for word in words)
 
 
 def connect(settings: AppSettings) -> Provider:
@@ -107,28 +107,46 @@ def connect(settings: AppSettings) -> Provider:
 
 
 class _TooExpensive(Exception):
-    def __init__(self, usd: float | None, spent: bool) -> None:
+    """The next request could cost more than the user has allowed."""
+
+    def __init__(self, amount: float, most: float, spent: float) -> None:
         super().__init__()
-        self.usd = usd
+        self.amount = amount
+        """What the whole message will probably cost from the start, in dollars or tokens"""
+        self.most = most
         self.spent = spent
 
 
 @dataclass(slots=True)
 class _Talk:
-    """One message of the user: the requests it takes, their tokens and their cost."""
+    """One message of the user: the requests it takes, their tokens and their cost.
+
+    Before every request, `check_cost` makes sure that its usual cost fits into what the user has
+    allowed. The length of the answer is then limited, so that the real cost fits too.
+    """
 
     provider: Provider
     limit_usd: float
     confirmed: bool
+    confirmed_usd: float | None = None
+    """The amount that the question named to which the user said yes"""
     started: float = field(default_factory=time.perf_counter)
     input_tokens: int = 0
     output_tokens: int = 0
-    requests: int = 0
+    allowed: float | None = None
+    """Dollars, or tokens when the price is not known. Set by the first `check_cost`."""
+
+    @property
+    def price(self) -> Price:
+        return self.provider.price or _PER_TOKEN
+
+    @property
+    def spent(self) -> float:
+        return self.price.cost(self.input_tokens, self.output_tokens)
 
     def usage(self, usd: float | None = None) -> Usage:
-        price = self.provider.price
-        if usd is None and price and self.provider.name != "ollama":
-            usd = price.cost(self.input_tokens, self.output_tokens)
+        if usd is None and self.provider.price and self.provider.name != "ollama":
+            usd = self.spent
         return Usage(
             provider=self.provider.name,
             model=self.provider.model,
@@ -138,32 +156,68 @@ class _Talk:
             seconds=round(time.perf_counter() - self.started, 2),
         )
 
-    def estimate(self, ask: Ask) -> float | None:
-        if self.provider.price is None:
-            return None
+    def input_of(self, ask: Ask) -> int:
         text = ask.system + "".join(turn.text for turn in ask.turns)
         if self.provider.sends_schema_as_text:
             text += json.dumps(ask.schema)
-        return self.provider.price.cost(tokens_in(text), EXPECTED_OUTPUT[ask.name])
+        return tokens_in(text)
 
     def check_cost(self, *coming: Ask) -> None:
         """Ask the user before spending more than the limit, or an unknown amount."""
-        if self.confirmed:
-            return
-        spent = self.usage().estimated_usd or 0.0
-        costs = [self.estimate(ask) for ask in coming]
-        if any(cost is None for cost in costs):
-            raise _TooExpensive(None, self.requests > 0)
-        total = spent + sum(cost for cost in costs if cost is not None)
-        if total > self.limit_usd:
-            raise _TooExpensive(total, self.requests > 0)
+        known = self.provider.price is not None
+        usual = sum(self.price.cost(self.input_of(a), EXPECTED_OUTPUT[a.name]) for a in coming)
+        # All tries of every step, each with the longest answer, which the next try repeats.
+        longest = sum(
+            self.price.cost(TRIES * self.input_of(a) + MOST_OUTPUT, TRIES * MOST_OUTPUT)
+            for a in coming
+        )
+        if self.allowed is None:
+            if not self.confirmed:
+                self.allowed = self.limit_usd if known else 0.0
+            elif known:
+                shown = usual if self.confirmed_usd is None else self.confirmed_usd
+                self.allowed = max(self.limit_usd, ROOM * shown)
+            else:
+                self.allowed = longest
+        total = self.spent + usual
+        if total > self.allowed:
+            most = ROOM * total if known else max(longest, ROOM * total)
+            raise _TooExpensive(total, most, self.spent)
+
+    def longest_answer(self, ask: Ask) -> int | None:
+        """How many tokens the answer may have, so that it can't cost more than is allowed."""
+        if not self.price.output or self.allowed is None:
+            return None
+        room = self.allowed - self.spent - self.price.cost(self.input_of(ask), 0)
+        return min(MOST_OUTPUT, max(1, math.floor(room * 1_000_000 / self.price.output)))
+
+    def count(self, ask: Ask, reply: Reply, *, cut_off: int = 0, requests: int = 1) -> None:
+        """Add up the tokens. Our own estimate counts when the service does not tell them."""
+        guess = cut_off or (tokens_in(reply.text) if reply.text else EXPECTED_OUTPUT[ask.name])
+        if self.provider.name == "ollama":
+            guess = 0  # Nothing to pay, so an estimate would only confuse.
+        known = reply.input_tokens > 0 or self.provider.name == "ollama"
+        self.input_tokens += (reply.input_tokens if known else self.input_of(ask)) * requests
+        self.output_tokens += (reply.output_tokens or guess) * requests
 
     async def ask(self, ask: Ask) -> str:
         self.check_cost(ask)
-        reply = await self.provider.ask(ask)
-        self.requests += 1
-        self.input_tokens += reply.input_tokens
-        self.output_tokens += reply.output_tokens
+        most = self.longest_answer(ask)
+        try:
+            reply = await self.provider.ask(replace(ask, most_output=most))
+        except AiError as error:
+            too_long = isinstance(error, CutOff)
+            if error.used:
+                full = (most or MOST_OUTPUT) if too_long else 0
+                self.count(ask, error.used, cut_off=full, requests=error.requests)
+            if not too_long or self.provider.price == FREE:
+                raise
+            if most is not None and most < MOST_OUTPUT:
+                # Our own limit for the cost has cut it off. More is up to the user.
+                total = max(self.allowed or 0.0, self.spent)
+                raise _TooExpensive(total, ROOM * total, self.spent) from None
+            raise AiError(str(error)) from None
+        self.count(ask, reply)
         return reply.text
 
     async def correct[Model: BaseModel](
@@ -208,6 +262,16 @@ def parse[Model: BaseModel](model: type[Model], text: str) -> Model:
 
 
 @dataclass(slots=True)
+class Made:
+    """A new part with everything that our own rules found out about it."""
+
+    recipe: Recipe
+    missing: list[Missing]
+    rows: list[str]
+    built: BuildResult | None = None
+
+
+@dataclass(slots=True)
 class _Service:
     talk: _Talk
     request: ChatRequest
@@ -225,12 +289,9 @@ class _Service:
         message, alternative = replies.OUT_OF_SCOPE[wish]
         return self.result("out_of_scope", message, alternative=alternative)
 
-    async def built_problems(self, recipe: Recipe) -> list[str]:
+    async def built(self, recipe: Recipe) -> BuildResult | None:
         """What the CAD core says about the part, when the server lets us try."""
-        if self.try_build is None:
-            return []
-        result = await self.try_build(recipe)
-        return errors_of(result)
+        return await self.try_build(recipe) if self.try_build else None
 
     # ------------------------------------------------------------------ a new part
 
@@ -249,7 +310,7 @@ class _Service:
         return prompts.clean(" . ".join(said[-3:]))
 
     async def new_part(self) -> ChatResult:
-        answers = dict(list(self.request.answers.items())[:4])
+        answers = self.request.answers
         description = self.description()
         # Numbers in an answer count as said by the user.
         text = " . ".join([description, *(prompts.clean(a) for a in answers.values())])
@@ -264,15 +325,21 @@ class _Service:
         facts: Understanding = await self.talk.correct(ask, Understanding, keep)
         facts = facts.model_copy(update={"shape": kind_of(facts, text)})
         facts = sharper_facts(facts, text)
+        facts, loads = self.with_true_load(facts)
         if facts.wish in replies.OUT_OF_SCOPE:
             return self.refusal(facts.wish)
         if facts.wish == "not_a_part":
             return self.result("not_understood", replies.NOT_A_PART)
+        if facts.load and too_large(facts.load):
+            return self.result("not_understood", replies.LOAD_TOO_LARGE)
         if not facts.conflict and usual_design(facts, text):
             # A usual thing leaves nothing open, whatever the AI would like to know.
             may_ask = False
             facts = facts.model_copy(update={"wish": "part"})
         questions = as_questions(facts) if may_ask and needs_questions(facts) else []
+        if loads:
+            others = [question for question in questions if question.id != LOAD]
+            questions = [load_question(loads), *others[:1]]
         if questions:
             return self.result(
                 "questions",
@@ -286,6 +353,22 @@ class _Service:
             message = f"Two of your wishes do not fit together. {cut(facts.conflict, 300)}"
             return self.result("not_understood", message)
         return await self.design(facts, text, answers)
+
+    def with_true_load(self, facts: Understanding) -> tuple[Understanding, list[str]]:
+        """The load with the number that the user's own text has, or the loads it can mean."""
+        answers = {key: prompts.clean(answer) for key, answer in self.request.answers.items()}
+        answer = answers.pop(LOAD, "")
+        earlier = [m.text for m in reversed(self.request.history) if m.role == "user"]
+        texts = [answer, " . ".join(answers.values()), prompts.clean(self.request.message)]
+        if self.request.recipe is None and self.was_asked():
+            texts += [prompts.clean(text) for text in earlier[:3]]
+        load, choices = settle_load(facts.load, texts, sure=bool(answer))
+        if load and too_large(load) and not any(weights(text) for text in texts):
+            load = None  # nobody named such a load
+        task = facts.task
+        for weight in weights(task) if load and load != facts.load else ():
+            task = task.replace(weight.quote, f"{load.value:g} {load.unit}") if load else task
+        return facts.model_copy(update={"load": load, "task": task}), choices
 
     def understand_ask(self, text: str, may_ask: bool) -> Ask:
         schema = slim(Understanding, answer_all=True)
@@ -309,15 +392,16 @@ class _Service:
             slim(Draft, set(prompts.features_for(facts.shape, text))),
         )
 
-    async def repaired(
-        self, draft: Draft, facts: Understanding, text: str
-    ) -> tuple[Recipe, list[Missing], list[str]]:
-        """The built and repaired part, the wishes it misses, and rows that are still not met."""
+    async def repaired(self, draft: Draft, facts: Understanding, text: str) -> Made:
+        """The built and repaired part, the wishes it misses, and rows that are still not met.
+
+        Long calculations run in a thread, so that the server answers other requests meanwhile.
+        """
         if self.try_build is None:
-            recipe, missing = complete(draft, facts, text)
-            return recipe, missing, []
+            recipe, missing = await asyncio.to_thread(complete, draft, facts, text)
+            return Made(recipe, missing, [])
         misplaced: set[str] = set()
-        recipe, missing = complete(draft, facts, text, misplaced)
+        recipe, missing = await asyncio.to_thread(complete, draft, facts, text, misplaced)
         purpose = purpose_of(facts, recipe.name, text)
         repair = Repair(self.try_build, purpose, sunk=asks_sunk(text))
         count = said_count(facts.screws[0], text) if len(facts.screws) == 1 else None
@@ -328,7 +412,9 @@ class _Service:
         if misplaced:
             saved = await repair.rescue(recipe, misplaced, count)
             if saved is None:
-                complete(draft, facts, text)  # says what does not fit, in words for the AI
+                await asyncio.to_thread(
+                    complete, draft, facts, text
+                )  # says what does not fit, in words for the AI
             else:
                 recipe = saved
                 missing = [m for m in missing if m.for_ai.startswith("the summary names")]
@@ -346,42 +432,43 @@ class _Service:
         rows = [f"{row.asked}: {row.got}. {row.detail or ''}".strip() for row in bad_rows(built)]
         if wrong := purpose.problem(built):
             missing.append(Missing(wrong, wrong.split(".", 1)[0]))
-        return recipe, missing, rows
+        return Made(recipe, missing, rows, built)
 
     async def design(self, facts: Understanding, text: str, answers: dict[str, str]) -> ChatResult:
-        best: list[tuple[int, Recipe, list[Missing]]] = []
+        best: list[tuple[int, Made]] = []
         sent_back = False
 
-        async def use(draft: Draft) -> Recipe:
+        async def use(draft: Draft) -> Made:
             nonlocal sent_back
-            recipe, missing, rows = await self.repaired(draft, facts, text)
-            if rows and not sent_back:
+            part = await self.repaired(draft, facts, text)
+            wishes = [w for w in left_out(part.recipe, facts, text, part.built) if w.for_ai]
+            open_points = [*(w.for_ai for w in wishes), *part.rows]
+            score = len(part.missing) + len(open_points)
+            if open_points and not sent_back:
                 # Our own rules could not repair this. The AI gets one chance, not more.
                 sent_back = True
-                best.append((len(missing) + len(rows), recipe, missing))
-                raise DraftProblem([*(wish.for_ai for wish in missing), *rows])
-            if missing:
-                best.append((len(missing) + len(rows), recipe, missing))
-                raise DraftProblem([wish.for_ai for wish in missing])
-            if rows and len(rows) >= min((item[0] for item in best), default=99):
-                raise DraftProblem(rows)
-            return recipe
+                best.append((score, part))
+                raise DraftProblem([*(wish.for_ai for wish in part.missing), *open_points])
+            if part.missing:
+                best.append((score, part))
+                raise DraftProblem([wish.for_ai for wish in part.missing])
+            if part.rows and score >= min((item[0] for item in best), default=99):
+                best.append((score, part))
+                raise DraftProblem(open_points)
+            return part
 
-        note = ""
         usual = usual_design(facts, text)
         if usual and (result := await self.from_usual(usual, facts, text)):
             return result
         try:
-            recipe = await self.talk.correct(self.design_ask(facts, text, answers), Draft, use)
+            part = await self.talk.correct(self.design_ask(facts, text, answers), Draft, use)
         except DraftProblem as problem:
             if not best:
                 return self.result("not_understood", gave_up(problem))
             # A valid part that misses a wish is still useful. The table shows what is missing.
             # Of equally good ones, the last has been through the most corrections.
-            _, recipe, missing = min(reversed(best), key=lambda item: item[0])
-            left_out = "; ".join(wish.for_user for wish in missing if wish.for_user)
-            note = f" Not done as you asked: {cut(left_out, 200)}." if left_out else ""
-        return self.made(recipe, note)
+            _, part = min(reversed(best), key=lambda item: item[0])
+        return self.made(part, facts, text)
 
     async def from_usual(
         self, usual: dict[str, Any], facts: Understanding, text: str
@@ -390,15 +477,22 @@ class _Service:
         if self.try_build is None:
             return None
         try:
-            recipe, missing, rows = await self.repaired(Draft.model_validate(usual), facts, text)
+            part = await self.repaired(Draft.model_validate(usual), facts, text)
         except DraftProblem:
             return None
-        return None if missing or rows else self.made(recipe)
+        wishes = [w for w in left_out(part.recipe, facts, text, part.built) if w.for_ai]
+        if part.missing or part.rows or wishes:
+            return None
+        return self.made(part, facts, text)
 
-    def made(self, recipe: Recipe, note: str = "") -> ChatResult:
+    def made(self, part: Made, facts: Understanding, text: str) -> ChatResult:
+        recipe = part.recipe
+        wishes = [*part.missing, *left_out(recipe, facts, text, part.built)]
+        names = list(dict.fromkeys(wish.for_user for wish in wishes if wish.for_user))
+        note = f" Not done as you asked: {cut('; '.join(names), 300)}." if names else ""
         return self.result(
             "recipe",
-            f"{edits.one_sentence(recipe.summary)}{note}",
+            f"{edits.one_sentence(recipe.summary)}{note}{about_rows(part.built, names)}",
             recipe=recipe,
             changed_parameters=[parameter.id for parameter in recipe.parameters],
         )
@@ -426,14 +520,24 @@ class _Service:
             if edit.wish == "unclear":
                 question = edits.one_sentence(edit.message) if edit.message else ""
                 return self.result("not_understood", question or replies.UNCLEAR_CHANGE)
-            new, sentence = edits.apply(recipe, edit, text)
-            if problems := await self.built_problems(new):
-                raise DraftProblem(problems)
-            changed = edits.changed_parameters(recipe, new)
-            return self.result("recipe", sentence, recipe=new, changed_parameters=changed)
+            load_answer = prompts.clean(self.request.answers.get(LOAD, ""))
+            new, sentence = await asyncio.to_thread(edits.apply, recipe, edit, text, load_answer)
+            built = await self.built(new)
+            if built and not built.ok:
+                raise DraftProblem(errors_of(built))
+            return self.result(
+                "recipe",
+                f"{sentence}{about_rows(built)}",
+                recipe=new,
+                changed_parameters=edits.changed_parameters(recipe, new),
+                changed_requirements=edits.changed_requirements(recipe, new),
+            )
 
         try:
             answer = await self.talk.correct(ask, edits.Edit, use)
+        except edits.LoadUnclear as unclear:
+            questions = [load_question(unclear.choices)]
+            return self.result("questions", replies.FIRST[0], questions=questions)
         except edits.LockedValue as problem:
             reason = problem.problems[0].split(", because", 1)[0]
             return self.result(
@@ -452,6 +556,22 @@ class _Service:
             action="make_lighter",
             usage=self.talk.usage(),
         )
+
+
+def about_rows(built: BuildResult | None, known: Sequence[str] = ()) -> str:
+    """Names the wishes that the built part does not meet, or only just."""
+    if built is None:
+        return ""
+    notes = ""
+    for status, words in (("not_met", "Not met"), ("warning", "Only just")):
+        rows = [
+            f"{row.asked} ({row.got})"
+            for row in built.rows
+            if row.status == status and not any(name.startswith(row.asked) for name in known)
+        ]
+        if rows:
+            notes += f" {words}: {cut('; '.join(rows), 300)}."
+    return notes
 
 
 def errors_of(built: BuildResult) -> list[str]:
@@ -481,6 +601,19 @@ _USUAL = re.compile(
     r"size|width|height|depth|length|thick|diameter|radius|material|screw|hole|color|colour|finish",
     re.IGNORECASE,
 )
+
+
+LOAD = "load"
+"""The id of our own question about the load"""
+
+
+def load_question(choices: list[str]) -> Question:
+    """Asked when the words of the user can mean several loads. A wrong guess could break a part."""
+    return Question(
+        id=LOAD,
+        text="Which load should the part hold?",
+        choices=[Choice(id=choice, label=choice) for choice in choices],
+    )
 
 
 def as_questions(facts: Understanding) -> list[Question]:
@@ -534,7 +667,7 @@ async def chat(
     except AiError as error:
         return ChatResult(kind="error", message=str(error))
 
-    talk = _Talk(provider, settings.ask_above_usd, request.cost_confirmed)
+    talk = _Talk(provider, settings.ask_above_usd, request.cost_confirmed, request.confirmed_usd)
     service = _Service(talk, request, try_build)
     try:
         if request.recipe is not None:
@@ -548,22 +681,35 @@ async def chat(
     except _TooExpensive as stop:
         return ChatResult(
             kind="confirm_cost",
-            message=cost_question(stop, provider.model, settings.ask_above_usd),
-            usage=talk.usage(stop.usd),
+            message=cost_question(stop, provider, settings.ask_above_usd),
+            usage=talk.usage(stop.amount if provider.price else None),
         )
 
 
-def cost_question(stop: _TooExpensive, model: str, limit: float) -> str:
-    if stop.usd is None:
+def cost_question(stop: _TooExpensive, provider: Provider, limit: float) -> str:
+    """Names what is already spent, the usual cost, and the highest possible cost after a yes."""
+    model = provider.model
+    first = "This request will"
+    if provider.price is None:
+        if stop.spent:
+            used = f"{_rounded(stop.spent)} tokens"
+            first = f"The answer did not work yet, and {used} are used. Starting again will"
         return (
             f"The price of {model} is not known to PartWhisper. You can enter it in the settings. "
-            "Send the request anyway?"
+            f"{first} use about {_rounded(stop.amount)} tokens, and at most "
+            f"{_rounded(stop.most)}. Send it anyway?"
         )
-    first = "The first answer did not work. Another try" if stop.spent else "This request"
+    if stop.spent:
+        used = in_words(stop.spent)
+        first = f"The answer did not work yet, and {used} is spent. Starting again will"
     return (
-        f"{first} will cost about {in_words(stop.usd)} with {model}. "
-        f"Your limit is {in_words(limit)}. Send it anyway?"
+        f"{first} cost about {in_words(stop.amount)} with {model}, and at most "
+        f"{in_words(stop.most)}. Your limit is {in_words(limit)}. Send it anyway?"
     )
+
+
+def _rounded(tokens: float) -> str:
+    return f"{math.ceil(tokens / 1000) * 1000:,}"
 
 
 async def provider_status(settings: AppSettings) -> ProviderStatus:
@@ -577,6 +723,12 @@ async def provider_status(settings: AppSettings) -> ProviderStatus:
         models = await provider.models()
     except AiError as error:
         return ProviderStatus(provider=name, reachable=False, message=str(error), models=suggested)
+    if isinstance(provider, OpenAiCompatible) and provider.model:
+        try:
+            await provider.check_local()
+        except AiError as error:
+            text = str(error)
+            return ProviderStatus(provider=name, reachable=False, message=text, models=models)
     if name == "ollama":
         wanted = settings.model or DEFAULT_MODEL
         if isinstance(provider, Ollama) and not {wanted, f"{wanted}:latest"} & set(models):

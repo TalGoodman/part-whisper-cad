@@ -48,11 +48,24 @@ def test_sizes_that_were_not_said(value: float, text: str) -> None:
     ],
 )
 def test_changes_that_were_asked_for(old: float, new: float, text: str) -> None:
-    assert said.said_change(old, new, text)
+    assert said.said_change(old, new, text, "width")
 
 
-def test_a_change_that_was_not_asked_for() -> None:
-    assert not said.said_change(60, 90, "add a fillet of 5 mm")
+@pytest.mark.parametrize(
+    ("old", "new", "text"),
+    [
+        (60, 90, "add a fillet of 5 mm"),
+        (60, 58, "round the corners by 2 mm"),
+        (60, 120, "add 2 more holes"),
+        (60, 120, "add two more holes"),
+        (60, 70, "make the holes bigger"),
+        (60, 62, "add a 2 mm groove"),
+        (60, 70, "add a scale to the side"),
+        (60, 5, "it must hold 5 kg"),
+    ],
+)
+def test_changes_that_were_not_asked_for(old: float, new: float, text: str) -> None:
+    assert not said.said_change(old, new, text, "width")
 
 
 @pytest.mark.parametrize(

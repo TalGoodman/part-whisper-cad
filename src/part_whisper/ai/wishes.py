@@ -1,0 +1,239 @@
+"""Does our own design understand every word of the text? And is every wish in the finished part?
+
+A usual design is quick and good, but it can only do what it knows. So it is used only when every
+meaningful word of the text has a place in it. Anything else goes to the AI, and wishes that are
+still missing in the end are named in the chat.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from importlib import resources
+from typing import Any
+
+from part_whisper.ai import said
+from part_whisper.ai.draft import Missing
+from part_whisper.ai.facts import (
+    SUPPORT_WISH,
+    Shape,
+    Understanding,
+)
+from part_whisper.ai.fastening import too_thick, without_negations
+from part_whisper.ai.layout import lay_out
+from part_whisper.ai.scan import look_along
+from part_whisper.contracts import BuildResult
+from part_whisper.recipe.schema import Boss, Hole, Recipe
+
+_TEXTS: dict[str, Any] = json.loads(
+    (resources.files("part_whisper") / "ai" / "words.json").read_text(encoding="utf-8")
+)
+"""Word lists in three languages, and patterns made of them"""
+
+
+def _regex(name: str) -> re.Pattern[str]:
+    return re.compile(_TEXTS[name], re.IGNORECASE)
+
+
+ABOUT_WEIGHT = frozenset(_TEXTS["about_weight"].split())
+"""A wish with only these words is about weight and nothing else"""
+LESS_WEIGHT = _regex("less_weight")
+
+# --------------------------------------------------------------------------- square things
+
+_SQUARE = _regex("square")
+_ONE_SIDE = re.compile(r"\bsquared?\b|quadrat|vierkant|מרובע|ריבוע", re.IGNORECASE)
+
+
+def is_square(text: str) -> bool:
+    """Anything with four corners, where a round design would be wrong."""
+    return bool(_SQUARE.search(text))
+
+
+def has_equal_sides(text: str) -> bool:
+    return bool(_ONE_SIDE.search(text))
+
+
+# --------------------------------------------------------------------------- every word
+
+_FILL = frozenset(_TEXTS["fill"].split())
+"""Words that ask for nothing that a design could miss"""
+_THINGS, _DINGE, _KINDS = _TEXTS["things"], _TEXTS["dinge"], _TEXTS["kinds"]
+_OWN_WORDS: dict[Shape, str] = _TEXTS["own"]
+"""What the design of each shape really has or does"""
+_DANGEROUS = _regex("unusual")
+_PLURAL = re.compile(rf"(?:{_THINGS}|{_KINDS}|{_DINGE})(?:'s)?", re.IGNORECASE)
+_COMPOUND = re.compile(
+    rf"(?:{_DINGE})(?:s|en|n|er|e)?(?:{_DINGE})?(?:s|en|n|er|e)?(?:{_KINDS}|{_DINGE})",
+    re.IGNORECASE,
+)
+_HEBREW = re.compile(
+    rf"(?:ו?[בהלמכש]{{0,2}})(?:{_TEXTS['hebrew_kinds']}|{_TEXTS['hebrew_things']})", re.IGNORECASE
+)
+
+_NO = _regex("no")
+_OBJECT = _regex("object")
+_WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?")
+_AMOUNT = re.compile(r"(?<![\w.,/])(?:\d+[ -])?\d+/\d+|[-±]?\d+(?:[.,]\d+)*", re.IGNORECASE)
+_AFTER_A_NUMBER = _regex("after_a_number")
+
+
+def words_left(facts: Understanding, text: str) -> list[str]:
+    """Words and numbers of the text that our own design for this shape does not understand."""
+    if found := _DANGEROUS.search(text):
+        return [found[0]]
+    rest = re.sub(
+        rf"(?<![^\W_])(?:{said.SCREWS})(?:[- ]?holes?)?",
+        " screws ",
+        without_negations(text),
+        flags=re.IGNORECASE,
+    )
+    for size in said.screw_sizes(text):
+        rest = rest.replace(size.name, " ")
+    rest = SUPPORT_WISH.sub(" ", rest)
+    for weight in said.weights(text):
+        rest = rest.replace(weight.quote, " ")
+    own = _OWN_WORDS.get(facts.shape, "")
+    if own:
+        rest = re.sub(rf"(?<![^\W_])(?:{own})(?![^\W_])", " ", rest, flags=re.IGNORECASE)
+    if found := _NO.search(rest):
+        return [" ".join(rest[found.start() :].split()[:3])]
+    left = [*_numbers_left(facts, text), *_additions(rest)]
+    rest = _OBJECT.sub(" ", rest)
+    rest = _AMOUNT.sub("\0", rest)
+    rest = re.sub(rf"\0(?:{_AFTER_A_NUMBER.pattern})", " ", rest, flags=re.IGNORECASE)
+    for word in _WORD.findall(rest):
+        plain = word.lower()
+        known = (
+            plain in _FILL
+            or said.names_number(plain)
+            or _PLURAL.fullmatch(plain)
+            or _COMPOUND.fullmatch(plain)
+            or _HEBREW.fullmatch(plain)
+            or (plain[0] in "ולבה" and plain[1:] in _FILL)
+        )
+        if not known:
+            left.append(word)
+    return left
+
+
+_ADDED, _ALSO, _STOP = _regex("added"), _regex("also"), _regex("stop")
+_KIND = re.compile(rf"(?:{_KINDS})|[בהלמכשו]{{0,2}}(?:{_TEXTS['hebrew_kinds']})", re.IGNORECASE)
+
+
+def _additions(rest: str) -> list[str]:
+    """ "A cup with a handle": both are things that we know, but the design has no handle."""
+    found: list[str] = []
+    for words, alone in ((_ADDED, False), (_ALSO, True)):
+        for match in words.finditer(rest):
+            stop = _STOP.search(rest, match.end())
+            for word in _WORD.findall(rest[match.end() : stop.start() if stop else None]):
+                thing = _PLURAL.fullmatch(word) or _HEBREW.fullmatch(word)
+                if _KIND.fullmatch(word) or (thing and not alone):
+                    found.append(word)
+    return [word for word in found if word.lower() not in {"screw", "screws"}]
+
+
+def _numbers_left(facts: Understanding, text: str) -> list[str]:
+    """Numbers without a unit that are neither a size in a list nor the count of something."""
+    lists = [*(said.size_list(text) or ()), *(said.area(text) or ())]
+    if three := said.triple(text):
+        lists += three.sizes
+    known = {round(value, 3) for value in lists} | {1.0}
+    known |= {round(size.value, 3) for size in facts.sizes}
+    known.add(float(said.count_before(text, said.SCREWS) or 1))
+    if facts.shape in {"rack", "hook"}:
+        known.add(float(said.count_things(text) or 1))
+    if facts.shape == "bracket":
+        known |= {2.0, 90.0}
+    if facts.max_size:
+        known |= {facts.max_size.x, facts.max_size.y, facts.max_size.z}
+    return [
+        f"{mention.value:g}"
+        for mention in said.mentions(text)
+        if mention.unit is None and mention.measure is None and round(mention.value, 3) not in known
+    ]
+
+
+# --------------------------------------------------------------------------- wishes in the part
+
+_WISHES: list[tuple[str, str, str]] = [(n, w, d) for n, w, d in _TEXTS["wishes"]]
+"""A wish: its name for the user, the words that ask for it, and the names of features that do it"""
+_NO_BOTTOM = _regex("no_bottom")
+_CEILING = _regex("ceiling")
+_THING_OF = _regex("thing_of")
+
+
+def _asks(words: str, text: str) -> bool:
+    """A wish for the part itself: not "for a handle" and not "without feet"."""
+    for match in re.finditer(words, text, re.IGNORECASE):
+        before = text[max(0, match.start() - 40) : match.start()]
+        if _NO.search(before[-25:]) or _THING_OF.search(before):
+            continue
+        return True
+    return False
+
+
+def left_out(
+    recipe: Recipe, facts: Understanding, text: str, built: BuildResult | None
+) -> list[Missing]:
+    """Wishes in the text that the part does not have. Those that an AI can add say how."""
+    names = " ".join(f"{f.id} {f.type}" for f in recipe.features)
+    names += " " + " ".join(p.label for p in recipe.parameters)
+    names = names.lower().replace("_", " ").replace("linear pattern", "")
+    missing: list[Missing] = []
+    own = {"handle": "a handle", "foot": "feet"}.get(facts.shape)
+    for name, words, done in _WISHES:
+        if name == own or not _asks(words, text):
+            continue
+        if not re.search(done.replace("_", " "), names, re.IGNORECASE):
+            hint = f"the user also wants {name}. Add a feature for it, with its name in the id"
+            missing.append(Missing("" if done == "$^" else hint, name))
+    if _NO_BOTTOM.search(text) and built is not None and _closed(built):
+        hint = "the user wants no bottom: the part must be open from end to end"
+        missing.append(Missing(hint, "open at the bottom"))
+    if facts.shape == "hook" and _CEILING.search(text):
+        missing.append(Missing("", "made for the ceiling (please check how it is fixed)"))
+    missing += _too_few(recipe, facts, text)
+    for name in too_thick(text):
+        missing.append(Missing("", f"holes for {name} screws (the largest size is M10)"))
+    if limit := said.own_weight(text):
+        missing.append(Missing("", f"the weight limit of {limit} (the table shows the weight)"))
+    weight = next(iter(said.weights(text)), None)
+    if weight and recipe.requirements.load is None:
+        missing.append(Missing("", f"a check with {weight} (PartWhisper found no load in it)"))
+    return missing
+
+
+def _closed(built: BuildResult) -> bool:
+    ends = look_along(built, 2)
+    return ends is not None and ends.open == 0
+
+
+def _too_few(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
+    """ "Cup for 60 pens" and "rail with 30 hooks": the number must be there."""
+    layout = lay_out(recipe)
+    if facts.shape == "rack" and (count := said.count_things(text)):
+        places = [
+            layout.copies.get(f.id, 1)
+            for f in recipe.features
+            if (isinstance(f, Hole) and f.for_screw is None) or f.type in {"pocket", "slot"}
+        ]
+        most = max(places, default=0)
+        if count > max(most, sum(places)):
+            hint = f"the user wants {count} places, the part has {most}. Make {count} of them"
+            return [Missing(hint, f"{count} places (there {'is' if most == 1 else 'are'} {most})")]
+    if count := said.count_before(text, HOOKS):
+        arms = [
+            layout.copies.get(f.id, 1)
+            for f in recipe.features
+            if re.search(r"hook|arm|peg|tip", f.id) and not isinstance(f, Hole | Boss)
+        ]
+        most = max([*arms, len([a for a in arms if a == 1]) if len(arms) > 2 else 0], default=1)
+        if count > most:
+            hint = f"the user wants {count} hooks, the part has {most}. Use a linear_pattern"
+            return [Missing(hint, f"{count} hooks (there {'is' if most == 1 else 'are'} {most})")]
+    return []
+
+
+HOOKS = r"(?:[^\W\d_]+ )?(?:hooks?\b|haken\b|ווים|קולבים)"

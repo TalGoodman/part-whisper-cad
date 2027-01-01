@@ -279,12 +279,21 @@ class ChatMessage(Contract):
     text: Annotated[str, Field(max_length=4000)]
 
 
+ShortKey = Annotated[str, Field(max_length=100)]
+ShortAnswer = Annotated[str, Field(max_length=500)]
+
+
 class ChatRequest(Contract):
     message: Annotated[str, Field(min_length=1, max_length=4000)]
     recipe: Recipe | None = None
     history: Annotated[list[ChatMessage], Field(max_length=40)] = Field(default_factory=list)
-    answers: dict[str, str] = Field(default_factory=dict)
+    answers: Annotated[dict[ShortKey, ShortAnswer], Field(max_length=8)] = Field(
+        default_factory=dict
+    )
     cost_confirmed: bool = False
+    confirmed_usd: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
+    """The amount in the cost question that the user said yes to: `usage.estimated_usd` of that
+    answer. The yes covers up to twice as much."""
 
 
 class ChatResult(Contract):
@@ -295,6 +304,9 @@ class ChatResult(Contract):
     """One or two sentences for the user. A change is explained in one sentence."""
     recipe: Recipe | None = None
     changed_parameters: list[str] = Field(default_factory=list)
+    changed_requirements: list[str] = Field(default_factory=list)
+    """Requirements that a change has changed: ids of their rows, such as "load", "no_supports",
+    "max_size", "screws_1" and "dimension_2", and "material" and "special_use", which have none"""
     action: Literal["none", "make_lighter"] = "none"
     questions: Annotated[list[Question], Field(max_length=2)] = Field(default_factory=list)
     alternative: str | None = None

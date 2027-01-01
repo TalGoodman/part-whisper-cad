@@ -7,9 +7,17 @@ the user's own text. See said.py.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from part_whisper.ai import said
 from part_whisper.recipe.schema import (
@@ -66,12 +74,21 @@ DIRECTIONS: dict[str, list[float]] = {
 }
 TO_MM = {"mm": 1.0, "cm": 10.0, "in": 25.4}
 KG_PER = {"kg": 1.0, "g": 0.001, "lb": 0.45359237}
+MOST_TEXT = 2000
+"""Characters of one text in an answer. Everything that follows is of no use."""
 
 
 class Answer(BaseModel):
     """Part of an answer of an AI. Long texts are cut, because a small model can't count them."""
 
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _short_texts(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return {k: v[:MOST_TEXT] if isinstance(v, str) else v for k, v in data.items()}
+        return data
 
 
 class SaidSize(Answer):
@@ -87,7 +104,7 @@ class SaidSize(Answer):
 
 class SaidLoad(Answer):
     said: str
-    value: Annotated[float, Field(gt=0)]
+    value: Annotated[float, Field(gt=0, le=1e7)]
     unit: Literal["kg", "g", "lb", "N"]
     direction: Direction = "down"
 
@@ -119,9 +136,9 @@ class Understanding(Answer):
     shape: Shape
     task: str
     """The wish in one plain English sentence"""
-    sizes: list[SaidSize] = Field(default_factory=list)
+    sizes: Annotated[list[SaidSize], Field(max_length=40)] = Field(default_factory=list)
     load: SaidLoad | None = None
-    screws: list[SaidScrews] = Field(default_factory=list)
+    screws: Annotated[list[SaidScrews], Field(max_length=10)] = Field(default_factory=list)
     max_size: SaidSpace | None = None
     material: Material | None = None
     no_supports: bool = False
@@ -137,17 +154,19 @@ class Understanding(Answer):
             return {"wish": data["wish"], "shape": "block", "task": str(data.get("task", ""))}
         return data
 
-    @field_validator("questions", mode="before")
+    @field_validator("questions", "sizes", "screws", mode="before")
     @classmethod
-    def _at_most_two(cls, value: object) -> object:
-        return value[:2] if isinstance(value, list) else value
+    def _short_lists(cls, value: object, info: ValidationInfo) -> object:
+        """A small model that repeats itself fills a list without end. The first ones count."""
+        most = {"questions": 2, "sizes": 40, "screws": 10}[info.field_name or "questions"]
+        return value[:most] if isinstance(value, list) else value
 
 
 def checked_sizes(facts: Understanding, text: str) -> list[SaidSize]:
     """Only the sizes whose number really stands in the text."""
     kept: list[SaidSize] = []
     for size in facts.sizes:
-        true = said.said_number(size.value, text) if size.unit == "deg" else False
+        true = said.said_angle(size.value, text) if size.unit == "deg" else False
         if size.unit != "deg":
             true = said.said_length(size.mm, text)
         if true and not any(other.mm == size.mm and other.of == size.of for other in kept):
@@ -164,28 +183,202 @@ def largest_size(space: SaidSpace | None, text: str) -> list[float] | None:
     return size
 
 
+MOST_KG = 10_000.0
+MOST_NEWTONS = 100_000.0
+
+
+def newtons(load: SaidLoad) -> float:
+    return load.value if load.unit == "N" else load.value * KG_PER[load.unit] * said.GRAVITY
+
+
+def too_large(load: SaidLoad) -> bool:
+    return newtons(load) > (MOST_NEWTONS if load.unit == "N" else MOST_KG * said.GRAVITY)
+
+
+def _as_said(weight: said.Weight, load: SaidLoad | None, times: int = 1) -> SaidLoad:
+    """The load with the number of the text. Direction and quote come from the AI."""
+    unit: Any = weight.unit if weight.unit in {"kg", "g", "lb", "N"} else "kg"
+    value = weight.value
+    if weight.mass_kg is None:
+        unit, value = "N", weight.newtons
+    elif unit != weight.unit:
+        value = weight.mass_kg
+    quote, direction = (load.said, load.direction) if load else (weight.quote, "down")
+    return SaidLoad(said=quote, value=value * times, unit=unit, direction=direction)
+
+
+def settle_load(
+    load: SaidLoad | None, texts: Sequence[str], *, sure: bool = False
+) -> tuple[SaidLoad | None, list[str]]:
+    """The load that the user's own words name, whatever the AI has read.
+
+    `texts` are the words of the user, the newest first. The newest ones with a weight decide. When
+    they can mean several loads, these come back as choices for a question. `sure` is True when the
+    first text answers such a question.
+    """
+    text = next((text for text in texts if said.weights(text)), "")
+    found = said.weights(text)
+    if not found or (load is None and not sure and not said.carries(text)):
+        return load, []
+    if len(found) > 1:
+        return load, [str(weight) for weight in found[:5]]
+    weight = next(iter(found))
+    each = said.for_each(weight, text) or 1
+    times = round(newtons(load) / weight.newtons) if load else 1
+    if each == 1 and 1 < times <= 100 and said.said_plain(times, text):
+        # "3 bags of 2 kg": only the user knows whether 2 kg or 6 kg hang there.
+        return load, [f"{weight} in all", f"{weight.value * times:g} {weight.unit} in all"]
+    return _as_said(weight, load, each), []
+
+
 def load_requirement(load: SaidLoad | None, text: str) -> LoadRequirement | None:
+    """The load for the checks. It counts as said by the user only when the text has the same
+    amount with a unit of weight or force. When the text names one other amount, that one counts.
+
+    None for a load outside the limits.
+    """
     if load is None:
         return None
-    from_user = said.said_number(load.value, text)
-    force = load.value if load.unit == "N" else None
+    found = [(w, said.for_each(w, text) or 1) for w in said.weights(text)]
+    wanted = newtons(load)
+    same = [item for item in found if _close(item[0].newtons * item[1], wanted)]
+    same = same or [(w, 1) for w, _ in found if _close(w.newtons, wanted)]
+    item = same[0] if same else found[0] if len(found) == 1 else None
+    quote = None
+    if item:
+        weight, times = item
+        load = _as_said(weight, load, times)
+        own = said.quote(text, [load.said])
+        inside = said.weights(own) if own else ()
+        quote = own if len(inside) == 1 and inside[0].same(weight) else weight.quote
+    force = round(load.value, 4) if load.unit == "N" else None
     mass = None if load.unit == "N" else round(load.value * KG_PER[load.unit], 4)
-    if (force or 0) > 100000 or (mass or 0) > 10000:
+    if too_large(load) or not (force or mass):
         return None
     return LoadRequirement(
-        said=said.quote(text, [load.said]),
+        said=quote,
         mass_kg=mass,
         force_n=force,
         direction=DIRECTIONS[load.direction],
-        source="user" if from_user else "assumed",
+        source="user" if item else "assumed",
     )
+
+
+def _close(one: float, two: float) -> bool:
+    return abs(one - two) <= 0.03 * max(one, two)
+
+
+FOR_ALL = "The load is meant for everything together, not for each single thing."
+
+
+def load_notes(facts: Understanding, text: str) -> list[str]:
+    """What the user should know about the load when several things can hang on the part."""
+    found = said.weights(text)
+    if facts.load is None or len(found) != 1:
+        return []
+    times = said.for_each(found[0], text)
+    if times == 1:
+        several = (said.count_things(text) or 1) > 1
+        return [FOR_ALL] if several else []
+    if times is None:
+        return [FOR_ALL]
+    total = found[0].value * times
+    return [f"{times} times {found[0]} make {total:g} {found[0].unit} for the whole part."]
+
+
+# --------------------------------------------------------------------------- material
+
+_PLASTIC = r"plastics?|kunststoff|plastik|פלסטיק"
+_METAL = r"metal|metall|מתכת"
+_MATERIALS: dict[Material, str] = {
+    "PLA": rf"pla|{_PLASTIC}",
+    "PETG": rf"petg|{_PLASTIC}",
+    "ABS": rf"abs|{_PLASTIC}",
+    "AL6061": rf"al ?6061|6061|alu|alumini?um|אלומיניום|{_METAL}",
+    "S235": rf"s ?235|steel|stahl|פלדה|ברזל|{_METAL}",
+}
+_ANY_MATERIAL = "|".join(_MATERIALS.values())
+_FOR_A_THING = re.compile(
+    r"(?:\b(?:for|fits?|around|over|on|onto|into|against|holds?|holding|carr(?:y|ies)|supports?"
+    r"|für|auf|um|über|an|am|hält|trägt)\s+"
+    r"(?:(?!(?:in|of|from|out|aus|made|use|using|with|mit|but|and|und|aber)\b)[^\W_]+[ -]){0,5}"
+    r"|(?<!\w)ל(?!שנות|החליף|הפוך)\w+\s+(?:\w+\s+)?)$",
+    re.IGNORECASE,
+)
+_CHANGE_MATERIAL = re.compile(
+    r"\b(?:other|another|different|change|new|anderes?|neues?) (?:the )?material"
+    r"|חומר אחר|(?:לשנות|להחליף|תחליף|שנה) (?:את )?ה?חומר",
+    re.IGNORECASE,
+)
+
+
+def names_material(text: str, material: Material) -> bool:
+    """True when the user wants the part itself from this material. "For a metal rod" does not."""
+    if _CHANGE_MATERIAL.search(text):
+        return True
+    pattern = rf"(?<![^\W_])[מבל]?-?(?:{_MATERIALS[material]})(?![^\W_])"
+    return any(
+        not _FOR_A_THING.search(text, max(0, match.start() - 60), match.start())
+        for match in re.finditer(pattern, text, re.IGNORECASE)
+    )
+
+
+def mentions_material(text: str) -> bool:
+    """A material stands in the text, for the part or for something else."""
+    pattern = rf"(?<![^\W_])[מבל]?-?(?:{_ANY_MATERIAL})(?![^\W_])"
+    return re.search(pattern, text, re.IGNORECASE) is not None
+
+
+# --------------------------------------------------------------------------- supports
+
+SUPPORTS = re.compile(
+    r"\bsupports\b(?!\s+\d)|\bsupport (?:material|structures?)|\bstütz(?:en|struktur\w*|material)\b"
+    r"|תמיכות|תמיכה",
+    re.IGNORECASE,
+)
+_NO_SUPPORTS = re.compile(
+    r"(?:without|no|not|n't|avoid|free of|ohne|keine?|nicht|בלי|ללא|אין)\s+(?:[^\W\d_]+\s+){0,2}$",
+    re.IGNORECASE,
+)
+_SUPPORT_FREE = re.compile(
+    r"\bsupport[- ]?(?:free|less)\b|\b(?:no|without(?: any)?) support\b(?! (?:from|for))"
+    r"|\bstütz(?:en)?frei",
+    re.IGNORECASE,
+)
+
+
+SUPPORT_WISH = re.compile(
+    r"(?:\b(?:without|no|not|avoid|ohne|keine?)\s+(?:[^\W\d_]+\s+){0,2}?|(?<!\w)(?:בלי|ללא)\s+)?"
+    rf"(?:{SUPPORTS.pattern}|{_SUPPORT_FREE.pattern})",
+    re.IGNORECASE,
+)
+
+
+def _supports(text: str) -> list[bool]:
+    """For each place that names supports, whether they are not wanted there."""
+    return [
+        bool(_NO_SUPPORTS.search(text, max(0, match.start() - 40), match.start()))
+        for match in SUPPORTS.finditer(text)
+    ]
+
+
+def allows_supports(text: str) -> bool:
+    """ "Supports are fine", but not "it supports 5 kg" or "without supports"."""
+    return any(not unwanted for unwanted in _supports(text))
+
+
+def asks_no_supports(text: str) -> bool:
+    return any(_supports(text)) or bool(_SUPPORT_FREE.search(text))
+
+
+# --------------------------------------------------------------------------- screws
 
 
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
-    if said.said_number(screws.count, text):
-        return screws.count
-    return said.count_before(text, said.SCREWS)  # "one screw on each side"
+    if count := said.count_before(text, said.SCREWS):
+        return count
+    return screws.count if said.said_plain(screws.count, text) else None
 
 
 def screw_requirement(

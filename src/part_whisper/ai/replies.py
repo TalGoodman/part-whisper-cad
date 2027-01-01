@@ -47,6 +47,9 @@ UNCLEAR_CHANGE = (
     "I did not understand what should change. Name the size or the feature, for example: make it "
     "80 mm wide, or round the front corners."
 )
+LOAD_TOO_LARGE = (
+    "This load is too large for PartWhisper. It calculates with up to 10,000 kg or 100,000 N."
+)
 NO_PART_YET = "There is no part yet. Describe one first, then I can make it lighter."
 LIGHTER = "I am looking for a lighter version that still passes the strength and print checks."
 NO_AI = (

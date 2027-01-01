@@ -17,6 +17,7 @@ import httpx
 
 from part_whisper.ai.prices import FREE, Price
 from part_whisper.ai.providers.base import CUT_OFF, AiError, Ask, CutOff, ProviderName, Reply
+from part_whisper.ai.providers.net import Answer, count, fetch
 
 ADDRESS = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen3.5:9b"
@@ -28,6 +29,9 @@ NOT_RUNNING = (
     "Ollama does not answer on this computer. Start Ollama, or install it from ollama.com, "
     "and try again."
 )
+
+
+NO_SENSE = "Ollama sent an answer that PartWhisper can't read. Is another program at its address?"
 
 
 def cloud_model(model: str) -> AiError:
@@ -62,10 +66,26 @@ def keeps_order(text: str, schema: dict[str, Any]) -> bool:
     """
     try:
         answer = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
+        return True
+    if not isinstance(answer, dict):
         return True
     wanted = [key for key in schema.get("properties", {}) if key in answer]
-    return not isinstance(answer, dict) or [key for key in answer if key in wanted] == wanted
+    return [key for key in answer if key in wanted] == wanted
+
+
+async def check_model(client: httpx.AsyncClient, root: str, model: str) -> None:
+    """Ask an Ollama where the model runs. Only the name is sent for this, never a description."""
+    answer = await fetch(client, "POST", f"{root}/api/show", seconds=30, body={"model": model})
+    if answer.status == 404:
+        raise AiError(f"The model {model} is not installed. Run: ollama pull {model}")
+    if not answer.ok:
+        raise AiError(f"Ollama reported an error (code {answer.status}).")
+    facts = answer.data()
+    if facts is None:
+        raise AiError(NO_SENSE)
+    if is_remote(facts):
+        raise cloud_model(model)
 
 
 class Ollama:
@@ -95,16 +115,9 @@ class Ollama:
             return
         try:
             async with self._client(30.0) as client:
-                response = await client.post("/api/show", json={"model": self.model})
-            facts = response.json()
-        except (httpx.HTTPError, ValueError):
+                await check_model(client, ADDRESS, self.model)
+        except (httpx.HTTPError, TimeoutError):
             raise AiError(NOT_RUNNING) from None
-        if response.status_code == 404:
-            raise AiError(f"The model {self.model} is not installed. Run: ollama pull {self.model}")
-        if response.is_error:
-            raise AiError(f"Ollama reported an error (code {response.status_code}).")
-        if is_remote(facts):
-            raise cloud_model(self.model)
         self._is_local = True
 
     async def ask(self, ask: Ask) -> Reply:
@@ -128,43 +141,52 @@ class Ollama:
         }
         try:
             async with self._client(300.0) as client:
-                response = await client.post("/api/chat", json=body)
-        except httpx.TimeoutException:
+                answer = await fetch(client, "POST", f"{ADDRESS}/api/chat", seconds=300, body=body)
+        except (httpx.TimeoutException, TimeoutError):
             raise AiError("The AI on this computer took longer than five minutes.") from None
         except httpx.HTTPError:
             raise AiError(NOT_RUNNING) from None
-        if response.status_code == 404:
+        return self._reply(answer, ask)
+
+    def _reply(self, answer: Answer, ask: Ask) -> Reply:
+        if answer.status == 404:
             raise AiError(f"The model {self.model} is not installed. Run: ollama pull {self.model}")
-        if response.is_error:
+        if not answer.ok:
             raise AiError(
-                f"Ollama reported an error (code {response.status_code}). "
+                f"Ollama reported an error (code {answer.status}). "
                 "The model may not fit into the memory of this computer."
             )
-        data = response.json()
+        data = answer.data()
+        if data is None:
+            raise AiError(NO_SENSE)
         if is_remote(data):
             raise cloud_model(self.model)
+        tokens = count(data.get("prompt_eval_count")), count(data.get("eval_count"))
         if data.get("done_reason") == "length":
-            raise CutOff(CUT_OFF)
-        text = str(data.get("message", {}).get("content", ""))
+            raise CutOff(CUT_OFF, Reply("", *tokens))
+        message = data.get("message")
+        text = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(text, str):
+            raise AiError(NO_SENSE)
         if not keeps_order(text, ask.schema):
             _sorts_keys.add(self.model)
-        return Reply(
-            text,
-            int(data.get("prompt_eval_count") or 0),
-            int(data.get("eval_count") or 0),
-        )
+        return Reply(text, *tokens)
 
     async def models(self) -> list[str]:
         """The models on this computer. Models in the cloud are left out."""
         try:
             async with self._client(5.0) as client:
-                response = await client.get("/api/tags")
-                response.raise_for_status()
-                found = response.json()["models"]
-                return sorted(
-                    str(model["name"])
-                    for model in found
-                    if not is_remote(model) and not is_cloud_name(str(model["name"]))
-                )
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                answer = await fetch(client, "GET", f"{ADDRESS}/api/tags", seconds=10)
+        except (httpx.HTTPError, TimeoutError):
             raise AiError(NOT_RUNNING) from None
+        found = (answer.data() or {}).get("models") if answer.ok else None
+        if not isinstance(found, list):
+            raise AiError(NOT_RUNNING)
+        names = [
+            model["name"]
+            for model in found
+            if isinstance(model, dict)
+            and isinstance(model.get("name"), str)
+            and not is_remote(model)
+        ]
+        return sorted(name for name in names if not is_cloud_name(name))[:200]

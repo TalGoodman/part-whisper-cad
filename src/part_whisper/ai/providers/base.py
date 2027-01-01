@@ -12,11 +12,21 @@ ProviderName = Literal["ollama", "anthropic", "openai_compatible", "recorded"]
 
 
 class AiError(Exception):
-    """The provider can't answer. The message is written for the user and never holds a key."""
+    """The provider can't answer. The message is written for the user and never holds a key.
+
+    `used` is set when the provider has worked on the request, so that it costs money in spite of
+    the error. Its numbers are 0 when the provider did not tell them. `requests` counts requests
+    that were sent again after no answer came.
+    """
+
+    def __init__(self, message: str, used: Reply | None = None, requests: int = 1) -> None:
+        super().__init__(message)
+        self.used = used
+        self.requests = requests
 
 
 class CutOff(AiError):
-    """A free answer that ran into its limit. Small models repeat themselves, so try again."""
+    """An answer that ran into its limit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +45,8 @@ class Ask:
     schema: dict[str, Any] = field(repr=False)
     attempt: int = 0
     """0 for the first request, then counted up with each correction"""
+    most_output: int | None = None
+    """Most tokens that the answer may have, so that it can't cost more than the user allowed"""
 
 
 @dataclass(frozen=True, slots=True)

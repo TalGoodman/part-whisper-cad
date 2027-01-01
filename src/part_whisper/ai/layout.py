@@ -51,6 +51,10 @@ SIDES = {
 }
 ENDS = {"x": ("left", "right"), "y": ("front", "back"), "z": ("bottom", "top")}
 TOUCH = 1e-6
+MOST_COPIES = 200
+"""Most copies of one feature. The CAD core has the same limit."""
+MOST_IN_ALL = 3000
+"""Most copies of all features together. Far more than a part that anyone would print."""
 
 Vec = tuple[float, float, float]
 Box = tuple[Vec, Vec]
@@ -171,6 +175,9 @@ class _Builder:
         self.layout = Layout()
         self.first = recipe.features[0]
         self.by_id: dict[str, Any] = {}
+        self.numbers: dict[float | str, float] = {}
+        self.made = 0
+        """Copies that patterns have made so far"""
 
     # ------------------------------------------------------------------ helpers
 
@@ -184,7 +191,10 @@ class _Builder:
             self.layout.misplaced.setdefault(feature.id, []).extend(new)
 
     def number(self, expression: float | str) -> float:
-        return evaluate(expression, self.values)
+        known = self.numbers.get(expression)
+        if known is None:
+            known = self.numbers[expression] = evaluate(expression, self.values)
+        return known
 
     def positive(self, feature: Any, **sizes: float) -> bool:
         wrong = [f"{name} is {value:g}" for name, value in sizes.items() if value <= 0]
@@ -428,15 +438,9 @@ class _Builder:
         before = len(self.layout.problems)
         for spot in self.layout.positions[f.id]:
             self.inside(f, face, spot, half_u, half_v)
-        round_part = isinstance(f, Hole | Boss)
-        for (i, a), (j, b) in combinations(enumerate(spots, 1), 2):
-            du, dv = abs(a[0] - b[0]), abs(a[1] - b[1])
-            too_close = math.hypot(du, dv) < 2 * half_u if round_part else du + dv < TOUCH
-            if too_close:
-                self.say(
-                    f, f"positions {i} and {j} overlap, they are only {math.hypot(du, dv):g} apart"
-                )
-                break
+        if pair := _too_close(spots, 2 * half_u if isinstance(f, Hole | Boss) else TOUCH):
+            i, j, apart = pair
+            self.say(f, f"positions {i} and {j} overlap, they are only {apart:g} apart")
         self.misplace(f, before)
 
     def inside(self, f: Any, face: Face, spot: Vec, half_u: float, half_v: float) -> None:
@@ -665,12 +669,35 @@ class _Builder:
 
     def count(self, f: Any, expression: float | str) -> int:
         count = self.number(expression)
-        if count != int(count) or not 1 <= count <= 200:
-            self.say(f, f"the count is {count:g}, it must be a whole number from 1 to 200")
+        if count != int(count) or not 1 <= count <= MOST_COPIES:
+            self.say(
+                f, f"the count is {count:g}, it must be a whole number from 1 to {MOST_COPIES}"
+            )
             return 1
         return int(count)
 
+    def too_many(self, f: LinearPattern | CircularPattern | Mirror) -> bool:
+        """Known before anything is calculated, because a few small patterns can multiply."""
+        times = 2 if isinstance(f, Mirror) else self.count(f, f.count)
+        if isinstance(f, LinearPattern) and f.second_axis:
+            times *= self.count(f, f.second_count)
+        before = {
+            name: max(self.layout.copies.get(name, 1), len(self.layout.positions.get(name, ())))
+            for name in f.of
+        }
+        most = max(before.values()) * times
+        if most > MOST_COPIES:
+            self.say(f, f"it would make {most} copies, the most is {MOST_COPIES}")
+            return True
+        self.made += sum(before.values()) * (times - 1)
+        if self.made > MOST_IN_ALL:
+            self.say(f, f"all patterns together make more than {MOST_IN_ALL} copies")
+            return True
+        return False
+
     def pattern(self, f: LinearPattern | CircularPattern | Mirror) -> None:
+        if self.too_many(f):
+            return
         moves = list(self.moves(f))
         for name in f.of:
             target = self.by_id[name]
@@ -813,13 +840,33 @@ def _turned(p: Vec, center: list[float], axis: int, angle: float) -> Vec:
     return q[0], q[1], q[2]
 
 
+def _too_close(spots: list[tuple[float, float]], room: float) -> tuple[int, int, float] | None:
+    """Two positions, counted from 1, that are less than `room` apart, and their distance."""
+    order = sorted(enumerate(spots, 1), key=lambda item: item[1])
+    for index, (i, a) in enumerate(order):
+        for j, b in order[index + 1 :]:
+            if b[0] - a[0] >= room:
+                break
+            apart = math.hypot(a[0] - b[0], a[1] - b[1])
+            if apart < room:
+                return min(i, j), max(i, j), apart
+    return None
+
+
 def _new_spots(spots: list[Vec], copies: list[Vec]) -> list[Vec]:
     """The copies that do not lie on top of another one, because those are the same hole."""
-    found = list(spots)
+    known = {_rounded(spot) for spot in spots}
+    found: list[Vec] = []
     for spot in copies:
-        if all(max(abs(a - b) for a, b in zip(spot, old, strict=True)) > TOUCH for old in found):
+        place = _rounded(spot)
+        if place not in known:
+            known.add(place)
             found.append(spot)
-    return found[len(spots) :]
+    return found
+
+
+def _rounded(spot: Vec) -> Vec:
+    return round(spot[0], 5) + 0.0, round(spot[1], 5) + 0.0, round(spot[2], 5) + 0.0
 
 
 def _moved(box: Box, move: Any) -> Box:

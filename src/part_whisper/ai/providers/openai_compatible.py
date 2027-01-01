@@ -17,15 +17,20 @@ from part_whisper.ai.providers.base import (
     REFUSED,
     AiError,
     Ask,
+    CutOff,
     ProviderName,
     Reply,
     only_json,
     schema_as_text,
 )
+from part_whisper.ai.providers.net import UNREADABLE, Answer, count, fetch
+from part_whisper.ai.providers.ollama import check_model, cloud_model, is_cloud_name
 from part_whisper.ai.schemas import strict
 
 OPENAI_HOST = "api.openai.com"
 MOST_OUTPUT = 16000
+NO_ANSWER = "The AI service can't be reached. Check its address."
+TOO_SLOW = "The AI service took too long to answer. Try again later."
 
 
 def checked_address(text: str) -> str:
@@ -75,8 +80,10 @@ class OpenAiCompatible:
         self._host = urlsplit(self._address).hostname or ""
         self.model = model
         self.price: Price | None = None
-        if is_nearby(self._host):
-            self.price = FREE
+        self.nearby = is_nearby(self._host)
+        self._is_checked = False
+        if self.nearby and not key:
+            self.price = FREE  # Who wants a key may also send a bill, or pass the request on.
         elif self._host == OPENAI_HOST:
             self.price = OPENAI.get(model)
         self._headers = {"Authorization": f"Bearer {key}"} if key else {}
@@ -89,41 +96,50 @@ class OpenAiCompatible:
             timeout=httpx.Timeout(seconds, connect=10.0),
             transport=self._transport,
             follow_redirects=False,
+            # A proxy in the environment must not see requests to this computer.
+            trust_env=not self.nearby,
         )
+
+    async def check_local(self) -> None:
+        """A model that an Ollama nearby passes on to its cloud gets no description.
+
+        An Ollama is known by its answer to /api/version. Only the name of the model is sent.
+        """
+        if not self.nearby or self._is_checked:
+            return
+        if is_cloud_name(self.model):
+            raise cloud_model(self.model)
+        root = self._address.removesuffix("/v1")
+        try:
+            async with self._client(30.0) as client:
+                version = await fetch(client, "GET", f"{root}/api/version", seconds=10)
+                if version.ok and isinstance((version.data() or {}).get("version"), str):
+                    await check_model(client, root, self.model)
+        except (httpx.TimeoutException, TimeoutError):
+            raise AiError(TOO_SLOW) from None
+        except (httpx.HTTPError, httpx.InvalidURL):
+            raise AiError(NO_ANSWER) from None
+        self._is_checked = True
 
     async def ask(self, ask: Ask) -> Reply:
         if not self.model:
             raise AiError("Enter the name of the model in the settings.")
+        await self.check_local()
         form = {
             "type": "json_schema",
             "json_schema": {"name": ask.name, "strict": True, "schema": strict(ask.schema)},
         }
         response = await self._send(ask, ask.system, form)
-        if response.status_code in {400, 422}:
+        if response.status in {400, 422}:
             # Many services know no schema. Then it goes into the text, and we check the answer.
             response = await self._send(ask, schema_as_text(ask), {"type": "json_object"})
-        if response.status_code in {400, 422}:
+        if response.status in {400, 422}:
             response = await self._send(ask, schema_as_text(ask), None)
-        if not response.is_success:
-            raise self._explained(response.status_code)
-        try:
-            data = response.json()
-            choice = data["choices"][0]
-            message = choice["message"]
-            usage = data.get("usage") or {}
-            if message.get("refusal") or choice.get("finish_reason") == "content_filter":
-                raise AiError(REFUSED)
-            if choice.get("finish_reason") == "length":
-                raise AiError(CUT_OFF)
-            return Reply(
-                only_json(str(message.get("content") or "")),
-                int(usage.get("prompt_tokens") or 0),
-                int(usage.get("completion_tokens") or 0),
-            )
-        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-            raise AiError("The AI service sent an answer that PartWhisper can't read.") from None
+        if not response.ok:
+            raise self._explained(response.status)
+        return _reply(response)
 
-    async def _send(self, ask: Ask, system: str, form: dict[str, Any] | None) -> httpx.Response:
+    async def _send(self, ask: Ask, system: str, form: dict[str, Any] | None) -> Answer:
         limit = "max_completion_tokens" if self._host == OPENAI_HOST else "max_tokens"
         body: dict[str, Any] = {
             "model": self.model,
@@ -131,30 +147,36 @@ class OpenAiCompatible:
                 {"role": "system", "content": system},
                 *({"role": turn.role, "content": turn.text} for turn in ask.turns),
             ],
-            limit: MOST_OUTPUT,
+            limit: min(MOST_OUTPUT, ask.most_output or MOST_OUTPUT),
         }
         if form:
             body["response_format"] = form
         try:
             async with self._client(300.0) as client:
-                return await client.post(f"{self._address}/chat/completions", json=body)
-        except httpx.TimeoutException:
-            raise AiError("The AI service took too long to answer. Try again later.") from None
+                address = f"{self._address}/chat/completions"
+                return await fetch(client, "POST", address, seconds=300, body=body)
+        except httpx.ConnectTimeout:
+            raise AiError(TOO_SLOW) from None
+        except (httpx.TimeoutException, TimeoutError):
+            raise AiError(TOO_SLOW, Reply("")) from None
         except (httpx.HTTPError, httpx.InvalidURL):
-            raise AiError("The AI service can't be reached. Check its address.") from None
+            raise AiError(NO_ANSWER) from None
 
     async def models(self) -> list[str]:
         try:
             async with self._client(10.0) as client:
-                response = await client.get(f"{self._address}/models")
-        except (httpx.HTTPError, httpx.InvalidURL):
-            raise AiError("The AI service can't be reached. Check its address.") from None
-        if not response.is_success:
-            raise self._explained(response.status_code)
-        try:
-            return sorted(str(model["id"]) for model in response.json()["data"])[:200]
-        except (ValueError, KeyError, TypeError):
-            return []
+                response = await fetch(client, "GET", f"{self._address}/models", seconds=20)
+        except (httpx.HTTPError, httpx.InvalidURL, TimeoutError):
+            raise AiError(NO_ANSWER) from None
+        if not response.ok:
+            raise self._explained(response.status)
+        found = (response.data() or {}).get("data")
+        names = [
+            model["id"]
+            for model in (found if isinstance(found, list) else [])
+            if isinstance(model, dict) and isinstance(model.get("id"), str)
+        ]
+        return sorted(n for n in names if not (self.nearby and is_cloud_name(n)))[:200]
 
     def _explained(self, code: int) -> AiError:
         if code in {401, 403}:
@@ -166,3 +188,23 @@ class OpenAiCompatible:
         if code == 429:
             return AiError("The limit of your account at the AI service is reached. Try later.")
         return AiError(f"The AI service reported an error (code {code}). Try again later.")
+
+
+def _reply(response: Answer) -> Reply:
+    data = response.data() or {}
+    usage = data.get("usage")
+    usage = usage if isinstance(usage, dict) else {}
+    tokens = count(usage.get("prompt_tokens")), count(usage.get("completion_tokens"))
+    choices = data.get("choices")
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    message = choice.get("message") if isinstance(choice, dict) else None
+    if not isinstance(choice, dict) or not isinstance(message, dict):
+        raise AiError(UNREADABLE, Reply("", *tokens))
+    if message.get("refusal") or choice.get("finish_reason") == "content_filter":
+        raise AiError(REFUSED, Reply("", *tokens))
+    if choice.get("finish_reason") == "length":
+        raise CutOff(CUT_OFF, Reply("", *tokens))
+    text = message.get("content")
+    if text is not None and not isinstance(text, str):
+        raise AiError(UNREADABLE, Reply("", *tokens))
+    return Reply(only_json(text or ""), *tokens)

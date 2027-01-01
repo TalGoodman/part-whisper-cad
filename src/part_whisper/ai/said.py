@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
+from typing import Literal
 
 MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 
@@ -45,10 +47,26 @@ _WORD_VALUES = {word: value for value, words in _WORDS.items() for word in words
 _WORD = re.compile(r"[^\W\d_]+")
 
 
-_NO_LENGTH = re.compile(
-    r"\s*-?\s*(?:kg|kilo\w*|g|gramm?s?|lbs?|pounds?|n|newtons?|°|deg\w*|grad|%|percent|prozent"
-    r"|times|mal so|x as|fach|screws?|bolts?|holes?|schrauben?|löcher\w*|pieces?|stück"
-    r"|ק[\"״']?ג|גרם|קילו\w*|מעלות|אחוז\w*|ברגים|חורים)(?!\w)",
+_MEASURES = {
+    "kN": r"kn|kilo-?newtons?|קילו[ -]?ניוטון",
+    "N": r"n|newtons?|ניוטון",
+    "kg": r"kgs?|kilos?|kilogramm?e?[sn]?|ק[\"״']?ג|קילו(?:גרם)?",
+    "g": r"g|gr|gramm?e?s?|גרם|גרמים",
+    "lb": r"lbs?|pounds?",
+    "oz": r"oz|ounces?",
+    "pfund": r"pfund",
+    "t": r"tonnes?|tons?|טון",
+    "deg": r"°(?!\s?[cf]\b)|deg(?:rees?)?|grad|מעלות",
+    "%": r"%|percent|prozent|אחוז(?:ים)?",
+    "times": r"times|mal so|x as|-?fach",
+    "other": r"°\s?[cf]|kilo\w+|screws?|bolts?|holes?|schrauben?|löcher\w*|pieces?|stück"
+    r"|ברגים|חורים",
+}
+"""What a number can be followed by when it is no length"""
+_MEASURE = re.compile(
+    r"\s{0,3}-?\s{0,3}(?:an? )?(?:"
+    + "|".join(f"(?P<m{i}>{text})" for i, text in enumerate(_MEASURES.values()))
+    + r")(?!\w)",
     re.IGNORECASE,
 )
 _COUNTED = re.compile(
@@ -58,8 +76,16 @@ _COUNTED = re.compile(
     r"|עובי|עומק)\b)(?:[A-Z]{1,3}\s+)?[^\W\d_]{3,}",
     re.IGNORECASE,
 )
-_THREAD = re.compile(r"\s*M ?\d|\s+(?:\w+\s+)?(?:screws?|schrauben?|ברגי|בורג)", re.IGNORECASE)
+_THREAD = re.compile(r"\s{0,3}M ?\d|\s+(?:\w+\s+)?(?:screws?|schrauben?|ברגי|בורג)", re.IGNORECASE)
 _TO = re.compile(r"(?:\bto|\bauf|=|:|\bbe|\bis|ל-?)\s*$", re.IGNORECASE)
+_FACTOR = re.compile(r"(?:\bfactor(?: of)?|\bfaktor|(?<!\w)פי)\s*$", re.IGNORECASE)
+_JUST_BEFORE = 16
+"""So many characters before a number decide how it is meant"""
+_GAP = re.compile(r"[ -]*")
+_LIST_GAP = re.compile(r"[\s,x×*·/+&-]*(?:by|and|und|mal|to|bis|על)?\s*")
+_RANGE_GAP = re.compile(r"\s?(?:(?:up )?to|-|–|/|bis(?: zu)?|or|oder|עד|או)\s?", re.IGNORECASE)
+_AND_GAP = re.compile(r"\s?(?:and|und|ל|ו)\s?-?", re.IGNORECASE)
+_BETWEEN = re.compile(r"(?:\bbetween|\bzwischen|בין)\s*$", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,75 +100,142 @@ class Mention:
     """True when it stands for a size on its own: with a unit, after "to", or at the end"""
     start: int = 0
     """Where it stands. "1.000" can be read in two ways, and both readings stand there."""
+    end: int = 0
+    """Where the number ends, and its unit when it is no length"""
+    measure: str | None = None
+    """What it measures when it is no length: a key of `_MEASURES`"""
 
 
-def mentions(text: str) -> list[Mention]:
+@lru_cache(maxsize=32)
+def mentions(text: str) -> tuple[Mention, ...]:
     """Every number in the text. A number without a unit takes the next one: "80 x 60 mm"."""
     found: list[tuple[int, int, list[float], bool]] = []
     for match in _NUMBER.finditer(text):
-        found.append((match.start(), match.end(), _values(match), False))
-    for match in _WORD.finditer(text.casefold()):
-        # Hebrew joins "and", "in" and "the" to the next word.
-        word = match.group()
-        value = _WORD_VALUES.get(word, _WORD_VALUES.get(word.lstrip("ובהלכ")))
+        if values := _values(match):
+            found.append((match.start(), match.end(), values, False))
+    for match in _WORD.finditer(text):
+        value = _word_value(match.group())
         if value is not None:
             found.append((match.start(), match.end(), [value], True))
     found.sort()
+    last_word = max((match.end() for match in re.finditer(r"\w+", text)), default=0)
 
     result: list[Mention] = []
     unit: str | None = None
+    measure: str | None = None
     next_start = len(text)
     for start, end, values, is_word in reversed(found):
-        if is_word and result and re.fullmatch(r"\s+", text[end:next_start]):
-            # "ein 60 mm Loch" names one hole, not one millimeter.
-            next_start = start
-            result.extend(Mention(value, None, other=True) for value in values)
-            continue
-        own = _UNIT.match(text, end + len(text[end:]) - len(text[end:].lstrip(" -")))
-        if own:
-            unit = own.lastgroup
-        elif not re.fullmatch(
-            r"[\s,x×*·/+&-]*(?:by|and|und|mal|to|bis|על)?\s*", text[end:next_start]
-        ):
-            unit = None
+        gap = text[end:next_start] if next_start - end <= 20 else "?"
         next_start = start
-        after = text[end:]
+        if is_word and result and gap.isspace():
+            # "ein 60 mm Loch" names one hole, not one millimeter.
+            result.extend(
+                Mention(value, None, other=True, start=start, end=end) for value in values
+            )
+            continue
+        own = _UNIT.match(text, _gap_end(text, end))
+        named = None if own else _MEASURE.match(text, end)
+        before = max(0, start - _JUST_BEFORE)
+        ends = end
+        if own:
+            unit, measure = own.lastgroup, None
+        elif named:
+            unit, measure = None, _measure_of(named)
+            ends = named.end()
+        elif _FACTOR.search(text, before, start):
+            unit, measure = None, "times"
+        else:
+            if not _LIST_GAP.fullmatch(gap):
+                unit = None
+            if not is_range(text, start, end, end + len(gap)):
+                measure = None
         other = unit is None and (
             is_word
-            or _NO_LENGTH.match(after) is not None
-            or (max(values, default=0) <= 20 and _COUNTED.match(after) is not None)
+            or measure is not None
+            or (max(values) <= 20 and _COUNTED.match(text, end) is not None)
         )
         clear = unit is not None or (
-            not other and bool(_TO.search(text[:start]) or not re.search(r"\w", after))
+            not other and (bool(_TO.search(text, before, start)) or last_word <= end)
         )
-        result.extend(Mention(value, unit, other, clear, start) for value in reversed(values))
+        result.extend(
+            Mention(value, unit, other, clear, start, ends, measure) for value in reversed(values)
+        )
     result.reverse()
-    return result
+    return tuple(result)
+
+
+def is_range(text: str, start: int, end: int, next_start: int) -> bool:
+    """Whether the number from `start` to `end` is the first of "3 to 8" or "between 3 and 8"."""
+    gap = text[end:next_start] if next_start - end <= 12 else "?"
+    if _RANGE_GAP.fullmatch(gap):
+        return True
+    between = _BETWEEN.search(text, max(0, start - _JUST_BEFORE), start)
+    return bool(between and _AND_GAP.fullmatch(gap))
+
+
+def _gap_end(text: str, start: int) -> int:
+    match = _GAP.match(text, start)
+    return match.end() if match else start
+
+
+def _measure_of(match: re.Match[str]) -> str:
+    index = next(i for i in range(len(_MEASURES)) if match[f"m{i}"] is not None)
+    return list(_MEASURES)[index]
+
+
+def _word_value(word: str) -> float | None:
+    """Hebrew joins "and", "in" and "the" to the next word."""
+    word = word.casefold()
+    return _WORD_VALUES.get(word, _WORD_VALUES.get(word.lstrip("ובהלכ")))
+
+
+def names_number(word: str) -> bool:
+    return _word_value(word) is not None
+
+
+def number_in(word: str) -> float | None:
+    """The value of "4" or "four"."""
+    return float(word) if word.isdecimal() else _word_value(word)
+
+
+MOST_DIGITS = 9
+_GROUPED = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
+_DECIMAL = re.compile(r"\d*[.,]\d+|\d+")
 
 
 def _values(match: re.Match[str]) -> list[float]:
+    """What the number can mean. Nothing for a date, a version or a number without end."""
     sign = -1.0 if match["sign"] else 1.0
-    if match["whole"]:
-        bottom = float(match["bottom"])
-        return [sign * (float(match["whole"]) + float(match["top"]) / bottom)] if bottom else []
-    if match["top2"]:
-        bottom = float(match["bottom2"])
-        return [sign * float(match["top2"]) / bottom] if bottom else []
     text = match["plain"]
-    readings = {
-        text.replace(",", "."),
-        text.replace(",", ""),
-        text.replace(".", "").replace(",", "."),
-    }
-    values = set()
-    for reading in readings:
-        if reading.count(".") <= 1 and re.search(r"\d", reading):
-            values.add(sign * float(reading))
+    if text is None:
+        whole, top, bottom = match["whole"], match["top"] or match["top2"], match["bottom"]
+        value = _fraction(whole, top, bottom or match["bottom2"])
+        return [] if value is None else [sign * value]
+    if sum(c.isdigit() for c in text) > MOST_DIGITS:
+        return []
+    values: set[float] = set()
+    if _DECIMAL.fullmatch(text):
+        values.add(sign * float(text.replace(",", ".")))
+    if _GROUPED.fullmatch(text) and not text.startswith("0"):
+        values.add(sign * float(text.replace(",", "").replace(".", "")))
+    # "1.234,5" and "1,234.5"
+    whole, _, part = text.rpartition("." if text.rfind(".") > text.rfind(",") else ",")
+    if part and _GROUPED.fullmatch(whole) and len({c for c in whole if c in ".,"}) == 1:
+        mark = text[len(whole)]
+        if mark not in whole:
+            values.add(sign * float(f"{re.sub('[.,]', '', whole)}.{part}"))
     return sorted(values)
 
 
+def _fraction(whole: str | None, top: str, bottom: str) -> float | None:
+    if max(len(whole or ""), len(top), len(bottom)) > MOST_DIGITS or not int(bottom):
+        return None
+    return int(whole or 0) + int(top) / int(bottom)
+
+
 _LIST = re.compile(
-    r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)"
+    r"(?<![\w.,])(\d{1,6}(?:[.,]\d{1,6})?)\s*[x×*]\s*(\d{1,6}(?:[.,]\d{1,6})?)\s*[x×*]\s*"
+    r"(\d{1,6}(?:[.,]\d{1,6})?)(?!\d)"
     r"(?![\w]*[x×*]\s*\d)"
 )
 
@@ -160,16 +253,24 @@ def size_list(text: str) -> tuple[float, float, float] | None:
 
 
 _ANY_UNIT = re.sub(r"\?P<\w+>", "?:", _UNIT.pattern)
+_TIMES = r"(?:x|×|\*|by|mal|auf|על)"
+_PART_OF_A_LIST = re.compile(rf"\d\s*(?:{_ANY_UNIT})?\s*{_TIMES}\s*$", re.IGNORECASE)
 _AREA = re.compile(
-    rf"(?<![\w.,/])(\d+(?:[.,]\d+)?)\s*(?P<one>{_ANY_UNIT})?\s*(?:x|×|\*|by|mal|auf|על)\s*"
-    rf"(\d+(?:[.,]\d+)?)(?![\d.,]*\d)\s*(?P<two>{_ANY_UNIT})?(?!\s*(?:x|×|\*|by|mal|auf|על)\s*\d)",
+    rf"(?<![\w.,/])(\d{{1,6}}(?:[.,]\d{{1,6}})?)\s*(?P<one>{_ANY_UNIT})?\s*(?:x|×|\*|by|mal|auf|על)\s*"
+    rf"(\d{{1,6}}(?:[.,]\d{{1,6}})?)(?![\d.,]*\d)\s*(?P<two>{_ANY_UNIT})?(?!\s*(?:x|×|\*|by|mal|auf|על)\s*\d)",
     re.IGNORECASE,
 )
 
 
 def area(text: str) -> tuple[float, float] | None:
     """Length and width in mm from "12 x 9 cm" or "3 by 2 inches", when there is one such pair."""
-    found = list(_AREA.finditer(text))
+    three = triple(text)
+    found = [
+        match
+        for match in _AREA.finditer(text)
+        if not _PART_OF_A_LIST.search(text, max(0, match.start() - 20), match.start())
+        and not (three and three.start <= match.start() < three.end)
+    ]
     if len(found) != 1:
         return None
     match = found[0]
@@ -180,19 +281,144 @@ def area(text: str) -> tuple[float, float] | None:
     return round(numbers[0] * one, 4), round(numbers[1] * two, 4)
 
 
+_ONE_OF_THREE = rf"(\d{{1,6}}(?:[.,]\d{{1,6}})?)(?![\d])\s*({_ANY_UNIT})?"
+_TRIPLE = re.compile(
+    rf"(?<![\w.,/]){_ONE_OF_THREE}\s*{_TIMES}\s*{_ONE_OF_THREE}\s*{_TIMES}\s*{_ONE_OF_THREE}"
+    rf"(?!\s*{_TIMES}\s*\d)",
+    re.IGNORECASE,
+)
+_ORDER = re.compile(
+    r"(?<![a-z])([lwhbdt])\s?[x×*/]\s?([lwhbdt])\s?[x×*/]\s?([lwhbdt])(?![a-z])", re.I
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Triple:
+    """ "80 x 60 x 40 mm": width, depth and height in mm, in this order."""
+
+    width: float
+    depth: float
+    height: float
+    start: int
+    end: int
+
+    @property
+    def sizes(self) -> tuple[float, float, float]:
+        return self.width, self.depth, self.height
+
+
+def triple(text: str) -> Triple | None:
+    """The only list of three lengths in the text. "(H x W x D)" behind it gives its own order."""
+    found = [
+        match
+        for match in _TRIPLE.finditer(text)
+        if not _PART_OF_A_LIST.search(text, max(0, match.start() - 20), match.start())
+    ]
+    if len(found) != 1:
+        return None
+    match = found[0]
+    units = [_UNIT.fullmatch(unit) if unit else None for unit in match.group(2, 4, 6)]
+    last = next((unit for unit in reversed(units) if unit), None)
+    factors = [MM_PER[(unit or last).lastgroup or "mm"] if unit or last else 1.0 for unit in units]  # type: ignore[union-attr]
+    numbers = [
+        round(float(number.replace(",", ".")) * factor, 4)
+        for number, factor in zip(match.group(1, 3, 5), factors, strict=True)
+    ]
+    if not all(numbers):
+        return None
+    order = _ORDER.search(text)
+    letters = [letter.casefold() for letter in order.groups()] if order else []
+    if len(set(letters)) == 3 and "h" in letters:
+        by = dict(zip(letters, numbers, strict=True))
+        height = by.pop("h")
+        # The length, or else the width, runs from left to right.
+        first = next((letter for letter in "lwb" if letter in by), letters[0])
+        width = by.pop(first)
+        numbers = [width, next(iter(by.values())), height]
+    return Triple(numbers[0], numbers[1], numbers[2], match.start(), match.end())
+
+
+MOST_THINGS = 999
+_NO_COUNT = re.compile(r"(?:\b(?:no|nr|number|size|größe)\b\.?|[x×])\s*$", re.IGNORECASE)
+
+
 def count_before(text: str, things: str) -> int | None:
-    """How many of these things the text names: "4 screws", "vier Schrauben"."""
-    pattern = rf"(?<![\w.,])(?=(\d{{1,2}}|[^\W\d_]+)\s+(?:{things}))"
+    """How many of these things the text names: "4 screws", "vier Schrauben". A number that is a
+    size, such as "No. 8 screws", is no count."""
+    pattern = rf"(?<![\w.,/#])(?=(\d{{1,3}}|[^\W\d_]+)(?:\s+|(?=[x×] ))(?:{things}))"
     for match in re.finditer(pattern, text, re.IGNORECASE):
-        word = match.group(1).casefold()
-        value = float(word) if word.isdigit() else _WORD_VALUES.get(word.lstrip("וב"))
-        if value and 1 <= value <= 20 and value == int(value):
-            both = _EACH_SIDE.search(text[match.end() : match.end() + 60])
-            return int(value) * (2 if both else 1)
+        word = match.group(1)
+        value = float(word) if word.isdecimal() else _word_value(word)
+        if not value or not 1 <= value <= MOST_THINGS or value != int(value):
+            continue
+        if _NO_COUNT.search(text, max(0, match.start() - _JUST_BEFORE), match.start()):
+            continue
+        both = _EACH_SIDE.search(text[match.end() : match.end() + 60])
+        return int(value) * (2 if both else 1)
     return None
 
 
-SCREWS = r"(?:\w+ )?(?:screws?|bolts?|schrauben?)\b|ברגים|בורג"
+_SCREW_SIZE = (
+    r"(?:M ?\d{1,2}(?:[.,]\d)?|(?:\#|no\.?|nr\.?|number) ?\d{1,2}"
+    r"|\d{1,2}(?:[.,]\d{1,2})?(?: ?[x×] ?\d{1,3})? ?-?(?:mm|מ[\"״']?מ)"
+    r"|(?:\d ?-?)?\d{1,2}/\d{1,2}(?:-\d\d)?(?: ?-?(?:inch(?:es)?|in|zoll)\b| ?[\"”″])?)"
+)
+_SCREW = r"(?:[^\W\d_]*(?:screws?|bolts?|schrauben?))\b|ברגים|ברגי|בורג"
+_ANY_WORD = (
+    r"(?:(?!(?:mm|cm|inch|inches|in|zoll|by|x|with|mit|for|für|and|und|or|oder)\b)[^\W\d_]+ )"
+)
+SCREWS = (
+    rf"(?:[x×] ?)?(?:holes? for |[^\W\d_]*löcher\w* für |bohrungen für |חורים ל)?{_ANY_WORD}?"
+    rf"(?:{_SCREW_SIZE}[ -])?{_ANY_WORD}?(?:{_SCREW})"
+    rf"|(?:[x×] ?)?{_ANY_WORD}?M ?\d\S* (?:holes?|[^\W\d_]*(?:löcher\w*|bohrung\w*))\b"
+)
+_SIZED_SCREW = re.compile(
+    rf"(?<![\w.,/#])(?P<before>{_SCREW_SIZE})[ -]?{_ANY_WORD}{{0,2}}(?:{_SCREW})"
+    rf"|(?:{_SCREW}),? ?\(?(?:of |von |size |größe |in )?(?P<after>{_SCREW_SIZE})"
+    r"(?!\)?,? ?(?:apart|distance|abstand|entfernt|auseinander|long|lang|from|vom|von|between))",
+    re.IGNORECASE,
+)
+MM_PER_INCH = 25.4
+
+
+@dataclass(frozen=True, slots=True)
+class ScrewSize:
+    """The thickness of a screw as the text names it."""
+
+    name: str
+    diameter: float
+
+
+def screw_sizes(text: str) -> list[ScrewSize]:
+    """Every screw size in the text: "M4", "5 mm screws", "1/4 inch bolts" and "No. 8 screws"."""
+    found = [
+        ScrewSize(" ".join(name.split()).strip("-"), diameter)
+        for match in _SIZED_SCREW.finditer(text)
+        if (name := match["before"] or match["after"]) and (diameter := _thickness(name))
+    ]
+    known = {round(size.diameter, 2) for size in found}
+    for match in re.finditer(r"(?<![a-z\d])M ?(\d{1,2}(?:[.,]\d)?)(?!\d)", text, re.IGNORECASE):
+        diameter = float(match[1].replace(",", "."))
+        if diameter and round(diameter, 2) not in known:
+            known.add(round(diameter, 2))
+            found.append(ScrewSize(f"M{diameter:g}", diameter))
+    return found
+
+
+def _thickness(name: str) -> float | None:
+    """In mm. Numbered screws follow ASME B18.6: 0.060 inch and 0.013 inch more per number."""
+    numbers = re.findall(r"\d+(?:[.,]\d+)?", name)
+    lowered = name.casefold()
+    if "/" in name:
+        fraction = re.search(r"(?:(\d) ?-?)?(\d{1,2})/(\d{1,2})", name)
+        value = _fraction(fraction[1], fraction[2], fraction[3]) if fraction else None
+        return value * MM_PER_INCH if value else None
+    value = float(numbers[0].replace(",", "."))
+    if lowered.startswith(("#", "no", "nr", "number")):
+        return (0.060 + 0.013 * value) * MM_PER_INCH
+    return value or None
+
+
 _EACH_SIDE = re.compile(
     r"^[^.;,]*\b(?:(?:each|both|either) (?:sides?|ends?)|(?:jeder|beiden) seiten?)"
     r"|^[^.;,]*(?:בכל|משני) צד",
@@ -210,12 +436,12 @@ _NAMES_OF_SIZES = {
 
 def _amount(text: str) -> float | None:
     """ "2,5", "1/4", "1 1/2" or "quarter" as a number."""
-    if re.fullmatch(r"\d+(?:[.,]\d+)?", text):
+    if re.fullmatch(r"\d{1,9}(?:[.,]\d{1,9})?", text):
         return float(text.replace(",", "."))
     if "/" in text:
-        *whole, fraction = re.split(r"[ -]", text)
-        top, bottom = (int(part) for part in fraction.split("/"))
-        return sum(map(int, whole)) + top / bottom if bottom else None
+        whole, _, fraction = text.rpartition(" " if " " in text else "-")
+        top, bottom = fraction.split("/")
+        return _fraction(whole or None, top, bottom)
     return _WORD_VALUES.get(text.casefold())
 
 
@@ -238,20 +464,22 @@ def named_sizes(text: str) -> list[tuple[str, float]]:
 def count_things(text: str) -> int | None:
     """The first number in the text that counts things which are no screws: "6 AA batteries"."""
     for match in _NUMBER.finditer(text):
-        after = text[match.end() :]
-        value = float(match["plain"].replace(",", ".")) if match["plain"] else 0.0
-        is_count = value == int(value) and 1 <= value <= 50 and not _UNIT.match(after.lstrip())
-        if is_count and not _NO_LENGTH.match(after) and _COUNTED.match(after):
+        end = match.end()
+        value = next(iter(_values(match)), 0.0)
+        is_count = value == int(value) and 1 <= value <= MOST_THINGS
+        if not is_count or _UNIT.match(text, _gap_end(text, end)):
+            continue
+        if not _MEASURE.match(text, end) and _COUNTED.match(text, end):
             return int(value)
-    for match in _WORD.finditer(text.casefold()):
-        value = _WORD_VALUES.get(match.group(), _WORD_VALUES.get(match.group().lstrip("ובהלכ")))
-        after = text[match.end() :]
-        if value and value >= 2 and not _NO_LENGTH.match(after) and not _THREAD.match(after):
+    for match in _WORD.finditer(text):
+        value, end = _word_value(match.group()), match.end()
+        if value and value >= 2 and not _MEASURE.match(text, end) and not _THREAD.match(text, end):
             return int(value)
     return None
 
 
-def lengths_mm(text: str) -> set[float]:
+@lru_cache(maxsize=32)
+def lengths_mm(text: str) -> frozenset[float]:
     """Every length the text can mean, in millimeters."""
     found = mentions(text)
     other = {mention.unit for mention in found if mention.unit} - {"mm", "m"}
@@ -264,19 +492,185 @@ def lengths_mm(text: str) -> set[float]:
         else:
             result.add(mention.value)
             result.update(mention.value * MM_PER[unit] for unit in other)
-    return result
+    return frozenset(result)
 
 
 def _close(a: float, b: float) -> bool:
     return abs(a - b) <= max(0.051, abs(b) * 0.004)
 
 
+def times_said(value_mm: float, text: str) -> int:
+    """How often the text names this length."""
+    spots = {
+        mention.start
+        for mention in mentions(text)
+        for unit in ([mention.unit] if mention.unit else ["mm", *_other_units(text)])
+        if not mention.other and _close(mention.value * MM_PER[unit], value_mm)
+    }
+    return len(spots)
+
+
+def _other_units(text: str) -> set[str]:
+    return {m.unit for m in mentions(text) if m.unit} - {"mm", "m"}
+
+
 def said_length(value_mm: float, text: str) -> bool:
     return any(_close(value_mm, length) for length in lengths_mm(text))
 
 
-def said_number(value: float, text: str) -> bool:
-    return any(abs(value - mention.value) < 1e-6 for mention in mentions(text))
+def said_angle(value: float, text: str) -> bool:
+    """A number of degrees, or a number that says nothing about its unit."""
+    return any(abs(value - angle) < 1e-6 for angle in _numbers(text, "deg"))
+
+
+def said_plain(value: float, text: str) -> bool:
+    """A number without a unit. "4 mm" and "4 kg" say nothing about how many screws there are."""
+    return any(abs(value - number) < 1e-6 for number in _numbers(text, "count"))
+
+
+Unit = Literal["mm", "deg", "count"]
+
+
+def _numbers(text: str, unit: Unit) -> Iterable[float]:
+    """The numbers in the text that can be a value of this kind."""
+    if unit == "mm":
+        return lengths_mm(text)
+    if unit == "deg":
+        return [
+            m.value
+            for m in mentions(text)
+            if m.measure == "deg" or not (m.unit or m.measure or m.other)
+        ]
+    return [m.value for m in mentions(text) if m.unit is None and m.measure in {None, "other"}]
+
+
+# --------------------------------------------------------------------------- weights and forces
+
+GRAVITY = 9.81
+_NEWTONS = {
+    "kN": 1000.0,
+    "N": 1.0,
+    "kg": GRAVITY,
+    "g": GRAVITY / 1000,
+    "lb": GRAVITY * 0.45359237,
+    "oz": GRAVITY * 0.028349523,
+    "pfund": GRAVITY / 2,
+    "t": GRAVITY * 1000,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Weight:
+    """A weight or a force that stands in the text."""
+
+    value: float
+    unit: str
+    quote: str
+    start: int = 0
+    end: int = 0
+
+    @property
+    def newtons(self) -> float:
+        return self.value * _NEWTONS[self.unit]
+
+    @property
+    def mass_kg(self) -> float | None:
+        """None for a force."""
+        return None if self.unit in {"N", "kN"} else round(self.newtons / GRAVITY, 6)
+
+    def same(self, other: Weight) -> bool:
+        """ "5 kg (11 lb)" and "50 N, so about 5 kg" name one load in two ways."""
+        return abs(self.newtons - other.newtons) <= 0.03 * max(self.newtons, other.newtons)
+
+    def __str__(self) -> str:
+        names = {"pfund": "Pfund"}
+        return f"{self.value:g} {names.get(self.unit, self.unit)}"
+
+
+_OWN_WEIGHT = re.compile(
+    r"(?:\b(?:weigh\w*|wieg\w*)\s+(?:no more than|not more than|less than|at most|under|below|up to"
+    r"|max\w*|weniger als|unter|höchstens|nicht mehr als|bis zu)|\blighter than|\bleichter als"
+    r"|(?:לשקול|שוקל|ישקול|משקל)\s+(?:עד|פחות מ|מתחת ל))\s*-?\s*$",
+    re.IGNORECASE,
+)
+_ONE = re.compile(
+    r"(?<!half )\b(?P<a>an?) (?=kilo\w*|pound\b|newton\b|ton(?:ne)?\b)", re.IGNORECASE
+)
+
+
+@lru_cache(maxsize=32)
+def weights(text: str) -> tuple[Weight, ...]:
+    """Every weight and force that the text names, each one once. Of a range such as "3 to 8 kg"
+    only the highest one counts. What the part itself may weigh is no load."""
+    spots = [(m.start, m.end, m.value, m.measure) for m in mentions(text) if m.measure in _NEWTONS]
+    for match in _ONE.finditer(text):
+        if named := _MEASURE.match(text, match.end()):
+            spots.append((match.start(), named.end(), 1.0, _measure_of(named)))
+    spots.sort(key=lambda spot: spot[:2])
+    found: list[Weight] = []
+    for index, (start, end, value, unit) in enumerate(spots):
+        if unit not in _NEWTONS or not value or _OWN_WEIGHT.search(text, max(0, start - 40), start):
+            continue
+        weight = Weight(abs(value), unit, " ".join(text[start:end].split()), start, end)
+        following = spots[index + 1] if index + 1 < len(spots) else None
+        if following and is_range(text, start, end, following[0]):
+            other = Weight(abs(following[2]), str(following[3]), "", *following[:2])
+            if other.newtons >= weight.newtons:
+                continue  # the next one is the highest
+            spots[index + 1] = (start, following[1], value, unit)
+            continue
+        if not any(weight.same(other) for other in found):
+            found.append(weight)
+    return tuple(found)
+
+
+def own_weight(text: str) -> str:
+    """ "It must weigh less than 50 g": what the part itself may weigh."""
+    for mention in mentions(text):
+        start = mention.start
+        if mention.measure in _NEWTONS and _OWN_WEIGHT.search(text, max(0, start - 40), start):
+            return " ".join(text[start : mention.end].split())
+    return ""
+
+
+_CARRIES = re.compile(
+    r"\b(?:holds?|holding|carr(?:y|ies|ying)|supports?|supporting|bears?|withstands?|load(?:ed)?"
+    r"|trägt|tragen|hält|halten|last|belast\w*|aushalten)\b"
+    r"|מחזיק|להחזיק|יחזיק|לשאת|נושא|עומס|לסחוב",
+    re.IGNORECASE,
+)
+_EACH_AFTER = re.compile(
+    r"[^.,;]{0,12}?\b(?:each|every|per|apiece|pro|je|jede[nmrs]?)\b"
+    r"(?:\s+(?:single )?(?P<thing>[^\W\d_]{3,}))?"
+    r"|[^.,;]{0,12}?(?<!\w)לכל (?:אחד|אחת)?(?P<thing2>[^\W\d_]{2,})?",
+    re.IGNORECASE,
+)
+_EACH_BEFORE = re.compile(
+    r"(?:\b(?:each|every|per|je|jeweils|pro|jede[nmrs]?)|(?<!\w)[הלוב]?כל)\b"
+    r"(?:\s+(?!kilo)(?P<thing>[^\W\d_]{3,}))?[^.,;]{0,25}$",
+    re.IGNORECASE,
+)
+
+
+def carries(text: str) -> bool:
+    return bool(_CARRIES.search(text))
+
+
+def for_each(weight: Weight, text: str) -> int | None:
+    """How many times the weight hangs on the part: 4 for "4 hooks, 5 kg each". 1 when it is not
+    for each of several things, and None when the text does not say how many there are."""
+    after = _EACH_AFTER.match(text, weight.end)
+    before = _EACH_BEFORE.search(text, max(0, weight.start - 45), weight.start)
+    each = after or before
+    if each is None:
+        return 1
+    things = {"thing": each["thing"]} | each.groupdict()
+    thing = next((word for word in things.values() if word), None)
+    if thing:
+        stem = re.escape(thing[: max(3, len(thing) - 2)])
+        if count := count_before(text, rf"(?:[^\W\d_]+ )?[^\W\d_]{{0,3}}{stem}[^\W\d_]*"):
+            return count
+    return count_things(text)
 
 
 _RELATIVE = re.compile(
@@ -301,22 +695,28 @@ def other_size_said(new_mm: float, text: str) -> float | None:
     return round(clear[0].value * MM_PER[clear[0].unit or "mm"], 4)
 
 
-def said_change(old_mm: float, new_mm: float, text: str) -> bool:
+def said_change(old: float, new: float, text: str, *names: str, unit: Unit = "mm") -> bool:
     """True when a number in the text leads from the old value to the new one.
 
-    Covers "make it 80 mm", "10 mm wider", "twice as wide" and "20 % longer".
+    Covers "make it 80 mm", "10 mm wider", "twice as wide" and "20 % longer". Only numbers of the
+    same kind count. A difference or a factor counts only in words about this size, so "round the
+    corners by 2 mm" changes no width.
     """
-    if said_length(new_mm, text):
+    numbers = _numbers(text, unit)
+    if any(_close(new, number) for number in numbers):
         return True
-    if any(length and _close(abs(new_mm - old_mm), abs(length)) for length in lengths_mm(text)):
+    if not _RELATIVE.search(text) or not names_it(text, *names):
+        return False
+    if any(number and _close(abs(new - old), abs(number)) for number in numbers):
         return True
-    if not old_mm:
+    if not old:
         return False
     factors: list[float] = []
     for mention in mentions(text):
-        if mention.unit is None and mention.value > 0:
-            factors += [mention.value, 1 / mention.value]
+        if mention.measure == "%":
             factors += [1 + mention.value / 100, 1 - mention.value / 100]
+        elif mention.measure == "times" and mention.value > 0:
+            factors += [mention.value, 1 / mention.value]
     lowered = text.casefold()
     if any(
         word in lowered for word in ("twice", "double", "doppelt", "verdopp", "כפול", "פי שתיים")
@@ -324,7 +724,7 @@ def said_change(old_mm: float, new_mm: float, text: str) -> bool:
         factors.append(2)
     if any(word in lowered for word in ("half", "halb", "halbier", "חצי")):
         factors.append(0.5)
-    return any(_close(new_mm, old_mm * factor) for factor in factors)
+    return any(_close(new, old * factor) for factor in factors)
 
 
 # Words for a size in the three languages, so that "make it wider" may change a locked width.
@@ -333,9 +733,9 @@ _TOPICS: dict[str, str] = {
     "height": "high height tall low short hoch höh höher niedrig גבוה גובה נמוך",
     "length": "long length short lang läng länger kurz kürzer ארוך אורך קצר",
     "depth": "deep depth shallow tief flach shelf עמוק עומק מדף",
-    "thickness": "thick thin dick dünn stark עובי עבה דק",
-    "wall": "wall thick thin wand dick dünn דופן קיר עבה דק",
-    "diameter": "diameter wide big small large durchmesser groß klein kleiner קוטר גדול קטן",
+    "thickness": "thick thinn dick dünn stark עובי עבה דק",
+    "wall": "wall thick thinn wand dick dünn דופן קיר עבה דק",
+    "diameter": "diameter wide durchmesser קוטר",
     "hole": "hole bore loch löcher bohrung חור קדח",
     "bore": "bore hole loch bohrung חור קדח",
     "radius": "radius round fillet rund radius רדיוס עיגול",
@@ -343,28 +743,30 @@ _TOPICS: dict[str, str] = {
     "count": "more fewer number mehr weniger anzahl עוד יותר פחות",
     "spacing": "spacing apart closer distance abstand auseinander מרחק מרווח",
 }
-_ALL = (
-    "bigger",
-    "smaller",
-    "larger",
-    "scale",
-    "größer",
-    "kleiner",
-    "גדול",
-    "קטן",
-    "everything",
-    "alles",
+_ALL = re.compile(
+    r"\bscale (?:it|this|that|everything|all|up|down|(?:the |this )?(?:whole |entire )?part)\b"
+    r"|\b(?:bigger|smaller|larger|größer|kleiner|everything|alles)\b|גדול|קטן|הכול|הכל",
+    re.IGNORECASE,
 )
+_ONE_DETAIL = re.compile(
+    r"\b(?:holes?|bores?|walls?|corners?|edges?|ribs?|radius|fillets?|chamfers?|angles?|slots?"
+    r"|pockets?|screws?|spacing|gaps?|rims?|lips?|tips?|widths?|heights?|lengths?|depths?"
+    r"|thickness|diameters?|loch|löcher|bohrung\w*|wand|wände|ecken?|kanten?|rippen?|winkel"
+    r"|schlitz\w*|breite|höhe|länge|tiefe|dicke|abstand|durchmesser)\b"
+    r"|חור|קיר|דופן|פינ|קצה|קצוות|צלע|זווית|חריץ|רוחב|גובה|אורך|עומק|עובי|קוטר|מרווח",
+    re.IGNORECASE,
+)
+_SMALL_WORDS = frozenset({"the", "for", "and", "with", "from", "part", "its"})
 
 
 def names_it(text: str, *names: str) -> bool:
     """True when the text speaks about a size with one of these names."""
     lowered = text.casefold()
-    if any(word in lowered for word in _ALL):
-        return True
+    if _ALL.search(text) and not _ONE_DETAIL.search(text):
+        return True  # "bigger", but not "a bigger hole"
     words = {
         word for name in names for word in re.split(r"[^\w]+|_", name.casefold()) if len(word) > 2
-    }
+    } - _SMALL_WORDS
     stems: set[str] = set(words)
     for word in words:
         stems.update(_TOPICS.get(word, "").split())
@@ -381,6 +783,11 @@ _REMOVAL = re.compile(
 
 def asks_to_remove(text: str) -> bool:
     return bool(_REMOVAL.search(text))
+
+
+def names_screw(text: str, size: str) -> bool:
+    """ "M3", but not the "M3" in "M30" or the "M2" in "M2.5"."""
+    return bool(re.search(rf"(?<![a-z]){re.escape(size)}(?!\d|[.,]\d)", text, re.IGNORECASE))
 
 
 def quote(text: str, candidates: Iterable[str | None]) -> str | None:

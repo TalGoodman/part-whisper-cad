@@ -19,13 +19,18 @@ from part_whisper.ai.facts import (
     TO_MM,
     Answer,
     Understanding,
+    asks_no_supports,
     checked_sizes,
     largest_size,
+    load_notes,
     load_requirement,
+    mentions_material,
+    names_material,
     said_count,
     screw_requirement,
     special_use_in,
 )
+from part_whisper.ai.fastening import no_screws, screw_notes, without_screw_holes
 from part_whisper.ai.finish import (
     CLEARANCE,
     direct_uses,
@@ -34,7 +39,7 @@ from part_whisper.ai.finish import (
     finish,
     names_used,
 )
-from part_whisper.ai.layout import lay_out
+from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.tidy import give_room, honest_summary, without_decoration, without_stray_holes
 from part_whisper.ai.wording import without_claims
 from part_whisper.recipe.schema import (
@@ -245,7 +250,7 @@ def to_parameter(draft: DraftParameter, text: str) -> Parameter:
         unit = "deg" if draft.unit == "deg" else "count"
         if unit == "count":
             value = float(round(value))
-        true = said.said_number(value, text)
+        true = said.said_angle(value, text) if unit == "deg" else said.said_plain(value, text)
     else:
         value = round(value * TO_MM[draft.unit], 4)
         true = said.said_length(value, text)
@@ -294,6 +299,7 @@ def complete(
     """
     features, drafts = name_body_sizes(draft.features, draft.parameters, text)
     features, drafts = give_sliders(features, drafts, text)
+    features = without_screw_holes(features, text)
     features, reasons = without_decoration(features, facts, text)
     if facts.shape == "block" and not facts.screws:
         features = without_stray_holes(features, f"{text} {facts.task}")
@@ -310,9 +316,14 @@ def complete(
     if getattr(features[0], "operation", "add") == "cut":
         # There is nothing to cut yet, so this can only be a slip.
         features[0] = features[0].model_copy(update={"operation": "add"})
-    drafts = _mark_said(drafts, facts, text)
+    drafts = _once(_mark_said(drafts, facts, text), facts, text)
     parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
-    summary = honest_summary(draft.summary, features)
+    summary = honest_summary(draft.summary, features, text)
+    ids = {feature.id for feature in features}
+    fixed, loaded = (
+        [face for face in faces[:10] if not no_screws(text) or face.split(".", 1)[0] in ids]
+        for faces in (draft.fixed_faces, draft.load_faces)
+    )
     name = cut(without_claims(draft.name.replace("_", " ")).rstrip("."), 80) or "Part"
     try:
         recipe = Recipe(
@@ -321,7 +332,7 @@ def complete(
             display_unit="in" if any(size.unit == "in" for size in facts.sizes) else "mm",
             parameters=parameters,
             features=features,
-            faces={"fixed": draft.fixed_faces[:10], "load": draft.load_faces[:10]},  # type: ignore[arg-type]
+            faces={"fixed": fixed, "load": loaded},  # type: ignore[arg-type]
             requirements=_requirements(features, facts, text),
         )
     except ValidationError as error:
@@ -346,9 +357,14 @@ def complete(
     for screws, wanted in zip(recipe.requirements.screws, facts.screws, strict=False):
         if said_count(wanted, text) is None:
             screws.count = max(1, sum(layout.copies.get(name, 0) for name in screws.holes))
+    if wrong_numbers(recipe.summary, recipe, layout, text):
+        recipe = recipe.model_copy(update={"summary": f"{name}."})
     recipe = finish(recipe)
     recipe = with_fits(_with_limits(recipe, drafts, text))
-    own = [*reasons, *draft.assumptions]
+    own = [*screw_notes(features, text), *load_notes(facts, text), *reasons]
+    if no_screws(text):
+        draft.assumptions = [a for a in draft.assumptions if not re.search("screw", a, re.I)]
+    own += draft.assumptions[:5]
     data = recipe.model_dump() | {"assumptions": assumptions(recipe, own)}
     return Recipe.model_validate(data), missing
 
@@ -375,6 +391,43 @@ def _mark_said(
             ),
         )
         drafts[best] = drafts[best].model_copy(update={"asked": "exact"})
+    return drafts
+
+
+_ALL_SIDES = re.compile(
+    r"cube|cubic|square|\bsides\b|\bedges\b|\beach\b|\bevery|\ball\b|würfel|quadrat|\bseiten\b|kanten"
+    r"|\bje\b|alle\b|overall|ריבוע|קוביי?ה|צלעות|כל",
+    re.IGNORECASE,
+)
+
+
+def _once(drafts: list[DraftParameter], facts: Understanding, text: str) -> list[DraftParameter]:
+    """One "70 mm wide" is the wish for one size. Another one with the same number is our choice."""
+    if _ALL_SIDES.search(text):
+        return drafts
+    drafts = list(drafts)
+    groups: dict[float, list[int]] = {}
+    for index, draft in enumerate(drafts):
+        if draft.asked != "no" and draft.unit not in {"deg", "count"}:
+            mm = round(draft.value * TO_MM[draft.unit], 3)
+            groups.setdefault(mm, []).append(index)
+    for mm, group in groups.items():
+        times = said.times_said(mm, text)
+        if not times or len(group) <= times:
+            continue
+        words = {
+            word
+            for size in facts.sizes
+            if abs(size.mm - mm) < 1e-3
+            for word in size.of.casefold().replace("_", " ").split()
+        }
+
+        def fits(index: int, words: set[str] = words) -> int:
+            names = f"{drafts[index].id} {drafts[index].label}".casefold().replace("_", " ")
+            return len(words & set(names.split()))
+
+        for index in sorted(group, key=fits, reverse=True)[times:]:
+            drafts[index] = drafts[index].model_copy(update={"asked": "no"})
     return drafts
 
 
@@ -405,13 +458,19 @@ def _requirements(features: list[Any], facts: Understanding, text: str) -> Requi
         if ids:
             count = said_count(wanted, text) or wanted.count
             screws.append(screw_requirement(wanted, ids[:20], count, text))
+    material: Material = facts.material or "PLA"
+    named = facts.material is not None and names_material(text, material)
+    if facts.material and not named and mentions_material(text):
+        # The text names another material, or one of something else: "for a steel rod".
+        others: list[Material] = [m for m in MATERIAL_NAMES if names_material(text, m)]
+        material, named = (others[0], True) if others else ("PLA", False)
     return Requirements(
         load=load_requirement(facts.load, text),
         screws=screws,
         max_size=largest_size(facts.max_size, text),
-        no_supports=facts.no_supports,
-        material=facts.material or "PLA",
-        material_source="user" if facts.material else "assumed",
+        no_supports=asks_no_supports(text),
+        material=material,
+        material_source="user" if named else "assumed",
         # The words of the user are surer than the label that the AI chose.
         special_use=special_use_in(text) or facts.special_use,
     )
@@ -488,6 +547,12 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
                     f"{size.of} {size.mm:g} mm",
                 )
             )
+    three = said.triple(text)
+    if three and facts.shape in {"box", "block"} and not _INSIDE.search(text):
+        now, wanted = (" x ".join(f"{v:g}" for v in size) for size in (layout.size, three.sizes))
+        if now != wanted and sorted(now.split(" x ")) == sorted(wanted.split(" x ")):
+            hint = f"the part is {now} mm, but width x depth x height must be {wanted} mm"
+            missing.append(Missing(hint, f"{wanted} mm in this order (the part is {now} mm)"))
     largest = recipe.requirements.max_size
     if largest and any(a > b + 0.01 for a, b in zip(layout.size, largest, strict=True)):
         now, most = (" x ".join(f"{v:g}" for v in size) for size in (layout.size, largest))
@@ -504,6 +569,9 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
         text_for_ai = "load_faces is empty. Name the face that carries the load"
         missing.append(Missing(text_for_ai, "where the load sits"))
     return missing
+
+
+_INSIDE = re.compile(r"\binner|\binside|\binnen|פנימי|מבפנים", re.IGNORECASE)
 
 
 def _spots(count: int) -> str:
@@ -589,9 +657,52 @@ def assumptions(recipe: Recipe, own: list[str]) -> list[str]:
         line = f"{line}, {item}" if line else item
     if line:
         found.append(f"Sizes you did not name: {line}.")
-    honest = (without_claims(text) for text in own[:5])
+    honest = (without_claims(text) for text in own[:9] if _fits_to(needs, text))
     found += [cut(text, 200) for text in honest if text]
     return list(dict.fromkeys(found))[:20]
+
+
+def _fits_to(needs: Requirements, sentence: str) -> bool:
+    """Whether a sentence of the AI agrees with the checked material and load."""
+    if mentions_material(sentence):
+        return False  # our own sentence, or the table, names the material
+    return _has_load(needs, sentence)
+
+
+def _has_load(needs: Requirements, sentence: str) -> bool:
+    """Every weight in the sentence is the load, or the load is a multiple of it."""
+    load = needs.load
+    amount = 0.0 if load is None else load.force_n or (load.mass_kg or 0.0) * said.GRAVITY
+    parts = said.weights(sentence)
+    return all(amount and round(amount / w.newtons, 2) % 1 < 0.03 for w in parts)
+
+
+_HOLES = re.compile(
+    r"(?<![\w.,])(\d{1,3}|[a-z]+) (?:(?!and\b|or\b)[a-z0-9-]+ ){0,2}?"
+    r"(?:screw)?holes?\b",
+    re.IGNORECASE,
+)
+
+
+def wrong_numbers(sentence: str, recipe: Recipe, layout: Layout, text: str = "") -> bool:
+    """A number of holes, a length or a load in the sentence that the part does not have."""
+    holes = [f for f in recipe.features if isinstance(f, Hole) or getattr(f, "hole_diameter", None)]
+    copies = {f.id: layout.copies.get(f.id, 1) for f in holes}
+    counts = {0, *copies.values(), sum(copies.values())}
+    for screw in {getattr(f, "for_screw", None) for f in holes}:
+        counts.add(sum(copies[f.id] for f in holes if getattr(f, "for_screw", None) == screw))
+    for_screws = [copies[f.id] for f in holes if getattr(f, "for_screw", None)]
+    counts |= {sum(for_screws), sum(copies.values()) - sum(for_screws)}
+    for match in _HOLES.finditer(sentence):
+        count = said.number_in(match[1])
+        if count is not None and count not in counts:
+            return True
+    known = [abs(v) for v in (*recipe.values().values(), *layout.size, *said.lengths_mm(text))]
+    for mention in said.mentions(sentence):
+        mm = mention.value * said.MM_PER[mention.unit] if mention.unit else None
+        if mm is not None and not any(abs(mm - value) < 0.06 for value in known):
+            return True
+    return not _has_load(recipe.requirements, sentence)
 
 
 def as_draft(recipe: Recipe) -> dict[str, Any]:

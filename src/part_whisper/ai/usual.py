@@ -16,9 +16,19 @@ from typing import Any
 
 from part_whisper.ai.facts import Shape, Understanding, checked_sizes, largest_size, said_count
 from part_whisper.ai.finish import CLEARANCE
-from part_whisper.ai.said import MM_PER, count_before, count_things, mentions, size_list
+from part_whisper.ai.said import (
+    MM_PER,
+    area,
+    count_before,
+    count_things,
+    mentions,
+    screw_sizes,
+    size_list,
+    triple,
+)
 from part_whisper.ai.things import about_thing, known_thing
 from part_whisper.ai.tidy import asks_hole, asks_rounding, asks_sunk
+from part_whisper.ai.wishes import HOOKS, has_equal_sides, is_square, words_left
 
 # --------------------------------------------------------------------------- the kind of part
 
@@ -74,16 +84,7 @@ def kind_of(facts: Understanding, text: str) -> Shape:
     return facts.shape
 
 
-# --------------------------------------------------------------------------- nothing unusual
-
-_UNUSUAL = re.compile(
-    r"\bslot|\bslit|groove|notch|\bribs?\b|engrav|letter|\btext\b|logo|\bname\b|magnet|hexag|oval"
-    r"|thread|angled|tilt|stack|compartment|\brow|window|\bspring|hinge|vent|grid|pattern"
-    r"|schlitz|\bnut\b|kerbe|rippe|gravur|schrift|sechseck|sechskant|eckig|gewinde|gekippt|fächer"
-    r"|\breihe|fenster|feder|scharnier|gitter|muster|חריץ|צלע|כיתוב|חריטה|משושה|תבריג|תאים"
-    r"|שורות|קפיץ|ציר|רשת",
-    re.IGNORECASE,
-)
+# --------------------------------------------------------------------------- the designs
 
 
 @lru_cache(maxsize=1)
@@ -143,7 +144,38 @@ def _round_up(value: float, step: float = 1.0) -> float:
     return float(-(-value // step) * step)
 
 
+def _sides(sizes: _Sizes, text: str) -> tuple[float, float] | None:
+    """Both sides of a square or rectangular thing. Only for a text about such a thing."""
+    pair = area(text)
+    if pair is None and has_equal_sides(text):
+        side = sizes.take(_ACROSS, first=True)
+        return (side, side) if side else None
+    if pair:
+        for side in pair:
+            spot = next((item for item in sizes.left if abs(item[1] - side) < 1e-3), None)
+            if spot:
+                sizes.left.remove(spot)
+    return pair
+
+
+def _angular(text: str) -> bool:
+    return is_square(text) or area(text) is not None or triple(text) is not None
+
+
 def _cap(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    if _angular(text):
+        sides = _sides(sizes, text)
+        height = sizes.take(_OWN_HEIGHT)
+        if sides is None:
+            return None
+        design = _Design("lid")
+        design.put("box_length", sides[0], sides[0], "Width of what goes inside")
+        design.put("box_width", sides[1], sides[1], "Depth of what goes inside")
+        design.put("gap", None, 0.4, "Room around it")
+        design.put("height", height, _round_up(min(max(12, max(sides) * 0.25), 30)))
+        design.data["summary"] = "A cap with four sides, closed on top and open below."
+        design.data["assumptions"] = ["The cap goes over the outside."]
+        return design
     height = sizes.take(_OWN_HEIGHT)
     thing = sizes.take(_ACROSS, first=True)
     if thing is None:
@@ -155,6 +187,8 @@ def _cap(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
 
 
 def _lid(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    if re.search(r"\bround\b|\brunde?[nrs]?\b|עגול", text, re.IGNORECASE):
+        return None
     height = sizes.take(_OWN_HEIGHT) if len(sizes.left) > 2 else None
     one, two = sizes.take("", first=True), sizes.take("", first=True)
     if one is None or two is None:
@@ -166,7 +200,38 @@ def _lid(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     return design
 
 
+def _angular_plug(sizes: _Sizes, text: str) -> _Design | None:
+    sides = _sides(sizes, text)
+    depth = sizes.take(r"depth|deep|height|length")
+    if sides is None:
+        return None
+    design = _Design("plug")
+    design.data["parameters"] = []
+    for name, label, value in (
+        ("opening_width", "Width of the hole", sides[0]),
+        ("opening_depth", "Depth of the hole", sides[1]),
+    ):
+        design.add(name, label, value)
+        design.data["parameters"][-1]["asked"] = "exact"
+    design.add("gap", "Room in the hole", 0.4)
+    design.add("rim", "Rim width", _round_up(min(max(3, min(sides) * 0.1), 8)))
+    design.add("rim_height", "Rim height", 3)
+    design.add("depth", "Depth in the hole", 10)
+    design.put("depth", depth, 10)
+    head = ["opening_width + 2 * rim", "opening_depth + 2 * rim", "rim_height"]
+    stem = ["opening_width - gap", "opening_depth - gap", "depth"]
+    design.data["features"] = [
+        {"type": "block", "id": "head", "size": head, "at": [0, 0, "depth"]},
+        {"type": "block", "id": "stem", "size": stem},
+    ]
+    design.data["fixed_faces"] = ["stem.front"]
+    design.data["summary"] = "A plug with four sides and a wider rim on top."
+    return design
+
+
 def _plug(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    if _angular(text):
+        return _angular_plug(sizes, text)
     depth = sizes.take(r"depth|deep|height|length") if len(sizes.left) > 1 else None
     opening = sizes.take(_ACROSS, first=True)
     if opening is None:
@@ -424,8 +489,36 @@ def _rows(columns: int, rows: int) -> list[list[float | str]]:
     ]
 
 
+def _open_box(wide: float, deep: float, height: float | None, usual: float) -> _Design:
+    """An open box with four sides."""
+    design = _Design("cup")
+    design.data["summary"] = "An open tray with a flat bottom."
+    design.data["parameters"] = []
+    for name, label, value in (("width", "Width", wide), ("depth", "Depth", deep)):
+        design.add(name, label, value)
+        design.data["parameters"][-1]["asked"] = "exact"
+    design.add("height", "Height", usual)
+    design.put("height", height, usual)
+    design.add("wall", "Wall thickness", 2.5)
+    design.data["features"] = [
+        {"type": "block", "id": "body", "size": ["width", "depth", "height"]},
+        {"type": "hollow", "id": "inside", "wall": "wall", "open": ["body.top"]},
+    ]
+    design.data["assumptions"] = ["The sizes are measured outside."]
+    return design
+
+
 def _cup(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     flat = re.search(r"coaster|untersetzer|תחתית", f"{text} {facts.task}", re.IGNORECASE)
+    if _angular(text):
+        height = sizes.take(_OWN_HEIGHT)
+        sides = _sides(sizes, text)
+        if sides is None:
+            return None
+        design = _open_box(*sides, height, 8 if flat else 90)
+        if flat:
+            design.data["summary"] = "A coaster with four sides and a raised rim."
+        return design
     design = _Design("cup")
     if not sizes.of_user and not flat and sizes.left:
         # A cup around a known thing, such as an egg.
@@ -453,21 +546,8 @@ def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     height = height or sizes.take("", first=True)
     if one is None or two is None:
         return None
-    design = _Design("cup")
-    design.data["summary"] = "An open tray with a flat bottom."
-    design.data["parameters"] = []
-    for name, label, value in (("width", "Width", one), ("depth", "Depth", two)):
-        design.add(name, label, value)
-        design.data["parameters"][-1]["asked"] = "exact"
-    design.add("height", "Height", 25)
-    design.put("height", height, 25)
-    design.add("wall", "Wall thickness", 2.5)
+    design = _open_box(one, two, height, 25)
     design.put("wall", wall, 2.5)
-    design.data["features"] = [
-        {"type": "block", "id": "body", "size": ["width", "depth", "height"]},
-        {"type": "hollow", "id": "inside", "wall": "wall", "open": ["body.top"]},
-    ]
-    design.data["assumptions"] = ["The sizes are measured outside."]
     if within:
         outside = ["width + 2 * wall", "depth + 2 * wall", "height + wall"]
         design.data["features"][0]["size"] = outside
@@ -487,11 +567,10 @@ def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
 
 
 _NEWTONS = {"N": 1.0, "kg": 9.81, "g": 0.00981, "lb": 4.448}
-_HOOKS = r"(?:\w+ )?(?:hooks?\b|haken\b|ווים|קולבים)"
 
 
 def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
-    count = count_before(text, _HOOKS) or 1
+    count = count_before(text, HOOKS) or 1
     screws = said_count(facts.screws[0], text) if facts.screws else None
     design = _Design("coat_hook")
     newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 0
@@ -617,7 +696,9 @@ def usual_design(facts: Understanding, text: str) -> dict[str, Any] | None:
     maker = _MAKERS.get(facts.shape)
     if maker is None or (facts.max_size and facts.shape != "knob"):
         return None
-    if _UNUSUAL.search(text) or asks_rounding(text):
+    if asks_rounding(text) or words_left(facts, text):
+        return None
+    if is_square(text) and facts.shape not in {"cap", "lid", "plug", "cup", "box"}:
         return None
     if asks_sunk(text) and facts.shape != "foot":
         return None
@@ -647,6 +728,10 @@ def _number_left(data: dict[str, Any], facts: Understanding, text: str) -> bool:
     known = {round(s.mm, 2) for s in checked_sizes(facts, text)}
     known |= {round(p["value"], 2) for p in data["parameters"] if p["asked"] == "exact"}
     known |= {round(v, 2) for v in largest_size(facts.max_size, text) or ()}
+    known |= {round(screw.diameter, 2) for screw in screw_sizes(text)}
+    if three := triple(text):
+        # The height of the box itself does not matter for its lid.
+        known |= {round(three.height, 2)} if facts.shape == "lid" else set()
     readings: dict[int, bool] = {}
     for mention in mentions(text):
         if mention.absolute and mention.unit:
