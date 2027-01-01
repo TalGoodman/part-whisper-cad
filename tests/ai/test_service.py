@@ -46,7 +46,8 @@ def change(*operations: dict[str, Any], wish: str = "change", message: str = "")
 
 def cover_plate() -> Recipe:
     recipe = send(
-        Scripted(PLATE_FACTS, plate(features=plate()["features"][::2])), PLATE_TEXT
+        Scripted(PLATE_FACTS, plate(summary="A plate.", features=plate()["features"][::2])),
+        PLATE_TEXT,
     ).recipe
     assert recipe is not None
     return recipe
@@ -304,7 +305,7 @@ def test_a_declared_size_is_used_even_when_the_ai_writes_the_number() -> None:
     fillet = {"type": "fillet", "id": "rounding", "edges": edges, "radius": "6"}
     radius = {"id": "round_size", "label": "Rounding", "value": 6, "unit": "mm", "asked": "no"}
     answer = change({"op": "add_feature", "feature": fillet, "parameters": [radius]}, message="x")
-    result = send(Scripted(answer), "round it with 6 mm", recipe=cover_plate(summary="A plate."))
+    result = send(Scripted(answer), "round it with 6 mm", recipe=cover_plate())
     assert result.recipe is not None
     added = next(p for p in result.recipe.parameters if p.id == "round_size")
     assert (added.value, added.source) == (6, "user")
