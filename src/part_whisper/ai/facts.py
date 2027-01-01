@@ -452,7 +452,13 @@ def asks_no_supports(text: str) -> bool:
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
     groups = said.screw_groups(text)
-    times = _times(text) if len(groups) < 2 else 1
+    times = 1
+    if not groups:
+        times = max(
+            (said.rows_before(text, m.start()) for m in _HOLES_FOR.finditer(text)), default=1
+        )
+    if times == 1 and len(groups) < 2:
+        times = _times(text)
     if times > 1:
         one = groups[0].count if groups else screws.count
         if said.said_plain(one, text):
@@ -479,19 +485,14 @@ _HOLES_EACH = re.compile(
 _SPELLED = {"two": 2, "zwei": 2, "three": 3, "drei": 3, "four": 4, "vier": 4}
 
 
-_ROWS = re.compile(
-    r"\b(two|three|four|zwei|drei|vier|[2-9]) (?:\w+ )?"
-    r"(?:rows?|columns?|lines|pairs|reihen|spalten|paare?)"
-    r"(?: (?:of|with|zu|von|mit|à|je|jeweils)){1,2} ",
-    re.IGNORECASE,
+_HOLES_FOR = re.compile(
+    r"\b(?:\d{1,2}|[^\W\d_]+) (?:holes for|löcher für) (?:[^\W\d_]+ )?M ?\d", re.IGNORECASE
 )
+""" "2 rows of 3 holes for M4" """
 
 
 def _times(text: str) -> int:
-    """ "Two legs, each with two holes" wants four holes, and "2 rows of 3 screws" wants six."""
-    if rows := _ROWS.search(text):
-        word = rows[1].lower()
-        return _SPELLED.get(word) or int(word)
+    """ "Two legs, each with two holes" wants four holes."""
     parts = _PARTS_WITH_HOLES.search(text)
     if not parts or not _HOLES_EACH.search(text):
         return 1

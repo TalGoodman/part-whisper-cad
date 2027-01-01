@@ -249,7 +249,7 @@ _ROUND_THING = re.compile(
 )
 
 
-def _ball(text: str) -> float | None:
+def ball(text: str) -> float | None:
     match = _ROUND_THING.search(text)
     return _mm(next(group for group in match.groups() if group)) if match else None
 
@@ -266,10 +266,10 @@ def ring_is_open(plan: Plan, text: str) -> None:
     if not _A_RING.search(name) or first.shape != "round" or along_of(first) != 2:
         return
     attached = [p for p in plan.pieces if p.on == first.id]
-    ball = _ball(text)
-    if ball and any(c.side in {"top", "bottom"} and c.widths[0] >= ball for c in plan.cuts):
+    thing = ball(text)
+    if thing and any(c.side in {"top", "bottom"} and c.widths[0] >= thing for c in plan.cuts):
         # The ball would fall through an opening of its own width.
-        gone = {c.id for c in plan.cuts if c.side in {"top", "bottom"} and c.widths[0] >= ball}
+        gone = {c.id for c in plan.cuts if c.side in {"top", "bottom"} and c.widths[0] >= thing}
         plan.cuts = [c for c in plan.cuts if c.id not in gone]
         rename_needs(plan, gone, first.id)
     if first.inside == "solid":
@@ -281,9 +281,9 @@ def ring_is_open(plan: Plan, text: str) -> None:
     wide = [max(p.width, p.depth) for p in attached if p.side in {"top", "bottom"}]
     if not first.wall or any(first.wall < w + 1 for w in wide):
         first.wall = max([w + 2 for w in wide], default=max(3.0, round(0.1 * first.width)))
-    if ball:
+    if thing:
         first.thing_inside = None
-        first.width = first.depth = round(0.75 * ball) + 2 * first.wall
+        first.width = first.depth = round(0.75 * thing) + 2 * first.wall
 
 
 # --------------------------------------------------------------------------- many holes
@@ -376,6 +376,7 @@ def _as_wide(cut: Cut, thick: float) -> bool:
 
 def holds_board(plan: Plan, thick: float, text: str) -> bool:
     """Whether the plan has a slot for a board of this thickness, or two jaws with room for it."""
+    play = said.play_of_jaws(text)
     for cut in plan.cuts:
         # A slot that comes from above or below is for a board that stands.
         stands = cut.side in {"front", "back"} and cut.open_at in {"top", "bottom"}
@@ -389,7 +390,7 @@ def holds_board(plan: Plan, thick: float, text: str) -> bool:
     for low in found:
         for high in found:
             over = [min(low[i][1], high[i][1]) - max(low[i][0], high[i][0]) for i in (0, 1)]
-            if min(over) >= 5 and -0.01 <= high[2][0] - low[2][1] - thick <= 2.5:
+            if min(over) >= 5 and -0.01 <= high[2][0] - low[2][1] - thick <= play:
                 return True
     return False
 

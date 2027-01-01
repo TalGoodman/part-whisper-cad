@@ -325,9 +325,14 @@ def _too_many(text: str, built: BuildResult | None) -> list[Missing]:
     if built is None or built.measurements is None or _SEVERAL_WALLS.search(text):
         return []
     found = []
+    wanted: dict[float, float] = {}
     for match in _SIZED_HOLES.finditer(text):
         count = said.number_in(match["count"] or match["count2"]) or 0
         size = float((match["size"] or match["size2"]).replace(",", "."))
+        wanted[size] = wanted.get(size, 0) + count * said.rows_before(text, match.start())
+    if len(wanted) == 1 and said.said_again(text):
+        return []  # "two at the top and the same at the bottom"
+    for size, count in wanted.items():
         there = sum(0 <= hole.diameter - size < 0.6 for hole in built.measurements.holes)
         if 1 < count < there:
             hint = (f"the user wants {count:g} holes of {size:g} mm, the part has {there}. Let "

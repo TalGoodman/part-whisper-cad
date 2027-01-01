@@ -328,6 +328,12 @@ def wall_bracket(plan: Plan, text: str) -> None:
         upright = wall.depth < 0.4 * min(wall.width, wall.height)
         if upright and arm.side in {"front", "back"} and arm.depth >= LEAST_REACH:
             return
+        # The same bracket, planned with the leg for the shelf first
+        leg, plate = plan.pieces
+        lies = leg.height < 0.4 * min(leg.width, leg.depth) and leg.depth >= LEAST_REACH
+        stands = plate.depth < 0.4 * min(plate.width, plate.height)
+        if lies and stands and (plate.place == "back_edge" or plate.side == "back"):
+            return
     gone = {p.id for p in plan.pieces}
     thick = min(max(min(sizes), 5.0), 8.0)
     plan.pieces = [

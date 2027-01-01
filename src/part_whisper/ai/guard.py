@@ -121,6 +121,7 @@ def wanted_parts(text: str) -> list[tuple[int, str]]:
     found = []
     for match in _PARTS.finditer(text):
         number = said.number_in(match["number"]) or 0
+        number *= said.rows_before(text, match.start())  # "three rows of five pegs"
         if 1 < number <= 60:
             found.append((int(number), match["thing"].lower()))
     return found
@@ -147,7 +148,8 @@ def rooms(plan: Plan) -> set[int]:
 def missing_counts(plan: Plan, text: str) -> list[tuple[int, str]]:
     """What the text counts and the plan does not have as often."""
     found = []
-    for number, thing in wanted_parts(text):
+    wanted, again = wanted_parts(text), said.said_again(text)
+    for number, thing in wanted:
         cuts = [many(cut) for cut in plan.cuts]
         solid = [piece.count for piece in plan.pieces]
         counts = cuts if CUT_THINGS.search(thing) else solid
@@ -157,6 +159,10 @@ def missing_counts(plan: Plan, text: str) -> list[tuple[int, str]]:
         sums = {sum(cuts[i:j]) for i in range(len(cuts)) for j in range(i + 1, len(cuts) + 1)}
         pieces = {sum(likely), len(plan.pieces)} if counts is solid else set()
         if number in counts or (counts is cuts and number in sums) or number in pieces:
+            continue
+        # "Two holes at the top and two at the bottom" can be one cut with four of them.
+        together = sum(n for n, other in wanted if other == thing)
+        if together in counts or (again and any(c % number == 0 for c in counts if c)):
             continue
         found.append((number, thing))
     return found
@@ -222,8 +228,11 @@ class Guard:
         if re.search(r"\bround(?:ed)? ends?\b", text, re.IGNORECASE):
             self._words -= {"end", "ends", "rounded"}
 
-    def __call__(self, rule: Callable[..., Any], *more: Any, drops: bool = False) -> Any:
-        """`drops`: taking away a cut is what this rule is for, so a size may go with its cut."""
+    def __call__(
+        self, rule: Callable[..., Any], *more: Any, drops: bool = False, spare: float | None = None
+    ) -> Any:
+        """`drops`: taking away a cut is what this rule is for, so a size may go with its cut.
+        `spare`: the size of a thing that the part itself should not have."""
         before = self.plan.model_copy(deep=True)
         try:
             result = rule(self.plan, *more)
@@ -233,7 +242,7 @@ class Guard:
             return None
         if self.plan == before:
             return result
-        if lost := self._lost(before, self.plan, drops):
+        if lost := self._lost(before, self.plan, drops, spare):
             self._undo(rule, before, lost)
             return None
         return result
@@ -244,14 +253,14 @@ class Guard:
         self.plan = before
         self.undone.append(f"{name}: {why}")
 
-    def _lost(self, before: Plan, after: Plan, drops: bool) -> str:
+    def _lost(self, before: Plan, after: Plan, drops: bool, spare: float | None) -> str:
         """What the plan had and has no more. Empty when nothing got lost."""
         if not well_formed(after):
             return "names"
         kept = before.model_copy(update={"cuts": []}) if drops else before
         old, new = [*numbers(kept), *extent(before)], [*numbers(after), *extent(after)]
         for size in self._sizes:
-            if _has(old, size, 0.02) and not _has(new, size, 1.1):
+            if size != spare and _has(old, size, 0.02) and not _has(new, size, 1.1):
                 return "a size"
         if set(missing_counts(after, self.text)) - set(missing_counts(before, self.text)):
             return "a count"

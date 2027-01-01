@@ -33,6 +33,15 @@ _NO_BOX = re.compile(r"\bplates?\b|\bshel(?:f|ves)\b|\bdrawer divider|platte|reg
 _DIVIDES = re.compile(r"divid|wall|compart|partition|section|cell|mid|fach|wand")
 
 
+_UNEQUAL = re.compile(
+    r"\bin front\b|\bbehind\b|\b(?:larger|bigger|smaller|wider|narrower|longer|different|unequal)\b"
+    r"|\bone (?:long|large|big|small|wide|narrow)\b|\bvorne\b|\bdahinter\b"
+    r"|\b(?:größer|kleiner|breiter|länger|verschieden|unterschiedlich)\w*",
+    re.IGNORECASE,
+)
+""" "Three compartments in front and a long one behind" are not three equal ones"""
+
+
 def compartments(plan: Plan, facts: Understanding, text: str) -> None:
     """ "A box with three equal compartments": one hollow box with two thin walls in it. Small
     models plan three boxes on a plate, or a lying wall."""
@@ -53,6 +62,8 @@ def compartments(plan: Plan, facts: Understanding, text: str) -> None:
         return
     if any(many(cut) == number and cut.side == "top" for cut in plan.cuts):
         return  # pockets are compartments, too
+    if rooms(plan) and _UNEQUAL.search(text):
+        return
     high = max([p.height for p in plan.pieces])
     for size in checked_sizes(facts, text):
         if NAMES_OF_SIZES["height"].search(size.of) and size.of.lower() != "depth":

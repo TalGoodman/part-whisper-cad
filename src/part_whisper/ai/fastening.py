@@ -81,7 +81,9 @@ def speaks_of_screws(text: str) -> bool:
 
 
 _BITES = re.compile(
-    r"\bthread\w*|\btapp(?:ed|ing)\b|\bself[- ]?tapping|\bcore holes?\b|\bpilot holes?\b"
+    r"(?<!sewing )(?<!cotton )(?<!of )\bthread(?:s|ed|ing)?\b"
+    r"(?! (?:rods?|spools?|reels?|bobbins?|holder))"
+    r"|\btapp(?:ed|ing)\b|\bself[- ]?tapping|\bcore holes?\b|\bpilot holes?\b"
     r"|\bscrew\w*\b[^.;]{0,30}\b(?:bites?|cuts?|holds?|grips?|goes|go|directly)\b[^.;]{0,15}"
     r"\b(?:in|into)\b[^.;]{0,12}\b(?:plastic|print|part)\b"
     r"|gewinde|selbstschneidend\w*|kernloch\w*|הברגה",

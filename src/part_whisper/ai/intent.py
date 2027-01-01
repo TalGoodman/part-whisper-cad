@@ -684,6 +684,11 @@ def cap(plan: Plan, facts: Understanding, text: str, square: bool) -> None:
     if not thing or _OWN.search(later) or any(p.thing_inside for p in plan.pieces):
         return
     sizes = said.lengths_mm(later[thing.end() :])
+    over_hole = _A_HOLE.search(later[thing.end() :])
+    if over_hole and main.inside == "solid" and len(plan.pieces) == 1 and min(dims(main)) <= 6:
+        wide = sorted(dims(main))[1]
+        if any(wide > hole for hole in said.lengths_mm(over_hole[0])):
+            return  # a flat cover lies on the hole, and goes over nothing
     across = [i for i in range(3) if i != along_of(main)]
     wide = [dims(main)[i] for i in across]
     if not sizes:
@@ -703,6 +708,10 @@ def cap(plan: Plan, facts: Understanding, text: str, square: bool) -> None:
             main.height = 14.0
 
 
+_A_HOLE = re.compile(
+    r"^[^.;]{0,40}?\b(?:holes?|openings?|loch|öffnung)\b(?:[^.;,]{0,20}?\d[\d.]* ?(?:mm|cm))?", re.I
+)
+""" "Cover for a 100 mm hole" """
 _FLAT_COVER = re.compile(
     r"\bflat (?:[a-z]+ )?(?:cover|lid|cap)\b|\b(?:cover|lid) plate|abdeckplatte"
     r"|flache\w* (?:deckel|abdeck)"

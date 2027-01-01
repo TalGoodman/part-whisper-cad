@@ -278,10 +278,10 @@ _ADDRESS = re.compile(
 )
 _NOT_IN_A_NAME = re.compile(r"[^\w\s-]|_")
 _CHECKED = re.compile(
-    r"\b(?:tested|approved|verified|certif\w*|checked|inspected|proven|proof|warrant\w*|guarantee\w*"
+    r"\b(?:tested|approved|verified|certif\w*|checks?|checked|pass(?:ed|es)?|inspected|proven|proof|warrant\w*|guarantee\w*"
     r"|unbreakable|indestructible|official\w*|licen[sc]ed|part ?whisper\w*"
     r"|geprüft\w*|getestet\w*|zertifizier\w*|zugelassen\w*|garantier\w*|unzerbrechlich\w*|bruchfest\w*"
-    r"|bruchsicher\w*|sicher\w*|stabil\w*|belastbar\w*|tüv)\b"
+    r"|bruchsicher\w*|sicher\w*|stabil\w*|belastbar\w*|bestanden|tüv|tuev|tuv|ul|ce|iso|din)\b"
     r"|(?<!\w)ה?(?:בדוק|נבדק|מאושר|בטוח|חזק|מובטח|בלתי שביר)",
     re.IGNORECASE,
 )
@@ -349,7 +349,8 @@ def describe(recipe: Recipe, built: BuildResult | None, name: str | None = None)
     if hollow := _hollow(recipe, built):
         parts.append(hollow)
     if openings:
-        parts.append(f"with {_list(openings[:4]).rstrip(',')}".replace(", and", " and"))
+        with_them = f"with {_list(openings[:4]).rstrip(',')}"
+        parts.append(with_them.replace(",,", ",").replace(", and", " and"))
     elif not parts and not any(_cuts(feature) for feature in recipe.features):
         parts.append("solid, without holes")
     return f"{', '.join([text, *parts])}."

@@ -130,19 +130,48 @@ three holes.
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| R1 | high | "70 mm in diameter inside" is read as 70 inches, and "clear plastic" as a clear width | fixed in `b2999dd`, to be confirmed in the next review |
-| R2 | high | A clip for a board edge replaces the whole plan, so the arm of a headphone hook is gone | fixed in `b2999dd`, to be confirmed in the next review |
-| R3 | high | Holes in an upper shelf also go through the floor below | fixed in `b2999dd`, to be confirmed in the next review |
-| R4 | high | Arms and holes around a round hub turn around the wrong axis | fixed in `b2999dd`, to be confirmed in the next review |
-| R5 | high | On a round plate, the hole patterns of motors and screens use the side of the square as the diameter of the circle | fixed in `b2999dd`, to be confirmed in the next review |
-| R6 | medium | Four kinds of plans end in a program error instead of a new try | fixed in `b2999dd`, to be confirmed in the next review |
-| R7 | medium | A strong model that needs more than 20 seconds gets no correction | fixed in `b2999dd`, to be confirmed in the next review |
-| R8 | medium | The description misses a window of another shape and a groove, and calls a pot with a drain hole open from end to end | fixed in `b2999dd`, to be confirmed in the next review |
-| R9 | medium | Ten cases where a correct plan is replaced by a usual shape, some of them silently | fixed in `b2999dd`, to be confirmed in the next review |
-| R10 | medium | "50 mm wide inside" is named as missing, although it is there | fixed in `b2999dd`, to be confirmed in the next review |
-| R11 | medium | Dividers do not follow the size of their box | fixed in `b2999dd`, to be confirmed in the next review |
-| R12 | medium | An 85 mm plate for a 75 mm screen pattern is refused | fixed in `b2999dd`, to be confirmed in the next review |
-| R13 | low | "No screws, use tape" and "1,200 g" are misread, a foot height is marked as "you said so", an old summary after a change | fixed in `b2999dd`, to be confirmed in the next review |
+| R1 | high | "70 mm in diameter inside" is read as 70 inches, and "clear plastic" as a clear width | fixed in `b2999dd`, see the fifth review |
+| R2 | high | A clip for a board edge replaces the whole plan, so the arm of a headphone hook is gone | fixed in `b2999dd`, see the fifth review |
+| R3 | high | Holes in an upper shelf also go through the floor below | fixed in `b2999dd`, see the fifth review |
+| R4 | high | Arms and holes around a round hub turn around the wrong axis | fixed in `b2999dd`, see the fifth review |
+| R5 | high | On a round plate, the hole patterns of motors and screens use the side of the square as the diameter of the circle | fixed in `b2999dd`, see the fifth review |
+| R6 | medium | Four kinds of plans end in a program error instead of a new try | fixed in `b2999dd`, see the fifth review |
+| R7 | medium | A strong model that needs more than 20 seconds gets no correction | fixed in `b2999dd`, see the fifth review |
+| R8 | medium | The description misses a window of another shape and a groove, and calls a pot with a drain hole open from end to end | fixed in `b2999dd`, see the fifth review |
+| R9 | medium | Ten cases where a correct plan is replaced by a usual shape, some of them silently | fixed in `b2999dd`, see the fifth review |
+| R10 | medium | "50 mm wide inside" is named as missing, although it is there | fixed in `b2999dd`, see the fifth review |
+| R11 | medium | Dividers do not follow the size of their box | fixed in `b2999dd`, see the fifth review |
+| R12 | medium | An 85 mm plate for a 75 mm screen pattern is refused | fixed in `b2999dd`, see the fifth review |
+| R13 | low | "No screws, use tape" and "1,200 g" are misread, a foot height is marked as "you said so", an old summary after a change | fixed in `b2999dd`, see the fifth review |
 
 Checked and good: the limits for paid services, chat changes, sliders of 12 parts, and 13,000 random
 plans (none took longer than 1.5 seconds). About 30 ordinary plans stay as they are.
+
+## 2027-01-01: fifth review, before the merge of Milestone 1
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `c0b9001`
+- **Result:** not ready to merge. The high findings of the fourth review are fixed, apart from a rest of
+  number 2. But four of the fixes brought new high findings.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| A | high | "4 pairs of shoes" or "rows of five pegs" multiplies the screws. The row then says "met" | fixed: only rows of screws count |
+| B | high | "The bag on the hook weighs 5 kg" is read as the weight of the hook, and the load is lost | fixed: see below |
+| C | high | In a 3 mm plate for a motor, the holes for M3 screws become 3.0 mm wide | fixed: only a size that the text gives to a hole |
+| D | high | "A hole through both arms" stops in the first arm | fixed |
+| E | medium | "Two holes at the top and two at the bottom" is called wrong, although it is right | fixed: they are added |
+| F | medium | The guard takes back the opening of a ring | fixed |
+| G | medium | A desk clamp gets a second clip | fixed: a clamp has room for its screw |
+| H | medium | Three correct plans are replaced: unequal compartments, a flat cover for a hole, a shelf bracket | fixed |
+| I | low | Sewing thread, rows of pegs, "90 mm bolt circle", "one into the shelf" | fixed |
+| J | low | "3 by 2" marks a 2 mm wall as "you said so" | in the roadmap |
+
+B was wider than reported: "a hook for a bag that weighs at most 5 kg" lost its load too. Now a weight
+counts as the one of the part only when the sentence says so clearly. In between, the user gets a question.
+
+Checked and good: 26 correct plans of new kinds, about 3,800 random plans, the report sentence of all 12
+examples, sliders and chat changes. Not checked: local AI, paid services, the browser.
+
+The fixes have 76 tests in `tests/ai/test_narrow_rules.py`. All 20 parts of Sonnet and Opus from the blind
+trial stay exactly the same.

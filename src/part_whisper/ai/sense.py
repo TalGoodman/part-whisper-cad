@@ -107,7 +107,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     rule(forms.thick_as_said, text)
     rule(ends.on_board_edge, text, drops=True)
     rule(ends.pointed_strip, facts, text)
-    rule(ends.ring_is_open, text, drops=True)
+    rule(ends.ring_is_open, text, drops=True, spare=ends.ball(text))
     rule(ends.cross_handle, text)
     rule(ends.square_socket, text)
     rule(ends.many_holes, text, drops=True)
@@ -156,8 +156,9 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
         rule(intent.cap, facts, text, is_square(text), drops=True)
     rule(_exact_openings, text)
     rule(_standard_sizes, facts, text, known, drops=True)
-    rule(_right_kinds, text)
+    rule(_right_kinds, text, {float(thing.screw[1:]) for thing in known if thing.screw})
     rule(_depths, facts, text)
+    rule(_through_both, text)
     if not well_formed(rule.plan):
         raise DraftProblem(["each name may be used once, and a piece sits on an earlier piece"])
     return rule.plan
@@ -168,12 +169,36 @@ def _long_rounds(plan: Plan, text: str) -> None:
         inner.long_round(one, text)
 
 
-def _right_kinds(plan: Plan, text: str) -> None:
+def _right_kinds(plan: Plan, text: str, standard: set[float]) -> None:
+    """`standard`: the screws of a motor or a screen in the text. Their holes stay as they are."""
+    plain = set() if speaks_of_screws(text) else set(said.hole_sizes(text)) - standard
     for cut in plan.cuts:
         _right_kind(cut)
-        named = len(set(cut.widths)) == 1 and said.said_length(cut.widths[0], text)
-        if cut.kind == "screw_hole" and named and not speaks_of_screws(text):
+        if cut.kind == "screw_hole" and len(set(cut.widths)) == 1 and cut.widths[0] in plain:
             cut.kind = "round_hole"  # "a 5 mm hole" stays 5 mm wide, and is for no M5 screw
+
+
+_BOTH = re.compile(
+    r"\bthrough (?:the )?(?:both|all|every|everything|each|whole|entire)\b"
+    r"|\b(?:all|right) the way through\b(?! the (?:upper|top|first|front|lower|outer)\b)"
+    r"|\bfrom (?:top to bottom|end to end|side to side|front to back)\b"
+    r"|\bdurch (?:beide|alle|das ganze|den ganzen|die ganze)\b|\bvon oben bis unten\b"
+    r"|דרך (?:שני|שתי|כל)",
+    re.IGNORECASE,
+)
+
+
+def _through_both(plan: Plan, text: str) -> None:
+    """ "A 10 mm hole for the rod through both arms" does not end with the first arm."""
+    for match in _BOTH.finditer(text):
+        start = max(text.rfind(sign, 0, match.start()) for sign in (". ", "; ", "\n", ", ")) + 1
+        clause = text[start : match.end()]
+        sizes = [*said.lengths_mm(clause), *(screw.diameter for screw in said.screw_sizes(clause))]
+        for cut in plan.cuts:
+            if cut.kind not in {"round_hole", "screw_hole"} or cut.depth is not None:
+                continue
+            if cut.widths[0] in sizes or (not sizes and cut.kind == "round_hole"):
+                cut.go_on(everywhere=True)
 
 
 def _without_writing(plan: Plan) -> None:

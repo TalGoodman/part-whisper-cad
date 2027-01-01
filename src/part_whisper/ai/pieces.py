@@ -976,6 +976,8 @@ class _Maker:
         """Whether a hole ends with its own piece, because another one lies behind it. The holes of
         an upper shelf don't go through the floor. A single hole in the middle goes on through what
         touches its piece, and so does a screw."""
+        if cut.goes_everywhere:
+            return False
         behind = [
             other for other in self.solids.values()
             if other is not solid and other.piece.shape != "rib" and self.is_behind(solid, other,

@@ -134,8 +134,16 @@ class Cut(Answer):
     _goes_on: bool = PrivateAttr(default=False)
     """A hole that goes on through what touches its piece. Set by our own code"""
 
-    def go_on(self) -> None:
+    _goes_everywhere: bool = PrivateAttr(default=False)
+    """A hole through all pieces that lie behind it, also through both arms of a fork"""
+
+    def go_on(self, *, everywhere: bool = False) -> None:
         self._goes_on = True
+        self._goes_everywhere = self._goes_everywhere or everywhere
+
+    @property
+    def goes_everywhere(self) -> bool:
+        return self._goes_everywhere
 
     @property
     def goes_on(self) -> bool:

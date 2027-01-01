@@ -7,6 +7,7 @@ can never make things worse.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,6 +36,8 @@ from part_whisper.recipe.schema import (
 
 TryBuild = Callable[[Recipe], Awaitable[BuildResult]]
 MOST_BUILDS = 24
+MOST_SECONDS = 30.0
+"""After this time the search for a repair starts no further build"""
 """A build takes a fraction of a second, so this is far quicker than one more answer of an AI"""
 RECESS: dict[str, float] = {
     "M2": 4.4, "M2.5": 5.5, "M3": 6.3, "M4": 9.4, "M5": 10.4, "M6": 12.6, "M8": 17.3, "M10": 20.0,
@@ -151,7 +154,8 @@ class Repair:
         built = await self.build(recipe)
         best = self.score(built)
         better = True
-        while better and any(best) and self.builds < MOST_BUILDS:
+        end = time.monotonic() + MOST_SECONDS
+        while better and any(best) and self.builds < MOST_BUILDS and time.monotonic() < end:
             better = False
             async for candidate in self.candidates(recipe, built):
                 key = candidate.model_dump_json()
@@ -163,7 +167,7 @@ class Repair:
                 if score < best:
                     recipe, built, best, better = candidate, new, score, True
                     break
-                if self.builds >= MOST_BUILDS:
+                if self.builds >= MOST_BUILDS or time.monotonic() >= end:
                     break
         return recipe, built
 
