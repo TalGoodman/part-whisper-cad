@@ -1,0 +1,207 @@
+[
+ {
+  "id": "broom_cap",
+  "tags": ["everyday", "closed"],
+  "message": "a cap for the end of a broomstick, the stick is 22 mm thick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 22}
+  ]
+ },
+ {
+  "id": "tin_lid",
+  "tags": ["everyday", "closed", "german"],
+  "message": "Deckel für eine runde Dose, die Dose ist außen 85 mm breit",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 85}
+  ]
+ },
+ {
+  "id": "jewelry_tray",
+  "tags": ["everyday", "closed", "hebrew"],
+  "message": "מגש קטן לתכשיטים, 12 על 9 ס\"מ",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [120, 90, null]}
+  ]
+ },
+ {
+  "id": "tablet_stand",
+  "tags": ["everyday"],
+  "message": "a stand for my tablet on the kitchen counter, the tablet is 10 mm thick and 170 mm wide",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "hollow", "most": 0.4}
+  ]
+ },
+ {
+  "id": "machine_foot",
+  "tags": ["everyday"],
+  "message": "foot that lifts my washing machine by 3 cm, 60 mm wide",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [60, null, 30]}
+  ]
+ },
+ {
+  "id": "screwdriver_rack",
+  "tags": ["everyday", "screws", "german"],
+  "message": "Wandhalter für 5 Schraubendreher, jeder Schaft ist 6 mm dick, zwei M4 Schrauben",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 5, "diameter": [6.2, 8]},
+   {"check": "screws", "size": "M4", "count": 2}
+  ]
+ },
+ {
+  "id": "shim_ring",
+  "tags": ["everyday", "list"],
+  "message": "shim ring 25x12x2",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [25, 25, 2]},
+   {"check": "holes", "count": 1, "diameter": [12, 12]}
+  ]
+ },
+ {
+  "id": "key_rack",
+  "tags": ["everyday", "hebrew"],
+  "message": "מתלה מפתחות לקיר עם שלושה ווים",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "hollow", "most": 0.5}
+  ]
+ },
+ {
+  "id": "desk_plug",
+  "tags": ["everyday", "closed"],
+  "message": "plug to close a 35 mm hole in my desk",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0]},
+   {"check": "has_value", "value": 35}
+  ]
+ },
+ {
+  "id": "pipe_reducer",
+  "tags": ["everyday", "german"],
+  "message": "Übergangsstück von einem 50 mm Rohr auf ein 40 mm Rohr, die Rohre werden hineingesteckt",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0.3, 1]},
+   {"check": "has_value", "value": 50},
+   {"check": "has_value", "value": 40}
+  ]
+ },
+ {
+  "id": "corner_bracket",
+  "tags": ["everyday", "screws"],
+  "message": "corner bracket to join two boards at a right angle, four M5 screws",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "screws", "size": "M5", "count": 4},
+   {"check": "hollow", "most": 0.5}
+  ]
+ },
+ {
+  "id": "egg_cup",
+  "tags": ["everyday", "closed"],
+  "message": "an egg cup",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true}
+  ]
+ },
+ {
+  "id": "cupboard_knob",
+  "tags": ["everyday", "screws"],
+  "message": "round knob for a cupboard door, 30 mm wide, one M4 screw from behind",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [30, 30, null]},
+   {"check": "screws", "size": "M4", "count": 1}
+  ]
+ },
+ {
+  "id": "candle_block",
+  "tags": ["everyday", "german"],
+  "message": "Kerzenhalter aus einem Block, die Kerze ist 22 mm dick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 1, "diameter": [22.2, 24]}
+  ]
+ },
+ {
+  "id": "pipe_clip",
+  "tags": ["everyday", "screws"],
+  "message": "clip that holds a 20 mm pipe against the wall, two M5 screws",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "has_value", "value": 20},
+   {"check": "screws", "size": "M5", "count": 2},
+   {"check": "hollow", "most": 0.6}
+  ]
+ },
+ {
+  "id": "socket_cover",
+  "tags": ["everyday", "screws", "hebrew"],
+  "message": "כיסוי שטוח לשקע ישן, 80x80 מ\"מ, שני ברגים M3",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [80, 80, null]},
+   {"check": "screws", "size": "M3", "count": 2}
+  ]
+ }
+]

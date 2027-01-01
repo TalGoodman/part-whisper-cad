@@ -141,3 +141,97 @@ the same time.
 - An angle still can't be measured.
 - The expected sizes of the electronics box in `tests/reference/` do not list `cable_width`. The file was
   not changed. Instead, a new test measures the reference solid itself: its opening is 12 mm long.
+
+## 2027-01-01: held and loaded areas, ribs that are too long
+
+**Model:** Opus 5.6 (`claude-opus-5-6`), as it says itself. Same as in the agent file.
+
+**Goal:** three findings of the code review. A held or loaded face grew over a flush neighbor, and the
+strength looked far too good (blocker). A rib could stick out of the part without a message. The length
+of a rib had no measure.
+
+### What was done
+
+**Held and loaded areas**
+
+- When the faces of two features lie flush, the finished part has one large face, and both names stand
+  for all of it. For the checks, this face is now divided along the border of the named feature. Only
+  this area is held or loaded.
+- The shown part, the measurements, STEP, STL and the script still use the undivided part.
+- The 3D view marks the same area that is calculated. It draws no line at the new border.
+- A border inside a flat face is no sharp edge for the evaluation, unless the held area ends there.
+- When the area is not clear, the strength shows "could not check" with the reason, and no number.
+- When a part of the loaded area is also held, the result is "could not check", with its own text.
+- "Make it lighter" looks at the same areas when it compares the held and loaded faces and the wall
+  behind them. Its search for places for recesses is unchanged: it skips the whole joined face.
+- All copies of a pattern, later holes and roundings, and round faces work.
+
+**Ribs**
+
+- A leg that is longer than the part below it is reduced to where the part ends, with a warning. This is
+  the same as for a rounding that is too large. A floor made of two flush features counts as one.
+- New measure `leg` with `along` `first` or `second`. It runs from the other face to the end of the
+  slope, both looked up in the finished solid. Every copy counts. If an end is cut off or covered, the
+  table says "could not check".
+- The AI side gives a slider this measure when it is used alone as a leg.
+
+### The two cases of the review
+
+Both have PLA. The stress is the value that is judged.
+
+| Case | By hand | Flush, before | Flush | 0.01 mm apart | 1 mm apart |
+| --- | --- | --- | --- | --- | --- |
+| Arm on a foot, 30 N | 22.5 MPa | "Looks OK" | 22.7 MPa | 23.0 MPa | 23.0 MPa |
+| Arm on a plate, 110 N | 28.6 MPa | "Looks OK" | 30.1 MPa | 27.6 MPa | 28.3 MPa |
+
+All six are now "Likely too weak". The values before are those of the review.
+
+### The 12 examples, before and after
+
+- No shape, volume, face name or area of a named face changed in any example.
+- 11 examples give exactly the same result.
+- `phone_stand` changed: the loaded area is 5,659 mm² instead of 6,190 mm², because a face of the cable
+  opening in the same plane no longer counts. Safety factor 16.1 instead of 17.0, bending 0.44 mm instead
+  of 0.43 mm. The verdict stays "Looks OK". In the 3D view this strip is no longer marked.
+- `flange` and `knob` stay the same: the second feature lies inside the area of the held one.
+
+### Files changed
+
+- `geometry/areas.py` (new), `geometry/kernel.py`, `geometry/measure.py`, `geometry/mesh.py`,
+  `geometry/build.py`, `geometry/describe.py`, `geometry/__init__.py`, `export/files.py`.
+- Files of others: `checks/run.py` (use the own areas, one new text), `checks/lighter.py` (use the own
+  areas, 7 lines), `recipe/schema.py` (the new measure), `ai/finish.py` (the new measure for the legs of a
+  rib), `docs/RECIPE.md`, and the generated `web/openapi.json` and `web/src/api/schema.ts`.
+- `checks/solid.py`, `checks/fem.py`, `checks/stress.py` and `checks/words.py` were not changed.
+- Tests: `tests/geometry/test_areas.py` (new), additions in `test_features.py`, `test_measure.py`,
+  `tests/export/test_export.py` and `tests/ai/test_layout_and_edits.py`.
+- `test_names_survive_a_join_that_makes_a_face_larger` still holds for the shown part. Only a comment was
+  added that held and loaded areas are different.
+
+### Tests and results
+
+On Windows, with at most 3 test workers, apart from one mistake: `scripts/check.py --help` started every
+check, which uses 6 workers. It was stopped after less than 3 minutes.
+
+- The full suite was run once: 1004 tests passed in 12 minutes 51 seconds.
+- Format, lint, types, licenses and the check for private data pass.
+- The checks of the front end were not run, because its packages are not installed in this copy. Only
+  generated types changed there.
+- Each fix was taken away once to see whether the tests notice. Without the division of the faces 14 tests
+  fail, among them both cases of the review. Without the limit for ribs 3 tests fail, and without the marks
+  or the hidden border in the 3D view 1 test fails each.
+- "Make it lighter" was run by hand for a foot with a flush arm and for `wall_bracket`. Both found a
+  lighter version with a safety factor above 3.
+
+### Open issues
+
+- **The safety factor can still jump because of the print direction.** The flush arm shows 1.7, the arm
+  0.01 mm above the underside 0.7. The stress is the same, but another print direction is chosen, probably
+  because a gap of 0.01 mm already counts as an overhang. With a smaller load the verdict could differ.
+  This is in `checks/printing.py` and was not changed.
+- A step of about 0.0002 mm between two features can't be meshed. The strength then shows "could not
+  check".
+- A part with 110 flush copies needs about 2.6 seconds more. Ordinary parts need 3 to 51 milliseconds more.
+- A rib as wide as its wall with full legs hides the corner, so its length shows "could not check".
+- Only the length of a rib is limited. A rib that is moved over the side of its wall still sticks out.
+- The quick size estimate of the AI side does not know that a rib is shortened.

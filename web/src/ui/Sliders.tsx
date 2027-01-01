@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Parameter, Problem, Recipe } from '../api/schema.ts'
 import { groups } from '../state/recipe.ts'
 import { useSession } from '../state/context.ts'
-import { allowedValue, readNumber, shownNumber, unitName, valueText, type DisplayUnit } from '../units.ts'
+import { allowedValue, readNumber, shownNumber, typedValue, unitName, valueText, type DisplayUnit } from '../units.ts'
 import { Explained, Hint } from './explain.tsx'
 import { Icon } from './icons.tsx'
 
@@ -56,7 +56,7 @@ function Slider({ parameter, unit, active, changed, problem, onPoint }: RowProps
       setNote('Please type a number.')
       return
     }
-    const allowed = allowedValue(number, parameter)
+    const allowed = typedValue(number, parameter)
     setNote(number < min - 1e-9 || number > max + 1e-9 ? `Possible from ${valueText(min, parameter, unit)} to ${valueText(max, parameter, unit)}.` : null)
     session.setParameter(id, allowed, true)
   }
@@ -157,6 +157,7 @@ export function Sliders({ recipe, active, changed, problems, onPoint }: {
       {recipe.assumptions.length > 0 && (
         <section className="assumptions" aria-label="Assumptions">
           <h3>What PartWhisper assumed</h3>
+          <p className="muted small">Written when the part was made. If you have changed a size since then, the slider is right.</p>
           <ul>
             {recipe.assumptions.map((text) => (
               <li key={text}>

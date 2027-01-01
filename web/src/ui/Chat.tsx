@@ -141,7 +141,8 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
       onSettings()
       return
     }
-    void session.chat(text, fresh)
+    // A message without an answer goes back into the field, unless something new is written there.
+    void session.chat(text, fresh).then((answered) => !answered && setText((now) => now || text))
     setText('')
     setChoice(null)
   }

@@ -103,6 +103,7 @@ def run_checks(
     case: StressCase | None = None
     reason: str | None = None
     try:
+        part = own_faces(part)
         surface = read_surface(part.solid)
         case = stress_case(part, surface, settings)
         if case is not None:
@@ -180,6 +181,22 @@ def required_factor(part_printed: bool, settings: CheckSettings) -> float:
     return settings.safety_factor_plastic if part_printed else settings.safety_factor_metal
 
 
+def own_faces(part: BuiltPart) -> BuiltPart:
+    """The part with held and loaded faces that end where their own feature ends.
+
+    Faces of two features that lie flush are one large face in the finished part. Holding or
+    loading all of it would make the part look far stronger than it is.
+    """
+    geometry = importlib.import_module("part_whisper.geometry")
+    separate = getattr(geometry, "separate_faces", None)
+    if separate is None:
+        return part
+    try:
+        return separate(part)
+    except geometry.FaceError as error:
+        raise CouldNotCheck(str(error)) from error
+
+
 def stress_case(part: BuiltPart, surface: Surface, settings: CheckSettings) -> StressCase | None:
     recipe = part.recipe
     needs = recipe.requirements
@@ -201,8 +218,13 @@ def stress_case(part: BuiltPart, surface: Surface, settings: CheckSettings) -> S
         raise CouldNotCheck("Nothing is left of the face where the part is held.")
     if not loaded:
         raise CouldNotCheck("Nothing is left of the face where the load pulls.")
-    if set(held) & set(loaded):
+    if set(held) >= set(loaded):
         raise CouldNotCheck("The load pulls at the same face that is held, so nothing can bend.")
+    if set(held) & set(loaded):
+        raise CouldNotCheck(
+            "A part of the area where the load pulls is also held, so it is not clear what has to "
+            "carry the load."
+        )
     required = required_factor(MATERIALS[needs.material].printed, settings)
     return prepare(part.solid, surface, held, loaded, needs.load, needs.material, required)
 

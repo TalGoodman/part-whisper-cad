@@ -11,7 +11,14 @@ import { readStl } from '../src/view3d/stl.ts'
 import { EMPTY_SCENE, FIRST_VIEW, Viewer } from '../src/view3d/viewer.ts'
 import { readData, type GalleryData, type GalleryPart } from './data.ts'
 
-const chosenInAddress = () => decodeURIComponent(window.location.hash.slice(1))
+const chosenInAddress = () => {
+  const text = window.location.hash.slice(1)
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
 
 function View({ part }: { part: GalleryPart }) {
   const frame = useRef<HTMLDivElement>(null)

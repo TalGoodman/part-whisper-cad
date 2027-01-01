@@ -1,7 +1,7 @@
 import type { RequirementRow } from '../api/schema.ts'
 import { useSession, useSessionState } from '../state/context.ts'
-import { checksAreCurrent, partIsCurrent, type State } from '../state/session.ts'
-import { lengthText, plain, weightText } from '../units.ts'
+import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type State } from '../state/session.ts'
+import { amountText, lengthText, plain, weightText } from '../units.ts'
 import type { ViewMode } from '../view3d/viewer.ts'
 import { Explained } from './explain.tsx'
 import { Icon } from './icons.tsx'
@@ -17,18 +17,21 @@ interface Summary {
 export function tableRows(state: State): RequirementRow[] {
   const { live, built, checks } = state
   if (!live) return []
-  const measured = partIsCurrent(state) ? (built?.result.rows ?? []) : (built?.result.rows ?? []).map(waiting)
+  const impossible = cannotBeBuilt(state)
+  const measured = partIsCurrent(state) ? (built?.result.rows ?? []) : (built?.result.rows ?? []).map(impossible ? unmeasured : waiting)
   if (checksAreCurrent(state)) return [...measured, ...checks!.result.rows]
   const rows = [...measured]
   const { load, no_supports } = live.requirements
-  const status: RequirementRow['status'] = state.checksError ? 'could_not_check' : 'checking'
-  const got = state.checksError ?? 'Not checked yet for the changed part'
+  const status: RequirementRow['status'] = impossible || state.checksError ? 'could_not_check' : 'checking'
+  const got = impossible ? NOT_BUILT : (state.checksError ?? 'Not checked yet for the changed part')
   const add = (id: string, asked: string) => rows.push({ id, asked, got, status, detail: null, target: null, measured: null })
   if (load) add('load', load.said ? load.said.charAt(0).toUpperCase() + load.said.slice(1) : (load.mass_kg ? `Holds ${plain(load.mass_kg)} kg` : `Holds ${plain(load.force_n ?? 0)} newtons`))
   if (no_supports) add('no_supports', '3D-printable without supports')
   return rows
 }
 
+const NOT_BUILT = 'Nothing to check, because this part can’t be built with these sizes'
+const unmeasured = (row: RequirementRow): RequirementRow => ({ ...row, got: NOT_BUILT, detail: null, status: 'could_not_check' })
 const waiting = (row: RequirementRow): RequirementRow => ({ ...row, got: 'Measuring the changed part', detail: null, status: 'checking' })
 
 function wishes(rows: RequirementRow[]): Summary['wishes'] {
@@ -52,7 +55,9 @@ export function summary(state: State): Summary {
       wishes: rows,
     }
   }
-  const open: { tone: Tone; word: string } = state.checksError
+  const open: { tone: Tone; word: string } = cannotBeBuilt(state)
+    ? { tone: 'unknown', word: 'Not checked, can’t be built' }
+    : state.checksError
     ? { tone: 'unknown', word: 'Could not check' }
     : state.checks
       ? { tone: 'wait', word: 'Outdated, checking again' }
@@ -73,14 +78,16 @@ export function SummaryStrip({ onOpen }: { onOpen: () => void }) {
     </li>
   )
   return (
-    <button type="button" className="summary" onClick={onOpen} aria-label="Open the results">
+    <div className="summary">
       <ul aria-live="polite">
         {line('Strength', strength)}
         {line('Printing', printing)}
         {line('What you asked for', wish)}
       </ul>
       <span className="progress" style={{ '--done': `${Math.round((progress ?? 0) * 100)}%` } as React.CSSProperties} hidden={progress === null} />
-    </button>
+      {/* It covers the whole strip. The list stays outside, so that a screen reader can read it. */}
+      <button type="button" onClick={onOpen} aria-label="Open the results" />
+    </div>
   )
 }
 
@@ -114,6 +121,7 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
   const printing = checks?.result.printing
   const show = summary(state)
   const old = current ? '' : ' outdated'
+  const impossible = cannotBeBuilt(state)
 
   return (
     <div className="results">
@@ -121,7 +129,7 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
         <p className="banner" role="status">
           <Icon name="wait" size={16} />
           <span>
-            <strong>Outdated.</strong> The part has changed since these checks. {checksError ? '' : 'New ones are on the way.'}
+            <strong>Outdated.</strong> The part has changed since these checks. {impossible ? 'It can’t be built with these sizes, so there are no new ones.' : checksError ? '' : 'New ones are on the way.'}
           </span>
         </p>
       )}
@@ -189,9 +197,9 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
               ['Load', stress.load_n === null ? null : `${plain(stress.load_n, 1)} N`],
               ['Bends', stress.max_bending_mm === null ? null : lengthText(stress.max_bending_mm, unit)],
               ['Safety factor', stress.safety_factor === null ? null : `${plain(stress.safety_factor, 1)}, wanted ${plain(stress.required_factor ?? 0, 1)}`],
-              ['Stress', stress.judged_stress === null ? null : `${plain(stress.judged_stress, 1)} MPa`],
+              ['Stress', stress.judged_stress === null ? null : amountText(stress.judged_stress, 1, 'MPa')],
               ['Strength', stress.strength === null ? null : `${plain(stress.strength, 1)} MPa, ${MATERIALS[stress.material] ?? stress.material}`],
-              ['Single highest value', stress.peak_stress === null ? null : `${plain(stress.peak_stress, 1)} MPa`],
+              ['Single highest value', stress.peak_stress === null ? null : amountText(stress.peak_stress, 1, 'MPa')],
             ]}
           />
           {stress.weak_spot && (
@@ -256,7 +264,8 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
 
       <section>
         <h3>Weight</h3>
-        {typeof built?.result.weight_g === 'number' && (
+        {impossible && <p>Not known, because this part can’t be built with these sizes.</p>}
+        {!impossible && typeof built?.result.weight_g === 'number' && (
           <p>
             <strong>{partIsCurrent(state) ? weightText(built.result.weight_g) : 'Measuring the changed part'}</strong> of{' '}
             <Explained text={MATERIALS[built.recipe.requirements.material] ?? built.recipe.requirements.material} />, as a full solid part.

@@ -134,6 +134,14 @@ class MeasureExtent(Strict):
     direction: Literal["length", "width"] = "length"
 
 
+class MeasureLeg(Strict):
+    """Length of a rib along the first or the second of the two faces it stands on."""
+
+    kind: Literal["leg"] = "leg"
+    feature: Ident
+    along: Literal["first", "second"] = "first"
+
+
 class MeasureCount(Strict):
     """How many times a feature is found in the finished part."""
 
@@ -150,6 +158,7 @@ Measure = Annotated[
     | MeasureToFace
     | MeasureDepth
     | MeasureExtent
+    | MeasureLeg
     | MeasureCount,
     Field(discriminator="kind"),
 ]
@@ -617,7 +626,8 @@ def _no_duplicates(names: list[str], what: str) -> None:
 
 _TEXT_FIELDS = frozenset(
     {"id", "type", "kind", "operation", "shape", "axis", "second_axis", "plane", "style"}
-    | {"for_screw", "part", "direction", "said", "label", "group", "unit", "source", "size_name"}
+    | {"for_screw", "part", "direction", "along", "said", "label", "group", "unit", "source"}
+    | {"size_name"}
 )
 _ID_FIELDS = frozenset({"of", "feature", "holes"})
 _FACE_FIELDS = frozenset({"on", "between", "faces", "face", "open", "fixed", "load"})

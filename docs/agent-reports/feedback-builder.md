@@ -143,10 +143,7 @@ Two things already had a message: a missing token of the service, and allow rule
 
 - A real feedback-manager in a trusted folder, with its records. No agent was started for this.
 - A record shows that the guard let a call pass, not that the agent read the whole file.
-- The records belong to the round, not to one start of the agent. If feedback-manager runs with the guard
-  and is then started again without it in the same round, the second reply passes.
-- The check comes after the reading. An agent without the guard can still read other files, and its reply
-  reaches the session that runs the round. The scripts only refuse to use it.
+- The check comes after the reading. The scripts refuse the reply, they do not prevent the run.
 
 ### Changes needed from others
 
@@ -155,3 +152,54 @@ Two things already had a message: a missing token of the service, and allow rule
   hooks there also run in a folder that is not trusted, so they could stop the agent before it reads. The
   guard would then need a way to let other agents pass.
 - main session: the label "approved" for agents is a question to the owner, not a change on request.
+
+## 2027-01-01: Findings of the security review and the code review
+
+- Model it says it is running on: Opus 5.6 (`claude-opus-5-6`)
+- Started from: `5ef5c6b`
+
+### What changed
+
+| Finding | Now |
+| --- | --- |
+| Private data in texts of agents | `check` and `act` search the texts as the agents wrote them, and again as they become public, with the patterns of `scripts/check_private.py`. A hit stops the round before the first change |
+| product-decider without limits | It has the same guard with its own rules: files that Git tracks, folders with nothing else in them, and `checked.json`. `act` refuses decisions without its records |
+| One start of an agent | A refused reply is removed together with its records, so every start needs its own |
+| Protected areas | `feedback/protected.py` compares the changed files with a fixed list, before the pull request and before the merge |
+| Private-data check | More kinds of keys, paths and addresses, UTF-16, hidden text in pictures, and files that were deleted later. On GitHub it reads the commits of the pull request. It takes 3 seconds instead of 10 |
+| Approved questions | `feedback/approved.py` prints the text only if it is the one that a round wrote. Comments are never read |
+| Slow cleaning | The tags are searched once, and long texts are cut first |
+| Spam with a failed step | It is locked first and closed after that. It is listed as soon as something was done to it |
+| Stop in the middle | The log entry is written before the first change and kept up to date. It says what was finished |
+| Forgotten fixes | `collect` lists open issues with `fix-planned`. They count toward the three fixes of a round |
+| Approved work in a quiet round | The round ends only if no approved question and no planned fix is open |
+| Ideas for the roadmap | `act` writes the checked summary into ROADMAP.md before the answer goes out |
+| Unsure spam without a group | It counts as unclear and does not stop the round |
+| Short messages | Two letters are enough, in any writing. So are digits |
+
+### Decisions to know
+
+- "Close last" for spam means: after locking. Only the label `handled` comes later, because an open issue
+  with that label would not be read again.
+- The list of protected files is longer than asked: also the settings in `web/`, `SECURITY.md`,
+  `conftest.py`, `.gitignore` and `.gitattributes`. A new line that may turn a test off stops too.
+- Every email address counts as private, apart from noreply addresses and made-up domains.
+- Two made-up values in `feedback/service/test/suite.ts` are allowed by their code, with a reason.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `uv run pytest tests/feedback -q -n 3` | 307 passed |
+| 13 fixes taken out one at a time | a test failed each time |
+| `scripts/check_private.py` over every branch and its whole history | nothing found |
+| The hook of product-decider, started by hand | allowed and blocked as expected |
+| format, lint, types, private, licenses | passed |
+
+### Not proven
+
+- Both agents with their guards in a trusted folder. No agent was started for this.
+- The check of the commits on GitHub itself. It was tested with the same kind of merge commit.
+- Fixes that come only from anonymous messages have no issue. `collect` can't list them, so the skill
+  looks for them in the log.
+- The full test suite was not run.

@@ -5,12 +5,13 @@ import type { Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
 import type { SettingsView } from '../../src/api/schema.ts'
 import { SessionContext } from '../../src/state/context.ts'
-import { partKey } from '../../src/state/recipe.ts'
+import { partKey, withParameter } from '../../src/state/recipe.ts'
 import type { State } from '../../src/state/session.ts'
 import { Chat } from '../../src/ui/Chat.tsx'
 import { Explained } from '../../src/ui/explain.tsx'
 import { FeedbackDialog } from '../../src/ui/FeedbackDialog.tsx'
-import { Results, summary } from '../../src/ui/Results.tsx'
+import { Header } from '../../src/ui/Header.tsx'
+import { Results, summary, SummaryStrip } from '../../src/ui/Results.tsx'
 import { SettingsDialog } from '../../src/ui/SettingsDialog.tsx'
 import { Sliders } from '../../src/ui/Sliders.tsx'
 import { Session } from '../../src/state/session.ts'
@@ -37,7 +38,7 @@ const ready = (change: Partial<State> = {}): State => ({
 
 /** The interface with a fixed state. Every action is recorded instead of done. */
 function show(element: React.ReactNode, state = ready()) {
-  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn() }
+  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn() }
   const session = { ...actions, getState: () => state, subscribe: () => () => undefined } as unknown as Session
   return { ...render(<SessionContext value={session}>{element}</SessionContext>), ...actions }
 }
@@ -150,6 +151,56 @@ it('previews exactly what the feedback link holds', () => {
   expect(screen.getByText('GitHub is public.')).toBeTruthy()
   fireEvent.click(screen.getByRole('checkbox'))
   expect(preview()).toContain('"parameters"')
+})
+
+it('keeps written feedback until the page is closed, and gives the focus back', () => {
+  const button = document.body.appendChild(document.createElement('button'))
+  button.focus()
+  const onClose = vi.fn()
+  const first = show(<FeedbackDialog onClose={onClose} />)
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ש'.repeat(2000) } })
+  expect(screen.getByRole('button', { name: 'Copy the text' })).toBeTruthy()
+  fireEvent.pointerDown(screen.getByRole('dialog'))
+  expect(onClose).not.toHaveBeenCalled()
+  first.unmount()
+  expect(document.activeElement).toBe(button)
+  show(<FeedbackDialog onClose={onClose} />)
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toHaveLength(2000)
+  button.remove()
+})
+
+it('puts a message without an answer back into the field', async () => {
+  const { chat } = show(<Chat onSettings={() => undefined} />, ready({ settings: { ...SETTINGS, provider: 'ollama' } }))
+  chat.mockResolvedValue(false)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: 'make it 80 mm wide' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(field.value).toBe('')
+  await vi.waitFor(() => expect(field.value).toBe('make it 80 mm wide'))
+})
+
+it('does not promise new results for a part that can’t be built', () => {
+  const live = withParameter(shown.recipe, 'width', { value: 90 })
+  const stuck = ready({ live, failed: partKey(live) })
+  show(<Results onMode={() => undefined} />, stuck)
+  expect(document.body.textContent).not.toMatch(/on the way|checking again|Measuring|Not checked yet/)
+  expect(screen.getAllByText(/can’t be built with these sizes/).length).toBeGreaterThan(1)
+  cleanup()
+  show(<SummaryStrip onOpen={() => undefined} />, stuck)
+  expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  expect(document.querySelector('.badge.wait')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Open the results' }).textContent).toBe('')
+})
+
+it('names the print direction at the STL file, when it is not the drawn one', () => {
+  const checked = checks(shown.recipe, SETTINGS)
+  const first = show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'x+' } } } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
+  expect(screen.getByRole('button', { name: /^STL/ }).textContent).toContain('the checks count for a part that is printed')
+  first.unmount()
+  show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
+  expect(screen.getByRole('button', { name: /^STL/ }).textContent).not.toContain('the checks count')
 })
 
 it('explains a word by keyboard', () => {

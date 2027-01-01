@@ -32,6 +32,8 @@ def test_names_survive_cuts_that_split_a_face() -> None:
 def test_names_survive_a_join_that_makes_a_face_larger() -> None:
     wing = {"id": "wing", "type": "block", "size": [20, 30, 20], "at": [30, 0, 0]}
     part = built(BLOCK, wing, {**HOLE, "on": "wing.top"})
+    # The shown part has one face without a line, and both names stand for all of it. What is held
+    # or loaded is only the own area of a feature, see test_areas.py.
     assert face(part, "body.top").isSame(face(part, "wing.top"))
     assert face(part, "h.wall").Center().x == pytest.approx(30)
     assert part.named_faces["body.right"] == []

@@ -12,9 +12,9 @@ from collections import OrderedDict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import get_args
+from typing import Annotated, get_args
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -57,6 +57,8 @@ log = logging.getLogger(__name__)
 
 LOCAL_NAMES = frozenset({"127.0.0.1", "localhost"})
 WEB_FILES = Path(__file__).parents[1] / "web_dist"
+Tab = Annotated[str, Header(max_length=40)]
+"""The browser tab that asks. Each one has its own checks and its own search."""
 GITHUB_ISSUES = "https://github.com/TalGoodman/part-whisper-cad/issues/new"
 ANONYMOUS_FEEDBACK: str | None = None
 """Set once the anonymous service is live. Until then the app shows only the GitHub way."""
@@ -221,11 +223,11 @@ def create_app(
         return await work().build(request.recipe)
 
     @app.post("/api/checks")
-    async def start_checks(request: RecipeRequest) -> Job:
+    async def start_checks(request: RecipeRequest, x_tab: Tab = "") -> Job:
         """Start the stress and print checks in the background."""
         ready, recipe, settings = work(), request.recipe, store.load()
         key, mark = checks_key(recipe, settings), recipe_hash(recipe)
-        jobs.cancel_outdated("lighter", mark)
+        jobs.cancel_outdated("lighter", mark, x_tab)
         if key in known_checks:
             known_checks.move_to_end(key)
             return jobs.finished("checks", mark, known_checks[key])
@@ -237,17 +239,17 @@ def create_app(
                 known_checks.popitem(last=False)
             return result
 
-        return jobs.start("checks", mark, run)
+        return jobs.start("checks", mark, run, x_tab)
 
     @app.post("/api/lighter")
-    async def start_lighter(request: RecipeRequest) -> Job:
+    async def start_lighter(request: RecipeRequest, x_tab: Tab = "") -> Job:
         """Start the search for a lighter version."""
         ready, settings = work(), store.load()
 
         async def run(progress: Progress) -> LighterResult:
             return await ready.lighter(request.recipe, settings.checks, progress)
 
-        return jobs.start("lighter", recipe_hash(request.recipe), run)
+        return jobs.start("lighter", recipe_hash(request.recipe), run, x_tab)
 
     @app.get("/api/jobs/{job_id}")
     async def job(job_id: str) -> Job:
@@ -264,8 +266,19 @@ def create_app(
         return found
 
     @app.post("/api/chat")
-    async def chat(request: ChatRequest) -> ChatResult:
-        return await work().chat(request, store.load())
+    async def chat(request: ChatRequest, connection: Request) -> ChatResult:
+        """Ask the AI. It stops when the browser stops waiting, because it can cost money."""
+        answer = asyncio.create_task(work().chat(request, store.load()))
+        # The message was read, so the only thing that can still come is the end of the connection.
+        gone = asyncio.ensure_future(connection.receive())
+        try:
+            await asyncio.wait({answer, gone}, return_when=asyncio.FIRST_COMPLETED)
+            if not answer.done():
+                raise HTTPException(499, "Stopped.")
+            return answer.result()
+        finally:
+            answer.cancel()
+            gone.cancel()
 
     @app.post("/api/export/{kind}")
     async def export(kind: ExportKind, request: RecipeRequest) -> Response:

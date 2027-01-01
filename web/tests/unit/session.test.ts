@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { build, chat, checks, hash, lighter } from '../../mock/answers.ts'
 import { ApiError, type Api } from '../../src/api/client.ts'
 import type { ChatRequest, ChatResult, Job, Recipe, SettingsView } from '../../src/api/schema.ts'
-import { withParameter } from '../../src/state/recipe.ts'
-import { checksAreCurrent, partIsCurrent, Session } from '../../src/state/session.ts'
+import { sameFeatures, withParameter } from '../../src/state/recipe.ts'
+import { cannotBeBuilt, checksAreCurrent, partIsCurrent, Session } from '../../src/state/session.ts'
 import { examples, valueOf } from './examples.ts'
 
 const SETTINGS: SettingsView = {
@@ -196,6 +196,31 @@ describe('sliders', () => {
   })
 })
 
+it('knows that no result is on the way for a part that can’t be built, and tries again later', async () => {
+  let broken = true
+  const calls: number[] = []
+  const inner = fake()
+  const server = fake({
+    build: async (recipe) => {
+      calls.push(valueOf(recipe, 'width')!)
+      const result = await inner.api.build(recipe)
+      return broken && valueOf(recipe, 'width') === 90 ? { ...result, ok: false, mesh: null, problems: [{ level: 'error', code: 'crashed', message: 'The engine stopped.', feature: null, parameter: null }] } : result
+    },
+  })
+  const { session, state } = await started(server)
+  await settled(session)
+  expect(cannotBeBuilt(state())).toBe(false)
+  session.setParameter('width', 90, true)
+  expect(cannotBeBuilt(state())).toBe(false)
+  await vi.waitFor(() => expect(cannotBeBuilt(state())).toBe(true))
+  session.undo()
+  expect(cannotBeBuilt(state())).toBe(false)
+  broken = false
+  session.redo()
+  await settled(session)
+  expect(calls.filter((width) => width === 90)).toHaveLength(2)
+})
+
 describe('undo and redo', () => {
   it('goes back and forth, and a new change ends the redo list', async () => {
     const { session, state } = await started(fake(), null, { ...TIMES, sameMove: 0 })
@@ -224,6 +249,19 @@ describe('undo and redo', () => {
     for (const value of [61, 62, 63]) session.setParameter('width', value, true)
     expect(state().steps).toHaveLength(2)
     expect(state().steps[1]?.note).toBe('Width: 60 mm to 63 mm')
+  })
+
+  it('shows the right shape after an undo while the changed part is still being built', async () => {
+    const { session, server, state } = await started()
+    await settled(session)
+    const open = server.hold()
+    session.setParameter('width', 90, true)
+    session.undo()
+    expect(valueOf(state().built!.recipe, 'width')).toBe(60)
+    open()
+    await vi.waitFor(() => expect(state().building).toBe(false))
+    expect(valueOf(state().built!.recipe, 'width')).toBe(60)
+    await settled(session)
   })
 
   it('needs no new build and no new check for a known part', async () => {
@@ -281,6 +319,40 @@ describe('chat', () => {
     expect([valueOf(state().live, 'width'), valueOf(state().live, 'height')]).toEqual([60, 90])
   })
 
+  const slowly = async () => {
+    let finish: (result: ChatResult) => void = () => undefined
+    const { session, state } = await started(fake({ chat: () => new Promise((done) => (finish = done)) }), null, { ...TIMES, sameMove: 0 })
+    return { session, state, finish: (result: ChatResult) => finish(result) }
+  }
+
+  it('keeps a lock that was set while the AI was writing', async () => {
+    const { session, state, finish } = await slowly()
+    const asked = state().live!
+    session.setLocked('width', false)
+    const running = session.chat('make it 80 mm wide')
+    session.setLocked('width', true)
+    finish(chat({ message: 'make it 80 mm wide', recipe: asked, history: [], answers: {}, cost_confirmed: false }, SETTINGS, examples))
+    expect(await running).toBe(true)
+    expect(state().live?.parameters.find(({ id }) => id === 'width')).toMatchObject({ value: 60, source: 'user' })
+  })
+
+  it('does not bring back a feature that was undone while the AI was writing', async () => {
+    const first = structuredClone(examples[0]!)
+    const withFillet = { ...first.recipe, features: [...first.recipe.features, { ...first.recipe.features.at(-1)!, id: 'one_more' }] }
+    first.recorded_chat = [{ message: 'Round the corner', reply: 'Done.', changed_parameters: [], action: 'none', recipe: withFillet }]
+    let finish: (result: ChatResult) => void = () => undefined
+    const { session, state } = await started(fake({ example: async () => first, chat: () => new Promise((done) => (finish = done)) }))
+    session.playRecorded()
+    const running = session.chat('make it 80 mm wide')
+    session.undo()
+    const undone = state().live
+    expect(sameFeatures(undone!, withFillet)).toBe(false)
+    finish(chat({ message: 'make it 80 mm wide', recipe: withFillet, history: [], answers: {}, cost_confirmed: false }, SETTINGS, examples))
+    expect(await running).toBe(false)
+    expect(state().live).toBe(undone)
+    expect(state().chat.at(-1)).toMatchObject({ kind: 'answer', problem: true, text: expect.stringContaining('was not used') })
+  })
+
   it('changes nothing when it is stopped or fails', async () => {
     const { session, state } = await started(
       fake({ chat: (_, signal) => new Promise((_done, fail) => signal?.addEventListener('abort', () => fail(new Error('aborted')))) }),
@@ -288,7 +360,7 @@ describe('chat', () => {
     const before = state().live
     const running = session.chat('make it 80 mm wide')
     session.stopChat()
-    await running
+    expect(await running).toBe(false)
     expect(state().live).toBe(before)
     expect(state().chat.at(-1)).toMatchObject({ kind: 'answer', text: 'Stopped. The part stays as it was.' })
     expect(state().chatBusySince).toBeNull()
@@ -341,6 +413,31 @@ describe('make it lighter', () => {
     expect(valueOf(state().live, 'thickness')).toBe(5)
   })
 
+  it('ends for the right reason when the part was changed meanwhile', async () => {
+    const inner = fake()
+    let state_: Job['state'] = 'running'
+    const server = fake({ startLighter: async (recipe) => ({ ...(await inner.api.startLighter(recipe)), state: 'running' }), job: async (id) => (inner.jobs.get(id)?.kind === 'lighter' ? { ...inner.jobs.get(id)!, state: state_ } : server.jobs.has(id) ? { ...server.jobs.get(id)! } : inner.api.job(id)) })
+    const { session, state } = await started(server)
+    await settled(session)
+    const search = session.makeLighter()
+    session.setParameter('width', 75, true)
+    state_ = 'cancelled'
+    await search
+    expect(state().chat.at(-1)).toMatchObject({ text: expect.stringContaining('You changed the part') })
+    expect(valueOf(state().live, 'width')).toBe(75)
+  })
+
+  it('does not end a search that was started again right after a stop', async () => {
+    const { session, state } = await started(fake(), null, { ...TIMES, poll: 30 })
+    await settled(session)
+    const first = session.makeLighter()
+    void session.cancelLighter()
+    const second = session.makeLighter()
+    await Promise.all([first, second])
+    expect(state().chat.filter((item) => item.kind === 'lighter')).toHaveLength(1)
+    expect(valueOf(state().live, 'thickness')).toBe(4)
+  })
+
   it('says so when nothing lighter passes', async () => {
     const { session, state } = await started()
     session.setParameter('thickness', 4, true)
@@ -388,6 +485,15 @@ describe('after a reload', () => {
     expect(second.state().chat).toEqual(first.state().chat)
     second.session.undo()
     expect(valueOf(second.state().live, 'width')).toBe(60)
+  })
+
+  it('says that a message got no answer', async () => {
+    const storage = memory()
+    const first = await started(fake({ chat: () => new Promise(() => undefined) }), storage)
+    void first.session.chat('make it 80 mm wide')
+    const second = await started(fake(), storage)
+    expect(second.state().chat.map((item) => item.kind)).toEqual(['user', 'answer'])
+    expect(second.state().chat.at(-1)).toMatchObject({ problem: true, text: expect.stringContaining('before the answer came') })
   })
 
   it('starts with the example when the stored data is broken', async () => {

@@ -12,10 +12,20 @@ from evals.checks import run_check
 
 from evals import run
 from part_whisper.ai import prompts
-from part_whisper.contracts import BuildResult, ChatResult, Choice, MeasuredHole, Measurements
+from part_whisper.ai.draft import Draft, complete
+from part_whisper.ai.facts import Understanding
+from part_whisper.contracts import (
+    BuildResult,
+    ChatResult,
+    Choice,
+    MeasuredHole,
+    Measurements,
+    RequirementRow,
+)
 from part_whisper.contracts import Question as Asked
+from part_whisper.geometry import build_part, describe
 from part_whisper.recipe.schema import Recipe
-from tests.ai.helpers import example
+from tests.ai.helpers import DRAFTS, example
 
 BRACKET = example("wall_bracket")
 
@@ -54,7 +64,9 @@ def state(
 
 
 def test_there_are_thirty_descriptions_of_every_kind() -> None:
-    cases = [case for case in run.load_cases() if not case.example]
+    """These thirty are a fixed set of their own. Other files may add to them."""
+    files = ("descriptions", "held_back")
+    cases = [c for name in files for c in run.load_cases(only=name) if not c.example]
     assert len(cases) == 30
     tags = {tag for case in cases for tag in case.tags}
     wanted = {
@@ -144,7 +156,7 @@ def test_an_answer_without_a_recipe_fails_the_checks_of_a_part() -> None:
 def test_a_run_writes_one_file_per_model(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    async def fake(request: Any, settings: Any) -> ChatResult:
+    async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
         return answer(request.recipe or BRACKET)
 
     monkeypatch.setattr(run, "chat", fake)
@@ -191,7 +203,7 @@ def test_parts_are_built_and_measured_on_request(
         async def stop(self) -> None:
             calls.append("stop")
 
-    async def fake(request: Any, settings: Any) -> ChatResult:
+    async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
         return answer()
 
     module = SimpleNamespace(Workers=Workers)
@@ -209,7 +221,7 @@ def test_parts_are_built_and_measured_on_request(
 def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     calls: list[str] = []
 
-    async def fake(request: Any, settings: Any) -> ChatResult:
+    async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
         calls.append(request.message)
         usage = {"provider": "anthropic", "model": "m", "estimated_usd": 0.3}
         return answer(usage=usage)
@@ -254,3 +266,42 @@ def test_asking_back_can_be_a_good_answer() -> None:
     asked = ChatResult(kind="questions", message="How wide?")
     assert state({"check": "load", "mass_kg": 2, "if_recipe": True}, result=asked) == "passed"
     assert state({"check": "load", "mass_kg": 2}, result=asked) == "failed"
+
+
+def test_the_everyday_cases_are_checked_for_their_purpose() -> None:
+    files = ("everyday", "everyday_fair", "everyday_second")
+    cases = [case for name in files for case in run.load_cases(only=name)]
+    assert len(cases) >= 50
+    assert {"english", "german", "hebrew"} <= {tag for case in cases for tag in case.tags}
+    for case in cases:
+        names = [spec["check"] for spec in case.checks]
+        assert {"builds", "good_rows", "nothing_extra"} <= set(names), case.id
+        # The checks know these names. A typing error would raise here.
+        for spec in case.checks:
+            run_check(spec, answer(), measured())
+
+
+def test_a_closed_end_is_seen_in_the_built_part() -> None:
+    def built(name: str) -> BuildResult:
+        draft = Draft.model_validate(DRAFTS[name]["draft"])
+        facts = Understanding(wish="part", shape="outline", task="x")
+        return describe(build_part(complete(draft, facts, "x")[0]))
+
+    closed = {"check": "ends", "open": [0, 0], "hollow": True}
+    assert state(closed) == "not_checked"
+    assert state(closed, built("cap")) == "passed"
+    assert state(closed, built("ring")) == "failed"
+    assert state({"check": "ends", "open": [0.3, 1]}, built("ring")) == "passed"
+
+
+def test_unasked_decoration_and_bad_rows_fail() -> None:
+    assert state({"check": "nothing_extra"}) == "passed"
+    data = BRACKET.model_dump()
+    edge = [{"kind": "around", "face": "body.top"}]
+    data["features"].append({"type": "chamfer", "id": "bevel", "edges": edge, "size": 1})
+    beveled = answer(Recipe.model_validate(data))
+    assert state({"check": "nothing_extra"}, result=beveled) == "failed"
+    row = RequirementRow(id="screws_1", asked="Holes", got="1", status="not_met")
+    assert state({"check": "good_rows"}, measured()) == "passed"
+    bad = measured().model_copy(update={"rows": [row]})
+    assert state({"check": "good_rows"}, bad) == "failed"

@@ -36,6 +36,7 @@ from part_whisper.recipe.schema import (
     MeasureDiameter,
     MeasureDistance,
     MeasureExtent,
+    MeasureLeg,
     MeasureRadius,
     MeasureSize,
     MeasureSpacing,
@@ -553,7 +554,7 @@ class Meter:
         middle = (low + high) * 0.5
         return middle + tool.axis * (tool.origin - middle).dot(tool.axis)
 
-    # ---- the nine kinds of measuring
+    # ---- the kinds of measuring
 
     def measure(self, measure: object, expected: float | None = None) -> Reading:
         """Measure one size. When copies differ, the one farthest from `expected` counts."""
@@ -574,6 +575,8 @@ class Meter:
                 found = self._depth(measure.feature)
             case MeasureExtent():
                 found = self._extents(measure.feature, measure.direction)
+            case MeasureLeg():
+                found = self._leg(measure.feature, measure.along)
             case MeasureCount():
                 return self._count(measure.feature)
             case _:
@@ -907,6 +910,56 @@ class Meter:
                         )
                     )
         return readings
+
+    def _leg(self, feature: str, along: Literal["first", "second"]) -> list[Reading]:
+        """Length of every copy of a rib along one of its two faces.
+
+        It runs from the other face to the end of the slope. Both are looked up in the solid.
+        """
+        feature = self.real(feature)
+        words = feature.replace("_", " ")
+        if self.recipe.feature(feature).type != "rib":
+            raise NotFound(f"“{words}” is not a rib.")
+        name = f"{feature}.slope"
+        slopes = self._pieces(name)
+        found = len({number for number, _ in slopes})
+        if not found:
+            raise NotFound(f"“{words}” is not in the finished part.")
+        self._all_there(feature, found, f"“{words}”")
+        readings = []
+        for tool in {tool.copy: tool for tool in self.plan.tools.get(feature, ())}.values():
+            own = [surface for number, surface in slopes if number == tool.copy]
+            if not own:
+                continue  # a copy in the same place as another one
+            way, up = tool.side, tool.axis.cross(tool.side)
+            up = up * (1 if own[0].normal.dot(up) > 0 else -1)
+            if along == "second":
+                way, up = up, way
+            wall, floor = self._level(tool.origin, way), self._level(tool.origin, up)
+            points = [point for surface in own for point in surface.border]
+            last = max(point.dot(way) for point in points)
+            ends = [point for point in points if point.dot(way) > last - 1e-3]
+            if wall is None or floor is None or min(p.dot(up) for p in ends) > floor + 1e-3:
+                raise Unclear(
+                    f"The length of “{words}” can't be measured, because one of its ends is cut "
+                    "off or covered."
+                )
+            end = max(ends, key=lambda p: round(p.x - p.y, 3) + 1e-3 * p.z)
+            start = end - way * (last - wall)
+            readings.append(
+                Reading(last - wall, start, end, self._away(start, end), "linear", [name])
+            )
+        return readings
+
+    def _level(self, point: cq.Vector, normal: cq.Vector) -> float | None:
+        """Position of the flat face near a point that looks in this direction."""
+        places = [
+            surface.data[3]
+            for surface in self.surfaces
+            if surface.flat and surface.normal.dot(normal) > 1 - 1e-6
+        ]
+        nearest = min(places, key=lambda place: abs(place - point.dot(normal)), default=math.inf)
+        return nearest if abs(nearest - point.dot(normal)) < NEARBY else None
 
     def _all_there(self, feature: str, found: int, words: str) -> None:
         """A size is not right when one of the copies is gone."""

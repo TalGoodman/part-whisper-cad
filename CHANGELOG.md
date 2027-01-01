@@ -8,7 +8,7 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
-- A local web app, started with `uv run part-whisper`.
+- A local web app, started with `uv run --no-dev part-whisper`.
 - 12 example parts that work without any AI, and a recorded chat for the wall bracket.
 - A new part from a description in plain words, and changes by chat, with a local model (Ollama), the
   Claude API or an OpenAI-compatible service. The paid services were tested only with prepared

@@ -26,6 +26,7 @@ from scipy.spatial import cKDTree
 
 from part_whisper.built_part import BuiltPart, Triangles
 from part_whisper.contracts import SurfaceMesh
+from part_whisper.geometry.areas import FaceError, SeparatedPart, separate_faces
 
 TOLERANCE = 0.1
 """Largest distance between the triangles and the real surface in mm"""
@@ -50,24 +51,30 @@ class _Pieces:
     corners: NDArray[np.float64]
 
 
+def _shown(part: BuiltPart) -> BuiltPart:
+    """The part with the held and loaded areas that the strength check uses."""
+    try:
+        return separate_faces(part)
+    except FaceError:
+        return part  # the strength check tells the user why it can't be made
+
+
 def _face_names(part: BuiltPart) -> list[str]:
-    """One recipe name per face of the solid. A face with several names gets the first one."""
-    names = []
-    for face in part.solid.Faces():
-        names.append(
-            next(
-                (
-                    name
-                    for name, pieces in part.named_faces.items()
-                    if any(face.isSame(piece) for piece in pieces)
-                ),
-                "",
-            )
-        )
-    return names
+    """One recipe name per face of the solid.
+
+    A face with several names gets the one under which it is held, then the one under which it is
+    loaded, and otherwise the first one.
+    """
+    faces = part.recipe.faces
+    names: dict[Any, str] = {}
+    for name in dict.fromkeys((*faces.fixed, *faces.load, *part.named_faces)):
+        for piece in part.named_faces.get(name, ()):
+            names.setdefault(piece, name)
+    return [names.get(face, "") for face in part.solid.Faces()]
 
 
-def _pieces(solid: Any, tolerance: float, angle: float = ANGLE) -> _Pieces:
+def _pieces(part: BuiltPart, tolerance: float, angle: float = ANGLE) -> _Pieces:
+    solid = part.solid
     BRepTools.Clean_s(solid.wrapped)
     BRepMesh_IncrementalMesh(solid.wrapped, tolerance, False, angle, False)
     points: list[tuple[float, float, float]] = []
@@ -104,7 +111,7 @@ def _pieces(solid: Any, tolerance: float, angle: float = ANGLE) -> _Pieces:
         points=spots,
         triangles=faces[real],
         triangle_faces=owners[real],
-        edges=_edge_lines(solid),
+        edges=_edge_lines(solid, part.borders if isinstance(part, SeparatedPart) else set()),
         watertight=_is_closed(shared[real]),
         welded=welded,
         corners=corners,
@@ -141,12 +148,12 @@ def _is_closed(triangles: NDArray[np.int64]) -> bool:
     return bool(np.array_equal(forward, backward))
 
 
-def _edge_lines(solid: Any) -> NDArray[np.float64]:
+def _edge_lines(solid: Any, hidden: set[Any]) -> NDArray[np.float64]:
     """The visible edges as short straight lines. Seams of round faces are left out."""
     segments: list[NDArray[np.float64]] = []
     faces = solid.Faces()
     for edge in solid.Edges():
-        if BRep_Tool.Degenerated_s(edge.wrapped):
+        if BRep_Tool.Degenerated_s(edge.wrapped) or edge in hidden:
             continue
         for face in faces:
             location = TopLoc_Location()
@@ -167,9 +174,15 @@ def _edge_lines(solid: Any) -> NDArray[np.float64]:
     return np.concatenate(segments) if segments else np.zeros((0, 3))
 
 
-def triangulate(part: BuiltPart, tolerance: float = TOLERANCE, angle: float = ANGLE) -> Triangles:
-    """A closed triangle mesh of the part. Neighbouring triangles share their corners."""
-    pieces = _pieces(part.solid, tolerance, angle)
+def triangulate(
+    part: BuiltPart, tolerance: float = TOLERANCE, angle: float = ANGLE, divided: bool = True
+) -> Triangles:
+    """A closed triangle mesh of the part. Neighbouring triangles share their corners.
+
+    With `divided`, the held and loaded faces have their own triangles, as in the 3D view.
+    """
+    part = _shown(part) if divided else part
+    pieces = _pieces(part, tolerance, angle)
     return Triangles(
         vertices=pieces.corners,
         triangles=pieces.welded[pieces.triangles],
@@ -184,7 +197,8 @@ def _packed(values: NDArray[Any], kind: str) -> str:
 
 def surface_mesh(part: BuiltPart) -> tuple[SurfaceMesh, bool]:
     """The triangles for the 3D view, and whether they close the part completely."""
-    pieces = _pieces(part.solid, TOLERANCE)
+    part = _shown(part)
+    pieces = _pieces(part, TOLERANCE)
     mesh = SurfaceMesh(
         positions=_packed(pieces.points, "<f4"),
         indices=_packed(pieces.triangles, "<u4"),

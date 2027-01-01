@@ -46,7 +46,7 @@ def change(*operations: dict[str, Any], wish: str = "change", message: str = "")
 
 def cover_plate() -> Recipe:
     recipe = send(
-        Scripted(PLATE_FACTS, plate(summary="A plate.", features=plate()["features"][::2])),
+        Scripted(PLATE_FACTS, plate(summary="A plate.", features=plate()["features"])),
         PLATE_TEXT,
     ).recipe
     assert recipe is not None
@@ -68,7 +68,7 @@ def test_a_description_becomes_a_recipe() -> None:
     assert result.recipe is not None
     sources = {p.id: p.source for p in result.recipe.parameters}
     assert sources["width"] == sources["depth"] == sources["thickness"] == "user"
-    assert sources["corner_radius"] == "assumed"
+    assert sources["hole_edge"] == "assumed"
     assert sources["hole_diameter"] == "standard"
     assert [(s.size, s.count, s.holes) for s in result.recipe.requirements.screws] == [
         ("M3", 4, ["screw_holes"])
@@ -88,7 +88,7 @@ def test_the_ai_can_not_claim_that_the_user_named_a_size() -> None:
 
 def test_errors_go_back_to_the_ai() -> None:
     wrong = plate()
-    wrong["features"][2]["on"] = "body.upside"
+    wrong["features"][-1]["on"] = "body.upside"
     ai = Scripted(PLATE_FACTS, wrong, plate())
     result = send(ai, PLATE_TEXT)
     assert result.kind == "recipe"
@@ -175,13 +175,13 @@ def test_problems_of_the_cad_core_go_back_too() -> None:
     async def build(recipe: Recipe) -> BuildResult:
         tried.append(recipe)
         if len(tried) == 1:
-            problem = Problem(level="error", code="x", message="radius too big", feature="corners")
+            problem = Problem(level="error", code="x", message="width too big", feature="body")
             return BuildResult(recipe_hash="x", ok=False, problems=[problem])
         return BuildResult(recipe_hash="x", ok=True)
 
     ai = Scripted(PLATE_FACTS, plate(), plate())
     assert send(ai, PLATE_TEXT, try_build=build).kind == "recipe"
-    assert "corners: radius too big" in ai.asked[2].turns[-1].text
+    assert "body: width too big" in ai.asked[2].turns[-1].text
 
 
 @pytest.mark.parametrize("wish", sorted(replies.OUT_OF_SCOPE))
@@ -270,6 +270,17 @@ def test_a_value_is_changed_and_explained_in_one_sentence() -> None:
     assert values(result.recipe)["width"] == 80
     assert result.changed_parameters == ["width"]
     assert result.message == "Width changed from 60 to 80 mm."
+
+
+def test_a_named_size_is_not_replaced_by_another_number() -> None:
+    wrong = change({"op": "set_value", "parameter": "width", "value": 50, "unit": "mm"})
+    right = change({"op": "set_value", "parameter": "width", "value": 80, "unit": "mm"})
+    ai = Scripted(wrong, right)
+    result = send(ai, "make the width 80 mm", recipe=cover_plate())
+    assert values(result.recipe)["width"] == 80
+    assert "80 mm" in ai.asked[1].turns[-1].text
+    stubborn = send(Scripted(wrong, wrong, wrong), "make the width 80 mm", recipe=cover_plate())
+    assert stubborn.kind == "not_understood"
 
 
 def test_a_locked_value_stays_unless_the_user_asks() -> None:

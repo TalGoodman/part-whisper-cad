@@ -58,6 +58,18 @@ export interface Api {
 
 const LOST = 'PartWhisper is not answering. Check that it is still running in its window.'
 
+/** Tells the server which work belongs to this tab, so that two tabs don't stop each other. */
+const TAB = (() => {
+  const made = Math.random().toString(36).slice(2, 12)
+  try {
+    const known = sessionStorage.getItem('part-whisper.tab')
+    if (!known) sessionStorage.setItem('part-whisper.tab', made)
+    return known ?? made
+  } catch {
+    return made
+  }
+})()
+
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let response: Response
   try {
@@ -66,7 +78,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
       signal: signal ?? null,
       ...(body === undefined
         ? {}
-        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }),
+        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-tab': TAB } }),
     })
   } catch (error) {
     if (signal?.aborted) throw error

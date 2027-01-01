@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from part_whisper.ai import prompts
 from part_whisper.ai.layout import Layout, lay_out
+from part_whisper.ai.scan import look_along
 from part_whisper.contracts import BuildResult, ChatResult, Measurements
 from part_whisper.recipe import formula
 from part_whisper.recipe.schema import Boss, Cylinder, Hole, Recipe
@@ -41,7 +42,11 @@ def verdict(ok: bool, reason: str) -> Outcome:
 
 def run_check(spec: dict[str, Any], result: ChatResult, built: BuildResult | None) -> Outcome:
     """Run one check of a case, for example {"check": "size", "size": [60, 40, 5]}."""
-    arguments = {key: value for key, value in spec.items() if key not in {"check", "if_recipe"}}
+    arguments = {
+        ("open_" if key == "open" else key): value
+        for key, value in spec.items()
+        if key not in {"check", "if_recipe"}
+    }
     function = CHECKS[spec["check"]]
     if spec.get("if_recipe") and result.recipe is None:
         return PASSED  # asking back is also a good answer here
@@ -214,6 +219,45 @@ def hollow(result: ChatResult, built: BuildResult | None, most: float = 0.6) -> 
     x, y, z = built.measurements.size
     share = built.measurements.volume_mm3 / (x * y * z)
     return verdict(share <= most, f"{share:.0%} of the box is filled")
+
+
+@check
+def ends(
+    result: ChatResult, built: BuildResult | None, open_: list[float], hollow: bool | None = None
+) -> Outcome:
+    """A look through the middle from above: the open share, and whether it is mostly empty.
+
+    [0, 0] is a part with a closed end, such as a lid. [0.5, 1] is a ring.
+    """
+    seen = look_along(built, 2) if built else None
+    if seen is None:
+        return Outcome("not_checked", "needs the built part")
+    low, high = open_
+    if not low - 0.01 <= seen.open <= high + 0.01:
+        return Outcome("failed", f"{seen.open:.0%} of the middle is open from end to end")
+    return verdict(hollow is None or seen.hollow is hollow, f"hollow is {seen.hollow}")
+
+
+@check
+def good_rows(result: ChatResult, built: BuildResult | None) -> Outcome:
+    """No row of the table is "not met" or a warning."""
+    if built is None:
+        return Outcome("not_checked", "needs the built part")
+    bad = [f"{r.asked}: {r.detail}" for r in built.rows if r.status in {"not_met", "warning"}]
+    return verdict(not bad, "; ".join(bad))
+
+
+@check
+def nothing_extra(result: ChatResult, built: BuildResult | None) -> Outcome:
+    """No rounding, bevel or sunk screw head. An inner corner that carries a load may be round."""
+    found = [
+        f.id
+        for f in _recipe(result).features
+        if f.type == "chamfer"
+        or (f.type == "fillet" and any(edge.kind != "between" for edge in f.edges))
+        or getattr(f, "style", "plain") == "countersunk"
+    ]
+    return verdict(not found, f"nobody asked for {', '.join(found)}")
 
 
 # --------------------------------------------------------------------------- what the user said

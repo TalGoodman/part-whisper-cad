@@ -218,6 +218,12 @@ class _Editor:
         about = said.names_it(self.text, parameter.label, parameter.id)
         if parameter.locked and value != parameter.value and not (asked or about):
             raise self.locked(parameter.label, f"{parameter.value:g}")
+        if parameter.locked and parameter.unit == "mm" and not asked and value != parameter.value:
+            wanted = said.other_size_said(value, self.text)
+            if wanted is not None:
+                raise DraftProblem(
+                    [f"the user said {wanted:g} mm for {parameter.label}, not {value:g} mm"]
+                )
         self.sentences.append(_from_to(parameter, value))
         if not parameter.min <= value <= parameter.max:
             self.fresh.add(parameter.id)
@@ -294,7 +300,7 @@ class _Editor:
     def remove_feature(self, op: RemoveFeature) -> None:
         index = self.position(op.id)
         self.guard_direct_uses(self.features[index], None)
-        needed = [f.id for f in self.features if f.id != op.id and op.id in _refers_to(f)]
+        needed = [f.id for f in self.features if f.id != op.id and op.id in refers_to(f)]
         if needed:
             raise DraftProblem([f"{op.id} can't be removed, because {needed[0]} is built on it"])
         wanted = [s for s in self.data["requirements"]["screws"] if op.id in s["holes"]]
@@ -393,17 +399,19 @@ class _Editor:
         ids = {feature.id for feature in self.features}
         gone = {name for name in self.touched if name not in ids}
         for parameter in self.parameters:
-            if parameter.measure and _measured_on(parameter.measure) & self.touched:
+            if parameter.measure and measured_on(parameter.measure) & self.touched:
                 self.fresh.add(parameter.id)
                 self.store(parameter.model_copy(update={"measure": None}))
         needs = self.data["requirements"]
         for screws in needs["screws"]:
             screws["holes"] = [name for name in screws["holes"] if name not in gone]
         needs["screws"] = [screws for screws in needs["screws"] if screws["holes"]]
+        known = {parameter.id for parameter in self.parameters}
         needs["dimensions"] = [
             d
             for d, old in zip(needs["dimensions"], self.old.requirements.dimensions, strict=True)
-            if not _measured_on(old.measure) & gone
+            if not measured_on(old.measure) & gone
+            and {goal for goal in old.goals() if isinstance(goal, str)} <= known
         ]
         for role in ("fixed", "load"):
             faces = self.data["faces"][role]
@@ -425,7 +433,7 @@ class _Editor:
         return assumptions(recipe, own)
 
 
-def _refers_to(feature: Any) -> set[str]:
+def refers_to(feature: Any) -> set[str]:
     """Ids of the features that this feature is built on."""
     found: set[str] = set()
 
@@ -446,8 +454,8 @@ def _refers_to(feature: Any) -> set[str]:
     return found
 
 
-def _measured_on(measure: Any) -> set[str]:
-    return _refers_to(measure)
+def measured_on(measure: Any) -> set[str]:
+    return refers_to(measure)
 
 
 def _from_to(parameter: Parameter, value: float) -> str:

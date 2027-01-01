@@ -1,0 +1,214 @@
+[
+ {
+  "id": "table_leg_cap",
+  "tags": ["german"],
+  "message": "Schutzkappe für ein rundes Tischbein, 38 mm Durchmesser, 20 mm hoch",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 38}
+  ]
+ },
+ {
+  "id": "yogurt_lid",
+  "tags": ["english"],
+  "message": "I need a lid for a round yogurt tub, the rim measures 95 mm across",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 95}
+  ]
+ },
+ {
+  "id": "bag_hook",
+  "tags": ["german", "load"],
+  "message": "Haken für meinen Rucksack an der Wand, soll 6 kg halten, 2 Schrauben",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "load", "mass_kg": 6}
+  ]
+ },
+ {
+  "id": "earbud_tray",
+  "tags": ["hebrew"],
+  "message": "קערית מלבנית קטנה לאוזניות, 80 על 60 מ\"מ וגובה 20 מ\"מ",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [80, 60, 20]}
+  ]
+ },
+ {
+  "id": "vacuum_adapter",
+  "tags": ["english"],
+  "message": "adapter so my 35 mm vacuum hose fits onto a 44 mm pipe",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0.3, 1]},
+   {"check": "has_value", "value": 35},
+   {"check": "has_value", "value": 44}
+  ]
+ },
+ {
+  "id": "monitor_riser_foot",
+  "tags": ["english"],
+  "message": "feet to raise my monitor stand by 25 mm, 50 mm round, no screws",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [50, 50, 25]},
+   {"check": "holes", "count": 0, "diameter": [0, 1000]}
+  ]
+ },
+ {
+  "id": "window_wedge",
+  "tags": ["hebrew"],
+  "message": "טריז לחלון, אורך 6 ס\"מ, רוחב 2 ס\"מ, גובה 1 ס\"מ",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [60, 20, 10]},
+   {"check": "hollow", "most": 0.65}
+  ]
+ },
+ {
+  "id": "pencil_block",
+  "tags": ["german"],
+  "message": "Stiftehalter für 9 Bleistifte",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 9, "diameter": [8.2, 10]}
+  ]
+ },
+ {
+  "id": "blind_cover",
+  "tags": ["german"],
+  "message": "Blindabdeckung 120 x 60 mm, 3 mm dick, vier M3 Schrauben in den Ecken",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [120, 60, 3]},
+   {"check": "screws", "size": "M3", "count": 4}
+  ]
+ },
+ {
+  "id": "curtain_clip",
+  "tags": ["english"],
+  "message": "wall clip for a 12 mm curtain rod, one screw on each side",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "has_value", "value": 12},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "hollow", "most": 0.6}
+  ]
+ },
+ {
+  "id": "drawer_knob",
+  "tags": ["hebrew"],
+  "message": "ידית עגולה למגירה, קוטר 25 מ\"מ, עם בורג M4 אחד מאחור",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [25, 25, null]},
+   {"check": "screws", "size": "M4", "count": 1}
+  ]
+ },
+ {
+  "id": "cable_hole_plug",
+  "tags": ["german"],
+  "message": "Stopfen für ein altes Kabelloch im Tisch, Loch 60 mm, 15 mm tief",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0]},
+   {"check": "has_value", "value": 60},
+   {"check": "has_value", "value": 15}
+  ]
+ },
+ {
+  "id": "spacer_list",
+  "tags": ["english"],
+  "message": "bushing 12x8.2x20",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [12, 12, 20]},
+   {"check": "holes", "count": 1, "diameter": [8.2, 8.2]}
+  ]
+ },
+ {
+  "id": "recipe_stand",
+  "tags": ["english"],
+  "message": "cookbook holder that leans the book back, book up to 30 mm thick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "has_value", "value": 30},
+   {"check": "hollow", "most": 0.4}
+  ]
+ },
+ {
+  "id": "gate_handle",
+  "tags": ["german"],
+  "message": "Griff für eine Schublade, Lochabstand 96 mm, M4",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "has_value", "value": 96},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "hollow", "most": 0.6}
+  ]
+ },
+ {
+  "id": "shelf_lip",
+  "tags": ["english"],
+  "message": "a small L-shaped bracket to stop a board from tipping over, 40 mm wide, two M4 screws in the wall",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "has_value", "value": 40},
+   {"check": "hollow", "most": 0.5}
+  ]
+ }
+]

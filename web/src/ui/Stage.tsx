@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSession, useSessionState } from '../state/context.ts'
-import { checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
+import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
 import { lengthText, plain, weightText } from '../units.ts'
 import { LEFT_OUT, STRESS_STEPS } from '../view3d/colors.ts'
 import { partShape, stressShape, type Vec3 } from '../view3d/mesh.ts'
@@ -303,7 +303,9 @@ function ModeStrip({ mode, checked, cut, setCut, larger, setLarger, canCompare, 
   before: Built | null
   unit: 'mm' | 'in'
 }) {
-  const { checks, checksJob, checksError, built } = useSessionState()
+  const state = useSessionState()
+  const { checks, checksJob, checksError, built } = state
+  const impossible = cannotBeBuilt(state)
   if (mode === 'normal') return null
   if (mode === 'cut')
     return (
@@ -338,6 +340,7 @@ function ModeStrip({ mode, checked, cut, setCut, larger, setLarger, canCompare, 
     )
   }
   if (!checked) {
+    if (impossible) return <p>This part can’t be built with these sizes, so nothing was checked.</p>
     if (checksError) return <p><strong>Could not check.</strong> {checksError}</p>
     return (
       <p>

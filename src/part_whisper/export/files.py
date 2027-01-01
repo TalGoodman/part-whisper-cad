@@ -60,7 +60,7 @@ def step_file(part: BuiltPart) -> bytes:
 
 def stl_file(part: BuiltPart) -> bytes:
     """A closed triangle mesh in the binary STL format."""
-    mesh = triangulate(part, STL_TOLERANCE, STL_ANGLE)
+    mesh = triangulate(part, STL_TOLERANCE, STL_ANGLE, divided=False)
     corners = mesh.vertices[mesh.triangles]
     normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     lengths = np.linalg.norm(normals, axis=1, keepdims=True)

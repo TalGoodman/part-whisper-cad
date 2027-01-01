@@ -24,7 +24,7 @@ import cadquery as cq
 from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
@@ -1144,7 +1144,10 @@ class Part:
         thickness: float,
         offset: float = 0.0,
     ) -> None:
-        """A triangular stiffener in the corner between two flat faces."""
+        """A triangular stiffener in the corner between two flat faces.
+
+        A leg that is longer than its face would stick out of the part, so it ends with the face.
+        """
         _check_size(name, "legs", "first leg", legs[0])
         _check_size(name, "legs", "second leg", legs[1])
         _check_size(name, "thickness", "thickness", thickness)
@@ -1181,14 +1184,66 @@ class Part:
                     code="no_corner",
                 )
 
+        start = middle + line * (offset - thickness / 2)
+        lengths = []
+        for face, away, leg, ref in (
+            (first, second.normal, legs[0], between[0]),
+            (second, first.normal, legs[1], between[1]),
+        ):
+            fits = self._reach(face, start, away * leg, line * thickness)
+            if SHORTEST < fits < leg - CLOSE:
+                self._note(
+                    name,
+                    "reduced",
+                    f"The length of {_spoken(name)} along {_spoken(ref.partition('.')[2])} was "
+                    "reduced from {} to {}, because the part ends there.",
+                    round(leg, 4),
+                    round(fits, 4),
+                    size="legs",
+                )
+                leg = fits
+            lengths.append(leg)
+
         def make(_: float) -> _Body:
-            start = middle + line * (offset - thickness / 2)
             drawing = _Drawing(name, start)
-            drawing.line("", start + second.normal * legs[0])
-            drawing.line("slope", start + first.normal * legs[1])
+            drawing.line("", start + second.normal * lengths[0])
+            drawing.line("slope", start + first.normal * lengths[1])
             return drawing.push("", line * thickness, "side_low", "side_high")
 
-        self._feature(name, [_Tool(True, make, middle + line * offset, line)])
+        origin = middle + line * offset
+        self._feature(name, [_Tool(True, make, origin, line, side=second.normal)])
+
+    def _reach(
+        self, face: _Surface, start: cq.Vector, along: cq.Vector, across: cq.Vector
+    ) -> float:
+        """How far the part goes on below a strip that lies on a flat face.
+
+        Everything in the plane of the face counts, so a floor made of two flush features is one.
+        On a round end, the side of the strip that comes to the border first decides.
+        """
+        corners = [start, start + along, start + along + across, start + across]
+        strip = cq.Face.makeFromWires(cq.Wire.makePolygon(corners, close=True))
+        below = [surface.face for surface in self.surfaces() if surface.same_surface(face)]
+        common = BRepAlgoAPI_Common()
+        for setter, shapes in ((common.SetArguments, [strip]), (common.SetTools, below)):
+            items = TopTools_ListOfShape()
+            for shape in shapes:
+                items.Append(shape.wrapped)
+            setter(items)
+        try:
+            common.Build()
+            vertices = cq.Shape.cast(common.Shape()).Vertices()
+        except _CAD_ERRORS:
+            return 0.0
+        points = [vertex.Center() - start for vertex in vertices]
+        way, side = along.normalized(), across.normalized()
+        ends = [
+            max((p.dot(way) for p in points if abs(p.dot(side) - place) < CLOSE), default=0.0)
+            for place in (0.0, across.Length)
+        ]
+        if min(ends) > CLOSE:
+            return min(ends)
+        return max((p.dot(way) for p in points), default=0.0)
 
     # ---- rounding edges
 

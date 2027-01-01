@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Parameter } from '../../src/api/schema.ts'
-import { allowedValue, lengthText, plain, readNumber, shownNumber, valueText, weightText } from '../../src/units.ts'
+import { allowedValue, amountText, lengthText, plain, readNumber, shownNumber, typedValue, valueText, weightText } from '../../src/units.ts'
 
 const mm = { unit: 'mm' as const }
 
@@ -38,6 +38,16 @@ describe('allowed values', () => {
     [10.19, 10],
     [10.2, 10.2],
   ])('moves %d to %d', (from, to) => expect(allowedValue(from, parameter)).toBe(to))
+
+  it('keeps a typed value between two steps', () => {
+    const width = { min: 20, max: 120, step: 1, unit: 'mm' } as Parameter
+    expect([70.4, 2.5 * 25.4, 10, 500].map((value) => typedValue(value, width))).toEqual([70.4, 63.5, 20, 120])
+    expect(typedValue(3.4, { ...width, min: 1, unit: 'count' })).toBe(3)
+  })
+
+  it('does not call a small amount zero', () => {
+    expect([lengthText(0.002, 'mm'), lengthText(0.02, 'in'), lengthText(0, 'mm'), amountText(0.03, 1, 'MPa')]).toEqual(['under 0.01 mm', 'under 0.001 in', '0 mm', 'under 0.1 MPa'])
+  })
 
   it('gives no rounding noise', () => expect(allowedValue(0.3, { min: 0, max: 1, step: 0.1 } as Parameter)).toBe(0.3))
 })
