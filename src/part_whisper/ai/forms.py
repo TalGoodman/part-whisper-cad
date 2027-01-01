@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from part_whisper.ai import said
-from part_whisper.ai.facts import Understanding, checked_sizes
+from part_whisper.ai.facts import Understanding, checked_sizes, said_count
 from part_whisper.ai.inner import NAMES_OF_SIZES
 from part_whisper.ai.intent import piece, rename_needs
 from part_whisper.ai.plan import Cut, Plan
@@ -116,6 +116,54 @@ def both_sides(plan: Plan, text: str) -> None:
         set_dim(one, wider, missing)
 
 
+_SPACER = re.compile(
+    r"\bspacers?\b|\bstand-?offs?\b|\bwashers?\b|\b(?:distanz|abstand|unterleg)\w*|דיסקית|שייבה|מרווח",
+    re.IGNORECASE,
+)
+_OUTER = re.compile(r"outer|outside|außen|חיצוני", re.IGNORECASE)
+_INNER = re.compile(r"inner|inside|innen|bore|hole|loch|bohrung|פנימי|חור", re.IGNORECASE)
+
+
+def spacer(plan: Plan, facts: Understanding, text: str) -> None:
+    """A spacer or a washer has one hole in its middle. Small models plan several holes, or take the
+    hole for a thing that needs room around it."""
+    holes = all("hole" in cut.kind for cut in plan.cuts)
+    if not _SPACER.search(text) or len(plan.pieces) != 1 or not holes:
+        return
+    one, sizes = plan.pieces[0], checked_sizes(facts, text)
+    outer = next((s.mm for s in sizes if _OUTER.search(s.of)), None)
+    clear = next((s.mm for s in sizes if _INNER.search(s.of) and s.mm != outer), None)
+    three = said.triple(text)
+    if three and one.shape in {"block", "round"}:
+        one.shape, one.inside, one.wall = "block", "solid", None
+        one.thing_inside = one.goes_into = None
+        for axis, size in enumerate(three.sizes):
+            set_dim(one, axis, size)
+        if clear and not plan.cuts:
+            plan.cuts = [_middle_hole(one.id, "round_hole", clear)]
+        return
+    if outer and clear and clear < outer - 0.5:
+        one.shape, one.inside, one.wall = "round", "open_both", (outer - clear) / 2
+        one.thing_inside = one.goes_into = None
+        one.width = one.depth = outer
+        one.set_room(clear, clear)
+        rename_needs(plan, {cut.id for cut in plan.cuts}, one.id)
+        plan.cuts = []
+        return
+    screws = facts.screws
+    if clear or len(screws) != 1 or one.inside != "solid" or said_count(screws[0], text):
+        return
+    gone = {cut.id for cut in plan.cuts}
+    plan.cuts = [_middle_hole(one.id, "screw_hole", float(screws[0].size[1:]))]
+    rename_needs(plan, gone, "hole")
+
+
+def _middle_hole(into: str, kind: str, size: float) -> Cut:
+    return Cut.model_validate(
+        {"id": "hole", "into": into, "side": "top", "kind": kind, "widths": [size]}
+    )
+
+
 _HOLLOW = re.compile(
     r"\b(?:dish|tray|bowl|box|bin|cup|basket|bucket|trough|schale|schüssel|kiste|becher|wanne)\b"
     r"|קערה|קופסה|מגש",
@@ -141,38 +189,49 @@ def dish(plan: Plan, text: str) -> None:
 
 _ANGLE = re.compile(
     r"(?<![^\W\d_])(?:eck|metall|montage|stahl|befestigungs)?winkel(?![^\W\d_])"
-    r"|\b(?:corner|angle|right[- ]angle|L)[- ]bracket|\bangle (?:iron|plate)|זוויתן",
+    r"|\b(?:corner|angle|right[- ]angle|L)[- ]bracket|\bL[- ]angle|\bangle (?:iron|plate)|זוויתן",
     re.IGNORECASE,
 )
-_LEG = re.compile(r"\blegs?\b|\barms?\b|schenkel|\bsides?\b|length|long|länge|lang", re.IGNORECASE)
+_ANGLE_SIZES = {
+    "leg": re.compile(
+        r"\blegs?\b|\barms?\b|schenkel|\bsides?\b|length|long|länge|lang", re.IGNORECASE
+    ),
+    "wall": NAMES_OF_SIZES["wall"],
+    "width": NAMES_OF_SIZES["width"],
+    "high": re.compile(r"height|high|tall|hoch|höhe|גובה", re.IGNORECASE),
+    "deep": re.compile(r"deep|depth|tief|עומק", re.IGNORECASE),
+}
 
 
 def angle(plan: Plan, facts: Understanding, text: str) -> None:
     """A corner bracket whose two legs lie flat beside each other: the second leg stands up."""
     if not _ANGLE.search(text) or re.search(r"\bflat\b|\bflach", text, re.IGNORECASE):
         return
-    if len(plan.pieces) > 2 or any(p.shape != "block" for p in plan.pieces):
-        return
-    thin = {min(range(3), key=lambda i, p=p: dims(p)[i]) for p in plan.pieces}
-    holes = [c for c in plan.cuts if "hole" in c.kind]
-    if len(thin) != 1 or len(holes) != len(plan.cuts):
+    if any(p.shape != "block" for p in plan.pieces):
         return
     named: dict[str, float] = {}
     for size in checked_sizes(facts, text):
-        for key, words in {"leg": _LEG, **NAMES_OF_SIZES}.items():
+        for key, words in _ANGLE_SIZES.items():
             if words.search(size.of) and key not in named:
                 named[key] = size.mm
                 break
+    # With every size in the text there is nothing left to guess.
+    clear = {"wall", "width", "high", "deep"} <= {*named}
+    thin = {min(range(3), key=lambda i, p=p: dims(p)[i]) for p in plan.pieces}
+    holes = [c for c in plan.cuts if "hole" in c.kind]
+    if len(holes) != len(plan.cuts) or not (clear or (len(thin) == 1 and len(plan.pieces) < 3)):
+        return
     sizes = sorted(dims(plan.pieces[0]))
     thick = named.get("wall", sizes[0])
     wide = named.get("width", sizes[1])
-    leg = named.get("leg", named.get("height", sizes[2]))
-    if thick > 0.4 * min(wide, leg):
+    leg = named.get("leg", sizes[2])
+    high, deep = named.get("high", leg), named.get("deep", leg)
+    if thick > 0.4 * min(wide, high, deep):
         return
     gone = {p.id for p in plan.pieces} | {c.id for c in holes}
     plan.pieces = [
-        piece("floor_leg", "block", [wide, leg, thick]),
-        piece("wall_leg", "block", [wide, thick, leg - thick],
+        piece("floor_leg", "block", [wide, deep, thick]),
+        piece("wall_leg", "block", [wide, thick, high - thick],
               on="floor_leg", side="top", place="back_edge"),
     ]  # fmt: skip
     plan.cuts = []

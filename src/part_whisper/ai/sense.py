@@ -85,6 +85,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     for one in plan.pieces:
         inner.long_round(one, text)
     forms.both_sides(plan, text)
+    forms.spacer(plan, facts, text)
     forms.solid_around_bore(plan)
     forms.rod_in_its_own_sleeve(plan)
     forms.groove_around(plan, text)

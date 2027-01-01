@@ -83,6 +83,47 @@ def test_an_angle_stands_up(text: str, holes: int) -> None:
     assert len(widths(found)) == holes
 
 
+def test_an_angle_has_the_height_and_the_depth_of_the_text() -> None:
+    answer = plan(
+        piece("vertical", "block", (40, 5, 60)),
+        piece("horizontal", "block", (30, 40, 5), on="vertical", side="right"),
+    )
+    sizes = [said_size("height", 60), said_size("depth", 40), said_size("width", 30),
+             said_size("thickness", 5)]  # fmt: skip
+    text = "L-angle 60 mm high, 40 mm deep, 30 mm wide, 5 mm thick"
+    assert size_of(solid(made(text, answer, sizes=sizes))) == [30, 40, 60]
+
+
+def test_a_spacer_has_one_hole_in_its_middle() -> None:
+    answer = plan(
+        piece("block", "block", (20, 20, 15)),
+        cuts=(cut("holes", "block", "top", "screw_hole", 4, count=4, arrange="grid"),),
+    )
+    screws = [{"said": "M4", "size": "M4", "count": 4}]
+    found = solid(made("spacer M4 15 long", answer, screws=screws))
+    assert widths(found) == pytest.approx([4.5], abs=0.1)
+
+
+def test_a_spacer_ring_has_exactly_the_sizes_of_the_text() -> None:
+    ring = piece("ring", "round", (42.5, 42.5, 8), inside="open_both", wall=3, thing_inside=30)
+    sizes = [said_size("outer_diameter", 42.5), said_size("inner_diameter", 30),
+             said_size("height", 8)]  # fmt: skip
+    text = "Distanzring, außen 42,5 mm, innen 30 mm, 8 mm hoch"
+    result = made(text, plan(ring), sizes=sizes)
+    assert size_of(solid(result)) == [42.5, 42.5, 8]
+    assert widths(solid(result)) == pytest.approx([30], abs=0.01)
+    assert "Not done" not in result.message
+
+
+def test_a_spacer_with_three_sizes_is_a_block() -> None:
+    ring = piece("ring", "round", (30, 30, 10), inside="open_both", wall=5, thing_inside=20)
+    sizes = [said_size("hole diameter", 6)]
+    text = "Abstandshalter 30 x 20 x 10 mm mit einem Loch 6 mm in der Mitte"
+    found = solid(made(text, plan(ring), sizes=sizes))
+    assert size_of(found) == [30, 20, 10]
+    assert widths(found) == pytest.approx([6], abs=0.1)
+
+
 def test_a_flat_angle_stays_flat() -> None:
     answer = plan(
         piece("one", "block", (20, 60, 4)),
