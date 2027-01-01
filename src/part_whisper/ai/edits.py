@@ -218,6 +218,12 @@ class _Editor:
         about = said.names_it(self.text, parameter.label, parameter.id)
         if parameter.locked and value != parameter.value and not (asked or about):
             raise self.locked(parameter.label, f"{parameter.value:g}")
+        if parameter.locked and parameter.unit == "mm" and not asked and value != parameter.value:
+            wanted = said.other_size_said(value, self.text)
+            if wanted is not None:
+                raise DraftProblem(
+                    [f"the user said {wanted:g} mm for {parameter.label}, not {value:g} mm"]
+                )
         self.sentences.append(_from_to(parameter, value))
         if not parameter.min <= value <= parameter.max:
             self.fresh.add(parameter.id)

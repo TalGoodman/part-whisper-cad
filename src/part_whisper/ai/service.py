@@ -33,8 +33,10 @@ from part_whisper.ai.repair import Repair, TryBuild, bad_rows
 from part_whisper.ai.said import mentions
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.tidy import asks_sunk, sharper_facts
+from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
+    BuildResult,
     ChatRequest,
     ChatResult,
     Choice,
@@ -228,14 +230,7 @@ class _Service:
         if self.try_build is None:
             return []
         result = await self.try_build(recipe)
-        if result.ok:
-            return []
-        errors = [
-            f"{p.feature}: {p.message}" if p.feature else p.message
-            for p in result.problems
-            if p.level == "error"
-        ]
-        return errors[:5] or ["the part can't be built"]
+        return errors_of(result)
 
     # ------------------------------------------------------------------ a new part
 
@@ -267,6 +262,7 @@ class _Service:
             return facts
 
         facts: Understanding = await self.talk.correct(ask, Understanding, keep)
+        facts = facts.model_copy(update={"shape": kind_of(facts, text)})
         facts = sharper_facts(facts, text)
         if facts.wish in replies.OUT_OF_SCOPE:
             return self.refusal(facts.wish)
@@ -304,9 +300,9 @@ class _Service:
     def design_ask(self, facts: Understanding, text: str, answers: dict[str, str]) -> Ask:
         return Ask(
             "design",
-            prompts.design_system(facts),
+            prompts.design_system(facts, text),
             [Turn("user", prompts.design_task(facts, text, answers))],
-            slim(Draft, set(prompts.FEATURES[facts.shape])),
+            slim(Draft, set(prompts.features_for(facts.shape, text))),
         )
 
     async def repaired(
@@ -334,7 +330,7 @@ class _Service:
                 missing += unmet(recipe, facts, text)
         recipe, built = await repair.improve(recipe)
         if not built.ok:
-            raise DraftProblem(await self.built_problems(recipe))
+            raise DraftProblem(errors_of(built))
         rows = [f"{row.asked}: {row.got}. {row.detail or ''}".strip() for row in bad_rows(built)]
         if wrong := purpose.problem(built):
             missing.append(Missing(wrong, wrong.split(".", 1)[0]))
@@ -360,6 +356,9 @@ class _Service:
             return recipe
 
         note = ""
+        usual = usual_design(facts, text)
+        if usual and (result := await self.from_usual(usual, facts, text)):
+            return result
         try:
             recipe = await self.talk.correct(self.design_ask(facts, text, answers), Draft, use)
         except DraftProblem as problem:
@@ -370,6 +369,21 @@ class _Service:
             _, recipe, missing = min(reversed(best), key=lambda item: item[0])
             left_out = "; ".join(wish.for_user for wish in missing if wish.for_user)
             note = f" Not done as you asked: {cut(left_out, 200)}." if left_out else ""
+        return self.made(recipe, note)
+
+    async def from_usual(
+        self, usual: dict[str, Any], facts: Understanding, text: str
+    ) -> ChatResult | None:
+        """A usual thing from our own design, when it really does what the user asked for."""
+        if self.try_build is None:
+            return None
+        try:
+            recipe, missing, rows = await self.repaired(Draft.model_validate(usual), facts, text)
+        except DraftProblem:
+            return None
+        return None if missing or rows else self.made(recipe)
+
+    def made(self, recipe: Recipe, note: str = "") -> ChatResult:
         return self.result(
             "recipe",
             f"{edits.one_sentence(recipe.summary)}{note}",
@@ -426,6 +440,17 @@ class _Service:
             action="make_lighter",
             usage=self.talk.usage(),
         )
+
+
+def errors_of(built: BuildResult) -> list[str]:
+    if built.ok:
+        return []
+    errors = [
+        f"{p.feature}: {p.message}" if p.feature else p.message
+        for p in built.problems
+        if p.level == "error"
+    ]
+    return errors[:5] or ["the part can't be built"]
 
 
 _TYPICAL = Understanding(wish="part", shape="bracket", task="")

@@ -1,0 +1,177 @@
+"""Usual things are built from our own designs. The parts are really built and measured here."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+
+from part_whisper.ai.facts import Shape, Understanding
+from part_whisper.ai.scan import Scan, look_along
+from part_whisper.ai.tidy import sharper_facts
+from part_whisper.ai.usual import kind_of, name_from, usual_design
+from part_whisper.contracts import BuildResult
+from part_whisper.recipe.schema import Recipe
+from tests.ai.helpers import Scripted, facts
+from tests.ai.test_repair import ask, build
+
+
+def size(of: str, value: float, unit: str = "mm") -> dict[str, Any]:
+    return {"said": str(value), "of": of, "value": value, "unit": unit}
+
+
+def screws(count: int, name: str = "M4") -> list[dict[str, Any]]:
+    return [{"said": f"{count} {name}", "size": name, "count": count}]
+
+
+CASES: list[tuple[str, dict[str, Any]]] = [
+    ("lid for a 64 mm glass", facts(shape="cap", sizes=[size("glass diameter", 64)])),
+    (
+        "Deckel für eine Kiste 12 x 8 cm",
+        facts(shape="lid", sizes=[size("length", 12, "cm"), size("width", 8, "cm")]),
+    ),
+    ("plug for a 28 mm hole", facts(shape="plug", sizes=[size("diameter", 28)])),
+    (
+        "adapter from a 50 mm pipe to a 32 mm pipe",
+        facts(shape="adapter", sizes=[size("diameter", 50), size("diameter", 32)]),
+    ),
+    (
+        "adapter, one end goes into a 35 mm hose, the other into a 30 mm hose",
+        facts(shape="adapter", sizes=[size("diameter", 35), size("diameter", 30)]),
+    ),
+    ("spacer 18x5.3x7", facts(shape="round")),
+    (
+        "wedge 12 cm long and 3 cm high",
+        facts(shape="wedge", sizes=[size("length", 12, "cm"), size("height", 3, "cm")]),
+    ),
+    (
+        "foot 35 mm wide, one M6 screw",
+        facts(shape="foot", sizes=[size("width", 35)], screws=screws(1, "M6")),
+    ),
+    ("knob for a 6 mm shaft", facts(shape="knob", sizes=[size("shaft diameter", 6)])),
+    ("knob with one M5 screw", facts(shape="knob", screws=screws(1, "M5"))),
+    (
+        "handle, two M4 screws 64 mm apart",
+        facts(shape="handle", sizes=[size("distance", 64)], screws=screws(2)),
+    ),
+    (
+        "divider 30 cm long and 8 cm high",
+        facts(shape="divider", sizes=[size("length", 30, "cm"), size("height", 8, "cm")]),
+    ),
+    (
+        "clip for a 32 mm pipe, two M5 screws",
+        facts(shape="clip", sizes=[size("pipe diameter", 32)], screws=screws(2, "M5")),
+    ),
+    (
+        "stand for a phone 80 mm wide and 11 mm thick",
+        facts(shape="stand", sizes=[size("width", 80), size("thickness", 11)]),
+    ),
+    ("holder for 8 pens, each 10 mm thick", facts(shape="rack", sizes=[size("thickness", 10)])),
+    (
+        "wall holder for 3 brushes, 9 mm thick, two M4 screws",
+        facts(shape="rack", sizes=[size("thickness", 9)], screws=screws(2)),
+    ),
+    ("coaster 95 mm", facts(shape="cup", sizes=[size("diameter", 95)], task="A round coaster.")),
+    (
+        "tray 20 x 12 cm with holes in the bottom",
+        facts(shape="box", sizes=[size("width", 20, "cm"), size("depth", 12, "cm")]),
+    ),
+    ("a coat hook for the wall", facts(shape="hook")),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "understood"), CASES, ids=[text for text, _ in CASES])
+def test_usual_things_need_no_design_by_the_ai(text: str, understood: dict[str, Any]) -> None:
+    # There is only one prepared answer, so a second request would fail.
+    result = ask(text, understood)
+    assert result.kind == "recipe", result.message
+    assert result.recipe is not None
+    part = asyncio.run(build(result.recipe))
+    assert part.ok
+    bad = [(row.asked, row.status, row.detail) for row in part.rows if row.status != "met"]
+    # The gap of a stand lies between two slopes of one outline. That can't be measured yet.
+    assert understood["shape"] == "stand" or not bad
+    named = {s["value"] * (10 if s["unit"] == "cm" else 1) for s in understood["sizes"]}
+    locked = {p.value for p in result.recipe.parameters if p.locked}
+    assert locked <= named | {18, 5.3, 7}
+    assert part.measurements
+    assert part.measurements.solid_count == 1
+    for axis in range(3):
+        assert 3 < part.measurements.size[axis] < 400
+
+
+def test_a_wish_that_is_not_usual_goes_to_the_ai() -> None:
+    lid = Understanding.model_validate(
+        facts(shape="cap", sizes=[size("glass diameter", 64)], task="A lid for a glass.")
+    )
+    assert usual_design(lid, "lid for a 64 mm glass")
+    for more in (
+        "with a hole for a straw",
+        "with rounded edges",
+        "with a slot",
+        "mit Gravur",
+        "and a 20 mm high handle",
+    ):
+        assert usual_design(lid, f"lid for a 64 mm glass {more}") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "said", "kind"),
+    [
+        ("Türkeil 8 cm", "block", "wedge"),
+        ("דיסקית 20x5x2", "plate", "round"),
+        ("Handyhalter für den Tisch", "outline", "stand"),
+        ("וו למעיל", "plate", "hook"),
+        ("knob for a shaft", "cap", "knob"),
+        ("Halter für ein Rohr", "bracket", "clip"),
+        ("Deckel für ein Marmeladenglas", "round", "cap"),
+        ("holder for 6 batteries", "box", "rack"),
+        ("a wall bracket for a shelf", "bracket", "bracket"),
+        ("a plate 60 x 40", "plate", "plate"),
+        # A word of the text supports the AI, so its choice stays.
+        ("tray with a handle", "box", "box"),
+    ],
+)
+def test_clear_words_decide_the_kind(text: str, said: Shape, kind: Shape) -> None:
+    understood = Understanding(wish="part", shape=said, task="A part.")
+    assert kind_of(understood, text) == kind
+
+
+def test_screws_without_a_size_are_m4_and_their_number_counts() -> None:
+    understood = Understanding.model_validate(facts(shape="hook", screws=screws(1, "M3")))
+    sharper = sharper_facts(understood, "hook with 4 screws")
+    assert [(s.size, s.count) for s in sharper.screws] == [("M4", 4)]
+    named = sharper_facts(understood, "hook with four M3 screws")
+    assert [(s.size, s.count) for s in named.screws] == [("M3", 4)]
+
+
+@pytest.mark.parametrize(
+    ("task", "name"),
+    [
+        ("A cap for a chair leg with an outer diameter of 25 mm.", "Cap for a chair leg"),
+        ("A wedge.", "Wedge"),
+        ("", ""),
+    ],
+)
+def test_the_name_comes_from_the_task(task: str, name: str) -> None:
+    assert name_from(task) == name
+
+
+def test_a_look_through_a_part() -> None:
+    def seen(text: str, understood: dict[str, Any]) -> BuildResult:
+        recipe: Recipe | None = ask(text, understood).recipe
+        assert recipe
+        return asyncio.run(build(recipe))
+
+    ring = look_along(seen("spacer 18x15x7", facts(shape="round")), 2)
+    assert ring
+    assert ring.open > 0.8
+    cap = seen(CASES[0][0], CASES[0][1])
+    assert cap.mesh
+    scan = Scan.of(cap.mesh)
+    # One layer of material in the middle: the top.
+    (line,) = scan.material(2, (scan.low + scan.high)[None, :2] / 2)
+    assert len(line) == 1
+    assert line[0][1] - line[0][0] == pytest.approx(2, abs=0.01)
+    assert Scripted(facts()).model

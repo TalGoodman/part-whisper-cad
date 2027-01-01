@@ -35,7 +35,7 @@ from part_whisper.ai.finish import (
     names_used,
 )
 from part_whisper.ai.layout import lay_out
-from part_whisper.ai.tidy import give_room, honest_summary, without_decoration
+from part_whisper.ai.tidy import give_room, honest_summary, without_decoration, without_stray_holes
 from part_whisper.ai.wording import without_claims
 from part_whisper.recipe.schema import (
     AnyFeature,
@@ -295,6 +295,8 @@ def complete(
     features, drafts = name_body_sizes(draft.features, draft.parameters, text)
     features, drafts = give_sliders(features, drafts, text)
     features, reasons = without_decoration(features, facts, text)
+    if facts.shape == "block" and not facts.screws:
+        features = without_stray_holes(features, f"{text} {facts.task}")
     if not features:
         raise DraftProblem(["the first feature must be a body, such as a block"])
     sizes = {p.id: p.value * TO_MM.get(p.unit, 1.0) for p in drafts}

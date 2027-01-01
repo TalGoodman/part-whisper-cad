@@ -11,6 +11,7 @@ from part_whisper.ai.draft import as_draft
 from part_whisper.ai.facts import Shape, Understanding, checked_sizes, said_count
 from part_whisper.ai.finish import is_planar_use
 from part_whisper.ai.layout import face_names
+from part_whisper.ai.tidy import asks_rounding
 from part_whisper.recipe.schema import Profile, Recipe
 
 DATA_RULE = (
@@ -187,25 +188,36 @@ FEATURES: dict[Shape, list[str]] = {
     "bracket": ["profile", "block", *COMMON],
     "box": ["block", "cylinder", "hollow", *COMMON],
     "cup": ["cylinder", "hollow", *COMMON],
-    "cap": ["cylinder", *COMMON],
+    "cap": ["cylinder", "hole", "slot", "circular_pattern"],
     "lid": ["block", "hollow", *COMMON],
-    "plug": ["cylinder", *COMMON],
+    "plug": ["cylinder", "boss", "hole", "slot"],
     "round": ["cylinder", "block", "revolve", *COMMON],
-    "adapter": ["cylinder", "revolve", *COMMON],
-    "knob": ["cylinder", *COMMON],
+    "adapter": ["cylinder", "hole", "slot"],
+    "knob": ["cylinder", "hole", "slot", "circular_pattern"],
     "foot": ["cylinder", "block", *COMMON],
-    "handle": ["block", "cylinder", *COMMON],
+    "handle": ["block", "hole", "mirror"],
     "channel": ["profile", "block", *COMMON],
     "hook": ["block", "cylinder", *COMMON],
-    "clip": ["block", "cylinder", *COMMON],
-    "stand": ["extrude", "block", *COMMON],
+    "clip": ["block", "cylinder", "hole", "slot"],
+    "stand": ["extrude", "hole", "slot", "pocket"],
     "rack": ["block", "profile", *COMMON],
     "divider": ["profile", "block", *COMMON],
-    "wedge": ["extrude", "block", *COMMON],
+    "wedge": ["extrude", "hole", "slot"],
     "outline": ["extrude", "block", "cylinder", *COMMON],
     "block": ["block", "cylinder", "profile", "hollow", *COMMON],
 }
 ALL_FEATURES = [*BODY_TEXT, *OTHER_TEXT]
+
+
+def features_for(shape: Shape, text: str) -> list[str]:
+    """What the AI may use. Roundings only where someone asks, or where they carry a load."""
+    found = list(FEATURES[shape])
+    edges = {"fillet", "chamfer"}
+    if asks_rounding(text):
+        return [*found, *(name for name in ("fillet", "chamfer") if name not in found)]
+    if shape in {"bracket", "hook", "outline"}:
+        edges = {"chamfer"}
+    return [name for name in found if name not in edges]
 
 
 def shape_rules(features: list[str]) -> str:
@@ -339,8 +351,11 @@ NOTES: dict[Shape, str] = {
 }
 
 
-def design_system(facts: Understanding) -> str:
-    parts = [DESIGN.format(rules=shape_rules(FEATURES[facts.shape])), NOTES.get(facts.shape, "")]
+def design_system(facts: Understanding, text: str = "") -> str:
+    parts = [
+        DESIGN.format(rules=shape_rules(features_for(facts.shape, text))),
+        NOTES.get(facts.shape, ""),
+    ]
     if facts.no_supports:
         parts.append(NO_SUPPORTS)
     for name in EXAMPLES_FOR[facts.shape]:

@@ -9,7 +9,8 @@ import re
 from typing import Any
 
 from part_whisper.ai.facts import SaidScrews, SaidSize, Shape, Understanding, checked_sizes
-from part_whisper.ai.said import count_before, size_list
+from part_whisper.ai.said import count_before, named_sizes, size_list
+from part_whisper.recipe.formula import FormulaError, evaluate
 from part_whisper.recipe.schema import (
     Block,
     Boss,
@@ -21,6 +22,7 @@ from part_whisper.recipe.schema import (
     Hole,
     LinearPattern,
     Mirror,
+    Slot,
 )
 
 _ROUNDED = re.compile(
@@ -99,6 +101,26 @@ def without_decoration(
     return kept, reasons
 
 
+_FOR_HOLES = re.compile(
+    r"hole|screw|bolt|bore|drill|mount|attach|fasten|fix|hang|wall|hook|shaft|axle|rod\b|pin\b|pipe"
+    r"|tube|cable|drain|vent|through|open|slot|loch|löcher|schraub|bohr|montage|befestig|wand|welle"
+    r"|achse|rohr|kabel|durch|öffnung|חור|בורג|ברגים|קיר|ציר|צינור|כבל|פתח|הרכבה|לתלות",
+    re.IGNORECASE,
+)
+
+
+def without_stray_holes(features: list[Any], text: str) -> list[Any]:
+    """A plain block or plate has no holes when nothing in the text could need one."""
+    if _FOR_HOLES.search(text):
+        return features
+    stray = {f.id for f in features if isinstance(f, Hole | Slot)}
+    return [
+        f
+        for f in features
+        if f.id not in stray and not (stray & set(getattr(f, "of", []))) and f.type != "boss"
+    ]
+
+
 def _is_inner(faces: list[str], features: list[Any]) -> bool:
     """Between a wall and something that sticks out of it."""
     names = [name.split(".", 1) for name in faces]
@@ -140,11 +162,24 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
             f"{facts.task.rstrip('.')}. The outer diameter is {outer:g} mm, the inner diameter "
             f"{inner:g} mm and the height {height:g} mm."
         )
-    if not facts.screws and (count := count_before(text, _SCREWS)):
+    elif facts.wish == "part" and facts.sizes:
+        # Small models overlook one of three sizes.
+        known = {size.mm for size in facts.sizes}
+        new = [(name, mm) for name, mm in named_sizes(text) if round(mm, 4) not in known]
+        if new:
+            more = [SaidSize(said="", of=n, value=round(mm, 4), unit="mm") for n, mm in new]
+            changes["sizes"] = [*facts.sizes, *more]
+    count = count_before(text, _SCREWS)
+    named = _THREAD.search(text) is not None
+    if count and not named:
+        # Screws without a size: M4 is usual for things around the house.
         changes["screws"] = [SaidScrews(said="", size="M4", count=count)]
+    elif count and len(facts.screws) == 1:
+        changes["screws"] = [facts.screws[0].model_copy(update={"count": count})]
     return facts.model_copy(update=changes) if changes else facts
 
 
+_THREAD = re.compile(r"(?<![a-z])M ?\d", re.IGNORECASE)
 _SCREWS = r"(?:\w+ )?(?:screws?|bolts?|schrauben?)\b|ברגים|בורג"
 
 
@@ -181,6 +216,13 @@ def give_room(
     result: list[Any] = []
     for index, feature in enumerate(features):
         exact = str(getattr(feature, "diameter", "")).strip() == name
+        if facts.shape == "cap" and isinstance(feature, Hole) and index > 0:
+            try:
+                inside = evaluate(feature.diameter, sizes)
+            except FormulaError:
+                inside = 0.0
+            # The thing itself must fit in. A small hole is something else.
+            exact = exact or 0.6 * thing < inside < thing
         if exact and facts.shape == "cap":
             gap = need("gap", "Room around it", GAP)
             if isinstance(feature, Cylinder) and index == 0:

@@ -526,7 +526,12 @@ class _Builder:
         self.layout.faces[f"{f.id}.top"] = self.raised(f, face, height, sizes, diameter / 2)
 
     def raised(
-        self, f: Boss | Hole | Pocket, face: Face, by: float, sizes: list[float], radius: float | None
+        self,
+        f: Boss | Hole | Pocket,
+        face: Face,
+        by: float,
+        sizes: list[float],
+        radius: float | None,
     ) -> Face:
         center = list(self.layout.positions[f.id][0])
         center[face.axis] += self.direction(face, f.on) * by

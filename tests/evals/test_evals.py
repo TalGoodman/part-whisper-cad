@@ -54,7 +54,9 @@ def state(
 
 
 def test_there_are_thirty_descriptions_of_every_kind() -> None:
-    cases = [case for case in run.load_cases() if not case.example]
+    """These thirty are a fixed set of their own. Other files may add to them."""
+    files = ("descriptions", "held_back")
+    cases = [c for name in files for c in run.load_cases(only=name) if not c.example]
     assert len(cases) == 30
     tags = {tag for case in cases for tag in case.tags}
     wanted = {
