@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
+import { learn } from '../../src/i18n/answers.ts'
 import { setLanguage } from '../../src/i18n/language.ts'
 import { said } from '../../src/i18n/text.ts'
 import { NumberInput } from '../../src/ui/number.tsx'
@@ -519,4 +520,18 @@ describe('in other languages', () => {
       expect(onValue.mock.calls[0]![0] || NaN).toBeNaN()
     })
   })
+})
+
+it.each([
+  ['de', 'Das Teil selbst darf höchstens 200 g wiegen'],
+  ['he', 'לחלק עצמו מותר לשקול לכל היותר 200 g'],
+] as const)('sends the English words of a load when its choice is clicked in %s', async (to, translation) => {
+  const english = 'It may weigh at most 200 g itself'
+  const questions = [{ id: 'load', text: 'Which load should the part hold?', choices: ['200 g in all', english].map((text) => ({ id: text, label: text })) }]
+  const request = { message: 'Max weight 200 g', recipe: shown.recipe, history: [], answers: {}, cost_confirmed: false, confirmed_usd: null }
+  await learn({ questions }, async (_, texts) => texts.map((text) => (text === english ? translation : text)), to)
+  setLanguage(to)
+  const { answer } = show(<Chat onSettings={() => undefined} />, ready({ chat: [{ id: 7, kind: 'questions', text: 'One thing first.', questions, request, done: false }] }))
+  fireEvent.click(screen.getByText(translation))
+  expect(answer).toHaveBeenCalledWith(7, { load: english })
 })

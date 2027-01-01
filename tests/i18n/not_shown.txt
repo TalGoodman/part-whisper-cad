@@ -32,6 +32,8 @@ Top view
 # ---- notes to the AI inside files that also write to the user, and parts of its answers
 the answer was far too long
 Use fewer pieces
+pieces and cuts
+Let them end with the piece that they belong to
 for that thing
 head diameter
 countersunk holes

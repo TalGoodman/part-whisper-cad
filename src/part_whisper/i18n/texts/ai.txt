@@ -10,6 +10,15 @@ en: {amount} in all
 de: {amount} insgesamt
 he: {amount} בסך הכול
 
+# The load question offers these two. A click sends the English words back.
+en: It may weigh at most {weight} itself
+de: Das Teil selbst darf höchstens {weight} wiegen
+he: לחלק עצמו מותר לשקול לכל היותר {weight}
+
+en: {load}, and it may weigh at most {weight} itself
+de: {load}, und das Teil selbst darf höchstens {weight} wiegen
+he: {load}, ולחלק עצמו מותר לשקול לכל היותר {weight}
+
 # ---- what PartWhisper can't make
 
 en: This needs more than one part, and PartWhisper makes one solid part at a time.
@@ -121,6 +130,22 @@ he: חור של {hole} לא נכנס בחלק של {part}.
 en: Which load should the part hold?
 de: Welche Last soll das Teil tragen?
 he: איזה עומס החלק צריך להחזיק?
+
+en: Write it as one number, such as 5 kg.
+de: Schreiben Sie sie als eine einzige Zahl, zum Beispiel 5 kg.
+he: יש לכתוב אותו כמספר אחד, למשל ⁦5 kg⁩.
+
+en: The strength check uses {load}.
+de: Die Festigkeitsprüfung rechnet mit {load}.
+he: בדיקת החוזק מחושבת עם עומס של {load}.
+
+en: The strength check uses {said} ({load}).
+de: Die Festigkeitsprüfung rechnet mit {said} ({load}).
+he: בדיקת החוזק מחושבת עם עומס של {said} ({load}).
+
+en: PartWhisper shows the weight of the part in the table, but checks no limit for it. Nothing has changed. To save weight, use “Make it lighter”.
+de: PartWhisper zeigt das Gewicht des Teils in der Tabelle, prüft dafür aber keine Grenze. Es hat sich nichts geändert. Um Gewicht zu sparen, verwenden Sie „Leichter machen“.
+he: משקל החלק מופיע בטבלה, אבל PartWhisper לא בודק מגבלה עבורו. שום דבר לא השתנה. כדי לחסוך במשקל אפשר להשתמש בכפתור "להפוך אותו לקל יותר".
 
 en: I did not manage to make a valid part from this, because {why:trouble}. Try it in simpler words, with the main sizes.
 de: Daraus ließ sich kein gültiges Teil machen: {^why}. Versuchen Sie es mit einfacheren Worten und mit den wichtigsten Maßen.
@@ -587,9 +612,9 @@ en: The load is locked at {value}
 de: Die Last bleibt bei {value}
 he: העומס נעול על {value}
 
-en: The holes for {size:code} screws is locked at their place
-de: Die Löcher für {size}-Schrauben bleiben an ihrem Platz
-he: החורים לבורגי {size} נשארים במקומם
+en: The holes for {size:code} screws have to stay
+de: Die Löcher für {size}-Schrauben müssen bleiben
+he: החורים לבורגי {size} חייבים להישאר
 
 en: The screw size is locked at {size:code}
 de: Die Schraubengröße bleibt {size}
@@ -599,9 +624,9 @@ en: The material is locked at {material:label}
 de: Das Material bleibt {material}
 he: החומר נעול על {material}
 
-en: Printing without supports is locked at yes
-de: Es bleibt beim Drucken ohne Stützmaterial
-he: ההדפסה נשארת בלי תמיכות
+en: The part has to print without supports
+de: Das Teil muss sich ohne Stützmaterial drucken lassen
+he: החלק חייב להיות מודפס בלי תמיכות
 
 en: The number of {size:code} screw holes is locked at {count}
 de: Die Anzahl der Löcher für {size} bleibt bei {count}
@@ -665,6 +690,10 @@ en: a place for the {size} {thing:label}
 de: ein Platz für: {thing}, {size}
 he: מקום בשביל: {thing}, {size}
 
+en: a slot for the edge of the {size} board
+de: ein Schlitz für die Kante der {size} dicken Platte
+he: חריץ לקצה של לוח בעובי {size}
+
 en: a place for the {thing:thing}
 de: ein Platz für: {thing}
 he: מקום בשביל: {thing}
@@ -689,9 +718,25 @@ en: holes for {size:code} screws (the largest size is M10)
 de: Löcher für {size}-Schrauben (die größte Größe ist M10)
 he: חורים לבורגי {size} (המידה הגדולה ביותר היא M10)
 
+en: screws that hold in the plastic (the holes go through the part, so they are wide enough for the whole screw)
+de: Schrauben, die im Kunststoff halten (die Löcher gehen durch das Teil, deshalb sind sie weit genug für die ganze Schraube)
+he: ברגים שנאחזים בפלסטיק (החורים עוברים דרך החלק, ולכן הם רחבים מספיק לבורג כולו)
+
+en: {count} holes of {size} (there are {found})
+de: {count} Löcher von {size} (es gibt {found})
+he: {count} חורים של {size} (יש {found})
+
 en: the weight limit of {limit} (the table shows the weight)
 de: die Gewichtsgrenze von {limit} (die Tabelle zeigt das Gewicht)
 he: מגבלת המשקל של {limit} (המשקל מופיע בטבלה)
+
+en: the weight of {weight} (taken for the part itself)
+de: das Gewicht von {weight} (als Gewicht des Teils selbst verstanden)
+he: המשקל {weight} (הובן כמשקל של החלק עצמו)
+
+en: the weight of {weight} (taken for the part itself, so no load is checked)
+de: das Gewicht von {weight} (als Gewicht des Teils selbst verstanden, deshalb wird keine Last geprüft)
+he: המשקל {weight} (הובן כמשקל של החלק עצמו, ולכן לא נבדק שום עומס)
 
 en: a check with {weight} (PartWhisper found no load in it)
 de: eine Prüfung mit {weight} (PartWhisper hat darin keine Last gefunden)
@@ -979,6 +1024,35 @@ he: פתח מלבני
 en: rectangular openings
 de: rechteckigen Öffnungen
 he: פתחים מלבניים
+
+en: triangular opening
+de: einer dreieckigen Öffnung
+he: פתח משולש
+
+en: triangular openings
+de: dreieckigen Öffnungen
+he: פתחים משולשים
+
+en: groove all around
+de: einer umlaufenden Nut
+he: תעלה היקפית
+
+# The plural as describe.py writes it today, and as it should be
+en: groove all arounds
+de: umlaufenden Nuten
+he: תעלות היקפיות
+
+en: grooves all around
+de: umlaufenden Nuten
+he: תעלות היקפיות
+
+en: round recess
+de: einer runden Vertiefung
+he: שקע עגול
+
+en: round recesses
+de: runden Vertiefungen
+he: שקעים עגולים
 
 en: recess
 de: einer Vertiefung

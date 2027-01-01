@@ -139,3 +139,33 @@ def test_gaps_name_what_is_missing() -> None:
 
 def test_a_name_from_a_user_has_no_entry_by_chance() -> None:
     assert translate(part_name("Shelf for Anna"), "de") == "Shelf for Anna"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Plate, 80 x 60 x 8 mm, with a triangular opening, 20 x 17.3 mm.",
+        "Plate, 80 x 60 x 8 mm, with 2 triangular openings, 20 x 17.3 mm and a round recess, "
+        "12 mm wide.",
+        "Wheel, 60 x 60 x 12 mm, with a groove all around, 3 mm wide.",
+        "Wheel, 60 x 60 x 12 mm, with 2 groove all arounds, 3 mm wide.",
+        "Plate, 80 x 60 x 8 mm, with a cutout, 30 x 20 mm.",
+        "The holes for M4 screws have to stay, because you asked for it. Say a new value if it "
+        "should change.",
+        "The part has to print without supports, because you asked for it. Say a new value if it "
+        "should change.",
+        "Which load should the part hold? Write it as one number, such as 5 kg.",
+        "Not done as you asked: a slot for the edge of the 1.6 mm board; 6 holes of 17 mm (there "
+        "are 12); 4 compartments.",
+        "Not done as you asked: screws that hold in the plastic (the holes go through the part, "
+        "so they are wide enough for the whole screw).",
+        "Not done as you asked: the weight of 200 g (taken for the part itself). The strength "
+        "check uses 5 kg.",
+        "Divider lower than the rim by",
+        "Lower than the rim by",
+    ],
+)
+def test_whole_sentences_of_the_chat(text: str) -> None:
+    """These are put together from several entries, so each piece alone proves too little."""
+    for language in TRANSLATED:
+        assert set(gaps(text, language)) <= {"Wheel"}, translate(text, language)

@@ -780,6 +780,10 @@ en: Play in it
 de: Spiel darin
 he: מרווח בפנים
 
+en: Lower than the rim by
+de: Abstand zum oberen Rand
+he: מרחק מהשוליים העליונים
+
 en: Fillet radius
 de: Verrundungsradius
 he: רדיוס העיגול
@@ -1130,6 +1134,10 @@ en: {piece:label} play in it
 de: {piece}: Spiel darin
 he: {piece}: מרווח בפנים
 
+en: {piece:label} lower than the rim by
+de: {piece}: Abstand zum oberen Rand
+he: {piece}: מרחק מהשוליים העליונים
+
 en: {piece:label} wall thickness
 de: {piece}: Wandstärke
 he: {piece}: עובי דופן
@@ -1347,6 +1355,58 @@ he: שוליים
 en: rims
 de: Ränder
 he: שוליים
+
+en: slits
+de: Schlitze
+he: חריצים
+
+en: rungs
+de: Sprossen
+he: שלבים
+
+en: lobes
+de: Flügel
+he: אונות
+
+en: spokes
+de: Speichen
+he: חישורים
+
+en: fingers
+de: Finger
+he: אצבעות
+
+en: tines
+de: Zinken
+he: שיניים
+
+en: blades
+de: Blätter
+he: להבים
+
+en: knobs
+de: Knöpfe
+he: ידיות
+
+en: loops
+de: Ösen
+he: לולאות
+
+en: compartments
+de: Fächer
+he: תאים
+
+en: teeth
+de: Zähne
+he: שיניים
+
+en: cutouts
+de: Ausschnitte
+he: מגרעות
+
+en: prongs
+de: Zinken
+he: שיניים
 
 en: edge
 de: Kante
