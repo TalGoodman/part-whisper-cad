@@ -704,6 +704,12 @@ class Part:
                             face = cq.Face(face.wrapped.Reversed())
                         known.append(_Surface(face, tool.copy))
         pieces = len(self._solid().Solids())
+        if not pieces:
+            raise PartError(
+                f"Nothing is left of the part after {_spoken(feature)}.",
+                feature=feature,
+                code="empty",
+            )
         self._split = "" if pieces == 1 else (self._split or feature)
         if abs(self._solid().Volume() - before) < 1e-6:
             self._note(
