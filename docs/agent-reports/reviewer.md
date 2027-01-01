@@ -130,19 +130,19 @@ three holes.
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| R1 | high | "70 mm in diameter inside" is read as 70 inches, and "clear plastic" as a clear width | open |
-| R2 | high | A clip for a board edge replaces the whole plan, so the arm of a headphone hook is gone | open |
-| R3 | high | Holes in an upper shelf also go through the floor below | open |
-| R4 | high | Arms and holes around a round hub turn around the wrong axis | open |
-| R5 | high | On a round plate, the hole patterns of motors and screens use the side of the square as the diameter of the circle | open |
-| R6 | medium | Four kinds of plans end in a program error instead of a new try | open |
-| R7 | medium | A strong model that needs more than 20 seconds gets no correction | open |
-| R8 | medium | The description misses a window of another shape and a groove, and calls a pot with a drain hole open from end to end | open |
-| R9 | medium | Ten cases where a correct plan is replaced by a usual shape, some of them silently | open |
-| R10 | medium | "50 mm wide inside" is named as missing, although it is there | open |
-| R11 | medium | Dividers do not follow the size of their box | open |
-| R12 | medium | An 85 mm plate for a 75 mm screen pattern is refused | open |
-| R13 | low | "No screws, use tape" and "1,200 g" are misread, a foot height is marked as "you said so", an old summary after a change | open |
+| R1 | high | "70 mm in diameter inside" is read as 70 inches, and "clear plastic" as a clear width | fixed in `b2999dd`, to be confirmed in the next review |
+| R2 | high | A clip for a board edge replaces the whole plan, so the arm of a headphone hook is gone | fixed in `b2999dd`, to be confirmed in the next review |
+| R3 | high | Holes in an upper shelf also go through the floor below | fixed in `b2999dd`, to be confirmed in the next review |
+| R4 | high | Arms and holes around a round hub turn around the wrong axis | fixed in `b2999dd`, to be confirmed in the next review |
+| R5 | high | On a round plate, the hole patterns of motors and screens use the side of the square as the diameter of the circle | fixed in `b2999dd`, to be confirmed in the next review |
+| R6 | medium | Four kinds of plans end in a program error instead of a new try | fixed in `b2999dd`, to be confirmed in the next review |
+| R7 | medium | A strong model that needs more than 20 seconds gets no correction | fixed in `b2999dd`, to be confirmed in the next review |
+| R8 | medium | The description misses a window of another shape and a groove, and calls a pot with a drain hole open from end to end | fixed in `b2999dd`, to be confirmed in the next review |
+| R9 | medium | Ten cases where a correct plan is replaced by a usual shape, some of them silently | fixed in `b2999dd`, to be confirmed in the next review |
+| R10 | medium | "50 mm wide inside" is named as missing, although it is there | fixed in `b2999dd`, to be confirmed in the next review |
+| R11 | medium | Dividers do not follow the size of their box | fixed in `b2999dd`, to be confirmed in the next review |
+| R12 | medium | An 85 mm plate for a 75 mm screen pattern is refused | fixed in `b2999dd`, to be confirmed in the next review |
+| R13 | low | "No screws, use tape" and "1,200 g" are misread, a foot height is marked as "you said so", an old summary after a change | fixed in `b2999dd`, to be confirmed in the next review |
 
 Checked and good: the limits for paid services, chat changes, sliders of 12 parts, and 13,000 random
 plans (none took longer than 1.5 seconds). About 30 ordinary plans stay as they are.

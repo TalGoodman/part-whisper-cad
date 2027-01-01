@@ -92,11 +92,11 @@ Earlier findings: N1 to N4 are fixed, N5 and N6 in part.
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| S1 | medium | A plan can loop forever, when the AI gives a piece the same name as one that our code adds | open |
-| S2 | low | Some plans end in a program error, without a second try | open |
-| S3 | low | Thousands of digits in a description keep the server busy for seconds | open |
-| S4 | low | The name of a part is the AI's own text, for example a web address or a promise | open |
-| N5 | low | "Max weight 200 g" can change a locked load | open |
+| S1 | medium | A plan can loop forever, when the AI gives a piece the same name as one that our code adds | fixed in `b2999dd`, to be confirmed in the next review |
+| S2 | low | Some plans end in a program error, without a second try | fixed in `b2999dd`, to be confirmed in the next review |
+| S3 | low | Thousands of digits in a description keep the server busy for seconds | fixed in `b2999dd`, to be confirmed in the next review |
+| S4 | low | The name of a part is the AI's own text, for example a web address or a promise | fixed in `b2999dd`, to be confirmed in the next review |
+| N5 | low | "Max weight 200 g" can change a locked load | fixed in `b2999dd`, to be confirmed in the next review |
 | N6 | low | The report repeats promises from an opened file, such as "Tested for 500 kg" | fixed: the report always uses our own sentence, with a test |
 
 Checked and good: nothing from a description, plan or file is executed, the report escapes everything,
