@@ -17,7 +17,7 @@ from part_whisper.recipe.schema import Recipe
 from part_whisper.server.jobs import Progress
 from part_whisper.server.models import AppSettings, KeyProvider, ProviderStatus
 
-ExportKind = Literal["step", "stl", "3mf", "script"]
+ExportKind = Literal["step", "stl", "3mf", "pdf", "script"]
 
 
 class Backend(Protocol):

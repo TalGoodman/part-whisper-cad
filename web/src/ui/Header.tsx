@@ -14,6 +14,7 @@ const EXPORTS = [
   { kind: '3mf', name: '3MF', text: 'export.3mf' },
   { kind: 'stl', name: 'STL', text: 'export.stl' },
   { kind: 'step', name: 'STEP', text: 'export.step' },
+  { kind: 'pdf', name: null, text: 'export.pdf' },
   { kind: 'script', name: null, text: 'export.script' },
 ] as const satisfies { kind: ExportKind; name: string | null; text: Key }[]
 
@@ -115,7 +116,7 @@ export function Header({ onSettings, onFeedback, onNaming }: { onSettings: () =>
                       void run(() => api.exportPart(kind, live!))
                     }}
                   >
-                    <strong>{name ?? t('export.scriptName')}</strong>
+                    <strong>{name === null ? t(`export.${kind}Name`) : name}</strong>
                     <span>{[t(text), more[kind]].filter(Boolean).join(' ')}</span>
                   </button>
                 </li>

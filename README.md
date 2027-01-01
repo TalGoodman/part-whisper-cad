@@ -41,9 +41,9 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
 - Change the part by chat, for example "make it 80 mm wide" or "add a fillet" (a rounded edge). This
   needs an AI. You can undo every change.
 - Save the part as a file: 3MF (for 3D printing, already lying in the checked print direction), STL
-  (for older printing programs), STEP (the exact shape, for CAD programs and workshops) or a CadQuery
-  script (a Python file that builds the same part). It can also save a one-page report with pictures
-  and check results.
+  (for older printing programs), STEP (the exact shape, for CAD programs and workshops), a PDF drawing
+  (one page to print, with three views and the sizes) or a CadQuery script (a Python file that builds
+  the same part). It can also save a one-page report with pictures and check results.
 - Save your parts on this computer, find them again and open them later, also without an AI.
 - Speak English, German or Hebrew. Choose the language in the settings. Files for CAD programs and
   printers stay in English.

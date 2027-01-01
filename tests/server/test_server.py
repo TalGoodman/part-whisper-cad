@@ -234,6 +234,7 @@ def test_a_changed_part_stops_the_search_for_a_lighter_one(
         ("step", "wall-bracket.step"),
         ("stl", "wall-bracket.stl"),
         ("3mf", "wall-bracket.3mf"),
+        ("pdf", "wall-bracket.pdf"),
         ("script", "wall-bracket.py"),
     ],
 )

@@ -63,6 +63,8 @@ export const en = {
   'export.3mf': 'For 3D printing. The part already lies the right way.',
   'export.stl': 'For 3D printing. Open it in your slicer.',
   'export.step': 'The exact shape, for CAD programs and workshops.',
+  'export.pdfName': 'PDF drawing',
+  'export.pdf': 'One page to print, with three views and the sizes.',
   'export.scriptName': 'CadQuery script',
   'export.script': 'A Python file that builds the same part.',
   'export.noChecks': 'Not possible, because the checks did not work.',

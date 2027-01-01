@@ -22,7 +22,7 @@ import type {
   Texts,
 } from './schema.ts'
 
-export type ExportKind = 'step' | 'stl' | '3mf' | 'script'
+export type ExportKind = 'step' | 'stl' | '3mf' | 'pdf' | 'script'
 export type KeyProvider = 'anthropic' | 'openai_compatible'
 
 /** An error in English words for the user, see `say`. `lost` means that the server did not answer at all. */
@@ -133,7 +133,7 @@ async function file(path: string, body: unknown, fallback: string): Promise<File
 /** The version makes sure that no picture from before is shown. */
 export const pictureAddress = ({ id, version }: SavedPartInfo): string => `/api/parts/${encodeURIComponent(id)}/picture?version=${version}`
 
-const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', '3mf': '.3mf', script: '.py' }
+const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', '3mf': '.3mf', pdf: '.pdf', script: '.py' }
 
 export const api: Api = {
   health: () => json('GET', 'health'),

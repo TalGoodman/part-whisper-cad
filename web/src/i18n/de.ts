@@ -62,6 +62,8 @@ export const de: Texts = {
   'export.3mf': 'Für den 3D-Druck. Das Teil liegt schon richtig.',
   'export.stl': 'Für den 3D-Druck. Öffnen Sie die Datei in Ihrem Slicer.',
   'export.step': 'Die genaue Form, für CAD-Programme und Werkstätten.',
+  'export.pdfName': 'PDF-Zeichnung',
+  'export.pdf': 'Eine Seite zum Drucken, mit drei Ansichten und den Maßen.',
   'export.scriptName': 'CadQuery-Skript',
   'export.script': 'Eine Python-Datei, die dasselbe Teil baut.',
   'export.noChecks': 'Nicht möglich, weil die Prüfungen nicht geklappt haben.',

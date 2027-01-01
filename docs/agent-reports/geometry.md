@@ -317,3 +317,116 @@ On Windows, with at most 2 test workers. The full suite was not run.
 - PrusaSlicer in its simple mode asks whether to switch to the advanced mode, because the file has a setting.
   With "Cancel" it loads nothing.
 - The app does not check whether the user really chose 100 % infill.
+
+## 2027-01-01: A dimensioned PDF drawing
+
+Model: Opus 5.6 (`claude-opus-5-6`), as it says itself.
+
+### Goal
+
+R8: one page that a person in a workshop can use, with three views and all slider sizes.
+
+### What was done
+
+- **The sheet.** Paper A4 with front, right side and top view, a small 3D view, a table of all sizes, notes
+  and a title block. Edges that can be seen are solid, hidden ones are dashed, and round holes have
+  centre lines. Everything is drawn from the finished solid.
+- **Measured sizes.** Every number comes from the finished part. A slider that could not be measured has a
+  star, and a note explains it. If the part differs from the slider, both values are shown, for example
+  "60 mm (set to 70 mm)". A hole that is missing says "Not found".
+- **Places for the numbers.** Every size has many possible places, and the cheapest free one is taken. A
+  number never stands on another text or on a line of the part. A size without a good place is only in
+  the table, and the table says so.
+- **Export menu.** "PDF drawing" is a new entry. It does not wait for the checks.
+- **Three languages.** The menu entry and the two error messages are in English, German and Hebrew. The sheet
+  itself stays in English, like the other CAD files.
+- **Our own writer.** The PDF file is written by our own code with the standard fonts of PDF. The same part on
+  the same day gives the same bytes. The file says nothing about the computer or the user.
+- **Hebrew names** of the part and of sliders are printed in the right order, also mixed with numbers and Latin
+  letters. They end at the right edge of their column. Vowel marks are left out. Only a sheet with Hebrew has a
+  font inside, which makes the file about 5 kB bigger.
+
+![The wall bracket](screenshots/geometry-2027-01-01-2.png)
+![The flange](screenshots/geometry-2027-01-01-3.png)
+![A bracket with Hebrew names](screenshots/geometry-2027-01-01-4.png)
+
+### Choices
+
+- **Third angle projection**, as usual in the US. Each view stands on the side from which one looks: the top
+  view above the front view, the right side view on its right. In first angle the same views would stand on
+  the opposite sides, which can confuse people who never learned it. The sheet names the arrangement in words,
+  shows its symbol, and every view has its name.
+- **Scale** from the usual list (1:1, 1:2, 1:5, 2:1 and so on). Letters and lines keep their size.
+- **Outer sizes without a slider** are added in brackets, because a workshop needs them.
+- **A wrong outline is never drawn.** Every view is compared with the measured outer size. If it does not fit,
+  the lines are searched in another way. If that fails too, there is a clear message and no file.
+- **The font for Hebrew** is Noto Sans Hebrew Regular 3.001 from the Noto project on GitHub, under the OFL 1.1. It
+  has no reserved font name. It was shortened to the letters that are needed, 4 kB instead of 17 kB. Source,
+  license and the command are beside the font, and it is in the list of licenses. Bold letters are the same
+  shapes with a thin line around them, so one weight is enough.
+- **fontTools is only needed by a test.** The short font goes into the PDF as it is, so the app does not need
+  fontTools. It is pinned to 4.69.1 in the development group. No other package changed.
+- **Letters that are still missing**, such as Arabic and Chinese: the sheet never shows question marks or a part
+  of the name. It says "Name: see the notes", and the note explains that the title of the PDF file shows the
+  name. A size with such a name gets the short name of its slider.
+
+### Files changed
+
+- New: `export/drawing/` (`views.py`, `sizes.py`, `place.py`, `sheet.py`, `pdf.py`, `direction.py`, `fonts/`) and
+  `tests/export/test_drawing.py`.
+- `export/__init__.py`, `export/threemf.py` (its error can have another code), `geometry/describe.py` (two
+  functions are public now), `worker/workers.py`.
+- Server: one more kind of file in `server/app.py` and `server/backend.py`. One line in `docs/ARCHITECTURE.md`.
+- Interface: `web/src/ui/Header.tsx`, `web/src/api/client.ts`, `web/mock/server.ts`, `web/openapi.json`, their
+  tests, and the built files in `src/part_whisper/web_dist/`.
+- For the font: `pyproject.toml`, `uv.lock`, `scripts/check_licenses.py`, `THIRD_PARTY_LICENSES.md`, `.gitattributes`.
+- One sentence each in `README.md` and `CHANGELOG.md`. The branch `roadmap-1` was merged into this one twice, the
+  second time with the three languages (`a3b2a51`).
+- For the languages: `web/src/i18n/`, `src/part_whisper/i18n/texts/geometry.txt`, `tests/i18n/not_shown.txt`.
+
+### Tests and results
+
+On Windows, with at most 2 test workers. The full suite was not run.
+
+- 133 tests of the drawing pass. Of 241 tests of the other exports, the workers, the server, the languages and the
+  gallery, 240 pass.
+- **One test fails, and it fails on `roadmap-1` too**: `tests/i18n/test_sources.py` finds 12 texts in
+  `src/part_whisper/ai/` that have no translation. They came with the last merge of Milestone 1 and are not part
+  of this work. The texts of the drawing are complete.
+- 230 unit tests of the interface pass. Of 59 browser tests, 58 passed in the full run. One picture of the whole
+  window differed once. It passed in the next five runs, and the cause was not found.
+- Format, lint, types, licenses, private data, and lint, types and build of the front end pass.
+- In one run on a busy computer, two tests of a worker crash while checking failed. They passed alone and in
+  the next full run of the worker tests. They don't use the drawing.
+- The tests read every PDF file back with a small reader of their own. They compare each view with the outer
+  size, each row of the table with the measured value, and check that no texts overlap or leave the frame.
+- 60 parts with random slider settings of the 12 examples, all 27 feature examples, parts from 0.2 mm to
+  2,000 mm, 60 sliders with long names, hostile names and inches are covered.
+- `DRAWING_SETTINGS=17` tries 204 random settings. This passed with the final code, in 1 min 47 s.
+- Seven mistakes were made on purpose (wrong scale, views in the wrong places, numbers on lines, values from the
+  recipe, no hidden edges, no star, Hebrew in the wrong order). The tests noticed each of them.
+- The order of letters was compared with the browser Chromium for 11,990 random texts with Hebrew, Latin
+  letters, numbers and signs. All were the same.
+- The package was built and installed in an empty folder. It has the font and its license, and drew a sheet with
+  Hebrew names.
+- The example sheets and about 35 others were looked at as pictures.
+- An example takes 0.3 to 1.3 seconds, and the knob about 2. The real app gave three files over its own address,
+  one of them with a Hebrew name.
+
+**Time of the tests.** The tests of the drawing took about 5 minutes and now take 30 to 71 seconds with 2 workers,
+depending on what else the computer does. 60 random settings instead of 204, finished examples that several tests
+share, and no extra program start made the difference. The layout itself is quicker too. While doing this, a
+small flaw was found: a line through a corner was counted by chance as 0, 1 or 2 crossings. It now counts
+once, which moved a number to a better place on three example sheets.
+
+### Open issues
+
+- **Other alphabets** than Latin and Hebrew are not printed on the sheet. The sheet says so.
+- **The sheet is not complete for every shape.** It shows all sliders, but a size that is a fixed number in the
+  recipe is only in the STEP file. The sheet says so. There are no tolerances and no cut views.
+- Some sliders can't be measured yet (for example the number of grips of the knob), so they are only in the
+  table, with a star.
+- A part with 200 holes takes about 17 seconds on this busy computer. About 11 of them are the measuring,
+  which every slider change of such a part needs too. This was so before and was not changed.
+- No paper was printed. The sheets were only looked at on a screen, with the PDF reader of Windows.
+- The suggested file name leaves out Hebrew letters, as for all other exports ("30-m4.pdf"). This was so before.

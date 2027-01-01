@@ -65,6 +65,8 @@ export const he: Texts = {
   'export.3mf': 'להדפסת תלת־ממד. החלק כבר מונח בכיוון הנכון.',
   'export.stl': 'להדפסת תלת־ממד. לפתיחה בתוכנת החיתוך (slicer) שלך.',
   'export.step': 'הצורה המדויקת, לתוכנות CAD ולבתי מלאכה.',
+  'export.pdfName': 'שרטוט PDF',
+  'export.pdf': 'עמוד אחד להדפסה, עם שלושה מבטים והמידות.',
   'export.scriptName': 'סקריפט CadQuery',
   'export.script': 'קובץ Python שבונה את אותו החלק.',
   'export.noChecks': 'לא אפשרי, כי הבדיקות לא הצליחו.',

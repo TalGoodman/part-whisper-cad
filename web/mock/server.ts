@@ -145,7 +145,7 @@ export function mockServer(options: MockOptions = {}): Server {
     }
     if (call === 'POST export') {
       const { recipe } = await body<RecipeRequest>(request)
-      const ending = { step: '.step', stl: '.stl', '3mf': '.3mf', script: '.py' }[second]
+      const ending = { step: '.step', stl: '.stl', '3mf': '.3mf', pdf: '.pdf', script: '.py' }[second]
       if (!ending) throw new Refused(404, 'This address does not exist.', 'not_found')
       return new FileAnswer(`${recipe.name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}${ending}`, 'made-up file', 'application/octet-stream')
     }

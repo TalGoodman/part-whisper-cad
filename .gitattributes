@@ -5,6 +5,7 @@
 *.stl binary
 *.step text eol=lf
 *.woff2 binary
+*.ttf binary
 src/part_whisper/web_dist/** -diff linguist-generated
 uv.lock -diff linguist-generated
 web/package-lock.json -diff linguist-generated

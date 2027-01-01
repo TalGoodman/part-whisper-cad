@@ -909,6 +909,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "fonttools" },
     { name = "hypothesis" },
     { name = "pillow" },
     { name = "pyright" },
@@ -938,6 +939,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "fonttools", specifier = "==4.69.1" },
     { name = "hypothesis", specifier = ">=6.179.0" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pyright", specifier = ">=1.1.414" },

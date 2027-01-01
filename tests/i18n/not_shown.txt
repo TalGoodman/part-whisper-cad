@@ -18,8 +18,16 @@ file: ai/inside.py
 file: cli.py
 file: export/script.py
 file: export/files.py
+file: export/drawing/pdf.py
+file: export/drawing/sheet.py
+file: export/drawing/sizes.py
 file: i18n/
 file: worker/limits.py
+
+# ---- written on the PDF drawing, which stays in English like the other CAD files
+Front view
+Right side view
+Top view
 
 # ---- notes to the AI inside files that also write to the user, and parts of its answers
 the answer was far too long

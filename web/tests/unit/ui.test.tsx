@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Api } from '../../src/api/client.ts'
+import { api, type Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
 import { setLanguage } from '../../src/i18n/language.ts'
+import { said } from '../../src/i18n/text.ts'
 import { NumberInput } from '../../src/ui/number.tsx'
 import type { ChecksResult, SavedPartInfo, SettingsView } from '../../src/api/schema.ts'
 import { SessionContext } from '../../src/state/context.ts'
@@ -44,7 +45,7 @@ const ready = (change: Partial<State> = {}): State => ({
 
 /** The interface with a fixed state. Every action is recorded instead of done. */
 function show(element: React.ReactNode, state = ready()) {
-  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn(), refreshParts: vi.fn(async () => undefined), open: vi.fn(async () => undefined), save: vi.fn(async () => true), deletePart: vi.fn(async () => undefined), restorePart: vi.fn(async () => undefined), leave: vi.fn(async () => undefined), resolve: vi.fn(async () => undefined), closeSaveProblem: vi.fn() }
+  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn(), refreshParts: vi.fn(async () => undefined), open: vi.fn(async () => undefined), save: vi.fn(async () => true), deletePart: vi.fn(async () => undefined), restorePart: vi.fn(async () => undefined), leave: vi.fn(async () => undefined), resolve: vi.fn(async () => undefined), closeSaveProblem: vi.fn(), notify: vi.fn() }
   const session = { ...actions, getState: () => state, subscribe: () => () => undefined } as unknown as Session
   return { ...render(<SessionContext value={session}>{element}</SessionContext>), ...actions }
 }
@@ -227,6 +228,21 @@ it('names the print direction at the STL file, when it is not the drawn one', ()
   show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
   fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
   expect(screen.getByRole('button', { name: /^STL/ }).textContent).not.toContain('the checks count')
+})
+
+it('saves a PDF drawing without waiting for the checks', async () => {
+  const make = vi.spyOn(api, 'exportPart').mockResolvedValue({ name: 'wall-bracket.pdf', data: new Blob() })
+  const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue()
+  const { notify } = show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: null }))
+  fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
+  const drawing = screen.getByRole<HTMLButtonElement>('button', { name: /^PDF drawing/ })
+  expect(drawing.disabled).toBe(false)
+  expect(drawing.textContent).toBe('PDF drawingOne page to print, with three views and the sizes.')
+  fireEvent.click(drawing)
+  await waitFor(() => expect(notify).toHaveBeenCalledWith(said('export.done', { file: { code: 'wall-bracket.pdf' } })))
+  expect(make).toHaveBeenCalledWith('pdf', shown.recipe)
+  expect(save).toHaveBeenCalledOnce()
+  vi.restoreAllMocks()
 })
 
 describe('the 3MF file', () => {
