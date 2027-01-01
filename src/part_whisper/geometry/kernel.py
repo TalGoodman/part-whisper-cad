@@ -530,7 +530,7 @@ class Part:
         self.rounds: dict[str, tuple[list[tuple[str, ...]], float, bool]] = {}
         self.groups: dict[str, list[str]] = {}
         """Which features a pattern repeats"""
-        self._tidy = tidy
+        self.tidy = tidy
         self._steps: list[tuple[Any, ...]] = []
         """Every step again, to build the part without some of its roundings"""
         self._split = ""
@@ -614,7 +614,7 @@ class Part:
 
     def _tidied(self, shape: cq.Shape) -> cq.Shape:
         """Merge faces that lie in one plane, and unpack a collection that holds one solid."""
-        if self._tidy:
+        if self.tidy:
             try:
                 upgrade = ShapeUpgrade_UnifySameDomain(shape.wrapped, True, True, True)
                 upgrade.AllowInternalEdges(False)
@@ -1294,7 +1294,7 @@ class Part:
 
     def _without(self, rounds: set[str]) -> Part:
         """The same part built again without some of its roundings."""
-        plain = Part(self._tidy)
+        plain = Part(self.tidy)
         plain.order = self.order[:1]
         for kind, feature, *values in self._steps:
             if kind == "tools":

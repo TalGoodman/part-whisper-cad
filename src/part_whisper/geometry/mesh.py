@@ -67,9 +67,9 @@ def _face_names(part: BuiltPart) -> list[str]:
     return names
 
 
-def _pieces(solid: Any, tolerance: float) -> _Pieces:
+def _pieces(solid: Any, tolerance: float, angle: float = ANGLE) -> _Pieces:
     BRepTools.Clean_s(solid.wrapped)
-    BRepMesh_IncrementalMesh(solid.wrapped, tolerance, False, ANGLE, False)
+    BRepMesh_IncrementalMesh(solid.wrapped, tolerance, False, angle, False)
     points: list[tuple[float, float, float]] = []
     triangles: list[tuple[int, int, int]] = []
     triangle_faces: list[int] = []
@@ -167,9 +167,9 @@ def _edge_lines(solid: Any) -> NDArray[np.float64]:
     return np.concatenate(segments) if segments else np.zeros((0, 3))
 
 
-def triangulate(part: BuiltPart, tolerance: float = TOLERANCE) -> Triangles:
+def triangulate(part: BuiltPart, tolerance: float = TOLERANCE, angle: float = ANGLE) -> Triangles:
     """A closed triangle mesh of the part. Neighbouring triangles share their corners."""
-    pieces = _pieces(part.solid, tolerance)
+    pieces = _pieces(part.solid, tolerance, angle)
     return Triangles(
         vertices=pieces.corners,
         triangles=pieces.welded[pieces.triangles],
