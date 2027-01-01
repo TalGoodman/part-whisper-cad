@@ -35,3 +35,49 @@ What remains when everything works as written:
 - Somebody who solves the bot check can fill the 200 messages a day.
 
 Not checked: a feedback round with real agents, the live anonymous service, macOS and Linux.
+
+## 2027-01-01: second security review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `75efa15`, now with the instructions to the AI and its repair code
+- **Result:** no blocker, 1 high, 4 medium, 7 low. Of the first review, 1, 5, 6 and 8 to 12 are closed.
+- This section was published after the gaps were closed. The last column is what the third review found.
+
+| # | Severity | Finding | State in the third review |
+| --- | --- | --- | --- |
+| 1 | high | The load row repeated words from the recipe instead of the load that was checked | closed: it always shows the checked number |
+| 2 | medium | An answer of the AI could change a locked load without a word about it | closed for all cases found. Every change is named. Two small rests, see below |
+| 3 | medium | One "yes" to a small cost allowed a much larger one | closed: a yes covers at most twice the amount shown. One small rest |
+| 4 | medium | A small file with a very large pattern stopped the server at the next message | closed |
+| 5 | medium | The list of files that only the owner may change had gaps | closed: now only named places are open. One small rest |
+| 6 | low | Names in an opened file reached the AI without being marked as data | closed |
+| 7 | low | A broken AI server could fill the memory | closed |
+| 8 | low | Dates and other odd numbers in a text stopped the chat, and very many numbers made it slow | closed |
+| 9 | low | Cloud models of Ollama worked through the setting "Another service" | closed |
+| 10 | low | Gaps in the check for private data | closed |
+| 11 | low | One form of a private path passed the check of the feedback texts | closed |
+| 12 | low | A key of an earlier address could not be removed in the settings | closed |
+
+## 2027-01-01: third security review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `1b6c327`
+- **Result:** no open blocker, high or medium finding. Six new low ones.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| N1 | low | A request to Anthropic that runs out of time is repeated, and each try may cost the allowed amount | the AI designer is working on it |
+| N2 | low | One text rule is slow for a very long message of one repeated word | the AI designer is working on it |
+| N3 | low | A feedback fix could have changed the question about costs without the owner | fixed in `1bbc5d7` |
+| N4 | low | The sentence about a changed shape comes from the AI and can leave something out | the AI designer is working on it |
+| N5 | low | A locked load can change when a message names another weight. The message and the table show it | the AI designer is working on it |
+| N6 | low | The report repeated promises from the summary of an opened file | fixed in `1bbc5d7` |
+
+Checked and found good: keys go only to their own address, an answer stops when the browser leaves,
+worker limits with 100 pockets, and none of 101 text patterns is slow on cleaned text.
+
+What remains: names written with spaces or look-alike letters pass the automatic check of feedback
+texts, so the rule for feedback-manager stays the main protection. The deny rules for `.env` files in
+other folders are for the owner.
+
+Not checked: a real paid service, the interface in a browser, macOS and Linux, the live feedback service.

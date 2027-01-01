@@ -16,6 +16,7 @@ The tasks marked R1 to R8 are approved and follow right after Milestone 1.
 | Real screw threads | M | A printed M8 thread from the app takes a standard nut |
 | Describe a part with a photo or sketch | L | A sketch with three dimensions gives a recipe with these dimensions |
 | Read dimensions from an existing STEP file | L | Outer size and holes of ten sample files are listed correctly |
+| Letters and names on parts | M | "A door sign with the name Mia" gives a part with readable letters, on Windows, macOS and Linux |
 | Voice input | S | A spoken description fills the chat box, without sending sound to a paid service |
 | Price and print-time estimate | M | The estimate is within 25% of a slicer for all example parts |
 | Online demo | L | The example parts work in the browser without an installation |
@@ -25,6 +26,9 @@ The tasks marked R1 to R8 are approved and follow right after Milestone 1.
 | Task | Size | Done when |
 | --- | --- | --- |
 | R1: warn about parts that could fall over while printing | S | A tall, thin part gets a warning, and a flat part does not |
+| Small fillets are judged like sharp corners | M | A 0.5 mm fillet on a bracket is within 20% of a finer calculation, instead of about half |
+| Ribs beside the part | S | A rib that is moved over the edge of its part gets a message |
+| Old sizes in the assumptions | S | An assumption that names a size follows its slider |
 | Very small and very large parts | M | Parts of 2 mm and 1,000 mm build, show and check correctly |
 | Contradictory requirements | M | Ten contradictory descriptions each get a clear explanation |
 | Slow graphics cards | S | The 3D view stays usable without hardware acceleration |

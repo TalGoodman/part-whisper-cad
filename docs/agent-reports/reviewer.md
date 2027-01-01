@@ -38,17 +38,36 @@ bends.
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| 1 | blocker | A held or loaded face grew over a neighbor in the same plane, so weak parts got "Looks OK" | geometry is working on it |
-| 2 | high | Step-shaped joints were judged at half to two thirds of their real stress | engineering-checks is working on it |
-| 3 | high | The buckling calculation stopped too early, on the unsafe side | engineering-checks is working on it |
-| 4 | high | "Make it lighter" made a rib smaller whose size the user had fixed | both are working on it |
-| 5 | medium | The verdict holds for one print direction, but the STL is saved as drawn | named at the download in `531b8a7`, the verdict follows |
-| 6 | medium | Holding the whole back face is kind to parts that hang on screws | a note beside the verdict follows, the method is a question for the owner |
-| 7 | medium | A very small fillet gives a worse result than a sharp corner | the advice will name a useful radius |
-| 8 | medium | Long slender parts can't be calculated | engineering-checks is working on it |
-| 9 | medium | A rib longer than its wall sticks out without a message | geometry is working on it |
-| 10 | medium | No strength test uses real parts from the geometry code | both are working on it |
-| 11, 12 | low | Rounding of a factor just below the limit, and tipping over is not named | engineering-checks is working on it |
+| 1 | blocker | A held or loaded face grew over a neighbor in the same plane, so weak parts got "Looks OK" | fixed in `4927d47`: areas that belong to different features stay apart |
+| 2 | high | Step-shaped joints were judged at half to two thirds of their real stress | fixed in `a91fa1e`, one rest, see the second review below |
+| 3 | high | The buckling calculation stopped too early, on the unsafe side | fixed in `a91fa1e` |
+| 4 | high | "Make it lighter" made a rib smaller whose size the user had fixed | fixed in `4927d47` and `a91fa1e` |
+| 5 | medium | The verdict holds for one print direction, but the STL is saved as drawn | fixed: the download, the verdict and the load row name the direction |
+| 6 | medium | Holding the whole back face is kind to parts that hang on screws | a note stands beside the verdict. The method is a question for the owner |
+| 7 | medium | A very small fillet gives a worse result than a sharp corner | the advice names a useful radius. Small fillets are still judged too strictly |
+| 8 | medium | Long slender parts can't be calculated | fixed in `a91fa1e`, with a side effect, see the second review below |
+| 9 | medium | A rib longer than its wall sticks out without a message | fixed in `4927d47` |
+| 10 | medium | No strength test uses real parts from the geometry code | fixed: `tests/checks/test_from_recipe.py` and `tests/geometry/test_areas.py` |
+| 11, 12 | low | Rounding of a factor just below the limit, and tipping over is not named | fixed in `a91fa1e` and `ba13c77` |
 
 Checked and found good: hand calculations for beams, pins and grooves, the verdict limits, the exported
 script in 72 random settings over all 12 examples, and "Make it lighter" on 8 examples.
+
+## 2027-01-01: strength, geometry and exports, second review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `2714db2`
+- **Result:** no blocker, no high finding. Of the 12 findings above, 9 are fixed and 3 partly (2, 6, 7).
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| 1 | medium | Some sound parts with very thin walls now get "Could not check" | engineering-checks is working on it |
+| 2 | medium | A load on a row of arms is shared by all arms, and nothing says so | engineering-checks is working on it |
+| 3 | medium | Small necks that are bent in two directions at once are rated 20 to 42 % too well | engineering-checks is working on it |
+| 4 | medium | A screw hole that is cut open at its side could count as "met" | fixed in `b3f6480` |
+| 5 | medium | Parts that are held only at their screws: the shelf support is rated too well | a question for the owner, with the numbers of both methods |
+| 6 | low | When the buckling calculation fails, the verdict is not marked as uncertain | engineering-checks is working on it |
+| 7 | low | Very small fillets on thin walls can't be calculated, and a shifted rib can stick out sideways by 1 mm | in `ROADMAP.md` |
+
+Checked and found good: 8 examples with 4 slider settings each, with 31 times "Looks OK" and once
+"Borderline", hand calculations for necks, slender parts and buckling, and no crash in any run.
