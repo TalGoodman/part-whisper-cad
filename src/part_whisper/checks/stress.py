@@ -1,0 +1,427 @@
+"""Judges the calculated stress. The rules are explained in docs/ENGINEERING.md.
+
+Owner: engineering-checks.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+from scipy.spatial import KDTree
+
+from part_whisper.checks import fem
+from part_whisper.checks.fem import Array, CalculationError, Ints, Solution, von_mises
+from part_whisper.checks.materials import GRAVITY, MATERIALS, MaterialData
+from part_whisper.checks.solid import (
+    Sections,
+    Surface,
+    Zone,
+    distance_to_triangles,
+    find_zones,
+    wall_thickness,
+)
+from part_whisper.contracts import Verdict
+
+MESH_STEPS = (1.0, 0.7, 0.5)
+"""Element sizes of the first, second and third calculation"""
+MESH_AGREEMENT = 0.10
+MORE_ELEMENTS = 1.4
+"""A finer calculation has at least this many times the elements of the one before"""
+MAX_ELEMENTS = 60_000
+BORDERLINE_SHARE = 2 / 3
+LINE_POINTS = 15
+
+Step = Callable[[float, str], None]
+
+
+def verdict_for(factor: float, required: float) -> Verdict:
+    """The limits decided by the owner: full factor, two thirds of it, and below."""
+    if factor >= required * (1 - 1e-9):
+        return "looks_ok"
+    return "borderline" if factor >= required * BORDERLINE_SHARE * (1 - 1e-9) else "likely_too_weak"
+
+
+# --------------------------------------------------------------------------- strength
+
+
+def utilisation(stress: Array, material: MaterialData, strength: float, up: Array | None) -> Array:
+    """Share of the strength that is used, per stress state (n x 6).
+
+    Metal: von Mises stress against the yield strength. Printed plastic: the same against the
+    strength along the layers, and also the pull and the shear between the layers against the lower
+    strength there. The higher of the two counts.
+    """
+    along = von_mises(stress) / strength
+    if up is None or material.layer_strength is None:
+        return along
+    return np.maximum(along, layer_stress(stress, up) / material.layer_strength)
+
+
+def layer_stress(stress: Array, up: Array) -> Array:
+    """Pull and shear on the plane between two layers, as one comparison value.
+
+    Shear counts with the factor of the von Mises rule, because no better source was found.
+    """
+    xx, yy, zz, yz, xz, xy = np.moveaxis(stress, -1, 0)
+    x, y, z = up
+    pull = np.stack([xx * x + xy * y + xz * z, xy * x + yy * y + yz * z, xz * x + yz * y + zz * z])
+    normal = pull[0] * x + pull[1] * y + pull[2] * z
+    shear2 = np.maximum((pull**2).sum(axis=0) - normal**2, 0)
+    return np.sqrt(np.maximum(normal, 0) ** 2 + 3 * shear2)
+
+
+# ------------------------------------------------------------------------------- load
+
+
+def load_force(load: Any) -> Array:
+    """Newtons as a vector. X kilograms pull with X times 9.81 N."""
+    size = load.force_n if load.force_n is not None else load.mass_kg * GRAVITY
+    direction = np.array(load.direction, dtype=float)
+    return size * direction / np.linalg.norm(direction)
+
+
+def load_share(
+    surface: Surface, loaded: Sequence[int], held: Sequence[int], area: str
+) -> Callable[[Array], Array]:
+    """Which points of the load face are pulled: 1 inside the loaded part, 0 outside.
+
+    The "outer third" is the third of the face area that is farthest from where the part is held.
+    When the whole face is equally far away, it is the third at one end of its longer side.
+    """
+    if area == "whole_face":
+        return lambda points: np.ones(len(points))
+    chosen = np.isin(surface.face, list(loaded))
+    centres, weights = _small_pieces(surface.corners[chosen])
+    fixed = surface.corners[np.isin(surface.face, list(held))]
+    size = np.ptp(centres, axis=0)
+
+    def far(points: Array) -> Array:
+        return distance_to_triangles(points, fixed)
+
+    score = far(centres)
+    measure = far
+    if np.ptp(score) < 0.05 * size.max():
+        axis = int(np.argmax(size))
+        middle = surface.corners[np.isin(surface.face, list(held))].mean(axis=(0, 1))[axis]
+        sign = 1.0 if centres[:, axis].mean() >= middle - 1e-6 else -1.0
+
+        def measure(points: Array) -> Array:
+            return sign * points[:, axis]
+
+        score = measure(centres)
+    order = np.argsort(-score)
+    reached = np.cumsum(weights[order]) >= weights.sum() / 3
+    limit = score[order][int(np.argmax(reached))]
+    return lambda points: (measure(points) >= limit).astype(float)
+
+
+def _small_pieces(corners: Array) -> tuple[Array, Array]:
+    """Centres and areas of the triangles, cut up until they are small against the face."""
+    goal = np.linalg.norm(np.ptp(corners.reshape(-1, 3), axis=0)) / 60
+    for _ in range(9):
+        longest = np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).max(axis=1)
+        big = longest > goal
+        if not big.any() or len(corners) > 40_000:
+            break
+        a, b, c = (corners[big][:, i] for i in range(3))
+        ab, bc, ca = (a + b) / 2, (b + c) / 2, (c + a) / 2
+        parts = [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        corners = np.concatenate([corners[~big], *(np.stack(part, axis=1) for part in parts)])
+    cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    return corners.mean(axis=1), np.linalg.norm(cross, axis=1) / 2
+
+
+# -------------------------------------------------------------------------- calculation
+
+
+@dataclass(slots=True)
+class Calculated:
+    """What one mesh gives: every stress state that counts for the judgment, and where it is."""
+
+    solution: Solution
+    points: Array
+    stress: Array
+    outline: Ints
+    """Surface triangles (numbers of nodes), four per outer side of an element"""
+    left_out: Any
+    """Per node of the mesh: lies in a left-out zone"""
+
+
+@dataclass(slots=True)
+class StressCase:
+    """Everything about the loaded part that does not depend on the print direction."""
+
+    surface: Surface
+    material: MaterialData
+    strength: float
+    required: float
+    force: Array
+    held: list[int]
+    loaded: list[int]
+    share: Callable[[Array], Array]
+    zones: list[Zone]
+    thinnest: float
+    mesher: fem.Mesher
+    sizes: fem.SizeRule
+    results: list[Calculated] = field(default_factory=list)
+    buckling: float | None = None
+    """How many times the load it takes until a thin wall gives way to the side"""
+    buckling_spot: Array | None = None
+
+    @property
+    def elements(self) -> list[int]:
+        return [result.solution.solid_mesh.elements for result in self.results]
+
+    def used(self, stress: Array, up: Array | None) -> Array:
+        return utilisation(stress, self.material, self.strength, up)
+
+    def governing_strength(self, stress: Array, up: Array | None) -> float:
+        """The strength that decides for one stress state: along the layers, or between them."""
+        layers = self.material.layer_strength
+        if up is None or layers is None:
+            return self.strength
+        along = float(von_mises(stress)[0]) / self.strength
+        between = float(layer_stress(stress, up)[0]) / layers
+        return layers if between > along else self.strength
+
+    def worst(self, result: Calculated, up: Array | None) -> tuple[float, int]:
+        used = self.used(result.stress, up)
+        place = int(np.argmax(used))
+        return float(used[place]), place
+
+    def factor(self, up: Array | None) -> float:
+        """Safety factor: the lower one of strength and buckling."""
+        strength = self.strength_factor(up)
+        return strength if self.buckling is None else min(strength, self.buckling)
+
+    def strength_factor(self, up: Array | None) -> float:
+        """Strength divided by stress on the finest mesh. If two disagree, the lower one counts."""
+        used = [self.worst(result, up)[0] for result in self.results[-2:]]
+        highest = max(used) if self.difference(up) > MESH_AGREEMENT else used[-1]
+        return 1 / max(highest, 1e-9)
+
+    def difference(self, up: Array | None) -> float:
+        if len(self.results) < 2:
+            return 0.0
+        before, after = (self.worst(result, up)[0] for result in self.results[-2:])
+        return abs(after - before) / max(after, 1e-12)
+
+    def calculate_buckling(self) -> None:
+        """Uses the equations of the last calculation, and frees their memory."""
+        solution = self.results[-1].solution
+        try:
+            self.buckling, self.buckling_spot = fem.buckling(solution, self.required)
+        finally:
+            solution.system = None
+
+    def calculate(self, most: int = MAX_ELEMENTS) -> bool:
+        """Add the next finer calculation. False when the part is too large for a finer one."""
+        number = len(self.results)
+        if number >= len(MESH_STEPS):
+            return False
+        room = most / (3.0 if number == 0 else 1.0)
+        least = MORE_ELEMENTS * self.elements[-1] if number else 0
+        factor = MESH_STEPS[number]
+        for _ in range(6):
+            mesh = self.mesher.mesh(self.sizes.scaled(factor))
+            if mesh.elements > room:
+                factor *= 1.1 * (mesh.elements / room) ** (1 / 3)
+            elif mesh.elements < least:
+                factor *= 0.8
+            else:
+                break
+        else:
+            if number:
+                return False
+            raise CalculationError("The part has too many small details for this calculation.")
+        if number == 0:
+            self.sizes = self.sizes.scaled(factor)
+        load = fem.Load(self.loaded, self.force, self.share)
+        solution = fem.solve(mesh, self.held, load, self.material.stiffness, self.material.poisson)
+        if number:
+            solution.system = None  # only the first one is needed again, for the buckling
+        self.results.append(self._judge(solution))
+        return True
+
+    def _judge(self, solution: Solution) -> Calculated:
+        outline = _outline(solution)
+        points, stress = _surface_points(solution, outline)
+        keep = ~in_zones(self.zones, points)
+        inner = np.ones(len(solution.nodes), dtype=bool)
+        inner[outline.ravel()] = False
+        left_out = in_zones(self.zones, solution.nodes)
+        inner &= ~left_out
+        line_points, line_stress = section_stress(solution, self.zones)
+        return Calculated(
+            solution,
+            np.concatenate([points[keep], solution.nodes[inner], line_points]),
+            np.concatenate([stress[keep], solution.node_stress[inner], line_stress]),
+            outline,
+            left_out,
+        )
+
+
+def _outline(solution: Solution) -> Ints:
+    """The surface as triangles between nodes: every outer element side becomes four triangles."""
+    mesh = solution.solid_mesh.mesh
+    facets = solution.solid_mesh.facets
+    a, b, c = np.asarray(mesh.facets)[:, facets]
+    offset = mesh.p.shape[1]
+    edges = np.sort(np.asarray(mesh.edges), axis=0)
+    big = np.int64(offset + 1)
+    keys = edges[0].astype(np.int64) * big + edges[1]
+    order = np.argsort(keys)
+
+    def middle(p: Ints, q: Ints) -> Ints:
+        wanted = np.minimum(p, q).astype(np.int64) * big + np.maximum(p, q)
+        return offset + order[np.searchsorted(keys[order], wanted)]
+
+    ab, bc, ca = middle(a, b), middle(b, c), middle(c, a)
+    parts = [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+    triangles = np.stack([np.stack(part, axis=1) for part in parts], axis=1).reshape(-1, 3)
+    # Turn every triangle so that it faces outward, away from the element behind it.
+    behind = np.asarray(mesh.p.T[mesh.t.T].mean(axis=1))[np.asarray(mesh.f2t)[0, facets]]
+    corner = solution.nodes[triangles]
+    normal = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+    inward = ((corner.mean(axis=1) - np.repeat(behind, 4, axis=0)) * normal).sum(-1) < 0
+    triangles[inward] = triangles[inward][:, ::-1]
+    return triangles.astype(np.int64)
+
+
+def _surface_points(solution: Solution, outline: Ints) -> tuple[Array, Array]:
+    """Points on the surface, closer together than the nodes, with the averaged stress there."""
+    weights = (
+        np.array([[6, 0, 0], [0, 6, 0], [0, 0, 6], [3, 3, 0], [0, 3, 3], [3, 0, 3], [2, 2, 2]]) / 6
+    )
+    points = np.einsum("wk,tkc->twc", weights, solution.nodes[outline]).reshape(-1, 3)
+    stress = np.einsum("wk,tkc->twc", weights, solution.node_stress[outline]).reshape(-1, 6)
+    return points, stress
+
+
+def in_zones(zones: Sequence[Zone], points: Array) -> Any:
+    """True for every point that lies in a left-out zone."""
+    found = np.zeros(len(points), dtype=bool)
+    groups: dict[float, list[Array]] = {}
+    for zone in zones:
+        for row in range(len(zone.points)):
+            radius = float(zone.radius[row])
+            ends = [zone.points[row]]
+            for other in (row - 1, row + 1):
+                if 0 <= other < len(zone.points):
+                    ends.append((zone.points[row] + zone.points[other]) / 2)
+                else:
+                    inner = zone.points[row - 1 if other > row else row + 1]
+                    ends.append(zone.points[row] + (zone.points[row] - inner) / 2)
+            groups.setdefault(round(radius, 2), []).append(_fill(ends, radius / 4))
+    for radius, pieces in groups.items():
+        tree = KDTree(np.concatenate(pieces))
+        distance, _ = tree.query(points, distance_upper_bound=radius)
+        found |= distance < radius
+    return found
+
+
+def _fill(ends: list[Array], spacing: float) -> Array:
+    middle, *others = ends
+    rows = [middle[None]]
+    for other in others:
+        count = max(2, int(np.ceil(np.linalg.norm(other - middle) / spacing)) + 1)
+        rows.append(middle + np.linspace(0, 1, count)[1:, None] * (other - middle))
+    return np.concatenate(rows)
+
+
+def section_stress(solution: Solution, zones: Sequence[Zone]) -> tuple[Array, Array]:
+    """The stress that force and bending moment cause in the wall at every sharp edge.
+
+    The calculated stress along a line through the wall is replaced by the straight line with the
+    same force and the same moment ("stress linearization"). It has no artificial peak, and it
+    shows a wall that is really too thin even when its surface lies in a left-out zone.
+    """
+    rows = [section for zone in zones for section in zone.sections]
+    if not rows:
+        return np.empty((0, 3)), np.empty((0, 6))
+    starts = np.concatenate([row.starts for row in rows])
+    directions = np.concatenate([row.directions for row in rows])
+    lengths = np.concatenate([row.lengths for row in rows])
+    place = (np.arange(LINE_POINTS) + 0.5) / LINE_POINTS
+    points = starts[:, None] + directions[:, None] * (place[None, :] * lengths[:, None])[..., None]
+    stress = solution.stress_at(points.reshape(-1, 3)).reshape(len(starts), LINE_POINTS, 6)
+    mean = stress.mean(axis=1)
+    lever = (1 - 2 * place) * 3 / (1 - 1 / LINE_POINTS**2)
+    bending = (stress * lever[None, :, None]).mean(axis=1)
+    # Only the components inside the plane of the wall take part in bending.
+    full = np.empty((len(starts), 3, 3))
+    for k, (i, j) in enumerate(fem.VOIGT):
+        full[:, i, j] = full[:, j, i] = bending[:, k]
+    flat = np.eye(3)[None] - directions[:, :, None] * directions[:, None, :]
+    full = flat @ full @ flat
+    bending = np.stack([full[:, i, j] for i, j in fem.VOIGT], axis=1)
+
+    begin = 0
+    for row in rows:
+        part = slice(begin, begin + len(row.starts))
+        weights = _neighbours(row)
+        mean[part], bending[part] = weights @ mean[part], weights @ bending[part]
+        begin = part.stop
+    ends = starts + directions * lengths[:, None]
+    return np.concatenate([starts, ends]), np.concatenate([mean + bending, mean - bending])
+
+
+def _neighbours(row: Sections) -> Array:
+    """Each section is averaged with the ones beside it, which evens out the single elements."""
+    count = len(row.starts)
+    weights = np.eye(count)
+    for i in range(count - 1):
+        apart = np.linalg.norm(row.starts[i + 1] - row.starts[i])
+        alike = row.directions[i] @ row.directions[i + 1] > 0.98
+        if alike and apart <= max(row.lengths[i], row.lengths[i + 1]):
+            weights[i, i + 1] = weights[i + 1, i] = 0.5
+    return weights / weights.sum(axis=1, keepdims=True)
+
+
+def prepare(
+    solid: Any,
+    surface: Surface,
+    held: list[int],
+    loaded: list[int],
+    load: Any,
+    material_name: Any,
+    required: float,
+) -> StressCase:
+    """Collect what the calculation needs. Nothing here depends on a calculated stress."""
+    material = MATERIALS[material_name]
+    size = np.ptp(surface.points, axis=0)
+    zones = find_zones(solid, surface, held)
+    places, thickness = wall_thickness(surface)
+    if not len(thickness):
+        places, thickness = surface.centres, np.full(len(surface.centres), size.min())
+    thinnest = float(np.percentile(thickness, 1))
+    return StressCase(
+        surface=surface,
+        material=material,
+        strength=material.strength_for(float(size.min())),
+        required=required,
+        force=load_force(load),
+        held=held,
+        loaded=loaded,
+        share=load_share(surface, loaded, held, load.area),
+        zones=zones,
+        thinnest=thinnest,
+        mesher=fem.Mesher(solid, surface),
+        sizes=_size_rule(size, places, thickness, zones),
+    )
+
+
+def _size_rule(size: Array, places: Array, thickness: Array, zones: Sequence[Zone]) -> fem.SizeRule:
+    """Elements a little smaller than the wall is thick, and as small as the zone at sharp edges."""
+    largest = float(size.max()) / 8
+    smallest = float(size.max()) / 200
+    chosen = np.unique(np.linspace(0, len(places) - 1, min(len(places), 1500)).astype(int))
+    points = [places[chosen]]
+    sizes = [np.clip(0.7 * thickness[chosen], smallest, largest)]
+    for zone in zones:
+        points.append(zone.points)
+        sizes.append(np.clip(zone.radius, smallest, largest))
+    return fem.SizeRule(largest, np.concatenate(points), np.concatenate(sizes))
