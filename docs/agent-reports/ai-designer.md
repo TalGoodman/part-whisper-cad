@@ -54,7 +54,7 @@ for new descriptions. The 10 descriptions of the main session are the fair test.
 
 | Model | Passed | Median time | Code |
 | --- | --- | --- | --- |
-| qwen3.5:9b, first full trial | 18 of 26 | not noted | early |
+| qwen3.5:9b, first full trial | 18 of 26 | 14.2 s | early |
 | qwen3.5:9b, last full trial | 24 of 26 | 15.9 s | before the last three fixes |
 | granite4.2:8b, only full trial | 19 of 26 | 24.2 s | older than the last qwen trial |
 
