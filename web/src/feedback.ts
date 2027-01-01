@@ -24,16 +24,30 @@ export function githubFields({ kind, message, version, recipe }: Feedback): Reco
   }
 }
 
+export interface GithubAddress {
+  address: string
+  /** What was too long for the address. The user copies it into the form. */
+  recipeLeftOut: boolean
+  messageLeftOut: boolean
+}
+
 /** Opens the issue form with filled-in fields. The ids are those of the forms in .github/ISSUE_TEMPLATE. */
-export function githubAddress(base: string, feedback: Feedback): { address: string; recipeLeftOut: boolean } {
+export function githubAddress(base: string, feedback: Feedback): GithubAddress {
   const make = (fields: Record<string, string>) => {
     const url = new URL(base)
     for (const [name, text] of Object.entries(fields)) url.searchParams.set(name, text)
     return url.toString()
   }
   const full = make(githubFields(feedback))
-  if (full.length <= MAX_ADDRESS || !feedback.recipe) return { address: full, recipeLeftOut: false }
-  return { address: make(githubFields({ ...feedback, recipe: null })), recipeLeftOut: true }
+  if (full.length <= MAX_ADDRESS) return { address: full, recipeLeftOut: false, messageLeftOut: false }
+  // Letters that are not Latin take up to nine characters each in an address.
+  const withoutPart = make(githubFields({ ...feedback, recipe: null }))
+  const messageLeftOut = withoutPart.length > MAX_ADDRESS
+  return {
+    address: messageLeftOut ? make(githubFields({ ...feedback, recipe: null, message: '' })) : withoutPart,
+    recipeLeftOut: feedback.recipe !== null,
+    messageLeftOut,
+  }
 }
 
 /**

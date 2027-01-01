@@ -83,7 +83,7 @@ export function App() {
           <Icon name={server === 'lost' ? 'warning' : 'wait'} size={16} />
           {server === 'lost' ? (
             <span>
-              <strong>PartWhisper is not answering.</strong> Start it again with <code>uv run part-whisper</code>. Your part is kept as long as this page is open.
+              <strong>PartWhisper is not answering.</strong> Start it again with <code>uv run --no-dev part-whisper</code>. Your part is kept as long as this page is open.
             </span>
           ) : (
             <span>PartWhisper is starting. This can take a minute the first time.</span>

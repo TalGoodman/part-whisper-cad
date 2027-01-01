@@ -22,6 +22,15 @@ it('adds the part only when it is given, and leaves out one that is too long', (
   expect(new URL(long.address).searchParams.has('recipe')).toBe(false)
 })
 
+it('leaves out a text that gets too long in an address, and says so', () => {
+  for (const [letter, leftOut] of [['a', false], ['ש', true], ['字', true]] as const) {
+    const { address, messageLeftOut, recipeLeftOut } = githubAddress(BASE, { kind: 'problem', message: letter.repeat(2000), version: '1', recipe: null })
+    expect([messageLeftOut, recipeLeftOut]).toEqual([leftOut, false])
+    expect(address.length).toBeLessThanOrEqual(MAX_ADDRESS)
+    expect(new URL(address).searchParams.get('message')).toBe(leftOut ? '' : letter.repeat(2000))
+  }
+})
+
 it('gives the anonymous page its text after the #, which browsers do not send', () => {
   const url = new URL(anonymousAddress('https://example.com/form', { kind: 'other', message: 'Secret words', version: '1', recipe: bracket() }))
   expect(url.search).toBe('')

@@ -18,7 +18,7 @@ import type {
   Usage,
 } from '../api/schema.ts'
 import { valueText } from '../units.ts'
-import { changedParameters, keepNewerValues, partKey, withParameter } from './recipe.ts'
+import { changedParameters, keepNewerValues, partKey, sameFeatures, withParameter } from './recipe.ts'
 
 export interface Step {
   id: number
@@ -69,6 +69,8 @@ export interface State {
   building: boolean
   /** Why the newest recipe could not be built. Empty when it could. */
   buildProblems: Problem[]
+  /** The part that could not be built. Nothing is measured or checked for it. */
+  failed: string | null
   checks: { key: string; result: ChecksResult } | null
   checksJob: { progress: number; message: string } | null
   checksError: string | null
@@ -94,6 +96,7 @@ const EMPTY: State = {
   built: null,
   building: false,
   buildProblems: [],
+  failed: null,
   checks: null,
   checksJob: null,
   checksError: null,
@@ -143,6 +146,10 @@ class Recent<T> {
 export const partIsCurrent = (state: State): boolean =>
   state.live !== null && state.built?.key === partKey(state.live)
 
+/** True when the sliders describe a part that can't be built, so no new result is on the way. */
+export const cannotBeBuilt = (state: State): boolean =>
+  state.live !== null && state.failed === partKey(state.live)
+
 /** Results of another part are outdated, no matter how small the change was. */
 export const checksAreCurrent = (state: State): boolean =>
   state.checks !== null &&
@@ -167,6 +174,7 @@ export class Session {
   #checksRun = 0
   #checksJobId: string | null = null
   #chatStop: AbortController | null = null
+  #lighterRun = 0
   #watching = false
   #stopped = false
 
@@ -261,6 +269,8 @@ export class Session {
       if (!saved || !live?.parameters?.length || !Array.isArray(saved.chat)) return false
       this.#nextId = Math.max(0, ...saved.steps.map((step) => step.id), ...saved.chat.map((item) => item.id)) + 1
       this.#set({ ...saved, live, partNumber: this.#state.partNumber + 1 })
+      const last = saved.chat.at(-1)
+      if (last?.kind === 'user') this.#say({ kind: 'answer', problem: true, text: 'The page was loaded again before the answer came. Please send your message again.' })
       return true
     } catch {
       return false
@@ -387,11 +397,12 @@ export class Session {
       this.#nextBuild = null
       try {
         const result = await this.#api.build(wanted)
-        this.#builds.set(partKey(wanted), result)
+        // A failure is not kept: it can come from a crash or a time limit, and is tried again.
+        if (result.ok) this.#builds.set(partKey(wanted), result)
         this.#built(wanted, result)
       } catch (error) {
         if (this.#lost(error)) break
-        if (partKey(wanted) === this.#liveKey()) this.#set({ buildProblems: [{ level: 'error', code: 'failed', message: words(error), feature: null, parameter: null }] })
+        if (partKey(wanted) === this.#liveKey()) this.#set({ failed: partKey(wanted), buildProblems: [{ level: 'error', code: 'failed', message: words(error), feature: null, parameter: null }] })
       }
     }
     this.#set({ building: false })
@@ -404,8 +415,10 @@ export class Session {
   #built(recipe: Recipe, result: BuildResult): void {
     const key = partKey(recipe)
     const wanted = key === this.#liveKey()
-    if (result.ok && result.mesh) this.#set({ built: { key, recipe, result } })
+    // A build that took longer must not replace the right shape that is already shown.
+    if (result.ok && result.mesh && (wanted || !partIsCurrent(this.#state))) this.#set({ built: { key, recipe, result } })
     if (!wanted) return
+    this.#set({ failed: result.ok && result.mesh ? null : key })
     const reason: Problem = { level: 'error', code: 'failed', message: 'This part can’t be built with these sizes.', feature: null, parameter: null }
     const problems = result.problems
     this.#set({ buildProblems: result.ok && result.mesh ? problems.filter((problem) => problem.level !== 'info') : problems.length ? problems : [reason] })
@@ -420,7 +433,7 @@ export class Session {
     const key = partKey(recipe)
     try {
       const result = this.#builds.get(key) ?? (await this.#api.build(recipe))
-      this.#builds.set(key, result)
+      if (result.ok) this.#builds.set(key, result)
       return result.ok && result.mesh ? { key, recipe, result } : null
     } catch {
       return null
@@ -439,12 +452,11 @@ export class Session {
 
   #startChecksSoon(): void {
     this.#stopChecks()
-    this.#set({ checksJob: { progress: 0, message: 'Waiting for the last change' } })
+    this.#set({ checksError: null, checksJob: { progress: 0, message: 'Waiting for the last change' } })
     this.#checksTimer = setTimeout(() => void this.#runChecks(), this.#times.checksAfter)
   }
 
   checkAgain(): void {
-    this.#set({ checksError: null })
     this.#startChecksSoon()
   }
 
@@ -494,25 +506,25 @@ export class Session {
   async makeLighter(): Promise<void> {
     const recipe = this.#state.live
     if (!recipe || this.#state.lighterJob) return
+    const run = ++this.#lighterRun
     this.#set({ lighterJob: { id: '', progress: 0, message: 'Starting the search' } })
     try {
       const job = await this.#follow(await this.#api.startLighter(recipe), (now) => {
-        if (!this.#state.lighterJob) return false
+        if (run !== this.#lighterRun) return false
         this.#set({ lighterJob: { id: now.id, progress: now.progress, message: now.message } })
         return true
       })
-      if (!job) return
+      if (!job || run !== this.#lighterRun) return
       this.#set({ lighterJob: null })
-      if (job.state === 'cancelled') this.#say({ kind: 'answer', text: 'The search was stopped. The part stays as it was.' })
+      if (partKey(recipe) !== this.#liveKey()) this.#say({ kind: 'answer', text: 'You changed the part, so the search for a lighter version was stopped. You can start it again.' })
+      else if (job.state === 'cancelled') this.#say({ kind: 'answer', text: 'The search was stopped. The part stays as it was.' })
       else if (job.state !== 'done' || !job.lighter) this.#say({ kind: 'answer', problem: true, text: job.message || 'The search failed. The part stays as it was.' })
       else {
         this.#say({ kind: 'lighter', result: job.lighter })
-        if (job.lighter.found && job.lighter.recipe) {
-          const now = this.#state.live ?? recipe
-          this.#commit(keepNewerValues(recipe, now, job.lighter.recipe), 'Made lighter')
-        }
+        if (job.lighter.found && job.lighter.recipe) this.#commit(job.lighter.recipe, 'Made lighter')
       }
     } catch (error) {
+      if (run !== this.#lighterRun) return
       this.#set({ lighterJob: null })
       this.#say({ kind: 'answer', problem: true, text: words(error) })
       this.#lost(error)
@@ -523,6 +535,7 @@ export class Session {
   async cancelLighter(): Promise<void> {
     const job = this.#state.lighterJob
     if (!job) return
+    this.#lighterRun++
     this.#set({ lighterJob: null })
     if (job.id) await this.#api.cancelJob(job.id).catch(() => undefined)
   }
@@ -543,10 +556,13 @@ export class Session {
     return messages.slice(-40)
   }
 
-  /** `fresh` describes a new part. Otherwise the message changes the part that is open. */
-  async chat(text: string, fresh = false): Promise<void> {
+  /**
+   * `fresh` describes a new part. Otherwise the message changes the part that is open.
+   * Returns false when the message got no answer, so that it can go back into the field.
+   */
+  async chat(text: string, fresh = false): Promise<boolean> {
     const message = text.trim().slice(0, 4000)
-    if (!message || this.#state.chatBusySince !== null) return
+    if (!message || this.#state.chatBusySince !== null) return false
     const request: ChatRequest = {
       message,
       recipe: fresh ? null : this.#state.live,
@@ -556,7 +572,8 @@ export class Session {
     }
     this.#closeQuestions()
     this.#say({ kind: 'user', text: message })
-    await this.#ask(request)
+    this.#save()
+    return this.#ask(request)
   }
 
   /** Open questions of an earlier message can't be answered any more. */
@@ -590,7 +607,7 @@ export class Session {
     this.#chatStop?.abort()
   }
 
-  async #ask(request: ChatRequest): Promise<void> {
+  async #ask(request: ChatRequest): Promise<boolean> {
     const stop = new AbortController()
     this.#chatStop = stop
     this.#set({ chatBusySince: Date.now() })
@@ -605,30 +622,38 @@ export class Session {
     }
     if (this.#chatStop === stop) this.#chatStop = null
     this.#set({ chatBusySince: null })
-    if (result && !stop.signal.aborted) this.#answered(request, result)
+    const used = result !== null && !stop.signal.aborted && this.#answered(request, result)
     this.#save()
+    return used
   }
 
-  #answered(request: ChatRequest, result: ChatResult): void {
+  /** Returns false when the answer could not be used. */
+  #answered(request: ChatRequest, result: ChatResult): boolean {
     const { usage } = result
+    const now = this.#state.live
+    const isChange = request.recipe !== null && now !== null
+    if (isChange && result.recipe && !sameFeatures(request.recipe!, now)) {
+      // For example an undo. The answer would bring back what the user just took away.
+      this.#say({ kind: 'answer', problem: true, usage, text: 'The part was changed in another way while I was working, so this answer doesn’t fit any more and was not used. Please send your message again.' })
+      return false
+    }
     if (result.kind === 'questions' && result.questions.length) {
       this.#say({ kind: 'questions', text: result.message, questions: result.questions, request, done: false, usage })
-      return
+      return true
     }
     if (result.kind === 'confirm_cost') {
       this.#say({ kind: 'cost', text: result.message, usage, request, done: false })
-      return
+      return true
     }
     const changed = result.recipe ? result.changed_parameters : []
     this.#say({ kind: 'answer', recorded: usage?.provider === 'recorded', text: result.message, problem: result.kind !== 'recipe', alternative: result.alternative, usage, changed })
     if (result.action === 'make_lighter') void this.makeLighter()
     else if (result.kind === 'recipe' && result.recipe) {
-      const now = this.#state.live
-      const isChange = request.recipe !== null && now !== null
       const recipe = isChange ? keepNewerValues(request.recipe!, now, result.recipe) : result.recipe
       if (!isChange) this.#set({ partNumber: this.#state.partNumber + 1, example: null, recordedAt: 0 })
       this.#commit(recipe, `Chat: ${request.message.slice(0, 60)}`)
     }
+    return true
   }
 
   /**

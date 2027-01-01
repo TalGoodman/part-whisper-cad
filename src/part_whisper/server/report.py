@@ -8,8 +8,9 @@ from datetime import date
 from html import escape
 
 from part_whisper import __version__
+from part_whisper.checks.words import length_text, load_text
 from part_whisper.contracts import BuildResult, ChecksResult, RequirementRow
-from part_whisper.recipe.schema import Recipe
+from part_whisper.recipe.schema import Parameter, Recipe
 from part_whisper.server.models import ReportPicture
 
 PNG_START = b"\x89PNG\r\n\x1a\n"
@@ -58,7 +59,32 @@ def _list(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{escape(item)}</li>" for item in items) + "</ul>"
 
 
-def _checks(checks: ChecksResult | None) -> str:
+def _open_rows(recipe: Recipe) -> list[RequirementRow]:
+    """What the checks would have answered. Without these rows the table would look complete."""
+    wishes = recipe.requirements
+    asked = {"load": load_text(wishes.load)} if wishes.load else {}
+    if wishes.no_supports:
+        asked["no_supports"] = "3D-printable without supports"
+    got = "The checks were not finished when this report was made"
+    return [
+        RequirementRow(id=row_id, asked=text, got=got, status="checking")
+        for row_id, text in asked.items()
+    ]
+
+
+def _value(parameter: Parameter, recipe: Recipe) -> str:
+    if parameter.unit == "mm":
+        return length_text(parameter.value, recipe)
+    return f"{parameter.value:g}{'°' if parameter.unit == 'deg' else ''}"
+
+
+def _weight(grams: float) -> str:
+    if grams >= 1000:
+        return f"{grams / 1000:.2f} kg"
+    return f"{grams:.0f} g" if grams >= 10 else f"{max(grams, 0.1):.1f} g"
+
+
+def _checks(checks: ChecksResult | None, recipe: Recipe) -> str:
     if checks is None:
         return "<p>The strength and print checks were not finished when this report was made.</p>"
     stress, printing = checks.stress, checks.printing
@@ -72,7 +98,7 @@ def _checks(checks: ChecksResult | None) -> str:
             f"Safety factor {stress.safety_factor:.1f}, wanted at least {stress.required_factor:.1f}."
         )
     if stress.max_bending_mm is not None:
-        facts.append(f"Bends up to {stress.max_bending_mm:.2f} mm.")
+        facts.append(f"Bends up to {length_text(stress.max_bending_mm, recipe)}.")
     if stress.weak_spot:
         facts.append(escape(f"{stress.weak_spot.sentence} {stress.weak_spot.suggestion}"))
     facts.append(f"<strong>Printing: {escape(printing.headline)}</strong>")
@@ -99,12 +125,12 @@ def make_report(
         if (png := checked_png(p))
     )
     sizes = "".join(
-        f"<tr><td>{escape(p.label)}</td><td>{p.value:g} {'°' if p.unit == 'deg' else '' if p.unit == 'count' else 'mm'}</td>"
+        f"<tr><td>{escape(p.label)}</td><td>{_value(p, recipe)}</td>"
         f"<td>{SOURCES[p.source]}</td></tr>"
         for p in recipe.parameters
     )
-    rows = _rows([*build.rows, *(checks.rows if checks else [])])
-    weight = f" Weight about {build.weight_g:.0f} g." if build.weight_g is not None else ""
+    rows = _rows([*build.rows, *(checks.rows if checks else _open_rows(recipe))])
+    weight = f" Weight about {_weight(build.weight_g)}." if build.weight_g is not None else ""
     policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -118,8 +144,9 @@ guide. It can't prove that the part is strong enough for real use.</p>
 <div class="views">{views}</div>
 <h2>What you asked for / what you got</h2>
 <table><tr><th>Asked for</th><th>Got, measured on the finished part</th><th>Result</th></tr>{rows}</table>
-<h2>Checks</h2>{_checks(checks)}
+<h2>Checks</h2>{_checks(checks, recipe)}
 <h2>Assumptions</h2>{_list(recipe.assumptions) if recipe.assumptions else "<p>None.</p>"}
+<p class="muted">Written when the part was made. The dimensions below are the newest ones.</p>
 <h2>Dimensions</h2><table><tr><th>Name</th><th>Value</th><th>Where it comes from</th></tr>{sizes}</table>
 </body></html>
 """

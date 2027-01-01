@@ -1,6 +1,7 @@
 """Slow work in the background: the checks and the search for a lighter part.
 
-Only the newest job of a kind runs. A new one cancels the one before, because its part is outdated.
+In each browser tab only the newest job of a kind runs. A new one cancels the one before, because
+its part is outdated. Tabs don't stop the work of each other, unless one no longer asks for it.
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from typing import Literal
@@ -22,25 +24,41 @@ Kind = Literal["checks", "lighter"]
 Progress = Callable[[float, str], None]
 Work = Callable[[Progress], Awaitable[ChecksResult | LighterResult]]
 KEEP = 40
+FORGOTTEN = 90.0
+"""Seconds without a question for a job. Hidden tabs still ask about once a minute."""
 
 
 class JobStore:
     def __init__(self) -> None:
         self._jobs: OrderedDict[str, Job] = OrderedDict()
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        self._tabs: dict[str, str] = {}
+        self._asked: dict[str, float] = {}
 
-    def start(self, kind: Kind, recipe_hash: str, work: Work) -> Job:
-        for other in list(self._jobs.values()):
-            if other.kind == kind and other.state in {"waiting", "running"}:
-                self.cancel(other.id)
+    def start(self, kind: Kind, recipe_hash: str, work: Work, tab: str = "") -> Job:
+        for other_id in list(self._tasks):
+            same = self._jobs[other_id].kind == kind and self._tabs[other_id] == tab
+            if same or time.monotonic() - self._asked[other_id] > FORGOTTEN:
+                self.cancel(other_id)
         job = Job(id=secrets.token_urlsafe(12), kind=kind, recipe_hash=recipe_hash, state="waiting")
         self._jobs[job.id] = job
         task = asyncio.create_task(self._run(job, work))
         self._tasks[job.id] = task
-        task.add_done_callback(lambda _: self._tasks.pop(job.id, None))
-        while len(self._jobs) > KEEP:
-            self._jobs.popitem(last=False)
+        self._tabs[job.id] = tab
+        self._asked[job.id] = time.monotonic()
+        task.add_done_callback(lambda _: self._ended(job.id))
+        self._forget_old()
         return job
+
+    def _ended(self, job_id: str) -> None:
+        for known in (self._tasks, self._tabs, self._asked):
+            known.pop(job_id, None)
+
+    def _forget_old(self) -> None:
+        """Keep the results of the last jobs. Work that still runs is never forgotten."""
+        done = [job_id for job_id in self._jobs if job_id not in self._tasks]
+        for job_id in done[: max(0, len(self._jobs) - KEEP)]:
+            del self._jobs[job_id]
 
     def finished(self, kind: Kind, recipe_hash: str, result: ChecksResult) -> Job:
         """A job whose result is already known."""
@@ -53,9 +71,12 @@ class JobStore:
             checks=result,
         )
         self._jobs[job.id] = job
+        self._forget_old()
         return job
 
     def get(self, job_id: str) -> Job | None:
+        if job_id in self._asked:
+            self._asked[job_id] = time.monotonic()
         return self._jobs.get(job_id)
 
     def cancel(self, job_id: str) -> Job | None:
@@ -67,11 +88,12 @@ class JobStore:
             task.cancel()
         return job
 
-    def cancel_outdated(self, kind: Kind, recipe_hash: str) -> None:
-        """Stop work on a part that is no longer shown."""
-        for job in list(self._jobs.values()):
-            if job.kind == kind and job.recipe_hash != recipe_hash:
-                self.cancel(job.id)
+    def cancel_outdated(self, kind: Kind, recipe_hash: str, tab: str = "") -> None:
+        """Stop work on a part that this tab no longer shows."""
+        for job_id in list(self._tasks):
+            job = self._jobs[job_id]
+            if self._tabs[job_id] == tab and job.kind == kind and job.recipe_hash != recipe_hash:
+                self.cancel(job_id)
 
     async def stop(self) -> None:
         tasks = list(self._tasks.values())

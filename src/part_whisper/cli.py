@@ -1,4 +1,4 @@
-"""Starts PartWhisper: uv run part-whisper"""
+"""Starts PartWhisper: uv run --no-dev part-whisper"""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def free_port(wanted: int | None) -> int:
             return port
     raise SystemExit(
         f"Port {candidates[0]} is already in use. Close the other program, "
-        "or choose another one, for example: uv run part-whisper --port 9000"
+        "or choose another one, for example: uv run --no-dev part-whisper --port 9000"
     )
 
 

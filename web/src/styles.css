@@ -1181,18 +1181,21 @@ button.on-stage[aria-pressed='false'] .icon {
 .summary {
   position: relative;
   flex: none;
-  display: block;
-  width: 100%;
   padding: 10px 18px;
-  border: 0;
   border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-  text-align: left;
   font-weight: 450;
 }
 
-.summary:focus-visible {
+.summary button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.summary button:focus-visible {
   outline-offset: -3px;
 }
 

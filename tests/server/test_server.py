@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 
 from part_whisper.ai.keys import KeyStoreError
@@ -25,6 +28,7 @@ from part_whisper.contracts import (
     recipe_hash,
 )
 from part_whisper.recipe.schema import Recipe
+from part_whisper.server import jobs as server_jobs
 from part_whisper.server.app import create_app
 from part_whisper.server.models import ProviderStatus
 from part_whisper.server.store import SettingsStore, load_examples
@@ -297,6 +301,77 @@ def test_report_escapes_texts_and_checks_pictures(client: TestClient, body: dict
     assert "Looks OK" in html
     assert "Wall screws" in html
     assert "can't prove" in html
+
+
+def test_a_report_without_checks_shows_what_is_missing(
+    client: TestClient, body: dict[str, Any]
+) -> None:
+    html = client.post("/api/report", json=body).text
+    assert html.count("The checks were not finished when this report was made") == 2
+    assert "Not checked yet" in html
+    body["recipe"]["display_unit"] = "in"
+    html = client.post("/api/report", json=body).text
+    sizes = html.split("<h2>Dimensions</h2>")[1]
+    assert " in</td>" in sizes
+    assert " mm</td>" not in sizes
+
+
+def test_two_tabs_do_not_stop_each_other(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    backend.check_seconds = backend.lighter_seconds = 30
+    one, two = {"x-tab": "one"}, {"x-tab": "two"}
+    search = client.post("/api/lighter", json=body, headers=one).json()
+    check = client.post("/api/checks", json=body, headers=one).json()
+    body["recipe"]["parameters"][0]["value"] = 70
+    other = client.post("/api/checks", json=body, headers=two).json()
+    client.post("/api/lighter", json=body, headers=two)
+    for job in (search, check, other):
+        wait(client, job, "running")
+    client.post("/api/checks", json=body, headers=one)
+    wait(client, search, "cancelled")
+    wait(client, check, "cancelled")
+    wait(client, other, "running")
+
+
+def test_work_of_a_closed_tab_ends(
+    client: TestClient, backend: StandIn, body: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend.check_seconds = 30
+    first = client.post("/api/checks", json=body, headers={"x-tab": "one"}).json()
+    wait(client, first, "running")
+    monkeypatch.setattr(server_jobs, "FORGOTTEN", -1.0)
+    client.post("/api/checks", json=body, headers={"x-tab": "two"})
+    wait(client, first, "cancelled")
+
+
+def test_the_ai_stops_when_the_browser_stops_waiting(backend: StandIn, tmp_path: Path) -> None:
+    ended = threading.Event()
+
+    async def slow_chat(request: Any, settings: Any) -> ChatResult:
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            ended.set()
+            raise
+        raise AssertionError("nobody stopped it")
+
+    backend.chat = slow_chat  # type: ignore[method-assign]
+    app = create_app(backend, SettingsStore(tmp_path), web_files=None)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        while not server.started:
+            time.sleep(0.02)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        address = f"http://127.0.0.1:{port}/api/chat"
+        with pytest.raises(httpx.ReadTimeout):
+            httpx.post(address, json={"message": "a plate"}, timeout=1)
+        assert ended.wait(5)
+    finally:
+        server.should_exit = True
+        thread.join(10)
 
 
 def test_settings_survive_a_restart_and_a_broken_file(tmp_path: Path) -> None:

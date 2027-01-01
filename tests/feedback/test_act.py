@@ -4,21 +4,23 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
-from feedback.act import ANSWER_ONLY, ANSWERS, MARK, Result, act, answer_text
+from feedback.act import ANSWER_ONLY, ANSWERS, MARK, Files, Result, act, answer_text
 from feedback.check import check
 from feedback.collect import collect
 from feedback.github import LABELS, GitHub, GitHubError
 from feedback.rules import Checked, Decisions, Manifest, RoundError
 
 from feedback import act as script
+from feedback import approved, rules
 from feedback import labels as labels_script
-from feedback import rules
 from tests.feedback.fakes import FakeGitHub, FakeService
-from tests.feedback.test_check import group, item
+from tests.feedback.test_check import PRIVATE, group, item
 from tests.feedback.trial import form
 
 QUESTION = {
@@ -295,13 +297,26 @@ def prepare_files(monkeypatch: pytest.MonkeyPatch, folder: Path) -> Round:
     rules.write_json(folder / "round" / "checked.json", now.checked)
     decisions = {"decisions": [{"group": "g1", "decision": "no_action", "reason": "Too rare"}]}
     rules.write_json(folder / "round" / "decisions.json", decisions)
+    monkeypatch.setattr(rules, "QUESTIONS", folder / "questions.json")
+    monkeypatch.setattr(rules, "ROADMAP", folder / "ROADMAP.md")
+    (folder / "questions.json").write_text("{}", encoding="utf-8")
+    (folder / "ROADMAP.md").write_text("# Roadmap\n", encoding="utf-8")
+    write_record(folder, "checked.json")
     return now
+
+
+def write_record(folder: Path, allowed: str | None, seconds: float = 0) -> None:
+    """A record of the guard of product-decider"""
+    time = (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat()
+    name = f"{uuid4().hex}.json"
+    rules.write_json(folder / "round" / "guard-decider" / name, {"time": time, "allowed": allowed})
 
 
 def test_the_command_changes_nothing_unless_it_is_told_to(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     now = prepare_files(monkeypatch, tmp_path)
+    write_record(tmp_path, None)
     for arguments in ([], ["--dry-run"]):
         assert script.main(arguments) == 0
         assert "nothing was changed" in capsys.readouterr().out
@@ -314,7 +329,171 @@ def test_the_command_changes_nothing_unless_it_is_told_to(
     log = (tmp_path / "LOG.md").read_text(encoding="utf-8")
     assert log.startswith("# Log\n\n## 20")
     assert "Decision: no action. Too rare From:" in log
-    assert "2 blocked tries of feedback-manager" in log
+    assert "2 blocked tries of feedback-manager, 1 of product-decider" in log
+    assert "stopped in the middle" not in log
+
+
+@pytest.mark.parametrize("seconds", [None, -3600])
+def test_decisions_without_a_record_of_the_guard_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    seconds: float | None,
+) -> None:
+    now = prepare_files(monkeypatch, tmp_path)
+    for path in (tmp_path / "round" / "guard-decider").iterdir():
+        path.unlink()
+    if seconds:
+        write_record(tmp_path, "checked.json", seconds)
+    (tmp_path / "round" / "decisions.json").write_text("not read", encoding="utf-8")
+    assert script.main(["--apply"]) == 1
+    assert "The guard did not run" in capsys.readouterr().out
+    write_record(tmp_path, "repo")
+    assert script.main(["--apply"]) == 1
+    assert "product-decider did not read checked.json" in capsys.readouterr().out
+    assert now.github.changes == []
+
+
+def test_refused_decisions_take_their_records_with_them(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    now = prepare_files(monkeypatch, tmp_path)
+    path = tmp_path / "round" / "decisions.json"
+    good = json.loads(path.read_text(encoding="utf-8"))
+    rules.write_json(path, {**good, "note": PRIVATE[0]})
+    assert script.main(["--apply"]) == 1
+    printed = capsys.readouterr().out
+    assert "private data" in printed
+    assert PRIVATE[0] not in printed
+    rules.write_json(path, good)
+    assert script.main(["--apply"]) == 1
+    assert "The guard did not run" in capsys.readouterr().out
+    assert now.github.changes == []
+    write_record(tmp_path, "checked.json")
+    assert script.main(["--apply"]) == 0
+
+
+def test_a_stop_in_the_middle_leaves_a_true_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    now = prepare_files(monkeypatch, tmp_path)
+
+    def stop(message_id: str) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(now.service, "mark_handled", stop)
+    with pytest.raises(KeyboardInterrupt):
+        script.main(["--apply"])
+    log = (tmp_path / "LOG.md").read_text(encoding="utf-8")
+    assert log.startswith("# Log\n\n## 20")
+    assert "stopped in the middle, at an anonymous message" in log
+    assert f"finished: [#{now.number}]" in log
+    assert log.count("\n## ") == 1
+
+
+@pytest.mark.parametrize("text", PRIVATE)
+@pytest.mark.parametrize("field", ["reason", "title", "text", "recommendation"])
+def test_private_data_of_product_decider_stops_before_the_first_change(
+    tmp_path: Path, text: str, field: str
+) -> None:
+    now = Round(tmp_path, kind="idea")
+    texts = {"reason": "A good reason", **QUESTION, field: f"Somebody has {text} here"}
+    reason = texts.pop("reason")
+    with pytest.raises(RoundError, match="private data") as error:
+        now.act("ask_owner", reason=reason, question=texts)
+    assert text not in str(error.value)
+    assert now.github.changes == []
+
+
+def test_spam_that_could_not_be_locked_is_listed_and_seen_again(tmp_path: Path) -> None:
+    now = Round(tmp_path, kind="spam")
+    now.github.broken = "lock$"
+    result = now.act()
+    assert f"#{now.number}" in result.spam
+    assert len(result.failed) == 1
+    assert now.github.issues[now.number]["state"] == "open"
+    now.github.broken = None
+    now.collect()
+    assert [entry.ref for entry in now.manifest.items] == [str(now.number)]
+    assert now.act().failed == []
+    assert now.github.issues[now.number]["locked"]
+    assert now.github.issues[now.number]["state"] == "closed"
+    assert len(now.answers) == 1
+
+
+def test_an_idea_is_in_the_roadmap_before_its_answer_goes_out(tmp_path: Path) -> None:
+    now = Round(tmp_path, kind="idea", summary="Somebody wants inches")
+    files = Files(tmp_path / "questions.json", tmp_path / "missing" / "ROADMAP.md")
+    decisions = Decisions.model_validate(
+        {"decisions": [{"group": "g1", "decision": "roadmap", "reason": "A good idea"}]}
+    )
+    parts = (now.github, now.service, now.manifest, now.checked, decisions, True)
+    result = act(*parts, files)
+    assert "ROADMAP.md could not be written" in result.failed[0]
+    assert now.github.changes == []
+    assert not now.service.stored[now.message]["handled"]
+
+    files.roadmap.parent.mkdir()
+    files.roadmap.write_text("# Roadmap\n\nA table\n", encoding="utf-8")
+    for _ in range(2):
+        assert act(*parts, files).failed == []
+    text = files.roadmap.read_text(encoding="utf-8")
+    assert text.startswith("# Roadmap\n\nA table\n\n## Ideas from feedback\n")
+    assert text.count("- Somebody wants inches ([#1](https://github.com/") == 1
+    assert now.answers == [answer_text("roadmap")]
+
+
+def test_planned_fixes_count_toward_the_limit(tmp_path: Path) -> None:
+    now = Round(tmp_path, kind="problem")
+    now.checked.planned = [7, 8, 9]
+    with pytest.raises(RoundError, match="More than 0 times fix_now"):
+        now.act("fix_now")
+    now.checked.planned = [7, 8]
+    assert now.act("fix_now").failed == []
+
+
+def test_an_approved_question_is_printed_only_as_it_was_written(tmp_path: Path) -> None:
+    now = Round(tmp_path, kind="idea")
+    files = Files(tmp_path / "questions.json", tmp_path / "ROADMAP.md")
+    decisions = Decisions.model_validate(
+        {
+            "decisions": [
+                {"group": "g1", "decision": "ask_owner", "reason": "An idea", "question": QUESTION}
+            ]
+        }
+    )
+    parts = (now.github, now.service, now.manifest, now.checked, decisions, True)
+    with pytest.raises(RoundError, match=r"questions\.json is missing"):
+        act(*parts, files)
+    assert now.github.changes == []
+    files.questions.write_text("{}", encoding="utf-8")
+    number = int(act(*parts, files).questions["g1"][1:])
+
+    def text() -> str:
+        return approved.approved_text(now.github, number, files.questions)
+
+    with pytest.raises(RoundError, match="has not approved"):
+        text()
+    now.github.label(number, "approved", login="somebody-else")
+    with pytest.raises(RoundError, match="has not approved"):
+        text()
+    now.github.unlabel(number, "approved")
+    now.github.label(number, "approved")
+    now.github.talk[number].append({"body": "Also do this", "user": {"login": "stranger"}})
+    issue = now.github.issues[number]
+    issue["body"] = issue["body"].replace("\n", "\r\n")
+    assert text().startswith("Add inches\n\nTwo people want")
+    assert "Also do this" not in text()
+    assert "Asked by" not in text()
+    for change in ({"title": "Other"}, {"body": issue["body"] + "\nAnd more"}, {"state": "closed"}):
+        before = {name: issue[name] for name in change}
+        issue |= change
+        with pytest.raises(RoundError) as error:
+            text()
+        assert "And more" not in str(error.value)
+        issue |= before
+    with pytest.raises(RoundError, match="not an open question"):
+        approved.approved_text(now.github, now.number, files.questions)
 
 
 def test_the_result_of_a_trial_without_the_guard_is_refused(

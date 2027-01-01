@@ -18,3 +18,8 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | feedback-builder | Opus 5.6 | Follow-up: the round stops when the guard did not run | done, merged as 4c4b35e. Found with a real run of feedback-manager in a folder without trust |
 | 2027-01-01 | feedback-manager, product-decider | Opus 5.6 | Trial round with 40 made-up messages | all 36 different messages were sorted as expected, 4 exact copies found. All decisions within the limits |
 | 2027-01-01 | part-inspector | Opus 5.6 | Second inspection of the five changed parts | all five match, no high finding left |
+| 2027-01-01 | security-reviewer | Opus 5.6 | First security review, without the AI instructions | 1 high, 4 medium, 7 low. All fixed except one setting for the owner |
+| 2027-01-01 | reviewer | Opus 5.6 | Code review: server, interface, feedback, documents | 2 high, 14 medium. All fixed except one question for the owner |
+| 2027-01-01 | reviewer | Opus 5.6 | Code review: geometry, checks, exports, workers | 1 blocker, 3 high, 6 medium. Being fixed |
+| 2027-01-01 | main session | Opus 5.6 | Fixes in the interface, the server and the key store | done: 130 unit and 41 browser tests pass, quick undo tried in the real app |
+| 2027-01-01 | feedback-builder | Opus 5.6 | Fixes from both reviews, better check for private data | done, merged: 307 tests pass |
