@@ -107,11 +107,11 @@ The values are for the temper T6. The app says so, because softer tempers are mu
   the force then pulls at 5/6 L instead of 1/2 L, so the bending moment is 5/3 as high. A test checks this.
 - When the whole load face is equally far away from where the part is held, the third at one end of its
   longer side is used. **Own decision.**
-- A face name can stand for several copies, such as the arms of a pattern or the pegs of one feature with
-  several positions. The load is the whole load, so they share it. The app then says so next to the verdict and in the
-  row of the load: "The load is shared by 3 places. Each one carries 48.9 newtons." Two areas of the same
-  copy, and copies that touch each other, are one place. If each arm has to carry the full load alone, the
-  user has to enter three times the load.
+- The load can act on several places: the arms of a pattern, the pegs of one feature with several
+  positions, or two single arms. The load is the whole load, so they share it. The app then says so next to
+  the verdict and in the row of the load: "The load is shared by 3 places. Each one carries 48.9 newtons."
+  Two areas of the same arm, and arms that touch each other, are one place. If each arm has to carry the
+  full load alone, the user has to enter three times the load.
 - The weight of the part itself is left out.
 
 ## 4. Stress calculation

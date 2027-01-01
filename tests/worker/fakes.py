@@ -113,7 +113,9 @@ def light_export(part: Any, kind: str) -> bytes:
 def checks(part: Any, settings: CheckSettings, progress: Any) -> ChecksResult:
     name = part.recipe.name.removeprefix("check ")
     progress(0.1, "Starting")
-    if name == "slow":
+    if name == "keep slow":
+        misbehave("keep")
+    if name in {"slow", "keep slow"}:
         for step in range(600):
             progress(step / 600, f"Step {step}")
             time.sleep(0.05)

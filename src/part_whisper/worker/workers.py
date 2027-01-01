@@ -449,6 +449,7 @@ class _Worker:
                 except TimeoutError:
                     process.end("cancelled")
                     await job.answered.wait()
+                self._replace_when_full()
         finally:
             self._job = None
             self._turn.release()

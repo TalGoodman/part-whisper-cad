@@ -273,6 +273,28 @@ def test_a_worker_that_keeps_much_memory_is_replaced_after_its_job() -> None:
     run(test)
 
 
+def test_a_cancelled_job_that_keeps_much_memory_also_gets_a_new_worker() -> None:
+    async def test() -> None:
+        async with running(light=True, check_memory=2 * GIGABYTE) as workers:
+            first = int(row(await workers.checks(named("x"), SETTINGS, quiet), "pid"))
+            full = asyncio.Event()
+            job = asyncio.create_task(
+                workers.checks(
+                    named("check keep slow"),
+                    SETTINGS,
+                    lambda _, text: full.set() if text.startswith("Step") else None,
+                )
+            )
+            await full.wait()
+            job.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await job
+            after = await workers.checks(named("x"), SETTINGS, quiet)
+            assert int(row(after, "pid")) != first
+
+    run(test)
+
+
 def test_stopping_leaves_no_process_behind() -> None:
     async def test() -> None:
         before = {child.pid for child in psutil.Process().children(recursive=True)}

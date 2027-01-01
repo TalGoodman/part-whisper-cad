@@ -537,6 +537,16 @@ def test_only_separate_copies_are_called_places() -> None:
     assert shared(divided) == ""
 
 
+def test_single_features_that_do_not_touch_also_share_the_load() -> None:
+    plate = block("p", (200, 10, 60))
+    left, right = (block(n, (12, 40, 8), (x, -25, 52)) for n, x in (("left", -60), ("right", 60)))
+    both = pulled([plate, left, right], 146.8, held="p.back", at="left.top", material="PLA")
+    data = both.model_dump()
+    data["faces"]["load"] = ["left.top", "right.top"]
+    text = shared(Recipe.model_validate(data))
+    assert text == "The load is shared by 2 places. Each one carries 73.4 newtons."
+
+
 def test_the_words_for_a_shared_load() -> None:
     load = arms().requirements.load
     assert load is not None

@@ -1,6 +1,6 @@
-"""Is the load shared by copies of one feature, such as the arms of a pattern?
+"""Is the load shared by several places, such as the arms of a pattern or two single arms?
 
-The whole load is spread over everything that the loaded face name stands for. With three arms, each
+The whole load is spread over everything that the loaded face names stand for. With three arms, each
 one carries a third, and the person who asked may have meant the load of a single arm.
 """
 
@@ -27,8 +27,8 @@ _Place = tuple[str, int]
 def shares_of_load(part: BuiltPart, case: StressCase) -> list[float]:
     """The share of the load that each place carries, largest first.
 
-    Empty when the load does not act on separate copies of one feature. Two areas of one shelf are
-    the same place, and so are copies that touch each other.
+    Empty when the load acts on one place only. Two areas of one shelf are the same place, and so
+    are copies and features that touch each other.
     """
     plan: Any = getattr(getattr(part, "whole", None) or part, "plan", None)
     if plan is None:
@@ -61,16 +61,12 @@ def shares_of_load(part: BuiltPart, case: StressCase) -> list[float]:
                 joined[group(place)] = group(places[0])
 
     sums: dict[_Place, float] = {}
-    features: dict[str, set[_Place]] = {}
     total = sum(carried.values())
     for number, force in carried.items():
         place = group(owner[number])
         sums[place] = sums.get(place, 0.0) + force
     sums = {place: force for place, force in sums.items() if force > SMALLEST_SHARE * total}
-    for place in joined:
-        if group(place) in sums:
-            features.setdefault(place[0], set()).add(group(place))
-    if not any(len(groups) > 1 for groups in features.values()):
+    if len(sums) < 2:
         return []
     return sorted((force / total for force in sums.values()), reverse=True)
 
