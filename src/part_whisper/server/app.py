@@ -270,7 +270,7 @@ def create_app(
         """Ask the AI. It stops when the browser stops waiting, because it can cost money."""
         answer = asyncio.create_task(work().chat(request, store.load()))
         # The message was read, so the only thing that can still come is the end of the connection.
-        gone = asyncio.create_task(connection.receive())
+        gone = asyncio.ensure_future(connection.receive())
         try:
             await asyncio.wait({answer, gone}, return_when=asyncio.FIRST_COMPLETED)
             if not answer.done():
