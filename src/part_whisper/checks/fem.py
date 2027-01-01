@@ -9,6 +9,7 @@ Owner: engineering-checks.
 from __future__ import annotations
 
 import tempfile
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,6 +24,7 @@ from numpy.typing import NDArray
 from pyamg.multilevel import MultilevelSolver
 from pyamg.relaxation.smoothing import change_smoothers
 from scipy.linalg import cho_factor, cho_solve
+from scipy.sparse.linalg import lobpcg
 from scipy.spatial import KDTree
 from skfem import Basis, ElementTetP2, FacetBasis, MeshTet
 
@@ -35,6 +37,7 @@ netgen.SetMessageImportance(0)
 
 SOLVER_TOLERANCE = 1e-5
 MAX_STEPS = 400
+BUCKLING_SHAPES = 3
 VOIGT = ((0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1))
 
 
@@ -141,6 +144,15 @@ class Load:
 
 
 @dataclass(slots=True)
+class _System:
+    """The equations of a solution, kept until the buckling calculation is done."""
+
+    stiffness: Any
+    solver: MultilevelSolver
+    free: Ints
+
+
+@dataclass(slots=True)
 class Solution:
     solid_mesh: SolidMesh
     nodes: Array
@@ -154,6 +166,7 @@ class Solution:
     """MPa, per node, averaged over the elements around it"""
     steps: int
     held: Ints
+    system: _System | None = None
 
     def stress_at(self, points: Array) -> Array:
         """Stress at points inside the part, straight from the element each one lies in."""
@@ -194,10 +207,14 @@ def solve(solid_mesh: SolidMesh, held: Sequence[int], load: Load, e: float, nu: 
     stiffness = _assemble(gradients, np.asarray(basis.dx), renumber[numbers], len(free), lam, mu)
     force = _force(solid_mesh, load, len(nodes))
     moved = np.zeros_like(nodes)
-    moved[free], steps = _solve(stiffness, force[free], nodes, free, np.asarray(mesh.edges))
+    solver = _multigrid(stiffness, nodes, free, np.asarray(mesh.edges))
+    moved[free], steps = _solve(stiffness, force[free], solver)
     element_stress = _stress(mesh, moved[numbers], lam, mu)
     node_stress = _average(element_stress, numbers, mesh, len(nodes))
-    return Solution(solid_mesh, nodes, numbers, moved, element_stress, node_stress, steps, fixed)
+    system = _System(stiffness, solver, free)
+    return Solution(
+        solid_mesh, nodes, numbers, moved, element_stress, node_stress, steps, fixed, system
+    )
 
 
 def _assemble(gradients: Array, dx: Array, rows: Ints, size: int, lam: float, mu: float) -> Any:
@@ -240,7 +257,7 @@ def _force(solid_mesh: SolidMesh, load: Load, count: int) -> Array:
     if not len(facets):
         raise CalculationError("The face that carries the load was not found.")
     basis = FacetBasis(solid_mesh.mesh, ElementTetP2(), facets=facets, quadrature=_fine_points(6))
-    where = np.asarray(basis.global_coordinates().value)
+    where = np.asarray(basis.global_coordinates())
     share = load.share(where.reshape(3, -1).T).reshape(where.shape[1:])
     weight = share * np.asarray(basis.dx)
     area = weight.sum()
@@ -248,7 +265,7 @@ def _force(solid_mesh: SolidMesh, load: Load, count: int) -> Array:
         raise CalculationError("The loaded part of the face is too small.")
     nodal = np.zeros(count)
     for number, field in zip(basis.element_dofs, basis.basis, strict=True):
-        np.add.at(nodal, number, (np.asarray(field[0].value) * weight).sum(axis=1))
+        np.add.at(nodal, number, (np.asarray(field[0]) * weight).sum(axis=1))
     return nodal[:, None] * load.force[None, :] / area
 
 
@@ -263,8 +280,8 @@ def _fine_points(parts: int) -> tuple[Array, Array]:
     return np.array(points).T, np.full(len(points), 0.5 / len(points))
 
 
-def _solve(matrix: Any, force: Array, nodes: Array, free: Ints, edges: Ints) -> tuple[Array, int]:
-    """Conjugate gradients with multigrid: first from ten to four nodes per element, then pyamg.
+def _multigrid(matrix: Any, nodes: Array, free: Ints, edges: Ints) -> MultilevelSolver:
+    """The equations on coarser and coarser levels: from ten to four nodes per element, then pyamg.
 
     The first step makes the calculation about three times faster than pyamg alone.
     """
@@ -302,6 +319,11 @@ def _solve(matrix: Any, force: Array, nodes: Array, free: Ints, edges: Ints) -> 
     solver = MultilevelSolver([first, *levels], coarse_solver=_Coarsest())
     smoother = [("block_gauss_seidel", {"sweep": "symmetric"})]
     change_smoothers(solver, smoother, smoother)
+    return solver
+
+
+def _solve(matrix: Any, force: Array, solver: MultilevelSolver) -> tuple[Array, int]:
+    """Conjugate gradients, with one multigrid cycle per step."""
     history: list[float] = []
     answer = solver.solve(
         force.ravel(), tol=SOLVER_TOLERANCE, accel="cg", maxiter=MAX_STEPS, residuals=history
@@ -310,6 +332,61 @@ def _solve(matrix: Any, force: Array, nodes: Array, free: Ints, edges: Ints) -> 
     if not np.isfinite(left) or left > 1e-3:
         raise CalculationError("The stress calculation did not reach a result.")
     return answer.reshape(-1, 3), len(history) - 1
+
+
+def buckling(solution: Solution, enough: float) -> tuple[float, Array]:
+    """How many times the load it takes until thin walls give way to the side, and where.
+
+    Linear buckling: the smallest factor at which the stress of the load takes away all the
+    stiffness against some movement. The answer is infinite when nothing is pressed together. A
+    part that is far above `enough` is not calculated to the end.
+    """
+    system = solution.system
+    if system is None:
+        raise ValueError("the equations of this solution are gone")
+    size = len(system.free)
+    softening = -_stress_stiffness(solution, system.free)
+    cycle = system.solver.aspreconditioner()
+    start = np.random.default_rng(0).normal(size=(3 * size, BUCKLING_SHAPES))
+    shapes = np.column_stack([cycle @ column for column in start.T])
+    factor, before = np.inf, np.inf
+    for _ in range(6):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # it reports that it stopped early, as intended
+            values, shapes = lobpcg(
+                softening, shapes, B=system.stiffness, M=cycle, largest=True, maxiter=8, tol=1e-4
+            )[:2]
+        top = int(np.argmax(values))
+        factor = 1 / values[top] if values[top] > 1e-9 else np.inf
+        # The value falls from step to step, so stop when it is far away or stands still.
+        if factor > 5 * enough or factor > 0.99 * before:
+            break
+        before = factor
+    moves = np.linalg.norm(np.asarray(shapes)[:, top].reshape(-1, 3), axis=1)
+    return float(factor), solution.nodes[system.free][int(np.argmax(moves))]
+
+
+def _stress_stiffness(solution: Solution, free: Ints) -> Any:
+    """What the stress adds to the stiffness: pulled walls get stiffer, pressed ones softer."""
+    basis = Basis(solution.solid_mesh.mesh, ElementTetP2(), intorder=2)
+    gradients = np.stack([np.asarray(field[0].grad) for field in basis.basis])
+    places = np.asarray(basis.quadrature[0])
+    weights = np.vstack([1 - places.sum(axis=0), places])
+    at_points = np.einsum("ecs,cq->seq", solution.element_stress, weights)
+    full = np.empty((3, 3, *at_points.shape[1:]))
+    for k, (i, j) in enumerate(VOIGT):
+        full[i, j] = full[j, i] = at_points[k]
+    pulled = np.einsum("ijeq,bjeq->bieq", full, gradients) * np.asarray(basis.dx)
+    blocks = np.einsum("aieq,bieq->eab", gradients, pulled)
+    renumber = np.full(len(solution.nodes), -1, dtype=np.int64)
+    renumber[free] = np.arange(len(free))
+    numbers = renumber[solution.element_nodes]
+    row, column = np.repeat(numbers, 10, axis=1).ravel(), np.tile(numbers, (1, 10)).ravel()
+    keep = (row >= 0) & (column >= 0)
+    small = sparse.csr_matrix(
+        (blocks.ravel()[keep], (row[keep], column[keep])), shape=(len(free), len(free))
+    )
+    return sparse.csr_matrix(sparse.kron(small, sparse.eye(3)))
 
 
 class _Coarsest:

@@ -167,6 +167,9 @@ class StressCase:
     mesher: fem.Mesher
     sizes: fem.SizeRule
     results: list[Calculated] = field(default_factory=list)
+    buckling: float | None = None
+    """How many times the load it takes until a thin wall gives way to the side"""
+    buckling_spot: Array | None = None
 
     @property
     def elements(self) -> list[int]:
@@ -190,7 +193,12 @@ class StressCase:
         return float(used[place]), place
 
     def factor(self, up: Array | None) -> float:
-        """Safety factor on the finest mesh. When two meshes disagree, the lower one counts."""
+        """Safety factor: the lower one of strength and buckling."""
+        strength = self.strength_factor(up)
+        return strength if self.buckling is None else min(strength, self.buckling)
+
+    def strength_factor(self, up: Array | None) -> float:
+        """Strength divided by stress on the finest mesh. If two disagree, the lower one counts."""
         used = [self.worst(result, up)[0] for result in self.results[-2:]]
         highest = max(used) if self.difference(up) > MESH_AGREEMENT else used[-1]
         return 1 / max(highest, 1e-9)
@@ -201,12 +209,20 @@ class StressCase:
         before, after = (self.worst(result, up)[0] for result in self.results[-2:])
         return abs(after - before) / max(after, 1e-12)
 
-    def calculate(self) -> bool:
+    def calculate_buckling(self) -> None:
+        """Uses the equations of the last calculation, and frees their memory."""
+        solution = self.results[-1].solution
+        try:
+            self.buckling, self.buckling_spot = fem.buckling(solution, self.required)
+        finally:
+            solution.system = None
+
+    def calculate(self, most: int = MAX_ELEMENTS) -> bool:
         """Add the next finer calculation. False when the part is too large for a finer one."""
         number = len(self.results)
         if number >= len(MESH_STEPS):
             return False
-        room = MAX_ELEMENTS / (3.0 if number == 0 else 1.0)
+        room = most / (3.0 if number == 0 else 1.0)
         least = MORE_ELEMENTS * self.elements[-1] if number else 0
         factor = MESH_STEPS[number]
         for _ in range(6):
@@ -225,6 +241,8 @@ class StressCase:
             self.sizes = self.sizes.scaled(factor)
         load = fem.Load(self.loaded, self.force, self.share)
         solution = fem.solve(mesh, self.held, load, self.material.stiffness, self.material.poisson)
+        if number:
+            solution.system = None  # only the first one is needed again, for the buckling
         self.results.append(self._judge(solution))
         return True
 
@@ -358,7 +376,7 @@ def _neighbours(row: Sections) -> Array:
     for i in range(count - 1):
         apart = np.linalg.norm(row.starts[i + 1] - row.starts[i])
         alike = row.directions[i] @ row.directions[i + 1] > 0.98
-        if alike and apart <= max(row.thickness[i], row.thickness[i + 1]):
+        if alike and apart <= max(row.lengths[i], row.lengths[i + 1]):
             weights[i, i + 1] = weights[i + 1, i] = 0.5
     return weights / weights.sum(axis=1, keepdims=True)
 

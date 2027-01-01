@@ -37,6 +37,8 @@ NECK_SHARE = 0.25
 RAY_START = 1e-4
 SECTION_SHIFT = 0.2
 """Sections through the wall lie this share of the thickness beside the edge"""
+SECTION_DEG = 35.0
+"""A section ends on a surface that faces away from its start, give or take this angle"""
 
 
 @dataclass(slots=True)
@@ -184,7 +186,6 @@ class Sections:
     starts: Array
     directions: Array
     lengths: Array
-    thickness: Array
 
 
 @dataclass(slots=True)
@@ -268,15 +269,17 @@ def _measure(surface: Surface, item: Any, all_items: Sequence[Any]) -> Zone:
     radius = np.minimum(np.minimum(ZONE_SHARE * thickness, ZONE_MAX_MM), NECK_SHARE * across)
     radius = np.maximum(radius, 0.05)
 
-    shift = np.minimum(SECTION_SHIFT * thickness, NECK_SHARE * across)[:, None]
+    # Every cross-section behind the edge counts, also a thick one right beside a thin one.
     sections = []
     for which, (way, into) in enumerate(ways):
-        starts = points + shift * into
-        length = _through(surface, starts, way)
-        # A line along the wall instead of through it says nothing about a cross-section.
-        good = np.isfinite(lengths[:, which]) & (length <= 1.5 * thickness) & (length > 0.2)
+        own = np.where(np.isfinite(lengths[:, which]), lengths[:, which], 0.0)
+        shift = np.minimum(np.minimum(SECTION_SHIFT * own, ZONE_MAX_MM), NECK_SHARE * across)
+        starts = points + shift[:, None] * into
+        length, hit = first_hits(surface, starts + RAY_START * way, way)
+        straight = (way * surface.normals[hit]).sum(-1) > np.cos(np.radians(SECTION_DEG))
+        good = (own > 0) & (hit >= 0) & straight & (length > 0.2)
         if good.any():
-            sections.append(Sections(starts[good], way[good], length[good], thickness[good]))
+            sections.append(Sections(starts[good], way[good], length[good]))
     return Zone(kind, (one, two), points, radius, thickness, sections)
 
 

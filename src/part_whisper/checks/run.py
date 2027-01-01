@@ -55,7 +55,7 @@ class CouldNotCheck(Exception):
     """The message is the reason shown to the user."""
 
 
-class _Progress:
+class ProgressGuard:
     """Passes the progress on. An error raised by the receiver means "stop" and is never hidden."""
 
     def __init__(self, tell: Callable[[float, str], None]) -> None:
@@ -82,7 +82,7 @@ class _Progress:
 
 
 @dataclass(slots=True)
-class _Printing:
+class Printing:
     model: PrintModel
     mesh: Triangles
     views: list[Overhang]
@@ -93,7 +93,7 @@ def run_checks(
     part: BuiltPart, settings: CheckSettings, progress: Callable[[float, str], None]
 ) -> ChecksResult:
     started = time.perf_counter()
-    tell = _Progress(progress)
+    tell = ProgressGuard(progress)
     needs = part.recipe.requirements
     data = MATERIALS[needs.material]
     tell(0.02, "Reading the part")
@@ -103,30 +103,32 @@ def run_checks(
     reason: str | None = None
     try:
         surface = read_surface(part.solid)
-        case = _stress_case(part, surface, settings)
+        case = stress_case(part, surface, settings)
         if case is not None:
             tell(0.1, "Calculating the stress")
             case.calculate()
-            tell(0.35, "Calculating again with smaller elements")
+            tell(0.3, "Looking for thin walls that could give way to the side")
+            check_buckling(case, tell)
+            tell(0.4, "Calculating again with smaller elements")
             case.calculate()
     except Exception as error:
         case, reason = None, tell.reason(error)
 
     tell(0.65, "Checking six print directions")
-    view: _Printing | None = None
+    view: Printing | None = None
     print_reason: str | None = None
     if data.printed:
         try:
-            view = _look_at_printing(part, surface, settings)
+            view = look_at_printing(part, surface, settings)
         except Exception as error:
             print_reason = tell.reason(error)
 
-    chosen = _choose(view, case, settings, needs.no_supports)
+    chosen = choose(view, case, settings, needs.no_supports)
     if case is not None and case.difference(_up(chosen, case, view)) > MESH_AGREEMENT:
         tell(0.7, "The two calculations differ, so a third one follows")
         try:
             case.calculate()
-            chosen = _choose(view, case, settings, needs.no_supports)
+            chosen = choose(view, case, settings, needs.no_supports)
         except Exception as error:
             tell.reason(error)  # the first two calculations still count
 
@@ -134,7 +136,7 @@ def run_checks(
     up = _up(chosen, case, view)
     if case is not None:
         try:
-            stress = _stress_result(part, surface, case, up, settings)
+            stress = _stress_result(part, case, up)
         except Exception as error:
             stress = _no_stress(part, "could_not_check", tell.reason(error))
     elif needs.special_use is not None:
@@ -177,7 +179,7 @@ def required_factor(part_printed: bool, settings: CheckSettings) -> float:
     return settings.safety_factor_plastic if part_printed else settings.safety_factor_metal
 
 
-def _stress_case(part: BuiltPart, surface: Surface, settings: CheckSettings) -> StressCase | None:
+def stress_case(part: BuiltPart, surface: Surface, settings: CheckSettings) -> StressCase | None:
     recipe = part.recipe
     needs = recipe.requirements
     if needs.special_use is not None:
@@ -204,7 +206,15 @@ def _stress_case(part: BuiltPart, surface: Surface, settings: CheckSettings) -> 
     return prepare(part.solid, surface, held, loaded, needs.load, needs.material, required)
 
 
-def _up(chosen: int | None, case: StressCase | None, view: _Printing | None) -> Array | None:
+def check_buckling(case: StressCase, tell: ProgressGuard) -> None:
+    """A failure here only means that buckling stays in the list of what was not checked."""
+    try:
+        case.calculate_buckling()
+    except Exception as error:
+        tell.reason(error)
+
+
+def _up(chosen: int | None, case: StressCase | None, view: Printing | None) -> Array | None:
     """The print direction for the strength. Without a print check, the weakest one counts."""
     if case is None or not case.material.printed:
         return None
@@ -227,18 +237,17 @@ def _no_stress(part: BuiltPart, verdict: Verdict, reason: str) -> StressResult:
 
 def _stress_result(
     part: BuiltPart,
-    surface: Surface | None,
     case: StressCase,
     up: Array | None,
-    settings: CheckSettings,
 ) -> StressResult:
-    assert surface is not None
+    surface = case.surface
     needs = part.recipe.requirements
     data = case.material
-    factor = case.factor(up)
+    factor, material_factor = case.factor(up), case.strength_factor(up)
     if not np.isfinite(factor):
         raise CalculationError("The stress calculation did not reach a result.")
-    factor = min(factor, LARGEST_FACTOR)
+    buckles = factor < material_factor
+    factor, material_factor = min(factor, LARGEST_FACTOR), min(material_factor, LARGEST_FACTOR)
     difference = case.difference(up)
     alone = len(case.results) < 2
     uncertain = alone or difference > MESH_AGREEMENT
@@ -251,20 +260,25 @@ def _stress_result(
     source = worst if uncertain else result
     spot, state = source.points[place], source.stress[place : place + 1]
     strength = case.governing_strength(state, up)
-    judged = strength / factor
+    judged = strength / material_factor
     everywhere = case.used(result.solution.node_stress, up) * strength
     peak = float(max(everywhere.max(), judged))
 
     moved = np.linalg.norm(result.solution.displacement, axis=1)
     bending = float(moved.max())
     size = np.ptp(surface.points, axis=0)
+    if buckles and case.buckling_spot is not None:
+        spot = case.buckling_spot
+    share = (spot - surface.points.min(axis=0)) / np.maximum(size, 1e-9)
     near, kind = _near(part, surface, case, spot)
     weak = WeakSpot(
         position=_vector(spot),
-        sentence=words.weak_sentence(
-            part.recipe, near, (spot - surface.points.min(axis=0)) / np.maximum(size, 1e-9)
+        sentence=words.buckling_sentence(share)
+        if buckles
+        else words.weak_sentence(part.recipe, near, share),
+        suggestion=words.suggestion(
+            part.recipe, near, "buckling" if buckles else kind, data, verdict == "looks_ok"
         ),
-        suggestion=words.suggestion(part.recipe, near, kind, data, verdict == "looks_ok"),
     )
     return StressResult(
         recipe_hash=part.recipe_hash,
@@ -282,7 +296,7 @@ def _stress_result(
         max_bending_mm=round(bending, 5),
         weak_spot=weak,
         warnings=_warnings(part, case, result, peak, judged, everywhere, bending, uncertain),
-        not_checked=words.not_checked(needs.material),
+        not_checked=words.not_checked(needs.material, case.buckling is not None),
         mesh_elements=case.elements,
         mesh_difference=None if alone else round(difference, 4),
         field=_field(result, everywhere, max(judged, strength / case.required), bending, size),
@@ -372,8 +386,9 @@ def _warnings(
             f"every finer calculation, so it does not count for the result.{advice}"
         )
     if bending > 0.5 * case.thinnest:
+        bends, walls = (words.length_text(v, part.recipe) for v in (bending, case.thinnest))
         warnings.append(
-            f"The part bends {bending:.1f} mm, which is a lot for walls of {case.thinnest:.1f} mm. "
+            f"The part bends {bends}, which is a lot for walls of {walls}. "
             "The calculation is made for small bending, so the numbers are less exact."
         )
     if case.material.note:
@@ -416,9 +431,7 @@ def _triangles(part: BuiltPart) -> Triangles:
     return importlib.import_module("part_whisper.geometry").triangulate(part)
 
 
-def _look_at_printing(
-    part: BuiltPart, surface: Surface | None, settings: CheckSettings
-) -> _Printing:
+def look_at_printing(part: BuiltPart, surface: Surface | None, settings: CheckSettings) -> Printing:
     mesh = _triangles(part)
     model = printing.read_model(part.solid, mesh)
     views = [printing.look_from(model, up, settings.printer) for _, up, _ in DIRECTIONS]
@@ -426,7 +439,7 @@ def _look_at_printing(
     if surface is not None:
         _, thickness = wall_thickness(surface)
         thinnest = float(thickness.min()) if len(thickness) else None
-    return _Printing(model, mesh, views, thinnest)
+    return Printing(model, mesh, views, thinnest)
 
 
 def _strengths(
@@ -441,8 +454,8 @@ def _strengths(
     return factors, [verdict_for(f, case.required) if f else None for f in factors]
 
 
-def _choose(
-    view: _Printing | None, case: StressCase | None, settings: CheckSettings, no_supports: bool
+def choose(
+    view: Printing | None, case: StressCase | None, settings: CheckSettings, no_supports: bool
 ) -> int | None:
     if view is None:
         return None
@@ -462,7 +475,7 @@ def _choose(
 
 def _print_result(
     part: BuiltPart,
-    view: _Printing,
+    view: Printing,
     case: StressCase | None,
     chosen: int,
     settings: CheckSettings,
@@ -487,15 +500,14 @@ def _print_result(
                 )
             )
     if thin is not None and thin < printer.min_wall_mm - 1e-3:
-        message = (
-            f"The thinnest wall is {thin:.2f} mm. At least {printer.min_wall_mm:g} mm is wanted."
-        )
+        wall, least = (words.length_text(v, part.recipe) for v in (thin, printer.min_wall_mm))
+        message = f"The thinnest wall is {wall}. At least {least} is wanted."
         problems.append(Problem(level="warning", code="thin_wall", message=message))
         if thin < printer.nozzle_mm - 1e-3:
             status, headline = "not_possible", "Too thin to print"
             reason = (
-                f"The thinnest wall is {thin:.2f} mm, but one printed line is already "
-                f"{printer.nozzle_mm:g} mm wide."
+                f"The thinnest wall is {wall}, but one printed line is already "
+                f"{words.length_text(printer.nozzle_mm, part.recipe)} wide."
             )
         elif status == "ok":
             status, headline, reason = "warning", "Thin walls", message
@@ -524,7 +536,7 @@ def _print_result(
     )
 
 
-def _hanging_faces(view: _Printing, best: Overhang) -> list[str]:
+def _hanging_faces(view: Printing, best: Overhang) -> list[str]:
     """Names of the faces that need supports, the largest area first."""
     areas: dict[str, float] = {}
     for triangle in best.triangles:
@@ -533,7 +545,7 @@ def _hanging_faces(view: _Printing, best: Overhang) -> list[str]:
     return [name for name in sorted(areas, key=lambda n: -areas[n]) if name]
 
 
-def _why_supports(part: BuiltPart, view: _Printing, best: Overhang, angle: float) -> str:
+def _why_supports(part: BuiltPart, view: Printing, best: Overhang, angle: float) -> str:
     if not len(best.triangles):
         return "A part of it starts in the air, with nothing below it."
     spoken = [words.face_words(part.recipe, name) for name in _hanging_faces(view, best)]
@@ -545,7 +557,7 @@ def _why_supports(part: BuiltPart, view: _Printing, best: Overhang, angle: float
     )
 
 
-def _avoid_supports(part: BuiltPart, view: _Printing, best: Overhang) -> str:
+def _avoid_supports(part: BuiltPart, view: Printing, best: Overhang) -> str:
     """What to change in the design, because the result text must not change instead."""
     kinds = []
     for name in _hanging_faces(view, best):
@@ -580,7 +592,7 @@ def _rows(part: BuiltPart, stress: StressResult, printed: PrintResult) -> list[R
         if stress.safety_factor is not None and stress.max_bending_mm is not None:
             got += (
                 f": {stress.safety_factor:.1f} times the strength it needs, bends "
-                f"{_millimeters(stress.max_bending_mm)}"
+                f"{words.length_text(stress.max_bending_mm, part.recipe)}"
             )
         rows.append(
             RequirementRow(
@@ -618,9 +630,3 @@ def _rows(part: BuiltPart, stress: StressResult, printed: PrintResult) -> list[R
             )
         )
     return rows
-
-
-def _millimeters(value: float) -> str:
-    return (
-        f"{value:.1f} mm" if value >= 1 else f"{value:.2g} mm" if value >= 0.01 else "under 0.01 mm"
-    )

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator, Sequence
-from typing import Any
+from typing import Any, Literal
 
 from part_whisper.checks.materials import MATERIALS, MaterialData
 from part_whisper.contracts import Verdict
@@ -42,7 +42,7 @@ def special_use_notice(use: SpecialUse) -> str:
     )
 
 
-def not_checked(material: Material) -> list[str]:
+def not_checked(material: Material, buckling_checked: bool = False) -> list[str]:
     """Everything that the strength check leaves out. Always shown."""
     data = MATERIALS[material]
     items = [
@@ -63,11 +63,12 @@ def not_checked(material: Material) -> list[str]:
             "Heat.",
             "The quality of the material and of the work on it, such as welding.",
         ]
-    items += [
-        "Thin parts that suddenly bend to the side when they are pressed together (buckling).",
-        "The weight of the part itself.",
-    ]
-    return items
+    if not buckling_checked:
+        items.append(
+            "Thin walls that suddenly give way to the side when they are pressed together "
+            "(buckling)."
+        )
+    return [*items, "The weight of the part itself."]
 
 
 CREEP_PLA = (
@@ -84,6 +85,17 @@ def load_text(load: LoadRequirement) -> str:
     if load.mass_kg is not None:
         return f"Holds {load.mass_kg:g} kg"
     return f"Holds {load.force_n:g} newtons"
+
+
+def length_text(value: float, recipe: Recipe) -> str:
+    """A length in the unit that the user works in, for example "4.5 mm" or "0.18 in"."""
+    unit, digits = recipe.display_unit, 2
+    if unit == "in":
+        value, digits = value / 25.4, 3
+    if 0 < value < 10**-digits:
+        return f"under {10**-digits:g} {unit}"
+    text = f"{value:.{digits if value < 10 else 1}f}".rstrip("0").rstrip(".")
+    return f"{text} {unit}"
 
 
 # ------------------------------------------------------------------------------- places
@@ -162,6 +174,13 @@ def weak_sentence(recipe: Recipe, near: Sequence[str], share: Sequence[float]) -
     return f"The weakest spot is {where}."
 
 
+def buckling_sentence(share: Sequence[float]) -> str:
+    return (
+        f"The weakest spot is a thin wall {place_words(share)}. It gives way to the side (it "
+        "buckles) before the material breaks."
+    )
+
+
 # ---------------------------------------------------------------------------- sliders
 
 _NAME = re.compile(r"(?<![a-z0-9_])[a-z_][a-z0-9_]*")
@@ -217,7 +236,7 @@ def thickness_parameters(recipe: Recipe, features: Sequence[str] | None = None) 
 def suggestion(
     recipe: Recipe,
     near: Sequence[str],
-    kind: str | None,
+    kind: Literal["inner_corner", "held_edge", "buckling"] | None,
     material: MaterialData,
     passed: bool,
 ) -> str:
@@ -238,6 +257,8 @@ def suggestion(
         steps.append("round the sharp inner corner there (add a fillet)")
     elif kind == "held_edge":
         steps.append("make the part thicker toward the face where it is held")
+    elif kind == "buckling":
+        steps.append("give the free edge of this wall a rib")
     elif not passed:
         steps.append("use a stronger material" if material.printed else "shorten the lever arm")
     return start + ", or ".join(steps) + "."
