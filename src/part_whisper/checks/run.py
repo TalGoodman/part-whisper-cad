@@ -21,6 +21,7 @@ from part_whisper.checks.fem import Array, CalculationError
 from part_whisper.checks.materials import MATERIALS
 from part_whisper.checks.printing import DIRECTIONS, Overhang, PrintModel
 from part_whisper.checks.solid import (
+    Inside,
     Surface,
     distance_to_triangles,
     match_faces,
@@ -137,7 +138,7 @@ def run_checks(
     up = _up(chosen, case, view)
     if case is not None:
         try:
-            stress = _stress_result(part, case, up)
+            stress = _stress_result(part, case, up, chosen if view else None)
         except Exception as error:
             stress = _no_stress(part, "could_not_check", tell.reason(error))
     elif needs.special_use is not None:
@@ -253,7 +254,7 @@ def _no_stress(part: BuiltPart, verdict: Verdict, reason: str) -> StressResult:
         headline=words.HEADLINES[verdict],
         reason=reason,
         material=material,
-        not_checked=words.not_checked(material),
+        not_checked=words.not_checked(material, loose=_stands_loose(part)),
     )
 
 
@@ -261,6 +262,7 @@ def _stress_result(
     part: BuiltPart,
     case: StressCase,
     up: Array | None,
+    chosen: int | None,
 ) -> StressResult:
     surface = case.surface
     needs = part.recipe.requirements
@@ -268,6 +270,11 @@ def _stress_result(
     factor, material_factor = case.factor(up), case.strength_factor(up)
     if not np.isfinite(factor):
         raise CalculationError("The stress calculation did not reach a result.")
+    if case.neck_too_narrow:
+        raise CalculationError(
+            "The part has a place that is too narrow for this calculation, and the load goes "
+            "through it."
+        )
     buckles = factor < material_factor
     factor, material_factor = min(factor, LARGEST_FACTOR), min(material_factor, LARGEST_FACTOR)
     difference = case.difference(up)
@@ -299,15 +306,23 @@ def _stress_result(
         if buckles
         else words.weak_sentence(part.recipe, near, share),
         suggestion=words.suggestion(
-            part.recipe, near, "buckling" if buckles else kind, data, verdict == "looks_ok"
+            part.recipe,
+            near,
+            "buckling" if buckles else kind,
+            data,
+            verdict == "looks_ok",
+            _wall_at(surface, spot),
         ),
     )
+    reason = _verdict_reason(verdict, factor, case.required, _printed(case, chosen))
+    if _held_with_holes(part, case):
+        reason = " ".join(filter(None, (reason, words.HELD_WITH_HOLES)))
     return StressResult(
         recipe_hash=part.recipe_hash,
         verdict=verdict,
         uncertain=uncertain,
         headline=words.HEADLINES[verdict],
-        reason=_verdict_reason(verdict, factor, case.required),
+        reason=reason,
         material=needs.material,
         load_n=round(float(np.linalg.norm(case.force)), 3),
         safety_factor=round(factor, 3),
@@ -318,27 +333,77 @@ def _stress_result(
         max_bending_mm=round(bending, 5),
         weak_spot=weak,
         warnings=_warnings(part, case, result, peak, judged, everywhere, bending, uncertain),
-        not_checked=words.not_checked(needs.material, case.buckling is not None),
+        not_checked=words.not_checked(
+            needs.material, case.buckling is not None, _stands_loose(part)
+        ),
         mesh_elements=case.elements,
         mesh_difference=None if alone else round(difference, 4),
         field=_field(result, everywhere, max(judged, strength / case.required), bending, size),
     )
 
 
-def _verdict_reason(verdict: Verdict, factor: float, required: float) -> str | None:
+def _verdict_reason(
+    verdict: Verdict, factor: float, required: float, printed: str | None
+) -> str | None:
+    """The verdict in one or two sentences. `printed` is the print direction that it holds for."""
+    when = f" when it is {printed}" if printed else ""
     if verdict == "looks_ok":
-        return None
+        if printed is None:
+            return None
+        return (
+            f"It has {words.times(factor)} times the strength it needs for this load{when}, and "
+            f"{required:g} times is wanted. Printed in another direction, it can be much weaker."
+        )
     if verdict == "borderline":
         return (
-            f"It has {factor:.1f} times the strength it needs for this load, but {required:g} "
-            "times is wanted. Make it stronger before you rely on it."
+            f"It has {words.times(factor)} times the strength it needs for this load{when}, but "
+            f"{required:g} times is wanted. Make it stronger before you rely on it."
         )
     return (
-        f"It has only {factor:.1f} times the strength it needs for this load, and {required:g} "
-        "times is wanted. Expect it to break or to bend for good."
+        f"It has only {words.times(factor)} times the strength it needs for this load{when}, and "
+        f"{required:g} times is wanted. Expect it to break or to bend for good."
         if factor >= 1
-        else "The load is higher than what the part can take. Expect it to break."
+        else f"The load is higher than what the part can take{when}. Expect it to break."
     )
+
+
+def _printed(case: StressCase, chosen: int | None) -> str | None:
+    """For example "printed lying on its left side". None for metal."""
+    if not case.material.printed:
+        return None
+    return f"printed {DIRECTIONS[chosen][2]}" if chosen is not None else "printed in any direction"
+
+
+def _held_with_holes(part: BuiltPart, case: StressCase) -> bool:
+    """Does a held face have a hole in it, for a screw for example?"""
+    inside = Inside(part.solid)
+    for number in case.held:
+        face = case.surface.faces[number]
+        for wire in face.innerWires():
+            # Behind a hole there is nothing. Behind a pillar that stands on the face there is.
+            middle = wire.Center()
+            behind = middle - face.normalAt(middle) * 0.05
+            if not inside(np.array(behind.toTuple())):
+                return True
+    return False
+
+
+def _stands_loose(part: BuiltPart) -> bool:
+    """A part that is held only at its underside, without any hole there, just stands."""
+    held = [f for name in part.recipe.faces.fixed for f in part.named_faces.get(name, [])]
+    return bool(held) and all(
+        face.geomType() == "PLANE" and face.normalAt().z < -0.99 and not face.innerWires()
+        for face in held
+    )
+
+
+def _wall_at(surface: Surface, spot: Array) -> float:
+    """How thick the wall is at a place, in mm."""
+    places, thickness = wall_thickness(surface)
+    if not len(places):
+        return float(np.ptp(surface.points, axis=0).min())
+    nearest = np.argsort(np.linalg.norm(places - spot, axis=1))[:8]
+    return float(thickness[nearest].min())
 
 
 def _near(
@@ -399,7 +464,8 @@ def _warnings(
             else "at the edge where the part is held"
         )
         advice = (
-            " A fillet there spreads the stress."
+            f" {words.fillet_text(_wall_at(case.surface, spot), part.recipe).capitalize()} there "
+            "spreads the stress."
             if kind == "inner_corner"
             else " In reality the wall and the screws give way a little, which lowers it."
         )
@@ -612,10 +678,12 @@ def _rows(part: BuiltPart, stress: StressResult, printed: PrintResult) -> list[R
             "likely_too_weak": "not_met",
         }.get(stress.verdict, "could_not_check")
         got = stress.headline + (" (uncertain)" if stress.uncertain else "")
+        label = next((d.label for d in printed.directions if d.id == printed.chosen), None)
+        printed_how = f" when it is printed {label}" if label else ""
         if stress.safety_factor is not None and stress.max_bending_mm is not None:
             got += (
-                f": {stress.safety_factor:.1f} times the strength it needs, bends "
-                f"{words.length_text(stress.max_bending_mm, part.recipe)}"
+                f": {words.times(stress.safety_factor)} times the strength it needs{printed_how}, "
+                f"bends {words.length_text(stress.max_bending_mm, part.recipe)}"
             )
         rows.append(
             RequirementRow(

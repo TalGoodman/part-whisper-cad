@@ -8,12 +8,14 @@ Owner: engineering-checks.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterator, Sequence
 from typing import Any, Literal
 
 from part_whisper.checks.materials import MATERIALS, MaterialData
 from part_whisper.contracts import Verdict
+from part_whisper.recipe.formula import evaluate
 from part_whisper.recipe.schema import LoadRequirement, Material, Parameter, Recipe, SpecialUse
 
 HEADLINES: dict[Verdict, str] = {
@@ -42,8 +44,18 @@ def special_use_notice(use: SpecialUse) -> str:
     )
 
 
-def not_checked(material: Material, buckling_checked: bool = False) -> list[str]:
-    """Everything that the strength check leaves out. Always shown."""
+def times(factor: float) -> str:
+    """A safety factor with one decimal, rounded down, so that 2.97 never reads as 3.0."""
+    return f"{math.floor(factor * 10 + 1e-6) / 10:.1f}"
+
+
+def not_checked(
+    material: Material, buckling_checked: bool = False, loose: bool = False
+) -> list[str]:
+    """Everything that the strength check leaves out. Always shown.
+
+    `loose` is for a part that only stands on its underside and is not fixed to anything.
+    """
     data = MATERIALS[material]
     items = [
         "Wall screws, anchors and the wall itself. The calculation holds the whole marked face, "
@@ -68,7 +80,18 @@ def not_checked(material: Material, buckling_checked: bool = False) -> list[str]
             "Thin walls that suddenly give way to the side when they are pressed together "
             "(buckling)."
         )
+    if loose:
+        items.append(
+            "Tipping over or sliding away. The calculation holds the underside in place, but the "
+            "part only stands there."
+        )
     return [*items, "The weight of the part itself."]
+
+
+HELD_WITH_HOLES = (
+    "The whole held face counts as fixed here. Loose screws or a wall that gives way are not "
+    "covered, and then the real reserve can be much smaller."
+)
 
 
 CREEP_PLA = (
@@ -202,7 +225,7 @@ def names_in(value: Any) -> set[str]:
     return set()
 
 
-def _sizes(feature: Any) -> Iterator[tuple[str, Any]]:
+def sizes_of(feature: Any) -> Iterator[tuple[str, Any]]:
     for name in ("thickness", "wall", "legs", "size", "diameter", "length", "width", "height"):
         if hasattr(feature, name):
             yield name, getattr(feature, name)
@@ -226,7 +249,7 @@ def thickness_parameters(recipe: Recipe, features: Sequence[str] | None = None) 
             continue
         if feature.type in ("hole", "slot", "pocket"):
             continue
-        for field, value in _sizes(feature):
+        for field, value in sizes_of(feature):
             names = names_in(value)
             if field in ("thickness", "wall"):
                 found |= names
@@ -239,14 +262,27 @@ def thickness_parameters(recipe: Recipe, features: Sequence[str] | None = None) 
     return [p for p in recipe.parameters if p.id in found and p.unit == "mm"]
 
 
+def useful_radius(wall_mm: float) -> float:
+    """The fillet radius in mm that is worth it: one and a half times as large as the wall is thick.
+
+    docs/ENGINEERING.md has the measurements behind this.
+    """
+    return max(math.ceil(2 * 1.5 * wall_mm - 1e-6) / 2, 0.5)
+
+
+def fillet_text(wall_mm: float, recipe: Recipe) -> str:
+    return f"a fillet of about {length_text(useful_radius(wall_mm), recipe)} radius"
+
+
 def suggestion(
     recipe: Recipe,
     near: Sequence[str],
     kind: Literal["inner_corner", "held_edge", "buckling"] | None,
     material: MaterialData,
     passed: bool,
+    wall_mm: float,
 ) -> str:
-    """One sentence on what would help at the weakest spot."""
+    """One sentence on what would help at the weakest spot. `wall_mm` is how thick it is there."""
     features = []
     for name in near:
         feature = recipe.feature(name.partition(".")[0])
@@ -259,8 +295,22 @@ def suggestion(
         steps.append(f"raise “{sliders[0].label}”")
     elif kind != "held_edge":
         steps.append("make the part thicker there")
+    radius = useful_radius(wall_mm)
+    small = [
+        feature
+        for feature in (recipe.feature(name) for name in features if name)
+        if feature.type == "fillet" and evaluate(feature.radius, recipe.values()) < wall_mm
+    ]
     if kind == "inner_corner":
-        steps.append("round the sharp inner corner there (add a fillet)")
+        steps.append(
+            f"round the sharp inner corner there with {fillet_text(wall_mm, recipe)} if there is "
+            "room for it, because a much smaller one does not help"
+        )
+    elif small and kind != "buckling":
+        steps.append(
+            f"make the rounded edge there larger, with a radius of about "
+            f"{length_text(radius, recipe)}"
+        )
     elif kind == "held_edge":
         steps.append("make the part thicker toward the face where it is held")
     elif kind == "buckling":

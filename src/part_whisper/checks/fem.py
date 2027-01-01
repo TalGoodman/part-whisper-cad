@@ -8,6 +8,7 @@ Owner: engineering-checks.
 
 from __future__ import annotations
 
+import contextlib
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from numpy.typing import NDArray
 from pyamg.multilevel import MultilevelSolver
 from pyamg.relaxation.smoothing import change_smoothers
 from scipy.linalg import cho_factor, cho_solve
+from scipy.sparse.linalg import ArpackError, LinearOperator, eigsh, splu
 from scipy.spatial import KDTree
 from skfem import Basis, ElementTetP2, FacetBasis, MeshTet
 
@@ -34,11 +36,23 @@ Ints = NDArray[np.int64]
 netgen.SetMessageImportance(0)
 
 SOLVER_TOLERANCE = 1e-5
-MAX_STEPS = 400
+MAX_STEPS = 80
+"""Compact parts need 10 to 45 steps. Above this, the direct solution is faster."""
+EARLY_STEPS = 20
+EARLY_REST = 0.5
+"""When more than this share of the rest is left after the early steps, the iteration is given up.
+Compact parts are below 0.1 then, and thin webs above 0.8."""
+DIRECT_LIMIT = 150_000
+"""Largest number of unknowns for the direct solution, because of its memory"""
 BUCKLING_SHAPES = 3
 BUCKLING_STEPS = 40
-FAR_AWAY = 5.0
-"""After 6 steps, a part this many times above the wanted factor is not calculated further"""
+BUCKLING_RESIDUAL = 0.005
+"""The buckling value counts only when the rest of its equation is smaller than this share"""
+CYCLE_QUALITY = 13.0
+"""The multigrid cycle may make the rest look smaller than it is, by at most this factor. It follows
+from `MAX_STEPS`: conjugate gradients reach 1e-5 in n steps when sqrt(condition) is about n / 6."""
+NO_PRESSURE = 1e-6
+"""Nothing in the part is pressed together when the load takes away less stiffness than this"""
 VOIGT = ((0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1))
 
 
@@ -152,6 +166,8 @@ class _System:
     stiffness: Any
     solver: MultilevelSolver
     free: Ints
+    factor: Any = None
+    """The equations solved directly (SuperLU), when the iteration was not enough"""
 
 
 @dataclass(slots=True)
@@ -170,8 +186,9 @@ class Solution:
     held: Ints
     system: _System | None = None
 
-    def stress_at(self, points: Array) -> Array:
-        """Stress at points inside the part, straight from the element each one lies in."""
+    def stress_at(self, points: Array) -> tuple[Array, Array]:
+        """Stress at points inside the part, straight from the element each one lies in, and the
+        size of that element."""
         mesh = self.solid_mesh.mesh
         corners = mesh.p.T[mesh.t.T]
         tree = KDTree(corners.mean(axis=1))
@@ -179,14 +196,18 @@ class Solution:
         _, near = tree.query(points, k=count)
         near = near.reshape(len(points), count)
         origin = corners[:, 0]
-        inverse = np.linalg.inv(np.swapaxes(corners[:, 1:] - origin[:, None], 1, 2))
+        sides = np.swapaxes(corners[:, 1:] - origin[:, None], 1, 2)
+        inverse = np.linalg.inv(sides)
         local = np.einsum("pkij,pkj->pki", inverse[near], points[:, None] - origin[near])
         weights = np.concatenate([1 - local.sum(-1, keepdims=True), local], axis=-1)
         best = np.argmax(weights.min(axis=-1), axis=1)
         rows = np.arange(len(points))
         share = np.clip(weights[rows, best], 0, None)
         share /= share.sum(axis=1, keepdims=True)
-        return np.einsum("pc,pcs->ps", share, self.element_stress[near[rows, best]])
+        element = near[rows, best]
+        # The edge of a regular tetrahedron with the same volume.
+        size = np.cbrt(np.sqrt(2) * np.abs(np.linalg.det(sides[element])))
+        return np.einsum("pc,pcs->ps", share, self.element_stress[element]), size
 
 
 def solve(solid_mesh: SolidMesh, held: Sequence[int], load: Load, e: float, nu: float) -> Solution:
@@ -210,10 +231,10 @@ def solve(solid_mesh: SolidMesh, held: Sequence[int], load: Load, e: float, nu: 
     force = _force(solid_mesh, load, len(nodes))
     moved = np.zeros_like(nodes)
     solver = _multigrid(stiffness, nodes, free, np.asarray(mesh.edges))
-    moved[free], steps = _solve(stiffness, force[free], solver)
+    moved[free], steps, factor = _solve(stiffness, force[free], solver)
     element_stress = _stress(mesh, moved[numbers], lam, mu)
     node_stress = _average(element_stress, numbers, mesh, len(nodes))
-    system = _System(stiffness, solver, free)
+    system = _System(stiffness, solver, free, factor)
     return Solution(
         solid_mesh, nodes, numbers, moved, element_stress, node_stress, steps, fixed, system
     )
@@ -327,33 +348,131 @@ def _multigrid(matrix: Any, nodes: Array, free: Ints, edges: Ints) -> Multilevel
     return solver
 
 
-def _solve(matrix: Any, force: Array, solver: MultilevelSolver) -> tuple[Array, int]:
-    """Conjugate gradients, with one multigrid cycle per step."""
+class _TooSlow(Exception):
+    pass
+
+
+def _solve(matrix: Any, force: Array, solver: MultilevelSolver) -> tuple[Array, int, Any]:
+    """Conjugate gradients, with one multigrid cycle per step.
+
+    Long slender parts and thin webs need hundreds of steps, or never get there. The same parts are
+    quick to solve directly, so that is what happens after `MAX_STEPS`.
+    """
     history: list[float] = []
-    answer: Any = solver.solve(
-        force.ravel(), tol=SOLVER_TOLERANCE, accel="cg", maxiter=MAX_STEPS, residuals=history
-    )
-    left = np.linalg.norm(force.ravel() - matrix @ answer) / np.linalg.norm(force)
-    if not np.isfinite(left) or left > 1e-3:
+
+    def look(_: Array) -> None:
+        if len(history) > EARLY_STEPS and history[EARLY_STEPS] > EARLY_REST * history[0]:
+            raise _TooSlow
+
+    with contextlib.suppress(_TooSlow):
+        answer: Any = solver.solve(
+            force.ravel(),
+            tol=SOLVER_TOLERANCE,
+            accel="cg",
+            maxiter=MAX_STEPS,
+            residuals=history,
+            callback=look,
+        )
+        if _rest(matrix, answer, force) <= 10 * SOLVER_TOLERANCE:
+            return answer.reshape(-1, 3), len(history) - 1, None
+    factor = _factorize(matrix)
+    answer = factor.solve(force.ravel())
+    if _rest(matrix, answer, force) > 10 * SOLVER_TOLERANCE:
         raise CalculationError("The stress calculation did not reach a result.")
-    return answer.reshape(-1, 3), len(history) - 1
+    return answer.reshape(-1, 3), len(history) - 1, factor
+
+
+def _rest(matrix: Any, answer: Array, force: Array) -> float:
+    """How far the equations are from being solved. Infinite when the answer makes no sense."""
+    left = float(np.linalg.norm(force.ravel() - matrix @ answer) / np.linalg.norm(force))
+    return left if np.isfinite(left) else np.inf
+
+
+def _factorize(matrix: Any) -> Any:
+    """Direct solution of the equations. Takes much memory, so not for every size."""
+    if matrix.shape[0] > DIRECT_LIMIT:
+        raise CalculationError("The part is too large and too thin for this calculation.")
+    return splu(
+        sparse.csc_matrix(matrix),
+        permc_spec="MMD_AT_PLUS_A",
+        diag_pivot_thresh=0.0,
+        options={"SymmetricMode": True},
+    )
+
+
+# ----------------------------------------------------------------------------- buckling
 
 
 def buckling(solution: Solution, enough: float) -> tuple[float, Array]:
     """How many times the load it takes until thin walls give way to the side, and where.
 
     Linear buckling: the smallest factor at which the stress of the load takes away all the
-    stiffness against some movement. The answer is infinite when nothing is pressed together. A
-    part that is far above `enough` is not calculated to the end.
+    stiffness against some movement. The answer is infinite when nothing is pressed together. When
+    the factor is surely above `enough`, the answer may be lower than the real value, but never
+    below `enough`.
 
-    The method is LOBPCG (Knyazev 2001) with the multigrid cycle of the stress calculation. The
-    version in SciPy does not give the value of its last step, which is needed here.
+    Every method here comes closer to the real value from above, which is the wrong side. So none of
+    them may stop because the value changes slowly. Only the residual of the equation counts.
     """
     system = solution.system
     if system is None:
         raise ValueError("the equations of this solution are gone")
-    stiffness, softening = system.stiffness, -_stress_stiffness(solution, system.free)
-    cycle = system.solver.aspreconditioner()
+    softening = -_stress_stiffness(solution, system.free)
+    found = None
+    if system.factor is None:
+        found = _buckling_steps(system, softening, enough)
+    if found is None:
+        if system.factor is None:
+            system.factor = _factorize(system.stiffness)
+        found = _buckling_direct(system, softening, enough)
+    value, shape = found
+    if not (np.isfinite(value) and np.isfinite(shape).all()):
+        raise CalculationError("The buckling calculation did not reach a result.")
+    moves = np.linalg.norm(shape.reshape(-1, 3), axis=1)
+    place = solution.nodes[system.free][int(np.argmax(moves))]
+    return (1 / value if value > NO_PRESSURE else np.inf), place
+
+
+def _buckling_direct(system: _System, softening: Any, enough: float) -> tuple[float, Array]:
+    """The largest share of the stiffness that the load takes away, with the direct solution."""
+    size = softening.shape[0]
+    # SciPy accepts more than its type information says.
+    largest: Any = eigsh
+    operator: Any = LinearOperator
+    try:
+        values, shapes = largest(
+            softening,
+            k=1,
+            M=system.stiffness,
+            Minv=operator((size, size), matvec=system.factor.solve, dtype=np.float64),
+            which="LA",
+            v0=np.random.default_rng(0).normal(size=size),
+            tol=BUCKLING_RESIDUAL,
+            maxiter=BUCKLING_STEPS,
+        )
+        return float(values[0]), shapes[:, 0]
+    except ArpackError:
+        pass
+    # No single shape stands out. This is normal when almost nothing is pressed together.
+    system.factor = None  # two of them at once could be too much for the memory
+    if _stays_stiff(system.stiffness - enough * softening):
+        return 1 / enough, np.zeros(size)
+    raise CalculationError("The buckling calculation did not reach a result.")
+
+
+def _stays_stiff(matrix: Any) -> bool:
+    """Does the part still resist every movement? Then no pivot of the equations is negative."""
+    factor = _factorize(matrix)
+    return bool(np.array_equal(factor.perm_r, factor.perm_c) and (factor.U.diagonal() > 0).all())
+
+
+def _buckling_steps(system: _System, softening: Any, enough: float) -> tuple[float, Array] | None:
+    """The same with the multigrid cycle. None when it does not get close enough in time.
+
+    The method is LOBPCG (Knyazev 2001). The version in SciPy does not give the value of its last
+    step, which is needed here.
+    """
+    stiffness, cycle = system.stiffness, system.solver.aspreconditioner()
 
     def smooth(shapes: Array) -> Array:
         return np.column_stack([cycle @ shape for shape in shapes.T])
@@ -375,9 +494,18 @@ def buckling(solution: Solution, enough: float) -> tuple[float, Array]:
     values, mix = best(shapes, soft, stiff)
     shapes, soft, stiff = shapes @ mix, soft @ mix, stiff @ mix
     ways: list[Array] = []
-    factors: list[float] = []
     for step in range(BUCKLING_STEPS):
-        change = smooth(soft - stiff * values)
+        rest = soft - stiff * values
+        change = smooth(rest)
+        # An exact value lies this close to the one found so far, up to the quality of the cycle.
+        away = float(np.sqrt(max((rest[:, 0] * change[:, 0]).sum(), 0.0)))
+        value = float(values[0])
+        if step >= 5:
+            if away <= BUCKLING_RESIDUAL * abs(value):
+                return value, shapes[:, 0]
+            highest = max(value, 0.0) + CYCLE_QUALITY * away
+            if highest < 1 / enough:
+                return highest, shapes[:, 0]
         parts = [
             np.hstack(group)
             for group in zip(
@@ -392,14 +520,7 @@ def buckling(solution: Solution, enough: float) -> tuple[float, Array]:
         only_new[: shapes.shape[1]] = 0
         ways = [part @ only_new for part in parts]
         shapes, soft, stiff = (part @ mix for part in parts)
-        factors.append(1 / values[0] if values[0] > 1e-6 else np.inf)
-        # Every step comes closer to the real value from above.
-        if step >= 5 and (factors[-1] > FAR_AWAY * enough or factors[-1] > 0.995 * factors[-3]):
-            break
-    if not np.isfinite(shapes).all():
-        raise CalculationError("The buckling calculation did not reach a result.")
-    moves = np.linalg.norm(shapes[:, 0].reshape(-1, 3), axis=1)
-    return float(factors[-1]), solution.nodes[system.free][int(np.argmax(moves))]
+    return None
 
 
 def _stress_stiffness(solution: Solution, free: Ints) -> Any:
