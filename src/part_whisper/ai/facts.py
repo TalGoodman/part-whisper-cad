@@ -6,6 +6,7 @@ the user's own text. See said.py.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -150,7 +151,43 @@ def load_requirement(load: SaidLoad | None, text: str) -> LoadRequirement | None
     )
 
 
-def screw_requirement(screws: SaidScrews, holes: list[str], text: str) -> ScrewRequirement:
+def said_count(screws: SaidScrews, text: str) -> int | None:
+    """The number of holes, when the text really names it. "Spacer for M4" names none."""
+    return screws.count if said.said_number(screws.count, text) else None
+
+
+def screw_requirement(
+    screws: SaidScrews, holes: list[str], count: int, text: str
+) -> ScrewRequirement:
     return ScrewRequirement(
-        said=said.quote(text, [screws.said]), size=screws.size, count=screws.count, holes=holes
+        said=said.quote(text, [screws.said]), size=screws.size, count=count, holes=holes
     )
+
+
+_TOY = re.compile(r"\btoy|spielzeug|modellauto|צעצוע", re.IGNORECASE)
+_SPECIAL: dict[SpecialUse, str] = {
+    "medical": r"\bmedical|\bimplant|prosthe|surgical|wheelchair|\bcrutch|medizin|prothese"
+    r"|rollstuhl|krücke|רפואי|שתל|פרוטזה|תותב|גלגלים|קביים",
+    "climbing": r"climbing|carabiner|\bbelay|kletter|karabiner|טיפוס|קרבינר",
+    "holds_people": r"\bswings?\b(?! arm)|hammock|\bstool\b|\bseats?\b|\bladders?\b|handrail"
+    r"|grab bar|bunk bed|schaukel|hängematte|\bhocker\b|kindersitz|\bsitz\b|\bleiter\b|geländer"
+    r"|haltegriff|נדנדה|ערסל|סולם|מעקה|כיסא|ידית אחיזה לנכים",
+    "lifting": r"\bhoist|\bcranes?\b|\bwinch|lifting eye|\bkran\b|hebezeug|flaschenzug|seilwinde"
+    r"|מנוף|כננת",
+    "pressure": r"pressure vessel|pressure tank|compressed air|\bboiler|hydraulic|druckbehälter"
+    r"|druckluft|hydraulik|אוויר דחוס|מיכל לחץ|הידראולי",
+    "vehicle": r"\bcars?\b|\bbikes?\b|bicycle|motorcycle|motorbike|\btrucks?\b|\btrailer"
+    r"|\bbrakes?\b|aircraft|airplane|\bauto\b|fahrrad|motorrad|\bbremse|anhängerkupplung|\blkw\b"
+    r"|מכונית|לרכב|אופניים|אופנוע|בלמים",
+}
+
+
+def special_use_in(text: str) -> SpecialUse | None:
+    """Words that make a part one whose strength must not be rated.
+
+    A second net below the AI: it may only add a notice, and never take one away.
+    """
+    for use, words in _SPECIAL.items():
+        if re.search(words, text, re.IGNORECASE) and not (use == "vehicle" and _TOY.search(text)):
+            return use
+    return None

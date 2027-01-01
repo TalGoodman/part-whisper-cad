@@ -363,5 +363,172 @@
     "The shaft runs from front to back."
    ]
   }
+ },
+ "coat_hook": {
+  "description": "bath towel hook, 18 mm wide, holds 2 kg, two M3 screws",
+  "draft": {
+   "name": "Towel hook",
+   "summary": "A wall plate with an arm that ends in a raised tip.",
+   "parameters": [
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 18,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height of the plate",
+     "value": 70,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "plate",
+     "label": "Plate thickness",
+     "value": 5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "reach",
+     "label": "Reach from the wall",
+     "value": 40,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "arm",
+     "label": "Arm thickness",
+     "value": 8,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "tip",
+     "label": "Tip thickness",
+     "value": 5,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "tip_height",
+     "label": "Tip height",
+     "value": 16,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "inner_radius",
+     "label": "Inner corner radius",
+     "value": 4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 3.4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_top",
+     "label": "Hole to top edge",
+     "value": 10,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_gap",
+     "label": "Distance of the holes",
+     "value": 25,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "wall_plate",
+     "size": [
+      "width",
+      "plate",
+      "height"
+     ]
+    },
+    {
+     "type": "block",
+     "id": "arm",
+     "size": [
+      "width",
+      "reach",
+      "arm"
+     ],
+     "at": [
+      0,
+      "plate / 2 - reach / 2",
+      0
+     ]
+    },
+    {
+     "type": "block",
+     "id": "tip",
+     "size": [
+      "width",
+      "tip",
+      "tip_height"
+     ],
+     "at": [
+      0,
+      "plate / 2 - reach + tip / 2",
+      0
+     ]
+    },
+    {
+     "type": "fillet",
+     "id": "inner_corner",
+     "edges": [
+      {
+       "kind": "between",
+       "faces": [
+        "wall_plate.front",
+        "arm.top"
+       ]
+      }
+     ],
+     "radius": "inner_radius"
+    },
+    {
+     "type": "hole",
+     "id": "screw_holes",
+     "on": "wall_plate.front",
+     "at": [
+      [
+       0,
+       "height / 2 - hole_top"
+      ],
+      [
+       0,
+       "height / 2 - hole_top - hole_gap"
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "style": "countersunk",
+     "head_diameter": "hole_diameter * 2",
+     "for_screw": "M3"
+    }
+   ],
+   "fixed_faces": [
+    "wall_plate.back"
+   ],
+   "load_faces": [
+    "arm.top"
+   ],
+   "assumptions": [
+    "The arm is at the lower end of the plate."
+   ]
+  }
  }
 }

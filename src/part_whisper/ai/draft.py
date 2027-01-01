@@ -7,6 +7,7 @@ hole sizes, and whether a value really came from the user.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
@@ -20,7 +21,9 @@ from part_whisper.ai.facts import (
     checked_sizes,
     largest_size,
     load_requirement,
+    said_count,
     screw_requirement,
+    special_use_in,
 )
 from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
 from part_whisper.ai.layout import lay_out
@@ -215,6 +218,9 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     if not drafts:
         raise DraftProblem(["the features use no parameters. Use parameter names for their sizes"])
     features = _name_screws(features, facts)
+    if getattr(features[0], "operation", "add") == "cut":
+        # There is nothing to cut yet, so this can only be a slip.
+        features[0] = features[0].model_copy(update={"operation": "add"})
     parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
     try:
         recipe = Recipe(
@@ -232,6 +238,10 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     if problems := lay_out(recipe).problems:
         raise DraftProblem(problems[:8])
     missing = unmet(recipe, facts, text)
+    layout = lay_out(recipe)
+    for screws, wanted in zip(recipe.requirements.screws, facts.screws, strict=False):
+        if said_count(wanted, text) is None:
+            screws.count = max(1, sum(layout.copies.get(name, 0) for name in screws.holes))
     recipe = finish(recipe)
     recipe = _with_limits(recipe, drafts, text)
     data = recipe.model_dump() | {"assumptions": assumptions(recipe, draft.assumptions)}
@@ -252,10 +262,10 @@ def _name_screws(features: list[Any], facts: Understanding) -> list[Any]:
 def _requirements(features: list[Any], facts: Understanding, text: str) -> Requirements:
     screws = []
     for wanted in facts.screws[:10]:
-        ids = [f.id for f in features if isinstance(f, Hole) and f.for_screw == wanted.size]
-        ids = ids or [f.id for f in features if isinstance(f, Boss) and f.hole_diameter is not None]
+        ids = [f.id for f in _made_for(features, wanted.size)]
         if ids:
-            screws.append(screw_requirement(wanted, ids[:20], text))
+            count = said_count(wanted, text) or wanted.count
+            screws.append(screw_requirement(wanted, ids[:20], count, text))
     return Requirements(
         load=load_requirement(facts.load, text),
         screws=screws,
@@ -263,8 +273,14 @@ def _requirements(features: list[Any], facts: Understanding, text: str) -> Requi
         no_supports=facts.no_supports,
         material=facts.material or "PLA",
         material_source="user" if facts.material else "assumed",
-        special_use=facts.special_use,
+        special_use=facts.special_use or special_use_in(text),
     )
+
+
+def _made_for(features: Iterable[Any], size: str) -> list[Any]:
+    """Features with a hole for this screw."""
+    named = [f for f in features if isinstance(f, Hole) and f.for_screw == size]
+    return named or [f for f in features if isinstance(f, Boss) and f.hole_diameter is not None]
 
 
 def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
@@ -272,19 +288,15 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
     missing: list[Missing] = []
     layout = lay_out(recipe)
     for wanted in facts.screws:
-        found = sum(
-            layout.copies.get(f.id, 0)
-            for f in recipe.features
-            if (isinstance(f, Hole) and f.for_screw == wanted.size)
-            or (isinstance(f, Boss) and f.hole_diameter is not None)
-        )
-        if found != wanted.count:
+        found = sum(layout.copies.get(f.id, 0) for f in _made_for(recipe.features, wanted.size))
+        count = said_count(wanted, text) or max(found, 1)
+        if found != count:
             missing.append(
                 Missing(
-                    f"the user wants {wanted.count} holes for {wanted.size} screws, the features "
-                    f"make {found}. Use one hole feature with for_screw {wanted.size} and "
-                    f"{wanted.count} positions, {_spots(wanted.count)}",
-                    f"{wanted.count} holes for {wanted.size} screws (there are {found})",
+                    f"the user wants {count} holes for {wanted.size} screws, the features make "
+                    f"{found}. Use one hole feature with for_screw {wanted.size} and {count} "
+                    f"positions, {_spots(count)}",
+                    f"{count} holes for {wanted.size} screws (there are {found})",
                 )
             )
     lengths = [*(parameter.value for parameter in recipe.parameters), *layout.size]

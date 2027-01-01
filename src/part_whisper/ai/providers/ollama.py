@@ -51,7 +51,8 @@ class Ollama:
             "think": False,
             "keep_alive": "15m",
             "options": {
-                "temperature": 0.1,
+                # When corrected, small models repeat their answer word for word at 0.1.
+                "temperature": 0.1 if ask.attempt == 0 else 0.7,
                 "num_ctx": CONTEXT_TOKENS,
                 "num_predict": MOST_OUTPUT[ask.name],
             },

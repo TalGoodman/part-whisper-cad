@@ -141,8 +141,8 @@ class _Talk:
         """
         turns = list(ask.turns)
         problem = DraftProblem(["no answer"])
-        for _ in range(TRIES):
-            text = await self.ask(Ask(ask.name, ask.system, turns, ask.schema))
+        for attempt in range(TRIES):
+            text = await self.ask(Ask(ask.name, ask.system, turns, ask.schema, attempt))
             try:
                 return await use(parse(model, text))
             except DraftProblem as error:
@@ -228,7 +228,7 @@ class _Service:
             return self.refusal(facts.wish)
         if facts.wish == "not_a_part":
             return self.result("not_understood", replies.NOT_A_PART)
-        questions = as_questions(facts) if may_ask else []
+        questions = as_questions(facts) if may_ask and needs_questions(facts) else []
         if questions:
             return self.result("questions", "One thing first.", questions=questions)
         if facts.wish == "unclear":
@@ -342,10 +342,27 @@ class _Service:
 _TYPICAL = Understanding(wish="part", shape="bracket", task="")
 
 
+def needs_questions(facts: Understanding) -> bool:
+    """Only when nothing concrete was said, or when the wishes contradict each other.
+
+    Small models like to ask for sizes and materials. These are assumed, listed and have sliders.
+    """
+    concrete = facts.sizes or facts.load or facts.screws or facts.max_size
+    return bool(facts.conflict) or facts.wish == "unclear" or not concrete
+
+
+_USUAL = re.compile(
+    r"size|width|height|depth|length|thick|diameter|radius|material|screw|hole|color|colour|finish",
+    re.IGNORECASE,
+)
+
+
 def as_questions(facts: Understanding) -> list[Question]:
     """The choices carry their own text as id, because the server keeps no questions."""
     found: list[Question] = []
     for ask in facts.questions[:2]:
+        if not facts.conflict and _USUAL.search(ask.about):
+            continue
         labels = list(dict.fromkeys(cut(choice, 80) for choice in ask.choices if choice.strip()))
         if len(labels) >= 2 and ask.text.strip():
             about = cut(ask.about, 60) or "question"

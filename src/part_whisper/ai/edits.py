@@ -32,6 +32,7 @@ from part_whisper.ai.facts import (
     ScrewSize,
     largest_size,
     load_requirement,
+    special_use_in,
 )
 from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
 from part_whisper.ai.layout import lay_out
@@ -445,6 +446,8 @@ def apply(recipe: Recipe, edit: Edit, text: str) -> tuple[Recipe, str]:
     if not edit.operations:
         raise DraftProblem(["operations is empty. Name at least one operation"])
     editor = _Editor(recipe, text)
+    if recipe.requirements.special_use is None:
+        editor.data["requirements"]["special_use"] = special_use_in(text)
     for operation in edit.operations:
         getattr(editor, operation.op)(operation)
     new = editor.result()

@@ -5,7 +5,7 @@ https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import anthropic
 from anthropic.types import MessageParam
@@ -70,14 +70,12 @@ class Anthropic:
         )
 
     async def _send(self, ask: Ask, system: str, config: dict[str, Any]) -> anthropic.types.Message:
-        messages: list[MessageParam] = [
-            {"role": turn.role, "content": turn.text} for turn in ask.turns
-        ]
+        turns = [{"role": turn.role, "content": turn.text} for turn in ask.turns]
         return await self._client.messages.create(
             model=self.model,
             max_tokens=MOST_OUTPUT,
             system=system,
-            messages=messages,
+            messages=cast(list[MessageParam], turns),
             output_config=config if config else anthropic.omit,  # type: ignore[arg-type]
         )
 

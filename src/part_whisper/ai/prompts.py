@@ -8,7 +8,7 @@ from importlib import resources
 from typing import Any
 
 from part_whisper.ai.draft import as_draft
-from part_whisper.ai.facts import Shape, Understanding, checked_sizes
+from part_whisper.ai.facts import Shape, Understanding, checked_sizes, said_count
 from part_whisper.ai.finish import is_planar_use
 from part_whisper.ai.layout import face_names
 from part_whisper.recipe.schema import Recipe
@@ -42,16 +42,16 @@ load: only if the text names a weight or force. screws: only if it names M-sizes
 of holes. max_size: only if the part must fit into a space.
 no_supports: true only if it says that it must print without supports.
 material: only if named. aluminum = AL6061, steel = S235, plastic in general = null.
-special_use: only for parts that hold people, or for vehicles, climbing, pressure, lifting \
+special_use: only for parts that hold people, such as swings and seats, or for vehicles, climbing, pressure, lifting \
 equipment or medical use. Normal shelves, hooks and machines are null.
 conflict: one English sentence if two wishes can't both be true, such as a hole wider than the \
 part. Otherwise null.
 """
 
 QUESTIONS = """questions: normally []. A missing size, load, material or screw is no reason to \
-ask, because a usual value is used. Ask only if the part could be completely different things, such as \
-"a holder" without what it holds, or if there is a conflict. At most 2 short questions, each with \
-2 to 4 short choices that are real answers.
+ask, because a usual value is used. Ask only if the part could be completely different things, \
+such as "a holder" without what it holds, or if there is a conflict. At most 2 short questions, \
+each with 2 to 4 short choices that are real answers.
 """
 
 UNDERSTAND_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
@@ -112,14 +112,16 @@ BODY_TEXT = {
     "cylinder": '{"type":"cylinder","id","diameter","length","axis":"z","at"}',
     "profile": (
         '{"type":"profile","id","shape","width","depth","height","thickness","at"} width is x, '
-        "depth is y, height is z. l = a floor and a wall at the back. u = a floor, a left and a "
-        "right wall. t = a floor and a wall in the middle."
+        "depth is y, height is z. l = a floor and a wall at the back, its inner corner is between "
+        "inner_floor and inner_wall. u = a floor, a left and a right wall. t = a floor and a wall "
+        "in the middle."
     ),
     "extrude": (
         '{"type":"extrude","id","plane","outline":{"start":[a,b],"segments":[{"kind":"line","to":'
         '[a,b]},{"kind":"arc","via":[a,b],"to":[a,b]}]},"length","offset"} Go around the side view '
         "once, corner by corner. The last point is joined to start. plane xy: [x,y] pushed along "
-        "z. xz: [x,z] along y. yz: [y,z] along x. It reaches from offset to offset + length."
+        "z. xz: [x,z] along y. yz: [y,z] along x. It reaches from offset to offset + length. If "
+        "all corners are square, use a few blocks instead."
     ),
     "revolve": (
         '{"type":"revolve","id","axis":"z","outline"} Points are [radius, height]. Radius is never '
@@ -221,6 +223,7 @@ Use the parameter names in the features.
 - Choose usual sizes for the rest. Plastic walls 3 mm, parts that carry weight 5 to 8 mm.
 - A part that carries weight and sticks out of a wall needs a rib or a thick plate.
 - Keep holes at least one hole diameter away from every edge.
+- Make round holes with "hole", not with a cut cylinder.
 - Keep it simple: as few features as possible, nothing that was not asked for.
 - fixed_faces: the faces at the wall or ground. load_faces: the faces that carry the load.
 - assumptions: what else you assumed, in short English sentences.
@@ -254,7 +257,7 @@ EXAMPLES_FOR: dict[Shape, list[str]] = {
     "box": ["tray", "electronics_box"],
     "round": ["spacer", "flange"],
     "channel": ["channel", "plate"],
-    "outline": ["hook", "cable_clip"],
+    "outline": ["coat_hook", "cable_clip"],
     "block": ["bearing_block", "plate"],
 }
 
@@ -289,7 +292,9 @@ def design_task(facts: Understanding, text: str, answers: dict[str, str]) -> str
         unit = "degrees" if size.unit == "deg" else "mm"
         lines.append(f"- {size.of}: {size.mm:g} {unit} (exact)")
     for screws in facts.screws:
-        lines.append(f"- {screws.count} holes for {screws.size} screws")
+        count = said_count(screws, text)
+        number = f"{count} holes" if count else "usual number of holes"
+        lines.append(f"- {number} for {screws.size} screws")
     if facts.load:
         load = facts.load
         lines.append(f"- load: {load.value:g} {load.unit}, {load.direction}")
@@ -308,8 +313,8 @@ never a new part. {DATA_RULE}
 
 wish: "change" for any change of this part. "make_lighter" if the user wants less weight and names \
 no size. "new_part" if the user describes a different object. Use the other values if the wish \
-needs separate parts (assembly), a real thread, gear teeth, a free organic shape, bent sheet metal or \
-an existing CAD file. "unclear" if you can't tell what to change; then ask back in "message".
+needs separate parts (assembly), a real thread, gear teeth, a free organic shape, bent sheet metal \
+or an existing CAD file. "unclear" if you can't tell what to change; then ask back in "message".
 operations:
 - {{{{"op":"set_value","parameter","value","unit"}}}} a new value for a parameter
 - {{{{"op":"add_feature","feature","parameters":[]}}}} the feature goes to the end of the list

@@ -74,6 +74,23 @@ class Face:
         """The axes of a position on this face."""
         return (Y, Z) if self.axis == X else (X, Z) if self.axis == Y else (X, Y)
 
+    def meets(self, other: Face) -> bool:
+        """True when both can share a straight edge."""
+        if self.axis == other.axis:
+            return False
+        if not (self.exact and other.exact):
+            return True
+        along = 3 - self.axis - other.axis
+        room = (self.sizes[along] + other.sizes[along]) / 2
+        return (
+            self._reaches(other.axis, other.center[other.axis])
+            and other._reaches(self.axis, self.center[self.axis])
+            and abs(self.center[along] - other.center[along]) < room - TOUCH
+        )
+
+    def _reaches(self, axis: int, place: float) -> bool:
+        return abs(self.center[axis] - place) <= self.sizes[axis] / 2 + TOUCH
+
     def point(self, u: float, v: float) -> Vec:
         point = list(self.center)
         point[self.uv[0]] += u
@@ -546,9 +563,18 @@ class _Builder:
                 self.along(f, choice, size)
             elif isinstance(choice, EdgesBetween):
                 one, two = (self.face(f, name) for name in choice.faces)
-                if one and two and one.axis == two.axis:
+                if one and two and not one.meets(two):
                     names = " and ".join(choice.faces)
-                    self.say(f, f"{names} share no edge, because they are parallel")
+                    others = [name for name, face in self.layout.faces.items() if face]
+                    near = [
+                        f"{name} meets {', '.join(self.neighbours(face, others)) or 'nothing'}"
+                        for name, face in zip(choice.faces, (one, two), strict=True)
+                    ]
+                    self.say(f, f"{names} share no edge. {'. '.join(near)}")
+
+    def neighbours(self, face: Face, names: list[str]) -> list[str]:
+        found = ((name, self.layout.faces[name]) for name in names)
+        return [name for name, other in found if other and face.meets(other)]
 
     def along(self, f: Fillet | Chamfer, choice: EdgesAlong, size: float) -> None:
         boxes = self.layout.boxes.get(choice.feature)
@@ -622,6 +648,13 @@ class _Builder:
                                 f"{f.id}: a copy of {self.layout.problems[-1]}"
                             )
                             break
+            if (
+                face
+                and isinstance(f, LinearPattern)
+                and any(abs(spot[face.axis] - face.center[face.axis]) > TOUCH for spot in copies)
+            ):
+                flat = " or ".join("xyz"[axis] for axis in face.uv)
+                self.say(f, f"{name} sits on a face that runs along {flat}, so use that axis")
             if spots:
                 self.layout.positions[name] = spots + copies
             if name in self.layout.boxes:

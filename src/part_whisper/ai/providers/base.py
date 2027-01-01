@@ -29,6 +29,8 @@ class Ask:
     system: str
     turns: list[Turn]
     schema: dict[str, Any] = field(repr=False)
+    attempt: int = 0
+    """0 for the first request, then counted up with each correction"""
 
 
 @dataclass(frozen=True, slots=True)
