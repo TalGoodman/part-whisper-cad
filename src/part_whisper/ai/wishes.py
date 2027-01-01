@@ -125,13 +125,23 @@ _ADDED, _ALSO, _STOP = _regex("added"), _regex("also"), _regex("stop")
 _KIND = re.compile(rf"(?:{_KINDS})|[בהלמכשו]{{0,2}}(?:{_TEXTS['hebrew_kinds']})", re.IGNORECASE)
 
 
+_NEAR = 150
+"""So many characters after "with" can still belong to it, about 20 words"""
+
+
 def _additions(rest: str) -> list[str]:
     """ "A cup with a handle": both are things that we know, but the design has no handle."""
     found: list[str] = []
     for words, alone in ((_ADDED, False), (_ALSO, True)):
+        read = 0
         for match in words.finditer(rest):
-            stop = _STOP.search(rest, match.end())
-            for word in _WORD.findall(rest[match.end() : stop.start() if stop else None]):
+            # Every word is read only once, however many joining words stand before it.
+            start = max(read, match.end())
+            near = rest[start : match.end() + _NEAR]
+            stop = _STOP.search(near)
+            near = near[: stop.start()] if stop else near
+            read = start + len(near)
+            for word in _WORD.findall(near):
                 thing = _PLURAL.fullmatch(word) or _HEBREW.fullmatch(word)
                 if _KIND.fullmatch(word) or (thing and not alone):
                     found.append(word)
@@ -145,7 +155,7 @@ def _numbers_left(facts: Understanding, text: str) -> list[str]:
         lists += three.sizes
     known = {round(value, 3) for value in lists} | {1.0}
     known |= {round(size.value, 3) for size in facts.sizes}
-    known.add(float(said.count_before(text, said.SCREWS) or 1))
+    known |= {float(group.count) for group in said.screw_groups(text)}
     if facts.shape in {"rack", "hook"}:
         known.add(float(said.count_things(text) or 1))
     if facts.shape == "bracket":

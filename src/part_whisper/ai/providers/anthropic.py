@@ -5,6 +5,7 @@ https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, cast
 
 import anthropic
@@ -31,6 +32,14 @@ SUGGESTED = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
 WITHOUT_EFFORT = {"claude-haiku-4-5"}
 MOST_OUTPUT = 16000
 RETRIES = 2
+"""Only when Anthropic turned the request away at once (code 429 or 529): that costs nothing. After
+a timeout, a lost connection or another error of the service, the answer may already be paid for.
+Then the request is never sent again, and its highest cost counts."""
+TURNED_AWAY = {429, 529}
+
+
+PAUSE = 1.0
+"""Seconds before the second try. The third waits twice as long."""
 
 
 class Anthropic:
@@ -44,7 +53,7 @@ class Anthropic:
             api_key=key,
             base_url=ADDRESS,
             timeout=180.0,
-            max_retries=RETRIES,
+            max_retries=0,
             http_client=http_client,
         )
 
@@ -75,6 +84,18 @@ class Anthropic:
         return Reply(only_json(texts[-1]) if usable else "", *tokens)
 
     async def _send(self, ask: Ask, system: str, config: dict[str, Any]) -> anthropic.types.Message:
+        for attempt in range(RETRIES):
+            try:
+                return await self._send_once(ask, system, config)
+            except anthropic.APIStatusError as error:
+                if error.status_code not in TURNED_AWAY:
+                    raise
+                await asyncio.sleep(PAUSE * 2**attempt)
+        return await self._send_once(ask, system, config)
+
+    async def _send_once(
+        self, ask: Ask, system: str, config: dict[str, Any]
+    ) -> anthropic.types.Message:
         turns = [{"role": turn.role, "content": turn.text} for turn in ask.turns]
         return await self._client.messages.create(
             model=self.model,
@@ -97,9 +118,12 @@ def _explained(error: anthropic.APIError, model: str) -> AiError:
     """Our own words only. The text of the provider is never shown."""
     if isinstance(error, anthropic.APITimeoutError):
         text = "Anthropic took too long to answer. Try again later."
-        return AiError(text, Reply(""), requests=RETRIES + 1)
+        return AiError(text, Reply(""))
     if isinstance(error, anthropic.APIConnectionError):
-        return AiError("Anthropic can't be reached. Check the internet connection.")
+        text = "Anthropic can't be reached. Check the internet connection."
+        # Without a connection nothing was sent. A connection that broke later may cost money.
+        never_sent = type(error.__cause__).__name__ == "ConnectError"
+        return AiError(text, None if never_sent else Reply(""))
     if isinstance(error, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
         return AiError("Anthropic did not accept the key. Check it in the settings.")
     if isinstance(error, anthropic.NotFoundError):
@@ -109,4 +133,6 @@ def _explained(error: anthropic.APIError, model: str) -> AiError:
     code = getattr(error, "status_code", None)
     if code == 402:
         return AiError("Your Anthropic account has no credit left.")
-    return AiError(f"Anthropic reported an error (code {code or 'unknown'}). Try again later.")
+    paid = code is None or (code >= 500 and code not in TURNED_AWAY)
+    text = f"Anthropic reported an error (code {code or 'unknown'}). Try again later."
+    return AiError(text, Reply("") if paid else None)

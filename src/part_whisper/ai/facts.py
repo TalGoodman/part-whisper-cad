@@ -221,14 +221,78 @@ def settle_load(
     if not found or (load is None and not sure and not said.carries(text)):
         return load, []
     if len(found) > 1:
-        return load, [str(weight) for weight in found[:5]]
+        return load, [*(str(weight) for weight in found[:4]), f"{_sum(found)} in all"]
     weight = next(iter(found))
     each = said.for_each(weight, text) or 1
     times = round(newtons(load) / weight.newtons) if load else 1
-    if each == 1 and 1 < times <= 100 and said.said_plain(times, text):
+    several = said.said_plain(times, text) or said.said_again(text)
+    if 1 < times <= 100 and times != each and several:
         # "3 bags of 2 kg": only the user knows whether 2 kg or 6 kg hang there.
-        return load, [f"{weight} in all", f"{weight.value * times:g} {weight.unit} in all"]
+        both = (f"{weight.value * n:g} {weight.unit} in all" for n in (each, times))
+        return load, list(both)
     return _as_said(weight, load, each), []
+
+
+def _sum(found: Sequence[said.Weight]) -> str:
+    """ "A 2 kg lamp and a 3 kg board" can also hang there together."""
+    if len({weight.unit for weight in found}) == 1:
+        return f"{sum(weight.value for weight in found):g} {found[0].unit}"
+    if all(weight.mass_kg is not None for weight in found):
+        return f"{round(sum(weight.mass_kg or 0 for weight in found), 2):g} kg"
+    return f"{round(sum(weight.newtons for weight in found), 1):g} N"
+
+
+def changed_load(
+    load: SaidLoad, old: LoadRequirement, text: str
+) -> tuple[LoadRequirement | None, list[str]]:
+    """A difference such as "3 kg more": the old load plus or minus the number, when the AI has
+    calculated the same. Otherwise choices for a question. Nothing at all for any other text."""
+    found = said.weights(text)
+    before = old.force_n if old.force_n else (old.mass_kg or 0) * said.GRAVITY
+    wanted = newtons(load)
+    if not found:
+        factor = next((f for f, words in _FACTORS.items() if words.search(text)), None)
+        if factor is None or not _close(wanted, before * factor):
+            return None, []
+        return _as_user(load, old, before * factor), []
+    if len(found) != 1:
+        return None, []
+    weight = found[0]
+    step = weight.newtons * (said.for_each(weight, text) or 1)
+    signs = said.steps(weight, text)
+    if not signs:
+        # The AI has read a difference, and our words for it are not in the text.
+        signs = [s for s in (1, -1) if _close(wanted, before + s * step)]
+        if not signs or _close(wanted, step):
+            return None, []
+        return None, [f"{_in_words(wanted, old, weight)} in all", f"{weight} in all"]
+    totals = [before + sign * step for sign in signs if before + sign * step > 0]
+    for total in totals:
+        if _close(wanted, total) and not _close(total, step):
+            return _as_user(load, old, total), []
+    names = [_in_words(total, old, weight) for total in totals]
+    return None, list(dict.fromkeys(f"{name} in all" for name in [*names, str(weight)]))
+
+
+_FACTORS = {
+    2.0: re.compile(r"\b(?:twice|doubl\w*|doppelt\w*|verdoppel\w*)\b|כפול|פי שתיים|פי 2", re.I),
+    0.5: re.compile(r"\b(?:half|halve\w*|halb\w*|hälfte)\b|חצי", re.I),
+}
+
+
+def _in_words(total: float, old: LoadRequirement, weight: said.Weight) -> str:
+    if old.force_n or weight.mass_kg is None:
+        return f"{round(total, 2):g} N"
+    return f"{round(total / said.GRAVITY, 3):g} kg"
+
+
+def _as_user(load: SaidLoad, old: LoadRequirement, total: float) -> LoadRequirement | None:
+    """A load that follows from the user's words, although its number does not stand there."""
+    force = old.force_n is not None or load.unit == "N"
+    value = round(total, 2) if force else round(total / said.GRAVITY, 3)
+    exact = SaidLoad(said="", value=value, unit="N" if force else "kg", direction=load.direction)
+    new = load_requirement(exact, "")
+    return new.model_copy(update={"source": "user"}) if new else None
 
 
 def load_requirement(load: SaidLoad | None, text: str) -> LoadRequirement | None:
@@ -378,11 +442,54 @@ def asks_no_supports(text: str) -> bool:
 
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
-    if count := said.count_before(text, said.SCREWS):
-        return count
+    groups = said.screw_groups(text)
+    if groups:
+        return _count_of(screws, groups)
     # The one of "a grip for one drawer" counts no screws.
     named = screws.count > 1 and said.said_plain(screws.count, text)
     return screws.count if named else None
+
+
+def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup]) -> int | None:
+    """The count of the group with this size. When several groups can be meant, the count of the AI
+    stays if the text supports it: one of the numbers, or all of them together."""
+    size = float(screws.size[1:])
+    if len(groups) == 1:
+        (group,) = groups
+        # "One screw at each corner", "two at the top and the same at the bottom"
+        several = group.again and screws.count > group.count and screws.count % group.count == 0
+        return screws.count if several else group.count
+    sized = [g for g in groups if g.diameter is not None]
+    same = [g.count for g in sized if abs((g.diameter or 0) - size) < 0.9]
+    open_ones = [g.count for g in groups if g.diameter is None]
+    if len(same) == 1 and (len(sized) > 1 or not open_ones):
+        return same[0]
+    counts = [*same, *open_ones]
+    return screws.count if screws.count in {*counts, sum(counts)} else None
+
+
+def names_largest_size(size: Sequence[float], text: str) -> bool:
+    """A limit in clear words: one number for each side, or a cube. A single number that happens to
+    stand in the text is not enough."""
+    if not _LIMIT.search(text):
+        return False
+    once = all(said.times_said(value, text) >= list(size).count(value) for value in size)
+    return once or (len(set(size)) == 1 and bool(_ALL_SIDES.search(text)))
+
+
+_LIMIT = re.compile(
+    r"\bfits?\b|\bmax\w*|\bat most|\bno (?:larger|bigger|more|wider|longer)"
+    r"|\bnot (?:larger|bigger|more)|\bwithin|\blargest|\bbiggest|\blimit|\bprinter|\bprint bed"
+    r"|\bunder\b|\bup to\b|höchstens|passt|passen|drucker|druckbett|\bbis zu|nicht größer"
+    r"|מקסימום|מקסימלי|לכל היותר|(?<!\w)עד(?!\w)|להיכנס|נכנס|מדפסת",
+    re.IGNORECASE,
+)
+_ALL_SIDES = re.compile(
+    r"\bcubes?\b|\bcubic|in (?:every|all|each|any) directions?"
+    r"|(?:each|every|all|any) (?:sides?|way)"
+    r"|würfel|in (?:jede|alle)\w* richtung\w*|jede seite|קובי|לכל כיוון|בכל כיוון",
+    re.IGNORECASE,
+)
 
 
 def screw_requirement(

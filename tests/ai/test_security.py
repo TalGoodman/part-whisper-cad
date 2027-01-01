@@ -90,7 +90,11 @@ def test_several_loads_lead_to_a_question() -> None:
     result = shelf("a hook that holds 5 kg, sometimes 20 kg", hold(5))
     assert result.kind == "questions"
     assert result.questions[0].id == "load"
-    assert [choice.label for choice in result.questions[0].choices] == ["5 kg", "20 kg"]
+    assert [choice.label for choice in result.questions[0].choices] == [
+        "5 kg",
+        "20 kg",
+        "25 kg in all",
+    ]
 
 
 def test_the_answer_about_the_load_counts() -> None:

@@ -269,7 +269,7 @@ def test_a_value_is_changed_and_explained_in_one_sentence() -> None:
     result = send(ai, "make it 80 mm wide", recipe=example("wall_bracket"))
     assert values(result.recipe)["width"] == 80
     assert result.changed_parameters == ["width"]
-    assert result.message == "Width changed from 60 to 80 mm."
+    assert result.message == "“Width” changed from 60 to 80 mm."
 
 
 def test_a_named_size_is_not_replaced_by_another_number() -> None:
@@ -308,7 +308,7 @@ def test_a_feature_is_added() -> None:
     assert result.recipe is not None
     assert result.recipe.features[-1].id == "inner_corner"
     assert result.changed_parameters == ["inner_radius"]
-    assert result.message == sentence
+    assert result.message == f"{sentence} Added: “inner corner”."
 
 
 def test_a_declared_size_is_used_even_when_the_ai_writes_the_number() -> None:

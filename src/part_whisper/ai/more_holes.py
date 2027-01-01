@@ -16,7 +16,7 @@ _MORE = re.compile(
     r"(?:please |can you |could you |bitte )*(?:add|make|drill|put|füge?) (?:in )?"
     r"(?P<count>\d{1,2}|an?|another|one|two|three|four|ein|zwei|drei|vier)"
     r"(?: more| additional| extra| further| weitere[srn]?| zusätzliche[srn]?| mehr)*"
-    r"(?: M\d+)?"
+    r"(?: (?P<size>M\d+))?"
     r"[ -](?:screw[ -]?holes?"
     r"|schraub(?:en)?l(?:o|ö)ch(?:er)?)(?: more| hinzu| dazu| please)*[.! ]*",
     re.IGNORECASE,
@@ -35,6 +35,8 @@ def more_screw_holes(recipe: Recipe, text: str) -> Iterator[Edit]:
     word = found["count"].lower()
     count = int(word) if word.isdecimal() else _COUNTS.get(word, 1)
     (hole,) = holes
+    if found["size"] and found["size"].upper() != hole.for_screw:
+        return
     spots = [(str(x), str(y)) for x, y in hole.at]
     if count == len(spots):
         for turn_x, turn_y in ((False, True), (True, False), (True, True)):
