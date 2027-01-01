@@ -3999,6 +3999,181 @@
     "title": "Rib",
     "type": "object"
    },
+   "SavePartRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "picture": {
+      "anyOf": [
+       {
+        "maxLength": 400000,
+        "minLength": 8,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Picture"
+     },
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     },
+     "size_mm": {
+      "anyOf": [
+       {
+        "items": {
+         "maximum": 1000000.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Mm"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "maximum": 1000000000.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "recipe"
+    ],
+    "title": "SavePartRequest",
+    "type": "object"
+   },
+   "SavedPart": {
+    "additionalProperties": false,
+    "properties": {
+     "info": {
+      "$ref": "#/components/schemas/SavedPartInfo"
+     },
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     }
+    },
+    "required": [
+     "info",
+     "recipe"
+    ],
+    "title": "SavedPart",
+    "type": "object"
+   },
+   "SavedPartInfo": {
+    "additionalProperties": false,
+    "description": "A line in the list of saved parts. Size and picture are from the moment of saving.",
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "display_unit": {
+      "enum": [
+       "mm",
+       "in"
+      ],
+      "title": "Display Unit",
+      "type": "string"
+     },
+     "has_picture": {
+      "title": "Has Picture",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "saved_at": {
+      "format": "date-time",
+      "title": "Saved At",
+      "type": "string"
+     },
+     "size_mm": {
+      "anyOf": [
+       {
+        "items": {
+         "maximum": 1000000.0,
+         "minimum": 0.0,
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Mm"
+     },
+     "version": {
+      "maximum": 1000000000.0,
+      "minimum": 1.0,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "display_unit",
+     "size_mm",
+     "saved_at",
+     "version",
+     "has_picture"
+    ],
+    "title": "SavedPartInfo",
+    "type": "object"
+   },
+   "SavedParts": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "title": "Limit",
+      "type": "integer"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/SavedPartInfo"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
+     "problems": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Problems",
+      "type": "array"
+     }
+    },
+    "required": [
+     "parts",
+     "problems",
+     "limit"
+    ],
+    "title": "SavedParts",
+    "type": "object"
+   },
    "ScrewRequirement": {
     "additionalProperties": false,
     "properties": {
@@ -5468,6 +5643,394 @@
      }
     },
     "summary": "Start Lighter"
+   }
+  },
+  "/api/parts": {
+   "get": {
+    "description": "The saved parts, newest first.",
+    "operationId": "saved_parts_api_parts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedParts"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Saved Parts"
+   },
+   "post": {
+    "operationId": "save_new_part_api_parts_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SavePartRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPartInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Save New Part"
+   }
+  },
+  "/api/parts/{part_id}": {
+   "delete": {
+    "description": "The part can be brought back for an hour.",
+    "operationId": "delete_part_api_parts__part_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "part_id",
+      "required": true,
+      "schema": {
+       "title": "Part Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Delete Part"
+   },
+   "get": {
+    "operationId": "saved_part_api_parts__part_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "part_id",
+      "required": true,
+      "schema": {
+       "title": "Part Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPart"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Saved Part"
+   },
+   "put": {
+    "operationId": "save_part_api_parts__part_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "part_id",
+      "required": true,
+      "schema": {
+       "title": "Part Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SavePartRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPartInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Save Part"
+   }
+  },
+  "/api/parts/{part_id}/picture": {
+   "get": {
+    "operationId": "saved_picture_api_parts__part_id__picture_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "part_id",
+      "required": true,
+      "schema": {
+       "title": "Part Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Saved Picture"
+   }
+  },
+  "/api/parts/{part_id}/restore": {
+   "post": {
+    "operationId": "restore_part_api_parts__part_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "part_id",
+      "required": true,
+      "schema": {
+       "title": "Part Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedPartInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorMessage"
+        }
+       }
+      },
+      "description": "Service Unavailable"
+     }
+    },
+    "summary": "Restore Part"
    }
   },
   "/api/provider": {

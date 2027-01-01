@@ -6,6 +6,7 @@ Owner: main session.
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import re
 from collections import OrderedDict
@@ -47,8 +48,13 @@ from part_whisper.server.models import (
     ProviderStatus,
     RecipeRequest,
     ReportRequest,
+    SavedPart,
+    SavedPartInfo,
+    SavedParts,
+    SavePartRequest,
     SettingsView,
 )
+from part_whisper.server.parts import PartsError, PartStore
 from part_whisper.server.report import make_report
 from part_whisper.server.store import SettingsStore, load_examples
 from part_whisper.worker import WorkerError
@@ -103,6 +109,7 @@ def create_app(
 ) -> FastAPI:
     """`backend` is left out only to read the addresses and message types."""
     store = store or SettingsStore()
+    parts = PartStore(store.path.parent)
     jobs = JobStore()
     known_checks: OrderedDict[str, ChecksResult] = OrderedDict()
     starting: set[asyncio.Task[None]] = set()
@@ -191,6 +198,10 @@ def create_app(
     async def no_result(_: Request, error: WorkerError) -> JSONResponse:
         return _error(400, error.problem.message, error.problem.code)
 
+    @app.exception_handler(PartsError)
+    async def part_not_stored(_: Request, error: PartsError) -> JSONResponse:
+        return _error(error.status, str(error), error.code)
+
     @app.exception_handler(RequestValidationError)
     async def wrong_request(_: Request, error: RequestValidationError) -> JSONResponse:
         """Name the place and the reason, but never repeat the input: it could hold a key."""
@@ -217,6 +228,41 @@ def create_app(
         if found is None:
             raise HTTPException(404, "This example does not exist.")
         return found
+
+    # These wait for the disk, so they are no "async" functions: they run beside everything else.
+
+    @app.get("/api/parts")
+    def saved_parts() -> SavedParts:
+        """The saved parts, newest first."""
+        return parts.all()
+
+    @app.post("/api/parts")
+    def save_new_part(request: SavePartRequest) -> SavedPartInfo:
+        return parts.add(request)
+
+    @app.get("/api/parts/{part_id}")
+    def saved_part(part_id: str) -> SavedPart:
+        return parts.get(part_id)
+
+    @app.put("/api/parts/{part_id}")
+    def save_part(part_id: str, request: SavePartRequest) -> SavedPartInfo:
+        return parts.update(part_id, request)
+
+    @app.delete("/api/parts/{part_id}", status_code=204)
+    def delete_part(part_id: str) -> None:
+        """The part can be brought back for an hour."""
+        parts.delete(part_id)
+
+    @app.post("/api/parts/{part_id}/restore")
+    def restore_part(part_id: str) -> SavedPartInfo:
+        return parts.restore(part_id)
+
+    @app.get("/api/parts/{part_id}/picture")
+    def saved_picture(part_id: str) -> Response:
+        picture = parts.picture(part_id)
+        if picture is None:
+            raise HTTPException(404, "This part has no picture.")
+        return Response(base64.b64decode(picture), media_type="image/png")
 
     @app.post("/api/build")
     async def build(request: RecipeRequest) -> BuildResult:
