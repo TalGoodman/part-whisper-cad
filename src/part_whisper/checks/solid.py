@@ -12,7 +12,7 @@ Owner: engineering-checks.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -38,10 +38,15 @@ ZONE_MAX_MM = 2.3
 NECK_SHARE = 0.25
 """Two zones on one face may cover at most half of the surface between them"""
 RAY_START = 1e-4
+ACROSS = 0.87
+"""Ways count when they run across the edge, at 60 degrees or more"""
 SECTION_SHIFT = 0.2
 """Sections through the wall lie this share of the thickness beside the edge"""
 SECTION_DEG = 35.0
 """A section ends on a surface that faces away from its start, give or take this angle"""
+SHORTER = 0.95
+"""A way to another edge or face counts when it is this much shorter than the ways behind the two
+faces of the edge. A longer one is never the weakest place, because the wall itself is thinner."""
 
 
 @dataclass(slots=True)
@@ -189,6 +194,24 @@ class Sections:
     starts: Array
     directions: Array
     lengths: Array
+    neck: Array | None = None
+    """For lines from one sharp edge to another one, which have a stress peak at both ends: the
+    direction straight through the cross-section that the line and the edge span"""
+    shifted: bool = True
+    """Starts a little beside the edge. Otherwise the line starts right at the peak."""
+
+
+@dataclass(slots=True)
+class _Edge:
+    """A sharp edge before its surroundings are measured."""
+
+    kind: Literal["inner_corner", "held_edge"]
+    faces: tuple[int, int]
+    points: Array
+    tangents: Array
+    normals: tuple[Array, Array]
+    line: Array
+    """The whole edge with its ends, as a row of points"""
 
 
 @dataclass(slots=True)
@@ -201,9 +224,13 @@ class Zone:
     radius: Array
     thickness: Array
     sections: list[Sections]
+    tight: bool = False
+    """Another sharp edge is nearer than the other side of the wall, so this is a narrow neck"""
 
 
-class _Inside:
+class Inside:
+    """Tells whether a point lies in the material."""
+
     def __init__(self, solid: Any) -> None:
         self._classifier = BRepClass3d_SolidClassifier(solid.wrapped)
 
@@ -215,14 +242,14 @@ class _Inside:
 def find_zones(solid: Any, surface: Surface, held: Iterable[int]) -> list[Zone]:
     """The sharp inner corners of the part and the borders of its held faces."""
     fixed = set(held)
-    inside = _Inside(solid)
+    inside = Inside(solid)
     faces = surface.faces
     edges: dict[Any, list[int]] = {}
     for number, face in enumerate(faces):
         for edge in face.Edges():
             edges.setdefault(edge, []).append(number)
 
-    raw: list[tuple[str, tuple[int, int], Array, Array, Array, Array]] = []
+    raw: list[_Edge] = []
     for edge, owners in edges.items():
         if len(owners) != 2 or edge.Length() < 1e-3:
             continue
@@ -247,13 +274,15 @@ def find_zones(solid: Any, surface: Surface, held: Iterable[int]) -> list[Zone]:
             if not inside(points[middle] + step):
                 continue  # an outer edge
         kind = "held_edge" if border else "inner_corner"
-        raw.append((kind, (one, two), points, tangents, normal1, normal2))
+        line = np.array([p.toTuple() for p in edge.positions(np.linspace(0, 1, count + 1))])
+        raw.append(_Edge(kind, (one, two), points, tangents, (normal1, normal2), line))
 
-    return [_measure(surface, item, raw) for item in raw]
+    return [_measure(surface, inside, edge, raw) for edge in raw]
 
 
-def _measure(surface: Surface, item: Any, all_items: Sequence[Any]) -> Zone:
-    kind, (one, two), points, tangents, normal1, normal2 = item
+def _measure(surface: Surface, inside: Inside, edge: _Edge, all_edges: Sequence[_Edge]) -> Zone:
+    (one, two), points, tangents = edge.faces, edge.points, edge.tangents
+    normal1, normal2 = edge.normals
     into1 = _into_face(surface, one, points, tangents, normal1)
     into2 = _into_face(surface, two, points, tangents, normal2)
     # Three lines through the wall: behind each face, and through the corner between them.
@@ -262,18 +291,25 @@ def _measure(surface: Surface, item: Any, all_items: Sequence[Any]) -> Zone:
     ways = ((-normal1, into1), (-normal2, into2), (-both, 0 * both))
     lengths = np.stack([_through(surface, points + 0.02 * in_, way) for way, in_ in ways], axis=1)
     lengths = np.where(lengths < 0.2, np.inf, lengths)
-    thickness = lengths.min(axis=1)
+    thinnest = lengths.min(axis=1)
+    wall = lengths[:, :2].min(axis=1)
+    reach = SHORTER * np.where(np.isfinite(wall), wall, np.ptp(surface.points))
+    if edge.kind == "held_edge":
+        reach *= 0  # what runs from here to another edge is held itself
+    necks, to_edge = _ways_to_edges(inside, edge, all_edges, reach)
+    others, to_face = _ways_to_faces(surface, edge, reach)
+    thickness = np.minimum(np.minimum(thinnest, to_edge), to_face)
     thickness = np.where(np.isfinite(thickness), thickness, 1.0)
 
-    across = np.full(len(points), np.inf)
+    # The zones at both ends of a neck, and of a strip of surface, must leave half of it free.
+    across = to_edge
     for face, into in ((one, into1), (two, into2)):
-        next_zone = _distance_to_next_zone(face, points, into, tangents, item, all_items)
-        across = np.minimum(across, next_zone)
+        across = np.minimum(across, _distance_to_next_zone(face, points, into, edge, all_edges))
     radius = np.minimum(np.minimum(ZONE_SHARE * thickness, ZONE_MAX_MM), NECK_SHARE * across)
     radius = np.maximum(radius, 0.05)
 
     # Every cross-section behind the edge counts, also a thick one right beside a thin one.
-    sections = []
+    sections = [*necks, *others]
     for which, (way, into) in enumerate(ways):
         own = np.where(np.isfinite(lengths[:, which]), lengths[:, which], 0.0)
         shift = np.minimum(np.minimum(SECTION_SHIFT * own, ZONE_MAX_MM), NECK_SHARE * across)
@@ -283,7 +319,70 @@ def _measure(surface: Surface, item: Any, all_items: Sequence[Any]) -> Zone:
         good = (own > 0) & (hit >= 0) & straight & (length > 0.2)
         if good.any():
             sections.append(Sections(starts[good], way[good], length[good]))
-    return Zone(kind, (one, two), points, radius, thickness, sections)
+    return Zone(edge.kind, (one, two), points, radius, thickness, sections, bool(necks))
+
+
+def _ways_to_edges(
+    inside: Inside, edge: _Edge, all_edges: Sequence[_Edge], reach: Array
+) -> tuple[list[Sections], Array]:
+    """The shortest ways through the material to other sharp edges, and the shortest per point.
+
+    Two sharp edges that face each other are the neck of a step-shaped joint. No line that runs
+    straight into a face shows its real width.
+    """
+    points = edge.points
+    shortest = np.full(len(points), np.inf)
+    found = []
+    for other in all_edges:
+        if other is edge or other.kind == "held_edge" or set(other.faces) == set(edge.faces):
+            continue
+        way = _closest_on_line(points, other.line) - points
+        length = np.linalg.norm(way, axis=1)
+        good = (length > 0.05) & (length < reach)
+        # Two edges that meet in a corner come as close as one likes there. That is no neck.
+        for end in (edge.line[0], edge.line[-1]):
+            if np.linalg.norm(other.line[[0, -1]] - end, axis=1).min() < 1e-3:
+                good &= length < 0.5 * np.linalg.norm(points - end, axis=1)
+        direction = way / np.maximum(length, 1e-9)[:, None]
+        plane = np.cross(direction, edge.tangents)
+        size = np.linalg.norm(plane, axis=1)
+        good &= size > ACROSS
+        for row in np.flatnonzero(good):
+            good[row] = all(inside(points[row] + share * way[row]) for share in (0.1, 0.5, 0.9))
+        if good.any():
+            shortest[good] = np.minimum(shortest[good], length[good])
+            plane = plane[good] / size[good][:, None]
+            found.append(Sections(points[good], direction[good], length[good], plane, False))
+    return found, shortest
+
+
+def _ways_to_faces(surface: Surface, edge: _Edge, reach: Array) -> tuple[list[Sections], Array]:
+    """The shortest ways through the material to faces that are not straight behind the edge.
+
+    They show a slanted wall, or a hole that comes close to the edge from the side.
+    """
+    points = edge.points
+    shortest = np.full(len(points), np.inf)
+    found = []
+    if not (reach > 0).any():
+        return found, shortest
+    distance, triangle = distance_to_faces(points, surface)
+    for face in range(len(surface.faces)):
+        rows = np.flatnonzero((distance[:, face] > 0.05) & (distance[:, face] < reach))
+        if face in edge.faces or not len(rows):
+            continue
+        number = triangle[rows, face]
+        way = _closest_on_triangles(points[rows], surface.corners[number]) - points[rows]
+        length = np.linalg.norm(way, axis=1)
+        way /= np.maximum(length, 1e-9)[:, None]
+        good = (way * surface.normals[number]).sum(-1) > np.cos(np.radians(SECTION_DEG))
+        good &= np.linalg.norm(np.cross(way, edge.tangents[rows]), axis=1) > ACROSS
+        seen, _ = first_hits(surface, points[rows] + RAY_START * way, way)
+        good &= np.abs(seen - length) < 0.02 * length + 0.01
+        if good.any():
+            shortest[rows[good]] = np.minimum(shortest[rows[good]], length[good])
+            found.append(Sections(points[rows[good]], way[good], length[good], shifted=False))
+    return found, shortest
 
 
 def _through(surface: Surface, points: Array, directions: Array) -> Array:
@@ -305,17 +404,17 @@ def _into_face(
 
 
 def _distance_to_next_zone(
-    face: int, points: Array, into: Array, tangents: Array, item: Any, all_items: Sequence[Any]
+    face: int, points: Array, into: Array, edge: _Edge, all_edges: Sequence[_Edge]
 ) -> Array:
     """How far it is, across this face, to another sharp edge of the same face."""
     found = np.full(len(points), np.inf)
-    for other in all_items:
-        if face not in other[1]:
+    for other in all_edges:
+        if face not in other.faces:
             continue
-        line = other[2]
+        line = other.points
         if len(line) < 2:
             continue
-        for row, (point, ahead, along) in enumerate(zip(points, into, tangents, strict=True)):
+        for row, (point, ahead, along) in enumerate(zip(points, into, edge.tangents, strict=True)):
             offset = line - point
             forward, sideways = offset @ ahead, offset @ along
             crosses = np.flatnonzero(sideways[:-1] * sideways[1:] <= 0)
@@ -328,11 +427,76 @@ def _distance_to_next_zone(
     return found
 
 
+def along_edge(zone: Zone, spacing: float) -> Array:
+    """Points on the whole edge of a zone, no farther apart than `spacing`."""
+    rows = []
+    for row in range(len(zone.points)):
+        middle = zone.points[row]
+        for other in (row - 1, row + 1):
+            if 0 <= other < len(zone.points):
+                end = (middle + zone.points[other]) / 2
+            else:
+                inner = zone.points[row - 1 if other > row else row + 1]
+                end = middle + (middle - inner) / 2
+            count = int(np.ceil(np.linalg.norm(end - middle) / spacing)) + 1
+            rows.append(middle + np.linspace(0, 1, count)[:, None] * (end - middle))
+    return np.concatenate(rows)
+
+
+def _closest_on_line(points: Array, line: Array) -> Array:
+    """The nearest point of a row of connected lines, for each point."""
+    start, along = line[:-1], line[1:] - line[:-1]
+    offset = points[:, None] - start[None]
+    share = (offset * along).sum(-1) / np.maximum((along**2).sum(-1), 1e-30)
+    spots = start + np.clip(share, 0, 1)[..., None] * along
+    best = np.argmin(np.linalg.norm(points[:, None] - spots, axis=-1), axis=1)
+    return spots[np.arange(len(points)), best]
+
+
+def _closest_on_triangles(points: Array, triangles: Array) -> Array:
+    """The nearest point of one triangle for each point, in pairs."""
+    a, b, c = (triangles[:, i] for i in range(3))
+    normal = np.cross(b - a, c - a)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-30)[:, None]
+    spots = [points - ((points - a) * normal).sum(-1)[:, None] * normal]
+    within = np.ones(len(points), dtype=bool)
+    for start, end in ((a, b), (b, c), (c, a)):
+        along = end - start
+        within &= (np.cross(normal, along) * (spots[0] - start)).sum(-1) >= -1e-9
+        share = ((points - start) * along).sum(-1) / np.maximum((along**2).sum(-1), 1e-30)
+        spots.append(start + np.clip(share, 0, 1)[:, None] * along)
+    away = np.stack([np.linalg.norm(points - spot, axis=1) for spot in spots], axis=1)
+    away[~within, 0] = np.inf
+    return np.stack(spots, axis=1)[np.arange(len(points)), np.argmin(away, axis=1)]
+
+
 def distance_to_triangles(points: Array, triangles: Array) -> Array:
     """Shortest distance from each point to a set of triangles (k x 3 x 3)."""
-    best = np.full(len(points), np.inf)
     if not len(triangles):
-        return best
+        return np.full(len(points), np.inf)
+    found = [square.min(axis=1) for square in _squares(points, triangles)]
+    return np.sqrt(np.maximum(np.concatenate(found), 0)) if found else np.empty(0)
+
+
+def distance_to_faces(points: Array, surface: Surface) -> tuple[Array, Ints]:
+    """Distance from each point to each face, and the number of the nearest triangle there."""
+    distance = np.full((len(points), len(surface.faces)), np.inf)
+    triangle = np.full(distance.shape, -1, dtype=np.int64)
+    numbers = [np.flatnonzero(surface.face == face) for face in range(len(surface.faces))]
+    begin = 0
+    for square in _squares(points, surface.corners):
+        rows = np.arange(len(square))
+        for face, own in enumerate(numbers):
+            if len(own):
+                best = np.argmin(square[:, own], axis=1)
+                distance[begin + rows, face] = np.sqrt(np.maximum(square[rows, own[best]], 0))
+                triangle[begin + rows, face] = own[best]
+        begin += len(square)
+    return distance, triangle
+
+
+def _squares(points: Array, triangles: Array) -> Iterator[Array]:
+    """Squared distances between points and triangles, in blocks of points."""
     # Written with matrix products only, because this runs for many thousand points.
     origin = triangles.reshape(-1, 3).mean(axis=0)
     triangles, points = triangles - origin, points - origin
@@ -356,6 +520,4 @@ def distance_to_triangles(points: Array, triangles: Array) -> Array:
             away = square - 2 * part @ start.T + (start**2).sum(-1)
             np.minimum(nearest, away + share * (share * length - 2 * forward), out=nearest)
         height = (part @ normal.T - level) ** 2
-        nearest = np.where(within, height, nearest)
-        best[begin : begin + step] = np.sqrt(np.maximum(nearest.min(axis=1), 0))
-    return best
+        yield np.where(within, height, nearest)

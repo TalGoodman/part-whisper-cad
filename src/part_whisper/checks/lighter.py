@@ -238,7 +238,7 @@ def make_lighter(
                 f"The part now weighs {_grams(after_g, before_g)} instead of "
                 f"{_grams(before_g, before_g)}, which is "
                 f"{1 - after_g / before_g:.0%} less. Its strength still looks OK: it has "
-                f"{factor:.1f} times the strength it needs, and "
+                f"{words.times(factor)} times the strength it needs, and "
                 f"{result.stress.required_factor or 0:g} times is wanted. Under the load it bends "
                 f"{words.length_text(result.stress.max_bending_mm or 0, recipe)} instead of "
                 f"{words.length_text(first.stress.max_bending_mm or 0, recipe)}."
@@ -430,10 +430,16 @@ def _on_grid(slider: Parameter, value: float, up: bool = False) -> float:
     return round(float(min(slider.min + steps * slider.step, slider.value)), 6)
 
 
+def fixed_by_user(recipe: Recipe, *sizes: Any) -> bool:
+    """Does one of these formulas use a slider that the user set, or that belongs to a standard?"""
+    names = set().union(*(words.names_in(size) for size in sizes))
+    return any(recipe.parameter(name).source != "assumed" for name in names)
+
+
 def _smaller_ribs(search: _Search, start: _Version) -> _Version:
     best = start
     for feature in start.recipe.features:
-        if feature.type != "rib":
+        if feature.type != "rib" or fixed_by_user(start.recipe, *feature.legs):
             continue
         for share in RIB_STEPS:
             data = best.recipe.model_dump(mode="json")
@@ -507,6 +513,8 @@ def _pocket_places(version: _Version, settings: CheckSettings) -> list[_Place]:
             continue  # the wall with the screws stays whole
         thickness = float(length.min())
         is_rib = recipe.feature(name.partition(".")[0]).type == "rib"
+        if not is_rib and _is_fixed_size(recipe, name.partition(".")[0], thickness):
+            continue
         depth = thickness + 1 if is_rib else min(thickness - wall, 0.6 * thickness)
         if depth < 0.5:
             continue
@@ -525,6 +533,17 @@ def _pocket_places(version: _Version, settings: CheckSettings) -> list[_Place]:
             offset = (centre - (low + high) / 2)[flat]
             places.append(_Place(name, offset, sizes, round(depth, 2), gain))
     return sorted(places, key=lambda place: -place.gain)[:3]
+
+
+def _is_fixed_size(recipe: Recipe, feature: str, thickness: float) -> bool:
+    """Is the material under this face as thick as the user said? Then no recess may go into it."""
+    sizes = [value for _, value in words.sizes_of(recipe.feature(feature))]
+    names = set().union(*(words.names_in(size) for size in sizes))
+    sliders = [recipe.parameter(name) for name in names]
+    return any(
+        slider.source != "assumed" and slider.unit == "mm" and abs(slider.value - thickness) < 0.05
+        for slider in sliders
+    )
 
 
 def _fits_on(corners: Array, centre: Array, half: Array) -> bool:
