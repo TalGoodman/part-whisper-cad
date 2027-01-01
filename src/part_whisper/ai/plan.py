@@ -64,6 +64,15 @@ class Piece(Answer):
     _room: tuple[float | None, float | None] | None = PrivateAttr(default=None)
     """Width and depth of the inside, when the user has named the inside. Set by our own code"""
     _walls: int = PrivateAttr(default=2)
+    _floor: bool = PrivateAttr(default=False)
+    """A rim around a plate: the plate below it stays closed"""
+
+    def keep_floor(self) -> None:
+        self._floor = True
+
+    @property
+    def keeps_floor(self) -> bool:
+        return self._floor
 
     def set_room(self, width: float | None, depth: float | None, walls: int = 2) -> None:
         self._room, self._walls = (width, depth), walls
@@ -92,6 +101,15 @@ class Cut(Answer):
     open_at: OpenAt = "none"
     for_thing: bool = False
     """A thing of exactly this width goes in, so it needs a little room"""
+    _hexagonal: bool = PrivateAttr(default=False)
+    """A round hole that our own code makes hexagonal, because the text says so"""
+
+    def make_hexagonal(self) -> None:
+        self._hexagonal = True
+
+    @property
+    def hexagonal(self) -> bool:
+        return self._hexagonal
 
 
 class Need(Answer):

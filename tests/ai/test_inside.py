@@ -1,0 +1,151 @@
+"""Compartments, hexagonal holes, edges around plates, slots from the edge."""
+
+from __future__ import annotations
+
+import pytest
+
+from evals import fit
+from part_whisper.ai import inner
+from part_whisper.ai.describe import part_name
+from tests.ai.test_by_pieces import cut, made, piece, plan, size_of, solid, widths
+from tests.ai.test_forms import volume
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("an open tray, 200 x 100 mm, 30 mm high, with three equal compartments", 3),
+        ("a tray, 200 x 100 mm, 30 mm high, with a divider in the middle", 2),
+    ],
+)
+def test_a_tray_has_equal_compartments(text: str, count: int) -> None:
+    answer = plan(
+        piece("base", "block", (200, 100, 3)),
+        piece("wall_left", "block", (67, 30, 30), on="base", place="left_edge"),
+        piece("wall_mid", "block", (34, 30, 30), on="base"),
+    )
+    result = made(text, answer)
+    found = solid(result)
+    clear = (200 - 2 * 2.5 - (count - 1) * 2.5) / count
+    assert size_of(found) == [200, 100, 30]
+    assert fit.places(found, "top", 5, (clear - 0.1, clear + 0.1)) == count
+    assert "Not done" not in result.message
+
+
+def test_compartments_stay_equal_when_the_box_grows() -> None:
+    answer = plan(piece("box", "block", (120, 80, 40), inside="open_top", wall=3))
+    recipe = made("a box 120 x 80 x 40 mm with a wall in the middle", answer).recipe
+    assert recipe is not None
+    wall = next(f for f in recipe.features if f.id == "divider")
+    assert "box_width" not in str(getattr(wall, "at", "")), "the one wall stays in the middle"
+
+
+def test_four_walls_on_a_floor_are_one_box() -> None:
+    walls = [
+        piece(f"{side}_wall", "block", (38, 4, 38), on="base", side=side, place="bottom_edge")
+        for side in ("front", "back", "left", "right")
+    ]
+    answer = plan(piece("base", "block", (76.2, 50.8, 4)), *walls)
+    found = solid(made('an open box, inside 3" by 2" and 1.5" deep, walls 2 mm', answer))
+    assert size_of(found)[:2] == [80.2, 54.8]
+    assert volume(found) < 0.35 * 80 * 55 * 38
+
+
+def test_inches_of_the_inside() -> None:
+    assert inner.inner_sizes('inside 3" by 2" and 1.5" deep') == [76.2, 50.8]
+
+
+def test_a_hexagonal_hole_is_hexagonal() -> None:
+    answer = plan(
+        piece("body", "hexagon", (40, 40, 15)), cuts=(cut("bore", "body", "top", "round_hole", 6),)
+    )
+    result = made("a hexagonal handle, 40 mm wide, with a 6 mm hexagonal hole", answer)
+    assert "a hexagonal hole, 6 mm across its flats" in result.message
+    assert widths(solid(result)) == []
+
+
+def test_a_pocket_for_a_nut_has_the_size_of_the_nut() -> None:
+    answer = plan(
+        piece("knob", "round", (40, 40, 20)),
+        cuts=(cut("nut_pocket", "knob", "bottom", "round_hole", 8),),
+    )
+    result = made("a round knob of 40 mm with a hexagonal pocket for an M8 nut", answer)
+    assert "13.3 mm across its flats" in result.message
+    full = 3.1416 * 20**2 * 20
+    assert full - volume(solid(result)) == pytest.approx(0.866 * 13.3**2 * 7.1, rel=0.03)
+
+
+def test_an_edge_without_a_side_goes_all_around() -> None:
+    answer = plan(
+        piece("plate", "block", (130, 130, 4)),
+        piece("rim_wall", "block", (130, 2, 10), on="plate"),
+    )
+    result = made("a plate for a pot, 130 mm wide, with a 10 mm high edge", answer)
+    found = solid(result)
+    assert size_of(found) == [130, 130, 14]
+    assert volume(found) < 0.5 * 130 * 130 * 14
+    assert volume(found) > 130 * 130 * 4 + 9000
+
+
+def test_a_plate_with_slots_is_no_ring() -> None:
+    answer = plan(
+        piece("plate", "round", (100, 3, 3), inside="open_both", wall=2),
+        cuts=(
+            cut("slots", "plate", "top", "slot", 15, count=8, arrange="circle", open_at="front"),
+            cut("screws", "plate", "top", "screw_hole", 4, count=3, arrange="row"),
+        ),
+    )
+    result = made("a 100 mm round plate with eight slots and three screw holes", answer)
+    assert size_of(solid(result)) == [100, 100, 3]
+    assert "8 slots" in result.message
+    assert "Not done" not in result.message
+
+
+def test_a_wall_holder_is_open_at_the_front() -> None:
+    answer = plan(
+        piece("plate", "block", (100, 30, 6)),
+        cuts=(
+            cut("slot", "plate", "front", "slot", 25, open_at="front"),
+            cut("screws", "plate", "back", "screw_hole", 4, count=2, arrange="two_sides"),
+        ),
+    )
+    text = "a wall holder for a broom with a 25 mm thick handle, open at the front, two screws"
+    result = made(text, answer)
+    found = solid(result)
+    assert fit.places(found, "front", 5, (25, 26)) == 1
+    assert size_of(found)[2] > 20, "the screws go through an upright plate"
+    assert "Not done" not in result.message
+
+
+def test_slots_at_both_ends() -> None:
+    answer = plan(
+        piece("plate", "block", (60, 40, 8)),
+        cuts=(
+            cut("left_slot", "plate", "top", "slot", 10, open_at="front"),
+            cut("right_slot", "plate", "top", "slot", 10, open_at="back"),
+        ),
+    )
+    found = solid(made("a plate, 60 x 40 x 8 mm, with a 10 mm slot at each end", answer))
+    assert fit.places(found, "left", 3, (10, 10.5)) == 1
+    assert fit.places(found, "right", 3, (10, 10.5)) == 1
+
+
+def test_a_cut_as_large_as_the_plate_is_left_out() -> None:
+    answer = plan(
+        piece("plate", "block", (130, 130, 4)),
+        cuts=(cut("recess", "plate", "top", "rectangle", 130),),
+    )
+    assert volume(solid(made("a plate, 130 mm wide", answer))) == pytest.approx(130 * 130 * 4)
+
+
+def test_a_tilt_is_named_as_not_done() -> None:
+    answer = plan(
+        piece("base", "block", (150, 80, 10)),
+        piece("back", "block", (150, 8, 120), on="base", place="back_edge"),
+    )
+    result = made("a stand for a tablet, tilted to the back, 150 mm wide", answer)
+    assert "Not done as you asked: the tilt" in result.message
+
+
+def test_a_name_keeps_the_thing_and_drops_the_promise() -> None:
+    assert part_name("A clip to hold a 12 mm tube on a wall with one screw.") == "Clip"

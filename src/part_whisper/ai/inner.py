@@ -15,7 +15,7 @@ from part_whisper.ai.plan import Cut, Piece, Plan
 from part_whisper.ai.room import AXIS_OF, along_of, dims
 
 _NUMBER = r"(\d+(?:[.,]\d+)?)"
-_UNIT = r"(mm|cm)"
+_UNIT = r"(mm|cm|inch(?:es)?|in\b|\"|″)"
 _INSIDE = r"(?:inside|inner|internal(?:ly)?|interior|clear|innen\w*|lichte?\w*|פנימי\w*|בפנים)"
 _WIDE = r"(?:wide|width|across|long|length|breit|lang|diameter)"
 _BEFORE = re.compile(
@@ -25,7 +25,7 @@ _BEFORE = re.compile(
 )
 _AFTER = re.compile(
     rf"\b{_INSIDE} (?:{_WIDE} |size |measures? |dimensions? )?(?:of |is |: ?)?"
-    rf"{_NUMBER}(?: ?(?:x|×|by) ?{_NUMBER})? ?{_UNIT}",
+    rf"{_NUMBER}(?: ?{_UNIT})?(?: ?(?:x|×|by) ?{_NUMBER})? ?{_UNIT}",
     re.IGNORECASE,
 )
 
@@ -33,14 +33,15 @@ _AFTER = re.compile(
 def inner_sizes(text: str) -> list[float]:
     """ "92 x 64 mm inside", "30 mm wide inside" and "an inner width of 30 mm", in mm."""
     match = _BEFORE.search(text)
-    if match:
+    if match or (match := _AFTER.search(text)):
         first, _, second, unit = match.groups()
-    elif match := _AFTER.search(text):
-        first, second, unit = match.groups()
     else:
         return []
-    times = 10.0 if unit.lower() == "cm" else 1.0
-    return [float(n.replace(",", ".")) * times for n in (first, second) if n]
+    return [round(float(n.replace(",", ".")) * _mm_per(unit), 4) for n in (first, second) if n]
+
+
+def _mm_per(unit: str) -> float:
+    return {"mm": 1.0, "cm": 10.0}.get(unit.lower(), 25.4)
 
 
 def inside_first(plan: Plan, text: str) -> None:
@@ -175,7 +176,7 @@ def things_to_take(text: str) -> list[tuple[float, str]]:
     found: list[tuple[float, str]] = []
     for match in _THING.finditer(text):
         first, second, unit, thing = match[1], match[2], match[3], match["thing"]
-        times = 10.0 if unit.lower() == "cm" else 1.0
+        times = _mm_per(unit)
         sizes = [float(n.replace(",", ".")) * times for n in (first, second) if n]
         found.append((min(sizes), thing))
     return found

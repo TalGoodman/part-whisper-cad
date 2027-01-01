@@ -433,6 +433,9 @@ class _Maker:
             return self.slider(f"{piece.id}_spacing", label, piece.spacing)
         if spread:
             return (outer - solid.size[axis]) * (1 / (count - 1))
+        if piece.side == "inside" and piece.shape == "block":
+            # Walls in a box: every compartment is as wide as the others.
+            return (outer + solid.size[axis]) * (1 / (count + 1))
         margin = self.free.margin(parent.piece, piece)
         return (outer - margin * 2) * (1 / count) if margin else outer * (1 / count)
 
@@ -671,7 +674,8 @@ class _Maker:
                     high = other.edge(axis, 1)
                 else:
                     low = other.edge(axis, -1)
-        if piece.inside == "open_both" and piece.on and piece.side in {"top", "bottom"}:
+        through = piece.inside == "open_both" and not piece.keeps_floor
+        if through and piece.on and piece.side in {"top", "bottom"}:
             # A tube that is open at both ends goes on through what it stands on.
             parent = self.solids[piece.on]
             if self.narrows(parent.piece, piece):
@@ -790,6 +794,17 @@ class _Maker:
                 size[3 - normal - long_axis] = width
                 name = cut.id if len(spots) == 1 else f"{cut.id[:28]}_{index + 1}"
                 self.cutter(name, not long_hole, size, middle, normal, owners)
+            return
+        if cut.hexagonal:
+            for index, ((u, v), width) in enumerate(zip(spots, sizes, strict=True)):
+                size, middle = [width, width, width], list(solid.middle)
+                size[b] = width * HEX_CORNERS
+                size[normal] = depth or solid.size[normal]
+                middle[normal] = solid.edge(normal, sign) - size[normal] * (0.5 * sign)
+                middle[a], middle[b] = middle[a] + u, middle[b] + v
+                body = Solid(piece, size, middle)
+                name = cut.id if len(spots) == 1 else f"{cut.id[:28]}_{index + 1}"
+                self.drawn(name, body, normal, _hexagon(body, normal), owners, "cut")
             return
         on = f"{piece.id}.{self.face_name(piece, cut.side)}"
         deep = "through" if depth is None else depth.formula()
@@ -1041,6 +1056,10 @@ def _shape(count: int, wide: float, deep: float) -> tuple[int, int]:
         if off < score:
             best, score = (columns, rows), off
     return best
+
+
+HEX_CORNERS = 1.1547
+"""Across the corners of a hexagon, for 1 across its flats"""
 
 
 def _hexagon(solid: Solid, axis: int) -> list[tuple[Lin, Lin]]:

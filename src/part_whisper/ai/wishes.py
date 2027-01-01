@@ -186,6 +186,8 @@ def _asks(words: str, text: str) -> bool:
         before = text[max(0, match.start() - 40) : match.start()]
         if _NO.search(before[-25:]) or _THING_OF.search(before):
             continue
+        if said.belongs_to_thing(text[: match.start()]):
+            continue
         return True
     return False
 

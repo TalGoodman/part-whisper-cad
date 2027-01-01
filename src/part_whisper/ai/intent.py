@@ -541,7 +541,8 @@ def hook_tip(plan: Plan, text: str) -> None:
 
 
 _WALL_WORDS = re.compile(
-    r"\b(?:for|on|to|at|against) (?:the |a |my )?wall\b|wall[- ]?mount|\ban die wand|\bfür die wand"
+    r"\b(?:for|on|to|at|against) (?:the |a |my )?wall\b|wall[- ]?(?:mount|holder|hook|bracket|rack)"
+    r"|wandhalter|\ban die wand|\bfür die wand"
     r"|an der wand|לקיר|על הקיר",
     re.IGNORECASE,
 )
@@ -559,7 +560,10 @@ def wall_plate(plan: Plan, text: str) -> None:
         through = dims(host)[AXIS_OF[cut.side]]
         # Tools hang through the holes of a shelf, so its screws need another plate.
         held = any(
-            c.kind == "round_hole" and c.into == host.id and max(c.count, len(c.widths)) > 1
+            c.into == host.id
+            and (
+                c.open_at != "none" or (c.kind == "round_hole" and max(c.count, len(c.widths)) > 1)
+            )
             for c in plan.cuts
         )
         alone = len(plan.pieces) == 1 and not held

@@ -262,6 +262,16 @@ def size_list(text: str) -> tuple[float, float, float] | None:
     return (outer, inner, height) if 0 < inner < outer and height > 0 else None
 
 
+_THING_WITH = re.compile(
+    r"\bfor (?:an?|the|my) (?:\w+ )?\w+ with an? (?:[\w.]+ ){0,4}$", re.IGNORECASE
+)
+
+
+def belongs_to_thing(before: str) -> bool:
+    """ "A holder for a broom with a thick handle": the broom has the handle, not the part."""
+    return _THING_WITH.search(before[-90:]) is not None
+
+
 _ANY_UNIT = re.sub(r"\?P<\w+>", "?:", _UNIT.pattern)
 _TIMES = r"(?:x|×|\*|by|mal|auf|על)"
 _PART_OF_A_LIST = re.compile(rf"\d\s*(?:{_ANY_UNIT})?\s*{_TIMES}\s*$", re.IGNORECASE)

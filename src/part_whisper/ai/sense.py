@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from part_whisper.ai import forms, inner, intent, said
+from part_whisper.ai import forms, inner, inside, intent, said
 from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.intent import letter_of
 from part_whisper.ai.plan import MOST_CUTS, MOST_PIECES, Cut, Piece, Plan
@@ -84,6 +84,14 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     _without_hole_of_thing(plan, text)
     for one in plan.pieces:
         inner.long_round(one, text)
+    inside.box_of_walls(plan, facts, text)
+    inside.compartments(plan, facts, text)
+    inside.no_empty_plates(plan)
+    inside.rim_around(plan, text)
+    inside.solid_plate(plan, text)
+    inside.hexagonal_holes(plan, text)
+    inside.slots_at_both_ends(plan)
+    inside.open_to_the_front(plan, text)
     forms.both_sides(plan, text)
     forms.spacer(plan, facts, text)
     forms.solid_around_bore(plan)
@@ -750,6 +758,8 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
     if _V_SHAPE.search(text) and pointed:
         # Nothing that the AI could do better: our cuts have straight sides.
         gaps.append(Gap("", "the V shape of the notch (its sides are straight)"))
+    if _TILT.search(text) and all(p.shape not in {"wedge", "cone", "point"} for p in plan.pieces):
+        gaps.append(Gap("", "the tilt (everything in it is upright)"))
     bent = any(c.kind == "round_hole" for c in plan.cuts) or any(
         p.inside != "solid" and p.shape == "round" for p in plan.pieces
     )
@@ -783,6 +793,11 @@ _PIECE_WORD = re.compile(
 )
 
 
+_TILT = re.compile(
+    r"\btilt|\binclined?\b|\bsloped?\b|\bslanted\b|\bleans?\b|\bat an angle\b"
+    r"|\bgeneigt|\bschräg|נוטה|בשיפוע",
+    re.IGNORECASE,
+)
 _HALF_ROUND = re.compile(
     r"\bhalf[- ]?(?:round|circle)|\bsemi-?circ|\bhalbrund|\bhalbkreis", re.IGNORECASE
 )
@@ -985,9 +1000,9 @@ def _unnamed_pieces(plan: Plan, text: str) -> list[Gap]:
     for match in _ASKED_PIECE.finditer(text):
         piece = match["piece"].lower()
         # "A groove around its edge" wants no further edge.
-        own = re.search(
-            r"\b(?:its|the|ihren|den) \w*$", text[: match.start("piece")], re.IGNORECASE
-        )
+        before = text[: match.start("piece")]
+        own = re.search(r"\b(?:its|the|ihren|den) \w*$", before, re.IGNORECASE)
+        own = own or said.belongs_to_thing(before)
         if own or any(re.search(_PIECES[piece], name) for name in names):
             continue
         gaps.append(
@@ -1016,6 +1031,10 @@ def _counted(plan: Plan, text: str) -> list[Gap]:
         solid = [piece.count for piece in plan.pieces]
         counts = cuts if _CUT_THINGS.search(thing) else solid
         likely = [c.count for c in plan.pieces if re.search(thing[:3], c.id)]
+        # Two walls in a box make three compartments.
+        walls = [p.count + 1 for p in plan.pieces if p.side == "inside" and "divid" in p.id]
+        if number in walls and re.search(r"compart|section|cell|fach|fäch", thing, re.I):
+            continue
         sums = {sum(cuts[i:j]) for i in range(len(cuts)) for j in range(i + 1, len(cuts) + 1)}
         pieces = {sum(likely), len(plan.pieces)} if counts is solid else set()
         if number in counts or (counts is cuts and number in sums) or number in pieces:

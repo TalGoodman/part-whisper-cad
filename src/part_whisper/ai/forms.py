@@ -134,12 +134,19 @@ def spacer(plan: Plan, facts: Understanding, text: str) -> None:
     outer = next((s.mm for s in sizes if _OUTER.search(s.of)), None)
     clear = next((s.mm for s in sizes if _INNER.search(s.of) and s.mm != outer), None)
     three = said.triple(text)
+    if three:
+        # "30 x 20 x 10 mm with a 6 mm hole" is a block, and "washer 30 x 8.4 x 3" is round.
+        others = [mm for mm in said.lengths_mm(text) if mm not in three.sizes]
+        clear = others[0] if len(others) == 1 else None
+        if clear is None and not plan.cuts:
+            return
     if three and one.shape in {"block", "round"}:
         one.shape, one.inside, one.wall = "block", "solid", None
         one.thing_inside = one.goes_into = None
         for axis, size in enumerate(three.sizes):
             set_dim(one, axis, size)
-        if clear and not plan.cuts:
+        if clear:
+            rename_needs(plan, {cut.id for cut in plan.cuts}, "hole")
             plan.cuts = [_middle_hole(one.id, "round_hole", clear)]
         return
     if outer and clear and clear < outer - 0.5:

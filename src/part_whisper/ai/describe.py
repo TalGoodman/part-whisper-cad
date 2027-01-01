@@ -36,8 +36,8 @@ from part_whisper.recipe.schema import (
 
 MOST_NAMES = 5
 _NAMES = (
-    "foot|base|floor|wall|plate|board|panel|shelf|post|pole|rod|arm|tip|bridge|peg|lip|rim|edge|ring"
-    "|hub|sleeve|tube|bar|block|stem|flange|step|leg|rib|body|front|back|side|top|bottom|cone|disc"
+    "foot|divider|base|floor|wall|plate|board|panel|shelf|post|pole|rod|arm|tip|bridge|peg|lip|rim"
+    "|edge|ring|hub|sleeve|tube|bar|block|stem|flange|step|leg|rib|body|front|back|side|top|bottom|cone|disc"
     "|strip|rail|tray|box|cup|pin|column|roof|tongue|socket|collar|neck|tab|stop|fin|corner"
 )
 """Words for pieces that say where or what they are, and promise nothing"""
@@ -157,6 +157,12 @@ def _openings(recipe: Recipe, layout: Layout) -> list[str]:
             wide = next((v for text, v in sides if f"{own[:20]}_width" in text), None)
             name = "open slot" if _OPENING.search(feature.id) else "cutout"
             key = (name, f"{_mm(min(v for _, v in sides) if wide is None else wide)} mm wide")
+        elif isinstance(feature, Extrude) and feature.operation == "cut":
+            corners = [feature.outline.start, *(s.to for s in feature.outline.segments)]
+            if len(corners) != 6:
+                continue
+            across = [evaluate(u, values) for u, _ in corners]
+            key = ("hexagonal hole", f"{_mm(max(across) - min(across))} mm across its flats")
         else:
             continue
         found[key] = found.get(key, 0) + number
@@ -192,6 +198,10 @@ _LONELY = re.compile(r"\b(?:out of|of|in|from) (?=(?:for|to|on|with|and|or)\b)",
 """What stays of a "sign plate of plastic for a door" without its material"""
 
 
+def _claims(name: str) -> bool:
+    return without_claims(f"{name} for that thing.") != f"{name} for that thing."
+
+
 def part_name(task: str, fallback: str = "Part") -> str:
     """What the user wants to make, without praise and without a material."""
     task = re.sub(r"\b(NEMA|VESA|CR|AA|AAA) (?=\d)", "\\1\xad", task)  # no cut at this number
@@ -204,8 +214,11 @@ def part_name(task: str, fallback: str = "Part") -> str:
     words = [w for w in name.split() if not mentions_material(w)]
     name = " ".join(words)
     name = _LONELY.sub("", name)
-    if not name or without_claims(f"{name} for that thing.") != f"{name} for that thing.":
-        return fallback
+    if not name or _claims(name):
+        # "Clip to hold a tube" promises something, "clip" does not.
+        name = name_from(re.split(r"\b(?:to|for|for holding)\b", name, maxsplit=1)[0])
+        if not name or _claims(name):
+            return fallback
     name = _BEFORE.sub("", name)
     return name[:1].upper() + name[1:]
 

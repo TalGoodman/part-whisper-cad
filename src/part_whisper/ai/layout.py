@@ -129,6 +129,11 @@ class Layout:
         return high[0] - low[0], high[1] - low[1], high[2] - low[2]
 
 
+def _middle_in(box: Box, room: Box) -> bool:
+    """A wall in a hollow box stands where material was taken away before."""
+    return all(room[0][i] < (box[0][i] + box[1][i]) / 2 < room[1][i] for i in range(3))
+
+
 def face_names(feature: Any, first: Any) -> list[str]:
     """Every face name that a feature has. The list is fixed in docs/RECIPE.md."""
     match feature:
@@ -175,6 +180,7 @@ class _Builder:
         self.layout = Layout()
         self.first = recipe.features[0]
         self.by_id: dict[str, Any] = {}
+        self.taken_away: list[Box] = []
         self.numbers: dict[float | str, float] = {}
         self.made = 0
         """Copies that patterns have made so far"""
@@ -272,11 +278,13 @@ class _Builder:
                     f"the rest {_reach(self.layout.outer)}. Move it with `at`",
                 )
             around = next((n for n in self.layout.boxes if self._contains(n, box)), None)
-            if around:
+            if around and not any(_middle_in(box, room) for room in self.taken_away):
                 self.say(f, f"it lies completely inside {around}, so it adds nothing. Move it")
             self.layout.boxes[f.id] = [box]
         elif not any(_touch(box, b) for group in self.layout.boxes.values() for b in group):
             self.say(f, "it cuts nothing, because it lies outside the part")
+        else:
+            self.taken_away.append(box)
         return box
 
     def _contains(self, name: str, box: Box) -> bool:
@@ -659,6 +667,7 @@ class _Builder:
                 else:
                     low[axis] += wall
         box = ((low[0], low[1], low[2]), (high[0], high[1], high[2]))
+        self.taken_away.append(box)
         radius = None
         if isinstance(self.first, Cylinder):
             radius = self.number(self.first.diameter) / 2 - wall
