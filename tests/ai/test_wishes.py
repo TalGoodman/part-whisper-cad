@@ -520,3 +520,53 @@ def test_a_lid_with_a_hole_in_the_middle_is_still_a_lid(text: str) -> None:
     built = describe(build_part(result.recipe))
     assert built.measurements
     assert sorted(hole.diameter for hole in built.measurements.holes) == pytest.approx([10, 80.4])
+
+
+# --------------------------------------------------------------------------- what the model showed
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("add two more screw holes", 4),
+        ("please add 2 more M4 screw holes.", 4),
+        ("füge zwei weitere Schraubenlöcher hinzu", 4),
+    ],
+)
+def test_more_screw_holes_are_the_old_ones_mirrored(text: str, count: int) -> None:
+    ai = Scripted()
+    request = ChatRequest(message=text, recipe=example("wall_bracket"))
+    result = asyncio.run(chat(request, AppSettings(), provider=ai, try_build=build))
+    assert ai.asked == []
+    assert result.recipe
+    assert [screws.count for screws in result.recipe.requirements.screws] == [count]
+    assert str(count) in result.message
+    built = describe(build_part(result.recipe))
+    assert built.measurements
+    assert len(built.measurements.holes) == count
+    assert {row.status for row in built.rows} == {"met"}
+
+
+def test_screw_holes_at_a_named_place_go_to_the_ai() -> None:
+    ai = Scripted({"wish": "unclear", "operations": [], "message": "Where?"})
+    text = "add two more screw holes in the shelf"
+    request = ChatRequest(message=text, recipe=example("wall_bracket"))
+    asyncio.run(chat(request, AppSettings(), provider=ai, try_build=build))
+    assert len(ai.asked) == 1
+
+
+def test_a_row_of_hooks_for_a_heavy_load_is_still_a_row_of_hooks() -> None:
+    load = {"said": "5 kg on each hook", "value": 5, "unit": "kg", "direction": "down"}
+    result = ask("a rail with 3 hooks, 5 kg on each hook", facts(shape="hook", load=load))
+    assert result.recipe
+    assert result.recipe.requirements.load
+    assert result.recipe.requirements.load.mass_kg == 15
+    assert "3 hooks" in result.message
+
+
+def test_a_hole_larger_than_the_plate_is_no_part() -> None:
+    sizes = [size("width", 40), size("height", 40), size("hole_diameter", 60)]
+    text = "A flat plate 40 x 40 mm with a round hole of 60 mm through its face"
+    result = ask(text, facts(shape="plate", sizes=sizes))
+    assert result.kind == "not_understood"
+    assert "A hole of 60 mm does not fit into a part of 40 x 40 mm" in result.message

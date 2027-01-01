@@ -8,6 +8,7 @@ import math
 import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
@@ -25,6 +26,7 @@ from part_whisper.ai.draft import (
 )
 from part_whisper.ai.facts import Understanding, said_count, settle_load, too_large
 from part_whisper.ai.layout import lay_out
+from part_whisper.ai.more_holes import more_screw_holes
 from part_whisper.ai.prices import FREE, Price, in_words, tokens_in
 from part_whisper.ai.providers.anthropic import MOST_OUTPUT, SUGGESTED, Anthropic
 from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Reply, Turn
@@ -34,7 +36,7 @@ from part_whisper.ai.purpose import purpose_of
 from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows, lopsided
 from part_whisper.ai.said import weights
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
-from part_whisper.ai.tidy import asks_sunk, sharper_facts
+from part_whisper.ai.tidy import asks_sunk, hole_larger_than_part, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out, unsure
 from part_whisper.ai.wording import for_user
@@ -326,6 +328,9 @@ class _Service:
         facts = facts.model_copy(update={"shape": kind_of(facts, text)})
         facts = sharper_facts(facts, text)
         facts, loads = self.with_true_load(facts)
+        if may_ask and not facts.conflict:
+            conflict = hole_larger_than_part(facts, text)
+            facts = facts.model_copy(update={"conflict": conflict})
         if facts.wish in replies.OUT_OF_SCOPE:
             return self.refusal(facts.wish)
         if facts.wish == "not_a_part":
@@ -537,6 +542,18 @@ class _Service:
                 changed_requirements=edits.changed_requirements(recipe, new),
             )
 
+        for edit in more_screw_holes(recipe, text):
+            with suppress(DraftProblem):
+                new, sentence = await asyncio.to_thread(edits.apply, recipe, edit, text)
+                built = await self.built(new)
+                if built and built.ok and not about_rows(built):
+                    return self.result(
+                        "recipe",
+                        sentence,
+                        recipe=new,
+                        changed_parameters=edits.changed_parameters(recipe, new),
+                        changed_requirements=edits.changed_requirements(recipe, new),
+                    )
         try:
             answer = await self.talk.correct(ask, edits.Edit, use)
         except edits.LoadUnclear as unclear:

@@ -635,6 +635,7 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     screws = said_count(facts.screws[0], text) if facts.screws else None
     design = _Design("coat_hook")
     newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 0
+    newtons /= count  # the load is for all hooks together
     # An arm of 40 x 8 mm bends with about 10 MPa at this width.
     wide = _round_up(max(18.0, 0.35 * newtons), 2)
     if count == 1:
@@ -653,12 +654,13 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     if (
         sizes.left
         or count > 8
-        or (count > 1 and wide > 18)
+        or (count > 1 and wide > 40)
         or (count > 1 and screws not in {None, 2})
     ):
         return None
     if count > 1:
-        design.add("spacing", "Distance between the hooks", 35)
+        design.put("width", None, wide)
+        design.add("spacing", "Distance between the hooks", max(35.0, wide + 17))
         design.put("height", None, 50)
         design.feature("wall_plate")["size"][0] = f"{count} * spacing"
         first = f"-{(count - 1) / 2:g} * spacing"

@@ -225,6 +225,22 @@ def _box_names(facts: Understanding, text: str) -> Understanding:
     return facts.model_copy(update={"sizes": [*named, *left]})
 
 
+_HOLE_SIZE = re.compile(r"(?:hole|bore|opening)(?!.*(?:spac|dist|edge|depth|deep|length))", re.I)
+
+
+def hole_larger_than_part(facts: Understanding, text: str) -> str | None:
+    """ "A plate 40 x 40 mm with a hole of 60 mm": one sentence about it, for the user."""
+    three = triple(text)
+    sides = (three.width, three.depth) if three else area(text)
+    if facts.shape not in {"plate", "block"} or sides is None:
+        return None
+    holes = [size.mm for size in facts.sizes if _HOLE_SIZE.search(size.of)]
+    if not holes or max(holes) < min(sides):
+        return None
+    one, two = sides
+    return f"A hole of {max(holes):g} mm does not fit into a part of {one:g} x {two:g} mm."
+
+
 def sharper_facts(facts: Understanding, text: str) -> Understanding:
     """What plain rules read more surely than an AI: lists of sizes, and how many screws."""
     changes: dict[str, Any] = {}
