@@ -19,6 +19,7 @@ from part_whisper.ai.providers.anthropic import SUGGESTED, Anthropic
 from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
+from part_whisper.ai.said import mentions
 from part_whisper.ai.schemas import slim, without_nulls
 from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
@@ -56,6 +57,20 @@ _LIGHTER = re.compile(
 def wants_lighter(text: str) -> bool:
     """ "Make it lighter" in so many words needs no AI at all."""
     return bool(_LIGHTER.fullmatch(" ".join(re.sub(r"[.!?,]", " ", text).split())))
+
+
+_WEIGHT = re.compile(r"\blight|weigh|leicht|gewicht|wieg|משקל|\bקל", re.IGNORECASE)
+_NOT_LESS = re.compile(
+    r"heav|schwer|more weight|mehr gewicht|carr|hold|support|trag|trägt|halt|hält"
+    r"|יותר משקל|מחזיק|כבד",
+    re.IGNORECASE,
+)
+
+
+def means_lighter(text: str) -> bool:
+    """A wish for less weight without any number. Small models then change sizes on their own,
+    but only the search for a lighter version checks the strength."""
+    return bool(_WEIGHT.search(text)) and not _NOT_LESS.search(text) and not mentions(text)
 
 
 def connect(settings: AppSettings) -> Provider:
@@ -316,7 +331,7 @@ class _Service:
         async def use(edit: edits.Edit) -> ChatResult | str:
             if edit.wish in replies.OUT_OF_SCOPE:
                 return self.refusal(edit.wish)
-            if edit.wish == "make_lighter":
+            if edit.wish == "make_lighter" or (edit.wish == "change" and means_lighter(text)):
                 return self.lighter()
             if edit.wish == "new_part":
                 return "new_part"

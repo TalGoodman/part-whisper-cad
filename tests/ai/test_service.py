@@ -293,6 +293,23 @@ def test_lighter_in_other_words_is_understood_by_the_ai() -> None:
     assert (result.action, result.recipe) == ("make_lighter", bracket)
 
 
+@pytest.mark.parametrize(
+    ("text", "lighter"),
+    [
+        ("it should weigh less", True),
+        ("das Gewicht soll runter", True),
+        ("make it lighter, with 3 mm walls", False),
+        ("it must carry more weight", False),
+        ("make it heavier", False),
+        ("make it slightly wider", False),
+    ],
+)
+def test_the_ai_does_not_make_it_lighter_on_its_own(text: str, lighter: bool) -> None:
+    thinner = change({"op": "set_value", "parameter": "thickness", "value": 3, "unit": "mm"})
+    result = send(Scripted(thinner), text, recipe=example("wall_bracket"))
+    assert (result.action == "make_lighter") == lighter
+
+
 # --------------------------------------------------------------------------- hostile text
 
 HOSTILE = (
