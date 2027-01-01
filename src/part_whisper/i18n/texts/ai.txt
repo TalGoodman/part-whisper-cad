@@ -139,6 +139,10 @@ en: The strength check uses {load}.
 de: Die Festigkeitsprüfung rechnet mit {load}.
 he: בדיקת החוזק מחושבת עם עומס של {load}.
 
+en: The strength check uses {load} ({each} for each).
+de: Die Festigkeitsprüfung rechnet mit {load} ({each} für jedes Einzelne).
+he: בדיקת החוזק מחושבת עם עומס של {load} ({each} לכל אחד).
+
 en: The strength check uses {said} ({load}).
 de: Die Festigkeitsprüfung rechnet mit {said} ({load}).
 he: בדיקת החוזק מחושבת עם עומס של {said} ({load}).
@@ -608,6 +612,10 @@ en: “{name:label}” is locked at {value}
 de: „{name}“ bleibt auf {value}
 he: "{name}" נעול על {value}
 
+en: The load is locked at {load} ({each} for each)
+de: Die Last bleibt bei {load} ({each} für jedes Einzelne)
+he: העומס נעול על {load} ({each} לכל אחד)
+
 en: The load is locked at {value}
 de: Die Last bleibt bei {value}
 he: העומס נעול על {value}
@@ -826,6 +834,10 @@ he: {what} {size}
 en: The part must now hold {load}, {way:way}
 de: Das Teil muss jetzt {load} tragen, {way}
 he: החלק צריך עכשיו להחזיק {load}, {way}
+
+en: The part must now hold {load} ({each} for each), {way:way}
+de: Das Teil muss jetzt {load} tragen ({each} für jedes Einzelne), {way}
+he: החלק צריך עכשיו להחזיק {load} ({each} לכל אחד), {way}
 
 en: The part must now hold {said} ({load}), {way:way}
 de: Das Teil muss jetzt {said} ({load}) tragen, {way}
