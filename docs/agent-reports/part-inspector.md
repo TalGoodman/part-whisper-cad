@@ -87,3 +87,41 @@ Not checked: strength, real prints, and real boards, phones and plugs.
 In four of the nine wrong cases the app said so itself ("Not met", "Not done as you asked", or no
 part). In the others its one-sentence summary claimed something that the part does not have. That is
 the worse problem. Both go back to the AI designer.
+
+## 2027-01-01: the same ten new descriptions from four different AI models
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), high effort
+- **Inspected state:** 40 parts, four sets of ten, built with commit `e946d11`. The sets were named A to D
+  in random order, and the inspector did not know which model made which. One try per part.
+- **Files:** pictures from four sides, the outer size and the holes, measured on the finished solid. No
+  STL or STEP this time.
+- **How the sets were made:** the local AI ran in the app. Opus, Sonnet and Haiku were **agents that got
+  exactly the instructions of the app and wrote the answers**, in place of the paid service. No paid
+  service was called. In the real service the results can differ.
+
+| Part | `qwen3.5:9b` (local) | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
+| --- | --- | --- | --- | --- |
+| Pulley | right | right, just | right | right |
+| Plate for a Raspberry Pi | wrong | right | right | right |
+| Curtain rod bracket | wrong | right | right | right |
+| Holder for a hair dryer | wrong | wrong | right | right |
+| Hand crank | wrong | wrong | right | right |
+| Plant box | wrong | right | right | right |
+| Holder for a power strip | wrong | wrong | right | right |
+| Rack for SD cards | wrong | right, just | right | right |
+| Toothpaste tube squeezer | wrong | wrong | right | right |
+| Wire spool | wrong | right | right | right |
+| **Right** | **1 of 10** | **6 of 10** | **10 of 10** | **10 of 10** |
+
+Examples of what was wrong: the local AI made the plant box upside down, and a spool without flanges.
+Haiku closed the ring of the dryer holder with its back plate, and put the tabs of the power strip
+holder on the closed side, so the strip falls out.
+
+Smaller remarks on parts that are right:
+
+- The Raspberry Pi plates have no holes to fix the plate itself.
+- The lower screw head of Sonnet's curtain bracket has only about 1 mm of space under the rib.
+- Some screws near an arm need a long screwdriver.
+- The plant boxes are 65 mm high, because the 5 mm feet come on top of the 60 mm.
+
+Not checked: strength, real prints, and the STL and STEP files of these 40 parts.

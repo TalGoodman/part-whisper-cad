@@ -144,7 +144,11 @@ about 8 GB of memory is recommended.
 3. In PartWhisper, press **Settings** and choose **On this computer, with Ollama**. Leave the box
    **Model** empty to use the recommended model. Press **Save and test**.
 
-On the test laptop, with an 8 GB graphics card, a new part took about half a minute.
+On the test laptop, with an 8 GB graphics card, a usual part such as a bracket or a box took about 5
+seconds, and an unusual one 10 to 30 seconds.
+
+The free AI is good with usual parts such as brackets, boxes, hooks and lids. With unusual parts it is
+often wrong, see [how well the AI does](#how-well-the-ai-does).
 
 An AI makes mistakes. It can misread your wish or add something you did not ask for. Always read the
 table and the assumptions.
@@ -161,13 +165,15 @@ message.
 2. Choose **Claude, with your own key**, or **Another service, with your own key** for any service
    with an OpenAI-compatible address (a common way for programs to talk to AI services). For the
    second, also enter the address. The key is stored for this address and sent nowhere else.
-3. Paste your key, press **Save and test**, then **Save**.
+3. Paste your key, press **Save and test**, then **Save**. Leave the box **Model** empty to use the
+   recommended Claude model, Sonnet 5.6. By our estimate a new part costs about 0.06 US dollars with it.
 
 The key is kept in the password store of your computer. It is never kept in the browser. The app
 shows an estimate of the cost of each message, and asks before a message that would cost more than
 your limit (0.15 US dollars unless you change it).
 
-These two ways were tested only with prepared answers, not yet with a real paid service.
+These two ways were not yet tested with a real paid service, only with prepared answers and with
+Claude agents in its place.
 
 If your computer has no password store, set the key as an environment variable (a setting of the
 terminal) with one of the names in [.env.example](.env.example). To read them from a file, copy
@@ -291,6 +297,28 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 ## How well the AI does
 
 <!-- PENDING: pass rates -->
+
+### Parts that it has never seen
+
+The tasks above are mostly usual parts, which PartWhisper knows well. For a harder test, ten new
+descriptions of less usual parts went to four AI models, with one try each: among them a hand crank, a
+wire spool, a holder for a hair dryer and a rack for SD cards. An inspector (an AI agent without access
+to the code) then judged the 40 parts from pictures and measured sizes, without knowing which model had
+made which part.
+
+| AI model | Right parts |
+| --- | --- |
+| `qwen3.5:9b`, free, on your computer | **1 of 10** |
+| Claude Haiku 5.5 | **6 of 10** |
+| Claude Sonnet 5.6 | **10 of 10** |
+| Claude Opus 5.6 | **10 of 10** |
+
+In this test the three Claude models were agents that got the exact instructions of the app, not the
+paid service itself, where results can differ. All reasons are in the
+[report of the inspector](docs/agent-reports/part-inspector.md).
+
+What this means for you: the free AI is fine for usual parts. For anything else, look at the part from
+all sides, or use a stronger model with your own key.
 
 ## Contribute
 

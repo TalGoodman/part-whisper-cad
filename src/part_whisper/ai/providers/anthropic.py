@@ -27,8 +27,9 @@ from part_whisper.ai.schemas import strict
 
 ADDRESS = "https://api.anthropic.com"
 """Given on purpose: the package would otherwise follow ANTHROPIC_BASE_URL with the user's key."""
-DEFAULT_MODEL = "claude-opus-5-6"
-SUGGESTED = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
+DEFAULT_MODEL = "claude-sonnet-5-6"
+"""In the trial of 2027-01-01 it made as many right parts as Opus, for half the price"""
+SUGGESTED = ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"]
 WITHOUT_EFFORT = {"claude-haiku-4-5"}
 MOST_OUTPUT = 16000
 RETRIES = 2

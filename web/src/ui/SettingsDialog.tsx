@@ -9,8 +9,8 @@ import { Badge } from './status.tsx'
 
 const PROVIDERS: { id: AppSettings['provider']; name: string; text: string }[] = [
   { id: 'none', name: 'No AI', text: 'Examples, sliders, checks and exports work without it.' },
-  { id: 'ollama', name: 'On this computer, with Ollama', text: 'Free, and your descriptions stay here. Needs the free program Ollama and a good graphics card.' },
-  { id: 'anthropic', name: 'Claude, with your own key', text: 'Anthropic charges you for every message. Your descriptions are sent to Anthropic.' },
+  { id: 'ollama', name: 'On this computer, with Ollama', text: 'Free, and your descriptions stay here. Good with usual parts such as brackets, boxes and hooks, but often wrong with unusual ones. Needs the free program Ollama and a good graphics card.' },
+  { id: 'anthropic', name: 'Claude, with your own key', text: 'Much better with unusual parts. Anthropic charges you for every message, and your descriptions are sent to Anthropic.' },
   { id: 'openai_compatible', name: 'Another service, with your own key', text: 'Any service with an OpenAI-compatible address. Your descriptions are sent to that service.' },
 ]
 

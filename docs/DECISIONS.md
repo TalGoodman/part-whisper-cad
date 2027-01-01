@@ -71,3 +71,7 @@ Decisions made after the build prompt. Newest at the bottom.
   looked right, with the pieces about seven. So the small local model is the limit, not the method.
 - **The app says when it has no tested design for a part** (2027-01-01), with the advice to look at it from
   all sides. Most parts that the local model got wrong had passed all automatic checks.
+- **Sonnet 5.6 is the recommended Claude model** (2027-01-01). In a blind inspection of ten new parts it
+  made as many right as Opus 5.6 (10 of 10), for half the price. Haiku 5.5 made 6, the local AI 1. The
+  Claude models were played by agents, because no paid service may be called. Users can choose another
+  model in the settings, which now also say that the free AI is often wrong with unusual parts.

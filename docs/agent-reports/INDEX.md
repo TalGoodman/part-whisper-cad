@@ -37,3 +37,6 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | ai-designer | Opus 5.6 | Fourth round: the words of the user decide only where they are clear | done, merged as 84f930a: 911 tests pass |
 | 2027-01-01 | engineering-checks | Opus 5.6 | Thin parts, shared loads, necks bent in two directions, uncertain results | done, merged as 394c3a6: 154 strength tests pass, the 12 examples keep their verdicts |
 | 2027-01-01 | reviewer | Opus 5.6 | Confirming review of the strength fixes | no blocker, high or medium finding. 2 low ones fixed |
+| 2027-01-01 | ai-designer | Opus 5.6 | Fifth round: unfamiliar parts are made of named pieces, and our code describes the built part | done, merged: old sets all pass, but of ten unseen descriptions only 2 were right. The small local model is the limit |
+| 2027-01-01 | three stand-in agents | Opus 5.6, Sonnet 5.6, Haiku 5.5 | Ten new descriptions with the exact instructions for paid services | all 30 parts were built, 29 with the first answer |
+| 2027-01-01 | part-inspector | Opus 5.6 | 40 parts of four models, without knowing which made which | local AI 1 of 10, Haiku 6, Sonnet 10, Opus 10 |

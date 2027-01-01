@@ -12,8 +12,11 @@
 - The AI part is connected. It works with a free AI on the computer. Paid AI services are only tested
   with prepared answers.
 - First evaluation of the free AI: 34 of 36 tasks passed the automatic checks.
-- The free AI handles everyday parts such as lids, hooks and trays well, in about 5 seconds each. It is
-  still weak with parts it does not know, see below.
+- The free AI handles everyday parts such as lids, hooks and trays well, in about 5 seconds each.
+- Ten unusual new parts were made by four AI models and checked by an inspector who did not know which
+  model made which. Right parts: free local AI 1 of 10, Haiku 6, Sonnet 10, Opus 10. The Claude models
+  were played by agents, so nothing was paid. Sonnet is now the recommended paid model.
+- The text under a new part is now written by our own code from the finished part, not by the AI.
 - The README and the other documents are written. The start guide was followed in a fresh folder on
   Windows.
 - The gallery page shows all 12 example parts in 3D. It goes online after the merge.
@@ -31,18 +34,17 @@
 
 - Milestone 1, on the branch `milestone-1`. Nothing is merged into `main` before all serious findings are
   fixed and checked again.
-- The AI gets a new way to make parts it does not know. An inspector found only 1 of 10 such parts
-  right, for example a funnel without a spout. The AI now only names the pieces and where they sit, and
-  our own code works out the positions and writes the description of the part.
+- The code and security reviews of the new AI part are running.
 
 ## Next
 
-- Inspect 10 more new parts, then evaluate both free AI models again.
+- Evaluate both free AI models again.
 - Make the pictures and the animation, and review the newest changes.
 - Merge Milestone 1. After that: feedback service, then roadmap tasks R1 to R8.
 
 ## Known limits
 
-- The free local AI still gets some unusual parts wrong.
+- The free local AI gets most unusual parts wrong. A stronger model with your own key helps. The app and
+  the README say so.
 - Only Windows is tested so far.
 - The GitHub check has not run yet. It runs with the first pull request.

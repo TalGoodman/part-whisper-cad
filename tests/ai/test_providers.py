@@ -184,7 +184,7 @@ def test_anthropic_request_and_answer() -> None:
     provider, sent = anthropic_with(lambda _: (200, message()))
     assert asyncio.run(provider.ask(ASK)) == Reply('{"a": 1}', 100, 20)
     config = sent[0]["output_config"]
-    assert sent[0]["model"] == "claude-opus-5-6"
+    assert sent[0]["model"] == "claude-sonnet-5-6"
     assert config["format"]["type"] == "json_schema"
     assert config["effort"] == "low"
     assert not {"temperature", "tool_choice", "thinking"} & set(sent[0])
