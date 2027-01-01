@@ -796,7 +796,9 @@ _CLAUSE = re.compile(
 _ABSOLUTE = re.compile(
     r"(?:\b(?:to|auf|now|jetzt|is|ist"
     r"|at least|at most|up to|than|als|mindestens|höchstens|bis(?: zu)?)"
-    r"|=|עכשיו|לפחות|עד|יותר מ-?|(?<!\w)ל-?)\s*$",
+    r"|\b(?:heavier|lighter|higher|lower) [^\W\d_]+ of"  # "a heavier load of 8 kg"
+    r"|=|עכשיו|לפחות|עד|יותר מ-?|(?<!\w)ל-?)"
+    r"(?:\s+(?:about|around|approximately|roughly|etwa|ungefähr|circa|ca\.?|בערך))?\s*$",
     re.IGNORECASE,
 )
 _BY = re.compile(r"\b(?:by|um)\s*(?:another |weitere )?$|(?<!\w)ב-?\s*$", re.IGNORECASE)
@@ -845,6 +847,9 @@ _INSTEAD = re.compile(
     re.IGNORECASE,
 )
 _FROM = re.compile(r"(?:\b(?:from|von)|(?<!\w)מ-?)\s*$", re.IGNORECASE)
+_ALONE = re.compile(
+    r"(\d(?:[.,]\d+)?)\s*(?:instead of|rather than|statt|anstatt|במקום)\s*$", re.IGNORECASE
+)
 _TO_NEXT = re.compile(r"\s*(?:to|auf|ל-?)\s*", re.IGNORECASE)
 
 
@@ -857,8 +862,13 @@ def without_old_weights(text: str) -> tuple[str, str]:
         following = spots[index + 1] if index + 1 < len(spots) else None
         changes = following and _TO_NEXT.fullmatch(text, spot.end, following.start)
         if _INSTEAD.search(before) or (changes and _FROM.search(before)):
-            cut = text[spot.start : spot.end]
-            return f"{text[: spot.start]} {text[spot.end :]}", f"{cut} {spot.measure}"
+            cut, rest = text[spot.start : spot.end], text[spot.end :]
+            if _ALONE.search(before):  # "8 instead of 5 kg": the unit belongs to both.
+                rest = f"{spot.measure} {rest}"
+                number = _ALONE.search(text, 0, spot.start)
+                text = f"{text[: number.end(1)]} " if number else text
+                return f"{text}{rest}", f"{cut} {spot.measure}"
+            return f"{text[: spot.start]} {rest}", f"{cut} {spot.measure}"
     return text, ""
 
 

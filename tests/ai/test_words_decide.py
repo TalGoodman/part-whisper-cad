@@ -68,6 +68,8 @@ def test_screws_that_the_user_wants_stay(text: str) -> None:
         "a hook, not screwed but glued",
         "a hook for my screwdriver, glued on",
         "a hook without M4 screws",
+        "a screw-free hook",
+        "a no-drill shelf",
         "glue it instead of screws",
         "Haken zum Ankleben, nicht schrauben",
         "וו בלי ברגים, להדביק לקיר",
@@ -166,6 +168,10 @@ def mass(result: ChatResult) -> float | None:
         ("It must hold at least 3 kg more", 8, 8),
         # No difference: the number itself is the new load.
         ("8 kg instead of 5 kg", 8, 8),
+        ("8 instead of 5 kg", 8, 8),
+        ("12 statt 5 kg", 12, 12),
+        ("It should carry a heavier load of 8 kg", 8, 8),
+        ("Raise the load to about 8 kg", 8, 8),
         ("Change the load from 5 to 8 kg", 8, 8),
         ("Change the load from 5 kg to 3 kg", 3, 3),
         ("Increase the load to 8 kg", 8, 8),
@@ -358,18 +364,18 @@ def without_rib(text: str = "", says: str = "The corners are round now.") -> Cha
 
 
 def test_a_removed_feature_is_always_named() -> None:
-    assert "Removed: “rib”" in without_rib().message
+    assert "(removed: “rib”)." in without_rib().message
 
 
 def test_added_and_changed_features_are_named() -> None:
     edges = [{"kind": "between", "faces": ["body.inner_floor", "body.inner_wall"]}]
     fillet = {"type": "fillet", "id": "round_corner", "radius": 4, "edges": edges}
     added = change("round the inner corner with 4 mm", {"op": "add_feature", "feature": fillet})
-    assert "Added: “round corner”" in added.message
+    assert "Added: “round corner”." in added.message
     (hole,) = [f for f in BRACKET.features if isinstance(f, Hole)]
     moved = hole.model_dump() | {"at": [[-15, 15], [15, 15]]}
     changed = change("move the holes", {"op": "change_feature", "feature": moved})
-    assert "Changed: “screw holes”" in changed.message
+    assert "Changed: “screw holes”." in changed.message
 
 
 def test_labels_of_a_file_stand_in_quotation_marks() -> None:

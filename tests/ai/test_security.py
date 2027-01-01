@@ -199,7 +199,7 @@ def test_our_own_sentences_about_changes_are_always_shown() -> None:
         {"op": "set_load", "value": 9, "unit": "kg"},
         message="The inner corner is rounded.",
     )
-    assert sentence.startswith("The inner corner is rounded.")
+    assert sentence.startswith("The inner corner is rounded (added: “soft”). ")
     assert "9 kg" in sentence
     assert "from 5 to 7 mm" in sentence
     assert changed_requirements(recipe, new) == ["load"]

@@ -24,7 +24,7 @@ _NO_SCREWS = re.compile(
     r"\b(?:no|without|not|zero|never|avoid|don'?t (?:want|need|use)|instead of)\s+"
     r"(?:any |to |be |wall |using )*(?:(?:\w+ )?" + _SCREW_WORDS + r"|drill\w*"
     r"|screw holes?\b|holes in the wall\b)"
-    r"|\bscrewless|\bdrill-?free"
+    r"|\bscrewless|\b(?:drill|screw)[- ]?free|\bno[- ]drill\b"
     r"|\b(?:ohne|kein\w*|nicht|statt)\s+(?:zu |an|fest)?(?:\w+ )?"
     r"(?:\w*schrauben?|\w*geschraubt|bohr\w*|löcher)\b"
     r"|(?:בלי|ללא|לא|במקום)\s+(?:ברגים|בורג|קידוח\w*|לקדוח|חורים|הברגה|להבריג)",

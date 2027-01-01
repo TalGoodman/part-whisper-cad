@@ -618,9 +618,9 @@ def _features_that_changed(old: Recipe, new: Recipe) -> list[str]:
     before = {f.id: f.model_dump(exclude=skip) for f in old.features}
     after = {f.id: f.model_dump(exclude=skip) for f in new.features}
     groups = {
-        "Added": [name for name in after if name not in before],
-        "Changed": [name for name in after if name in before and after[name] != before[name]],
-        "Removed": [name for name in before if name not in after],
+        "added": [name for name in after if name not in before],
+        "changed": [name for name in after if name in before and after[name] != before[name]],
+        "removed": [name for name in before if name not in after],
     }
     return [
         f"{verb}: {', '.join(_quoted(name) for name in names)}"
@@ -710,7 +710,7 @@ def changed_requirements(old: Recipe, new: Recipe) -> list[str]:
 def what_changed(old: Recipe, new: Recipe) -> str:
     """Our own sentence about every requirement and size that changed. Empty when none did."""
     before = {parameter.id: parameter for parameter in old.parameters}
-    found = [*_features_that_changed(old, new), *_needs_that_changed(old, new).values()]
+    found = list(_needs_that_changed(old, new).values())
     found += [
         _from_to(before[p.id], p)
         for p in new.parameters
@@ -781,8 +781,15 @@ def apply(recipe: Recipe, edit: Edit, text: str, load_answer: str = "") -> tuple
     new = editor.result()
     shapes = {"add_feature", "change_feature", "remove_feature"}
     told = what_changed(recipe, new)
+    features = "; ".join(_features_that_changed(recipe, new))
+    shape = ""
     if any(op.op in shapes for op in edit.operations):
-        told = f"{_about_the_shape(edit.message, recipe, new, text)} {told}".strip()
+        shape = _about_the_shape(edit.message, recipe, new, text)
+    if shape and features:
+        shape = f"{shape.removesuffix('.')} ({features})."
+    elif features:
+        shape = f"{features[0].upper()}{features[1:]}."
+    told = f"{shape} {told}".strip()
     told = told or "The part already has these values."
     return new, f"{told}{_load_left_out(recipe, new, text) if not load_answer else ''}"
 

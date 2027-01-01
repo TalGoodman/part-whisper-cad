@@ -308,7 +308,7 @@ def test_a_feature_is_added() -> None:
     assert result.recipe is not None
     assert result.recipe.features[-1].id == "inner_corner"
     assert result.changed_parameters == ["inner_radius"]
-    assert result.message == f"{sentence} Added: “inner corner”."
+    assert result.message == "The inner corner is rounded with 4 mm (added: “inner corner”)."
 
 
 def test_a_declared_size_is_used_even_when_the_ai_writes_the_number() -> None:
