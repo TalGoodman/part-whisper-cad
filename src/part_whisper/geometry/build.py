@@ -54,11 +54,7 @@ def build_part(recipe: Recipe) -> BuiltPart:
         problems=[_problem(recipe, "warning", error) for _, error in plan.notes],
         plan=plan,
     )
-    part.named_faces = {
-        name: [surface.face for surface in plan.find(name)]
-        for name in plan.made
-        if not name.endswith(".")
-    }
+    part.named_faces = {name: [surface.face for surface in plan.find(name)] for name in plan.made}
     part.problems += _missing_faces(recipe, part)
     return part
 
@@ -86,7 +82,6 @@ def _build(recipe: Recipe, tidy: bool) -> tuple[Part, Any]:
         solid = plan.finish()
     except PartError as error:
         raise BuildError(_problem(recipe, "error", error)) from error
-    plan.shape = solid
     return plan, solid
 
 

@@ -17,21 +17,24 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable, Sequence
+from functools import cached_property
 from typing import Any
 
 import cadquery as cq
 from OCP.Bnd import Bnd_Box
+from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
-from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepFilletAPI import BRepFilletAPI_MakeChamfer, BRepFilletAPI_MakeFillet
 from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism, BRepPrimAPI_MakeRevol
 from OCP.BRepTools import BRepTools
+from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
 from OCP.GeomAbs import GeomAbs_SurfaceType
-from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt, gp_Pnt2d, gp_Trsf, gp_Vec
+from OCP.ShapeAnalysis import ShapeAnalysis_Surface
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 from OCP.Standard import Standard_Failure
 from OCP.TopAbs import TopAbs_Orientation, TopAbs_State
@@ -140,7 +143,6 @@ class _Surface:
         self.face = face
         self.copy = copy
         self._samples: dict[int, list[cq.Vector]] = {}
-        self._box: Bnd_Box | None = None
         self.adaptor = surface = BRepAdaptor_Surface(face.wrapped)
         self.kind = surface.GetType()
         point, self.normal = self.at(
@@ -223,14 +225,35 @@ class _Surface:
         turned = self.face.wrapped.Orientation() == TopAbs_Orientation.TopAbs_REVERSED
         return cq.Vector(point), normal * (-1 if turned else 1)
 
+    @cached_property
+    def box(self) -> Bnd_Box:
+        box = Bnd_Box()
+        BRepBndLib.Add_s(self.face.wrapped, box)
+        box.Enlarge(CLOSE)
+        return box
+
+    @cached_property
+    def edges(self) -> list[cq.Edge]:
+        return self.face.Edges()
+
+    @cached_property
+    def _borders(self) -> BRepTopAdaptor_FClass2d:
+        return BRepTopAdaptor_FClass2d(self.face.wrapped, 1e-6)
+
+    @cached_property
+    def _unrolled(self) -> ShapeAnalysis_Surface:
+        return ShapeAnalysis_Surface(BRep_Tool.Surface_s(self.face.wrapped))
+
+    def _in_borders(self, place: gp_Pnt2d) -> bool:
+        return self._borders.Perform(place) in (TopAbs_State.TopAbs_IN, TopAbs_State.TopAbs_ON)
+
     def holds(self, point: cq.Vector) -> bool:
         """Is this point, which lies on the surface, inside the borders of the face?"""
-        state = BRepClass_FaceClassifier(self.face.wrapped, _pnt(point), 1e-6).State()
-        return state in (TopAbs_State.TopAbs_IN, TopAbs_State.TopAbs_ON)
+        return self._in_borders(self._unrolled.ValueOfUV(_pnt(point), 1e-6))
 
     def touches(self, point: cq.Vector) -> bool:
         """Is this point, which may lie anywhere, on the face?"""
-        if self.box().IsOut(_pnt(point)):
+        if self.box.IsOut(_pnt(point)):
             return False
         return cq.Vertex.makeVertex(*point.toTuple()).distance(self.face) < CLOSE
 
@@ -239,7 +262,7 @@ class _Surface:
         u0, u1, v0, v1 = BRepTools.UVBounds_s(self.face.wrapped)
         grid = [(i + 0.5) / density for i in range(density)]
         spread = [(u0 + (u1 - u0) * i, v0 + (v1 - v0) * j) for i in grid for j in grid]
-        return [(u, v) for u, v in spread if self.holds(self.at(u, v)[0])]
+        return [(u, v) for u, v in spread if self._in_borders(gp_Pnt2d(u, v))]
 
     def samples(self, density: int = 4) -> list[cq.Vector]:
         if density not in self._samples:
@@ -253,21 +276,14 @@ class _Surface:
             return all(abs(a - b) < CLOSE for a, b in zip(self.data, other.data, strict=True))
         return any(other.touches(point) for point in self.samples() or self.samples(16))
 
-    def box(self) -> Bnd_Box:
-        if self._box is None:
-            self._box = box = Bnd_Box()
-            BRepBndLib.Add_s(self.face.wrapped, box)
-            box.Enlarge(CLOSE)
-        return self._box
-
     def overlaps(self, other: _Surface) -> bool:
         """Do two faces on the same surface share some area?"""
-        if self.box().IsOut(other.box()):
+        if self.box.IsOut(other.box):
             return False
         return any(
             any(other.holds(point) for point in self.samples(density))
             or any(self.holds(point) for point in other.samples(density))
-            for density in (4, 16)
+            for density in (1, 4, 16)
         )
 
     def frame(self) -> tuple[cq.Vector, cq.Vector, cq.Vector]:
@@ -507,6 +523,7 @@ class Part:
         self._split = ""
         """The feature after which the part was no longer one piece"""
         self._current: list[_Surface] | None = None
+        self._found: dict[str, list[tuple[int, _Surface]]] = {}
 
     # ---- looking at the part
 
@@ -518,14 +535,15 @@ class Part:
     def _set(self, shape: cq.Shape) -> None:
         self.shape = shape
         self._current = None
+        self._found = {}
 
     def surfaces(self) -> list[_Surface]:
         if self._current is None:
             self._current = [_Surface(face) for face in self._solid().Faces()]
         return self._current
 
-    def find(self, name: str) -> list[_Surface]:
-        """What is left of a named face in the current part."""
+    def matches(self, name: str) -> list[tuple[int, _Surface]]:
+        """What is left of a named face in the current part, with the number of its copy."""
         if name not in self.made:
             feature, _, face = name.partition(".")
             raise PartError(
@@ -533,21 +551,22 @@ class Part:
                 feature=feature,
                 code="unknown_face",
             )
-        found: list[_Surface] = []
-        for original in self.made[name]:
-            for surface in self.surfaces():
-                if (
-                    surface not in found
-                    and surface.same_surface(original)
-                    and surface.overlaps(original)
-                ):
-                    surface.copy = original.copy
-                    found.append(surface)
-        return found
+        if name not in self._found:
+            self._found[name] = [
+                (original.copy, surface)
+                for original in self.made[name]
+                for surface in self.surfaces()
+                if surface.same_surface(original) and surface.overlaps(original)
+            ]
+        return self._found[name]
+
+    def find(self, name: str) -> list[_Surface]:
+        """What is left of a named face in the current part. Each piece comes once."""
+        return list(dict.fromkeys(surface for _, surface in self.matches(name)))
 
     def _flat_faces(self, feature: str, size: str, name: str) -> list[_Surface]:
         """A named flat face as its own feature made it, to place something on it."""
-        self.find(name) if name not in self.made else None
+        self.matches(name)  # refuses a name that does not exist
         faces = self.made[name]
         if not faces or not all(face.flat for face in faces):
             raise PartError(
@@ -1128,11 +1147,11 @@ class Part:
             )
         found: list[cq.Edge] = []
         for one in first:
-            for edge in one.face.Edges():
+            for edge in one.edges:
                 others = [
                     other
                     for other in second
-                    if other is not one and any(edge.isSame(e) for e in other.face.Edges())
+                    if other is not one and any(edge.isSame(e) for e in other.edges)
                 ]
                 if not others or any(edge.isSame(known) for known in found):
                     continue
@@ -1378,7 +1397,7 @@ class Part:
         closed = [surface.face for surface in old if surface not in opened]
         outside = cq.Compound.makeCompound(closed)
         for surface in inner:
-            for point in surface.samples():
+            for point in surface.samples(2) or surface.samples(16):
                 corner = cq.Vertex.makeVertex(*point.toTuple())
                 if corner.distance(outside) < wall - 1e-3 or not self._inside(point):
                     return []
