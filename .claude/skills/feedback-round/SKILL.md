@@ -40,14 +40,34 @@ Start the agent `feedback-manager`. Tell it only the absolute path of `feedback/
 names that the script printed. Save its reply without any change as `feedback/round/manager.json`. Do
 not summarize it, and do not use it before step 3.
 
+While the agent works, the hook `feedback/guard.py` keeps it inside `feedback/inbox/` and leaves a
+record of every call in `feedback/round/guard/`. Never run the guard yourself, and never write, change
+or delete a record.
+
 ### 3. Check
 
 ```
 uv run python -m feedback.check
 ```
 
-If it works, it also deletes the original texts. If it stops, start feedback-manager once more with the message of the script. If it stops again, end
-the round and tell the owner. Nothing is lost: all messages stay new.
+It first looks at the records of the guard, and only then at the reply. If it works, it also deletes
+the original texts. If it stops:
+
+- "The guard did not run": end the round. Do not start feedback-manager again, and do not use its
+  reply. Tell the owner: open Claude Code once in this folder, in a terminal, and accept the question
+  about trust. Claude Code skips the guard without a message until then. Do not set the trust yourself.
+  If the owner has accepted it before, say that hooks may be turned off (`disableAllHooks`), or that
+  the agent ran in another folder.
+- "could not be deleted completely": run the script once more. If it stops again, end the round and
+  tell the owner.
+- Anything else: start feedback-manager once more with the message of the script. If it stops again,
+  end the round and tell the owner.
+
+Nothing is lost when a round ends here: all messages stay new.
+
+The script also prints how often the guard blocked feedback-manager. More than 0 means that it tried
+something else than reading its files, maybe because a message told it to. The guard stopped it, so go
+on, and name the number in your report.
 
 Rejected items stay new for the next round. If the same item is rejected twice in a row, tell the owner.
 
@@ -89,9 +109,11 @@ code.
 
 ### 7. Report
 
-Commit `docs/feedback/LOG.md` with the other changes of the round, in one pull request. Then tell the
-owner in a few lines: how many messages, how many were marked as spam with the links, what is being
-fixed, which questions wait for the label `approved`, and what went wrong.
+Commit `docs/feedback/LOG.md` with the other changes of the round, in one pull request. Before the
+push, run `uv run python scripts/check.py --only private`, because the automatic check before a push
+works only in a copy where somebody turned it on. Then tell the owner in a few lines: how many
+messages, how many were marked as spam with the links, what is being fixed, which questions wait for
+the label `approved`, and what went wrong.
 
 ## If something was marked as spam by mistake
 

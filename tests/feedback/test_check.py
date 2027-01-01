@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-from feedback.check import check
+from feedback.check import blocked_calls, check
 from feedback.rules import Asked, Entry, Manifest, RoundError, Source
 
 from feedback import check as script
@@ -15,6 +16,8 @@ from feedback import rules
 
 MANIFEST = Manifest(
     day="2027-01-03",
+    collected=datetime(2027, 1, 3, 12, tzinfo=UTC),
+    files=["items-01.json", "items-02.json"],
     items=[
         Entry(id="gh-1", source="github", ref="1", fingerprint="x", version="0.1.0"),
         Entry(id="gh-2", source="github", ref="2", fingerprint="x", version="unknown"),
@@ -48,6 +51,14 @@ def group(name: str, items: list[str], **more: Any) -> dict[str, Any]:
     judgement = item(name, **more)
     del judgement["duplicate_of"]
     return {**judgement, "items": items}
+
+
+def record(folder: Path, allowed: str | None, seconds: float = 1) -> None:
+    """A record of the guard, so many seconds after the collection."""
+    folder.mkdir(parents=True, exist_ok=True)
+    time = (MANIFEST.collected + timedelta(seconds=seconds)).isoformat()
+    path = folder / f"{len(list(folder.iterdir()))}.json"
+    path.write_text(json.dumps({"time": time, "allowed": allowed}), encoding="utf-8")
 
 
 def reply(**changes: Any) -> dict[str, Any]:
@@ -154,6 +165,8 @@ def test_the_command_writes_only_without_dry_run(
     monkeypatch.setattr(rules, "INBOX", tmp_path / "inbox")
     (tmp_path / "inbox").mkdir()
     rules.write_json(tmp_path / "manifest.json", MANIFEST)
+    for name in (*MANIFEST.files, None):
+        record(tmp_path / "guard", name)
     assert script.main([]) == 1
     assert "manager.json is missing" in capsys.readouterr().out
     text = json.dumps(reply(summary="A very special sentence"))
@@ -163,5 +176,73 @@ def test_the_command_writes_only_without_dry_run(
     assert (tmp_path / "inbox").exists()
     assert script.main([]) == 0
     assert not (tmp_path / "inbox").exists()
-    assert "special" not in capsys.readouterr().out
-    assert rules.read_model(tmp_path / "checked.json", rules.Checked).rejected == []
+    printed = capsys.readouterr().out
+    assert "special" not in printed
+    assert "something else: 1" in printed
+    checked = rules.read_model(tmp_path / "checked.json", rules.Checked)
+    assert checked.rejected == []
+    assert checked.blocked == 1
+
+
+@pytest.mark.parametrize("old", [False, True])
+def test_a_reply_without_a_record_of_this_round_is_refused_before_it_is_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str], old: bool
+) -> None:
+    monkeypatch.setattr(rules, "ROUND", tmp_path)
+    monkeypatch.setattr(rules, "INBOX", tmp_path / "inbox")
+    (tmp_path / "inbox").mkdir()
+    rules.write_json(tmp_path / "manifest.json", MANIFEST)
+    rules.write_json(tmp_path / "manager.json", reply())
+    if old:
+        for name in MANIFEST.files:
+            record(tmp_path / "guard", name, seconds=-1)
+
+    def never(path: Path) -> None:
+        raise AssertionError("The reply was read.")
+
+    read = rules.read_reply
+    monkeypatch.setattr(
+        rules, "read_reply", lambda path: never(path) if path.name == "manager.json" else read(path)
+    )
+    for arguments in ([], ["--dry-run"]):
+        assert script.main(arguments) == 1
+        printed = capsys.readouterr().out
+        assert "The guard did not run" in printed
+        assert "accept the question about trust" in printed
+    assert not (tmp_path / "checked.json").exists()
+    assert (tmp_path / "inbox").exists()
+
+
+def test_every_file_of_the_round_needs_a_record(tmp_path: Path) -> None:
+    record(tmp_path, "items-02.json", seconds=-1)
+    record(tmp_path, "items-01.json")
+    record(tmp_path, None)
+    with pytest.raises(RoundError, match=r"did not read items-02\.json.*blocked 1 other"):
+        blocked_calls(tmp_path, MANIFEST)
+    record(tmp_path, "items-02.json")
+    assert blocked_calls(tmp_path, MANIFEST) == 1
+
+
+@pytest.mark.parametrize("text", ["", "[]", '{"time": 1, "allowed": null}', '{"allowed": null}'])
+def test_a_damaged_record_stops_the_round(tmp_path: Path, text: str) -> None:
+    for name in MANIFEST.files:
+        record(tmp_path, name)
+    (tmp_path / "damaged.json").write_text(text, encoding="utf-8")
+    with pytest.raises(RoundError):
+        blocked_calls(tmp_path, MANIFEST)
+
+
+def test_originals_that_stay_stop_the_round(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(rules, "ROUND", tmp_path)
+    monkeypatch.setattr(rules, "INBOX", tmp_path / "inbox")
+    (tmp_path / "inbox").mkdir()
+    rules.write_json(tmp_path / "manifest.json", MANIFEST)
+    rules.write_json(tmp_path / "manager.json", reply())
+    for name in MANIFEST.files:
+        record(tmp_path / "guard", name)
+    monkeypatch.setattr(rules.shutil, "rmtree", lambda path, ignore_errors: None)
+    assert script.main([]) == 1
+    assert "could not be deleted" in capsys.readouterr().out
+    assert not (tmp_path / "checked.json").exists()
