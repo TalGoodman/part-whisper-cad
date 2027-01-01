@@ -288,3 +288,10 @@ def test_a_hook_is_as_wide_as_its_load_needs(value: float, unit: str, width: flo
     recipe = ask(f"a hook for {value} {unit}", facts(shape="hook", load=load)).recipe
     assert recipe
     assert recipe.parameter("width").value == width
+
+
+def test_a_knob_for_a_screw_does_not_name_a_shaft() -> None:
+    recipe = ask("knob with one M5 screw", facts(shape="knob", screws=screws(1, "M5"))).recipe
+    assert recipe
+    assert "screw" in recipe.summary
+    assert "shaft" not in recipe.summary

@@ -276,6 +276,7 @@ def _knob(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     design.add("hole_diameter", "Screw hole", round(0.85 * float(screw[1:]), 1))
     hole |= {"id": "screw_hole", "diameter": "hole_diameter", "for_screw": screw}
     design.data["fixed_faces"] = ["body.bottom"]
+    design.data["summary"] = "A round knob with a hole for a screw from behind."
     design.data["assumptions"].append("The screw comes from behind and cuts its thread.")
     return design
 
