@@ -26,6 +26,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from evals.checks import CHECKS, run_check
 from part_whisper.ai import chat
+from part_whisper.ai.prices import FREE, Price
+from part_whisper.ai.providers.base import AiError, Provider
+from part_whisper.ai.service import connect
 from part_whisper.contracts import BuildResult, ChatRequest, ChatResult
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
@@ -76,7 +79,8 @@ def judge(case: Case, result: ChatResult, built: BuildResult | None) -> dict[str
     return {
         "id": case.id,
         "tags": case.tags,
-        "passed": all(check["state"] != "failed" for check in checks),
+        # What could not be looked at is not shown to work.
+        "passed": all(check["state"] == "passed" for check in checks),
         "kind": result.kind,
         "message": result.message,
         "checks": checks,
@@ -108,8 +112,17 @@ def summary(results: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 async def evaluate(
-    cases: list[Case], settings: AppSettings, *, build: bool, most_usd: float
+    cases: list[Case],
+    settings: AppSettings,
+    *,
+    build: bool,
+    most_usd: float,
+    provider: Provider | None = None,
 ) -> list[dict[str, Any]]:
+    """Every answer may cost only what is left of `most_usd`, and what it did cost is added up
+    from its tokens, also when it was cut off or asked for more money."""
+    provider = provider or connect(settings)
+    price = provider.price or FREE
     workers: Any = None
     if build:
         # Only needed here, so that the evaluation of recipes also runs without the CAD core.
@@ -124,22 +137,34 @@ async def evaluate(
                 break
             # The app does the same: errors of the CAD core go back to the AI.
             tools = {"try_build": workers.build} if workers else {}
-            result = await chat(request_for(case), settings, **tools)
+            left = settings.model_copy(update={"ask_above_usd": round(most_usd - spent, 6)})
+            result = await chat(request_for(case), left, provider=provider, **tools)
+            if result.kind == "confirm_cost":
+                print(f"Stopped before {case.id}: {result.message}")
+                spent += cost_of(result, price)
+                break
             built = await workers.build(result.recipe) if workers and result.recipe else None
             entry = judge(case, result, built)
-            spent += entry["estimated_usd"] or 0.0
+            entry["estimated_usd"] = cost = cost_of(result, price)
+            spent += cost
             results.append(entry)
             print(
                 f"{'pass' if entry['passed'] else 'FAIL'}  {entry['seconds']:6.1f} s  {case.id}",
                 flush=True,
             )
             for check in entry["checks"]:
-                if check["state"] == "failed":
+                if check["state"] != "passed":
                     print(f"                 {check['check']}: {check['reason'][:200]}", flush=True)
     finally:
         if workers:
             await workers.stop()
     return results
+
+
+def cost_of(result: ChatResult, price: Price) -> float:
+    """What the tokens of this answer cost. The amount in a question about the cost is a guess."""
+    usage = result.usage
+    return round(price.cost(usage.input_tokens, usage.output_tokens), 6) if usage else 0.0
 
 
 def file_for(model: str) -> Path:
@@ -157,6 +182,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--set", default="*", help="only this file of evals/cases/")
     parser.add_argument("--build", action="store_true", help="build and measure every part")
     parser.add_argument("--most-usd", type=float, default=1.0)
+    parser.add_argument("--price-input", type=float, help="dollars per million tokens")
+    parser.add_argument("--price-output", type=float, help="dollars per million tokens")
     parser.add_argument("--output", type=Path, help="default: evals/results/<model>.json")
     options = parser.parse_args(arguments)
 
@@ -166,13 +193,25 @@ def main(arguments: list[str] | None = None) -> int:
     if options.case:
         cases = [case for case in cases if case.id in options.case]
     settings = AppSettings(
-        provider=options.provider, model=options.model, base_url=options.base_url
+        provider=options.provider,
+        model=options.model,
+        base_url=options.base_url,
+        price_input_usd=options.price_input,
+        price_output_usd=options.price_output,
     )
+    try:
+        provider = connect(settings)
+    except AiError as error:
+        parser.error(str(error))
+    if provider.price is None:
+        parser.error("the price of this model is not known: give --price-input and --price-output")
     if isinstance(sys.stdout, TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     started = time.perf_counter()
-    results = asyncio.run(evaluate(cases, settings, build=options.build, most_usd=options.most_usd))
+    results = asyncio.run(
+        evaluate(cases, settings, build=options.build, most_usd=options.most_usd, provider=provider)
+    )
     total = summary(results)
     report = {
         "model": options.model,

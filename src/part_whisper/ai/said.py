@@ -363,9 +363,13 @@ _SCREW_SIZE = (
     r"|\d{1,2}(?:[.,]\d{1,2})?(?: ?[x×] ?\d{1,3})? ?-?(?:mm|מ[\"״']?מ)"
     r"|(?:\d ?-?)?\d{1,2}/\d{1,2}(?:-\d\d)?(?: ?-?(?:inch(?:es)?|in|zoll)\b| ?[\"”″])?)"
 )
-_SCREW = r"(?:[^\W\d_]*(?:screws?|bolts?|schrauben?))\b|ברגים|ברגי|בורג"
+_SCREW = (
+    r"(?<![^\W\d_])(?!(?:an|fest|ver|ein|zu|auf)schrauben)[^\W\d_]*(?:screws?|bolts?|schrauben?)\b"
+    r"|ברגים|ברגי|בורג"
+)
 _ANY_WORD = (
-    r"(?:(?!(?:mm|cm|inch|inches|in|zoll|by|x|with|mit|for|für|and|und|or|oder)\b)[^\W\d_]+ )"
+    r"(?:(?!(?:mm|cm|inch|inches|in|zoll|by|x|with|mit|for|für|and|und|or|oder|to|zu|zum|zur|an|am"
+    r"|on|the|a|die|der|das|from|von)\b)[^\W\d_]+ )"
 )
 SCREWS = (
     rf"(?:[x×] ?)?(?:holes? for |[^\W\d_]*löcher\w* für |bohrungen für |חורים ל)?{_ANY_WORD}?"
@@ -373,7 +377,7 @@ SCREWS = (
     rf"|(?:[x×] ?)?{_ANY_WORD}?M ?\d\S* (?:holes?|[^\W\d_]*(?:löcher\w*|bohrung\w*))\b"
 )
 _SIZED_SCREW = re.compile(
-    rf"(?<![\w.,/#])(?P<before>{_SCREW_SIZE})[ -]?{_ANY_WORD}{{0,2}}(?:{_SCREW})"
+    rf"(?<![\w.,/#])(?P<before>{_SCREW_SIZE})[ -]?{_ANY_WORD}?(?:{_SCREW})"
     rf"|(?:{_SCREW}),? ?\(?(?:of |von |size |größe |in )?(?P<after>{_SCREW_SIZE})"
     r"(?!\)?,? ?(?:apart|distance|abstand|entfernt|auseinander|long|lang|from|vom|von|between))",
     re.IGNORECASE,

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from itertools import permutations
 from typing import Any, Literal
 
+from evals import fit
 from part_whisper.ai import prompts
 from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.scan import look_along
@@ -133,12 +134,19 @@ def size(
     size: list[float | None],
     tolerance: float = 0.1,
     any_direction: bool = True,
+    upright: bool = False,
 ) -> Outcome:
-    """The outer size. None stands for a side that the user did not name."""
+    """The outer size. None stands for a side that the user did not name.
+
+    With `upright`, the last number is the height, as the text says it. Width and depth may be
+    swapped, because a round or flat thing has no front.
+    """
     found = list(_layout(result).size)
     if built and built.measurements:
         found = list(built.measurements.size)
-    orders = permutations(size) if any_direction else [tuple(size)]
+    orders = list(permutations(size)) if any_direction else [tuple(size)]
+    if upright:
+        orders = [order for order in orders if order[2] == size[2]]
     ok = any(
         all(w is None or _near(w, f, tolerance) for w, f in zip(order, found, strict=True))
         for order in orders
@@ -236,6 +244,56 @@ def ends(
     if not low - 0.01 <= seen.open <= high + 0.01:
         return Outcome("failed", f"{seen.open:.0%} of the middle is open from end to end")
     return verdict(hollow is None or seen.hollow is hollow, f"hollow is {seen.hollow}")
+
+
+# --------------------------------------------------------------------------- what the part is for
+
+
+@check
+def opening(
+    result: ChatResult,
+    built: BuildResult | None,
+    size: list[float],
+    side: Literal["top", "bottom"],
+    more: float = 3.0,
+) -> Outcome:
+    """The open end goes over a thing of this size, but not much wider. One number is round."""
+    found = fit.opening(built, side) if built and built.ok else None
+    if found is None:
+        return Outcome("failed", f"there is no opening at the {side}")
+    wanted = sorted(size if len(size) == 2 else size * 2)
+    ok = all(w < f <= w + more for w, f in zip(wanted, sorted(found), strict=True))
+    shown = " x ".join(f"{f:.1f}" for f in found)
+    return verdict(ok, f"the opening is {shown} mm wide, the thing {size}")
+
+
+@check
+def hooks(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
+    """So many arms with a raised tip, where something can hang."""
+    found = fit.hooks(built) if built and built.ok else 0
+    return verdict(found == count, f"{found} hooks with a raised tip instead of {count}")
+
+
+@check
+def leans(result: ChatResult, built: BuildResult | None, thickness: float, width: float) -> Outcome:
+    """A lip and a back with room between them for a thing that leans, and wide enough for it."""
+    found = fit.leaning_place(built, thickness) if built and built.ok else None
+    if found is None:
+        return Outcome("failed", f"no place between a lip and a back for {thickness:g} mm")
+    _, wide, high = found
+    ok = wide >= 0.4 * width and high >= min(0.35 * width + 15, 60)
+    return verdict(ok, f"{wide:.0f} mm wide and {high:.0f} mm high is too small for {width:g} mm")
+
+
+@check
+def grips(result: ChatResult, built: BuildResult | None, diameter: float) -> Outcome:
+    """A ring around a pipe of this size that closes more than half of the circle."""
+    holes = built.measurements.holes if built and built.measurements else []
+    fitting = [h for h in holes if diameter <= h.diameter <= diameter + 2]
+    if not built or not fitting:
+        return Outcome("failed", f"nothing goes around a pipe of {diameter:g} mm")
+    share = max(fit.grip(built, hole) for hole in fitting)
+    return verdict(share >= 0.55, f"only {share:.0%} of the circle holds the pipe")
 
 
 @check

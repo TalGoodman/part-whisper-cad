@@ -9,7 +9,8 @@
    {"check": "good_rows"},
    {"check": "nothing_extra"},
    {"check": "ends", "open": [0, 0], "hollow": true},
-   {"check": "has_value", "value": 70}
+   {"check": "has_value", "value": 70},
+   {"check": "opening", "size": [70], "side": "bottom"}
   ]
  },
  {
@@ -22,7 +23,8 @@
    {"check": "good_rows"},
    {"check": "nothing_extra"},
    {"check": "screws", "size": "M4", "count": 4},
-   {"check": "load", "mass_kg": 1}
+   {"check": "load", "mass_kg": 1},
+   {"check": "hooks", "count": 1}
   ]
  },
  {
@@ -35,7 +37,7 @@
    {"check": "good_rows"},
    {"check": "nothing_extra"},
    {"check": "ends", "open": [0, 0], "hollow": true},
-   {"check": "size", "size": [150, 100, 20]}
+   {"check": "size", "size": [150, 100, 20], "upright": true}
   ]
  },
  {
@@ -48,7 +50,8 @@
    {"check": "good_rows"},
    {"check": "nothing_extra"},
    {"check": "ends", "open": [0, 0], "hollow": true},
-   {"check": "has_value", "value": 25}
+   {"check": "has_value", "value": 25},
+   {"check": "opening", "size": [25], "side": "bottom"}
   ]
  },
  {
@@ -60,7 +63,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [100, 40, 30]},
+   {"check": "size", "size": [100, 40, 30], "upright": true},
    {"check": "hollow", "most": 0.65}
   ]
  },
@@ -74,7 +77,7 @@
    {"check": "good_rows"},
    {"check": "nothing_extra"},
    {"check": "ends", "open": [0, 0], "hollow": true},
-   {"check": "size", "size": [80, 80, 100]}
+   {"check": "size", "size": [80, 80, 100], "upright": true}
   ]
  },
  {
@@ -86,7 +89,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [40, 40, 20]},
+   {"check": "size", "size": [40, 40, 20], "upright": true},
    {"check": "screws", "size": "M5", "count": 1}
   ]
  },
@@ -128,7 +131,8 @@
    {"check": "nothing_extra"},
    {"check": "has_value", "value": 15},
    {"check": "screws", "size": "M4", "count": 2},
-   {"check": "hollow", "most": 0.6}
+   {"check": "hollow", "most": 0.6},
+   {"check": "grips", "diameter": 15}
   ]
  },
  {
@@ -141,7 +145,8 @@
    {"check": "good_rows"},
    {"check": "nothing_extra"},
    {"check": "screws", "size": "M4", "count": 2},
-   {"check": "hollow", "most": 0.5}
+   {"check": "hollow", "most": 0.5},
+   {"check": "hooks", "count": 1}
   ]
  },
  {
@@ -166,7 +171,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [35, 35, 35]},
+   {"check": "size", "size": [35, 35, 35], "upright": true},
    {"check": "holes", "count": 0, "diameter": [0, 1000]}
   ]
  },
@@ -179,7 +184,8 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "hollow", "most": 0.4}
+   {"check": "hollow", "most": 0.4},
+   {"check": "leans", "thickness": 9, "width": 75}
   ]
  },
  {
@@ -191,7 +197,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [250, 60, null]},
+   {"check": "size", "size": [250, null, 60], "upright": true},
    {"check": "hollow", "most": 0.4}
   ]
  },
@@ -216,7 +222,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [40, 40, 4]},
+   {"check": "size", "size": [40, 40, 4], "upright": true},
    {"check": "holes", "count": 1, "diameter": [10.5, 10.5]}
   ]
  },
@@ -229,7 +235,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [20, 20, 25]},
+   {"check": "size", "size": [20, 20, 25], "upright": true},
    {"check": "holes", "count": 1, "diameter": [10.2, 10.2]}
   ]
  },
@@ -284,7 +290,8 @@
    {"check": "nothing_extra"},
    {"check": "ends", "open": [0, 0], "hollow": true},
    {"check": "has_value", "value": 100},
-   {"check": "has_value", "value": 60}
+   {"check": "has_value", "value": 60},
+   {"check": "opening", "size": [100, 60], "side": "bottom"}
   ]
  },
  {
@@ -296,7 +303,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "size", "size": [31.75, 31.75, 19.05]},
+   {"check": "size", "size": [31.75, 31.75, 19.05], "upright": true},
    {"check": "ends", "open": [0, 0]}
   ]
  },

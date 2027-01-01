@@ -193,6 +193,8 @@ def test_screws_that_nobody_named_are_an_assumption() -> None:
         ("1/4 inch bolts", None, 6.35, "M6"),
         ("two M12 bolts", 2, 12, None),
         ("two M4 screws 96 mm apart", 2, 4, "M4"),
+        ("15 mm Rohr zum Anschrauben, zwei M4 Schrauben", 2, 4, "M4"),
+        ("a 20 mm pipe with two M5 screws", 2, 5, "M5"),
     ],
 )
 def test_a_size_is_no_count(text: str, count: int | None, thickness: float, hole: str) -> None:

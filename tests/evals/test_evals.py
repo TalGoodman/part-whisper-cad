@@ -14,6 +14,7 @@ from evals import run
 from part_whisper.ai import prompts
 from part_whisper.ai.draft import Draft, complete
 from part_whisper.ai.facts import Understanding
+from part_whisper.ai.prices import Price
 from part_whisper.contracts import (
     BuildResult,
     ChatResult,
@@ -25,7 +26,9 @@ from part_whisper.contracts import (
 from part_whisper.contracts import Question as Asked
 from part_whisper.geometry import build_part, describe
 from part_whisper.recipe.schema import Recipe
-from tests.ai.helpers import DRAFTS, example
+from tests.ai.helpers import DRAFTS, example, facts
+from tests.ai.test_repair import ask
+from tests.ai.test_usual import size
 
 BRACKET = example("wall_bracket")
 
@@ -218,18 +221,128 @@ def test_parts_are_built_and_measured_on_request(
     assert "61.0" in next(c for c in checks if c["check"] == "size")["reason"]
 
 
-def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    calls: list[str] = []
+PAID = ["--model", "m", "--provider", "anthropic", "--most-usd", "0.5"]
+
+
+def paid_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *kinds: str) -> list[float]:
+    """Runs with answers that used 0.2 dollars each. Returns the limit of every request."""
+    limits: list[float] = []
 
     async def fake(request: Any, settings: Any, **_: Any) -> ChatResult:
-        calls.append(request.message)
-        usage = {"provider": "anthropic", "model": "m", "estimated_usd": 0.3}
-        return answer(usage=usage)
+        limits.append(settings.ask_above_usd)
+        kind = kinds[min(len(limits), len(kinds)) - 1]
+        # The amount in a question is only a guess for the next request, never a cost.
+        usage = {"provider": "anthropic", "model": "m", "input_tokens": 10_000}
+        usage |= {"output_tokens": 8_000, "estimated_usd": 99 if kind == "confirm_cost" else 0.001}
+        return ChatResult(kind=kind, message="x", usage=usage)  # type: ignore[arg-type]
 
+    provider = SimpleNamespace(price=Price(input=4, output=20), name="anthropic", model="m")
+    monkeypatch.setattr(run, "connect", lambda settings: provider)
     monkeypatch.setattr(run, "chat", fake)
     monkeypatch.setattr(run, "FOLDER", tmp_path)
-    run.main(["--model", "m", "--provider", "anthropic", "--most-usd", "0.5"])
-    assert len(calls) == 2
+    run.main(PAID)
+    return limits
+
+
+def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    limits = paid_run(monkeypatch, tmp_path, "error")
+    assert limits == pytest.approx([0.5, 0.3, 0.1])
+
+
+def test_a_question_about_the_cost_ends_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    assert len(paid_run(monkeypatch, tmp_path, "error", "confirm_cost")) == 2
+
+
+def test_a_model_without_a_known_price_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    provider = SimpleNamespace(price=None, name="openai_compatible", model="m")
+    monkeypatch.setattr(run, "connect", lambda settings: provider)
+    monkeypatch.setattr(run, "FOLDER", tmp_path)
+    with pytest.raises(SystemExit):
+        run.main(PAID)
+
+
+# --------------------------------------------------------------------------- useless parts
+
+
+def body(*features: dict[str, Any], **sizes: float) -> tuple[ChatResult, BuildResult]:
+    data = {
+        "name": "Part",
+        "summary": "A part.",
+        "parameters": [
+            {"id": name, "label": name, "value": value, "min": 0, "max": 500}
+            for name, value in ({"width": 80} | sizes).items()
+        ],
+        "features": list(features),
+    }
+    recipe = Recipe.model_validate(data)
+    return answer(recipe), describe(build_part(recipe))
+
+
+def block(name: str, *size: Any, at: tuple[Any, Any, Any] = (0, 0, 0)) -> dict[str, Any]:
+    return {"type": "block", "id": name, "size": list(size), "at": list(at)}
+
+
+def usual(text: str, **understood: Any) -> tuple[ChatResult, BuildResult]:
+    result = ask(text, facts(**understood))
+    assert result.recipe
+    return result, describe(build_part(result.recipe))
+
+
+def test_useless_parts_fail() -> None:
+    lid = body(
+        {"type": "cylinder", "id": "body", "diameter": "jar", "length": 15},
+        {"type": "hole", "id": "inside", "on": "body.bottom", "at": [[0, 0]],
+         "diameter": "jar - 4", "depth": 12},
+        jar=70,
+    )  # fmt: skip
+    plate = body(block("body", "width", 5, 40))
+    small = body(block("body", "width", 15, 15), width=20)
+    angle = body(block("wall", "width", 5, 60), block("arm", "width", 40, 5, at=(0, -20, 0)))
+    for spec, (result, built) in (
+        ({"check": "opening", "size": [70], "side": "bottom"}, lid),
+        ({"check": "hooks", "count": 3}, plate),
+        ({"check": "hooks", "count": 1}, angle),
+        ({"check": "leans", "thickness": 10, "width": 170}, small),
+        ({"check": "leans", "thickness": 9, "width": 75}, small),
+        ({"check": "grips", "diameter": 20}, plate),
+    ):
+        assert run_check(spec, result, built).state == "failed", spec
+
+
+def test_useful_parts_pass() -> None:
+    jar = usual("lid for a 70 mm jar", shape="cap", sizes=[size("jar", 70)])
+    keys = usual("key rack with 3 hooks", shape="hook")
+    headphones = usual("hook for headphones", shape="hook")
+    tablet = [size("thickness", 10), size("width", 170)]
+    stand = usual("stand for a tablet, 10 mm thick and 170 mm wide", shape="stand", sizes=tablet)
+    clip = usual("clip for a 20 mm pipe", shape="clip", sizes=[size("pipe", 20)])
+    for spec, (result, built) in (
+        ({"check": "opening", "size": [70], "side": "bottom"}, jar),
+        ({"check": "hooks", "count": 3}, keys),
+        ({"check": "hooks", "count": 1}, headphones),
+        ({"check": "leans", "thickness": 10, "width": 170}, stand),
+        ({"check": "grips", "diameter": 20}, clip),
+    ):
+        outcome = run_check(spec, result, built)
+        assert outcome.state == "passed", (spec, outcome.reason)
+
+
+def test_the_height_of_a_text_is_the_height_of_the_part() -> None:
+    wrong = measured(size=(20, 150, 100))
+    assert state({"check": "size", "size": [150, 100, 20]}, wrong) == "passed"
+    assert state({"check": "size", "size": [150, 100, 20], "upright": True}, wrong) == "failed"
+    turned = measured(size=(100, 150, 20))
+    assert state({"check": "size", "size": [150, 100, 20], "upright": True}, turned) == "passed"
+
+
+def test_what_could_not_be_checked_does_not_pass() -> None:
+    case = run.Case(id="x", message="x", checks=[{"check": "builds"}])
+    assert run.judge(case, answer(), None)["passed"] is False
+    assert run.judge(case, answer(), measured())["passed"] is True
 
 
 def test_the_distance_of_holes_to_the_edge_is_measured() -> None:

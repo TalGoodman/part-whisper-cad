@@ -332,7 +332,9 @@ def mentions_material(text: str) -> bool:
 # --------------------------------------------------------------------------- supports
 
 SUPPORTS = re.compile(
-    r"\bsupports\b(?!\s+\d)|\bsupport (?:material|structures?)|\bstütz(?:en|struktur\w*|material)\b"
+    r"(?<!\bit )(?<!that )(?<!which )(?<!\bhe )\bsupports\b"
+    r"(?!\s+(?:\d|(?:my|the|an?|our|your|its?|this|these|up|at|about|one|two)\b))"
+    r"|\bsupport (?:material|structures?)|\bstütz(?:en|struktur\w*|material)\b"
     r"|תמיכות|תמיכה",
     re.IGNORECASE,
 )

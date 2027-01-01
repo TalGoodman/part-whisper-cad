@@ -678,8 +678,7 @@ def _has_load(needs: Requirements, sentence: str) -> bool:
 
 
 _HOLES = re.compile(
-    r"(?<![\w.,])(\d{1,3}|[a-z]+) (?:(?!and\b|or\b)[a-z0-9-]+ ){0,2}?"
-    r"(?:screw)?holes?\b",
+    r"(?<![\w.,])(?=(\d{1,3}|[a-z]+) (?:(?!and\b|or\b)[a-z0-9-]+ ){0,2}?(?:screw)?holes?\b)",
     re.IGNORECASE,
 )
 
