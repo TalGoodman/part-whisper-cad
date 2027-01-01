@@ -1,0 +1,280 @@
+{
+ "info": {
+  "id": "phone_stand",
+  "name": "Phone stand",
+  "category": "Holders",
+  "description": "A stand that leans a phone back, with room for a charging cable.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Phone stand",
+  "summary": "A base with a leaning back rest, a front lip and a gap for the cable.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "width",
+    "label": "Width",
+    "value": 70,
+    "unit": "mm",
+    "min": 50,
+    "max": 120,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "x"
+    }
+   },
+   {
+    "id": "rest_height",
+    "label": "Height",
+    "value": 90,
+    "unit": "mm",
+    "min": 60,
+    "max": 130,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "z"
+    }
+   },
+   {
+    "id": "channel",
+    "label": "Room for the phone",
+    "value": 14,
+    "unit": "mm",
+    "min": 9,
+    "max": 20,
+    "step": 0.5,
+    "group": "Phone",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "lean",
+    "label": "Lean",
+    "value": 30,
+    "unit": "mm",
+    "min": 15,
+    "max": 45,
+    "step": 1,
+    "group": "Phone",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "lip_height",
+    "label": "Lip height",
+    "value": 15,
+    "unit": "mm",
+    "min": 10,
+    "max": 22,
+    "step": 0.5,
+    "group": "Phone",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_1",
+      "body.edge_9"
+     ]
+    }
+   },
+   {
+    "id": "base",
+    "label": "Base thickness",
+    "value": 5,
+    "unit": "mm",
+    "min": 3,
+    "max": 8,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_1",
+      "body.edge_7"
+     ]
+    }
+   },
+   {
+    "id": "rest",
+    "label": "Back rest thickness",
+    "value": 6,
+    "unit": "mm",
+    "min": 4,
+    "max": 10,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "base_behind",
+    "label": "Base behind the phone",
+    "value": 55,
+    "unit": "mm",
+    "min": 45,
+    "max": 80,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "cable_gap",
+    "label": "Cable gap",
+    "value": 16,
+    "unit": "mm",
+    "min": 8,
+    "max": 24,
+    "step": 1,
+    "group": "Phone",
+    "source": "assumed",
+    "measure": null
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "yz",
+    "length": "width",
+    "offset": "-width / 2",
+    "outline": {
+     "start": [
+      "-channel - 4",
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        "base_behind",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "base_behind",
+        "base"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "rest",
+        "base"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "lean + rest",
+        "rest_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "lean",
+        "rest_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "base"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-channel",
+        "base"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-channel",
+        "lip_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-channel - 4",
+        "lip_height"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "lip_rounding",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_9",
+       "body.edge_10"
+      ]
+     }
+    ],
+    "radius": 1.5
+   },
+   {
+    "id": "cable_cut",
+    "type": "block",
+    "operation": "cut",
+    "size": [
+     "cable_gap",
+     "channel + 4",
+     "lip_height + 2"
+    ],
+    "at": [
+     0,
+     "-channel / 2 - 3",
+     -1
+    ]
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_1"
+   ],
+   "load": [
+    "body.edge_6"
+   ]
+  },
+  "requirements": {
+   "load": {
+    "force_n": 5,
+    "direction": [
+     0,
+     1,
+     -0.4
+    ],
+    "area": "outer_third",
+    "constant": true,
+    "source": "assumed"
+   },
+   "no_supports": true,
+   "material": "PLA"
+  },
+  "assumptions": [
+   "The phone is up to 13 mm thick with its case.",
+   "The phone leans against the back rest with about 5 N.",
+   "The material is PLA."
+  ]
+ }
+}

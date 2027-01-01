@@ -1,0 +1,224 @@
+{
+ "info": {
+  "id": "knob",
+  "name": "Knob",
+  "category": "Handles",
+  "description": "A 40 mm knob for a 6 mm shaft with a flat side, with finger grips.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Knob",
+  "summary": "A round knob with ten finger grips, a hole for a shaft with a flat side and a pointer line.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "diameter",
+    "label": "Diameter",
+    "value": 40,
+    "unit": "mm",
+    "min": 30,
+    "max": 70,
+    "step": 1,
+    "group": "Size",
+    "source": "user",
+    "measure": null
+   },
+   {
+    "id": "height",
+    "label": "Height",
+    "value": 16,
+    "unit": "mm",
+    "min": 13,
+    "max": 35,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "z"
+    }
+   },
+   {
+    "id": "grips",
+    "label": "Number of grips",
+    "value": 10,
+    "unit": "count",
+    "min": 5,
+    "max": 14,
+    "step": 1,
+    "group": "Grip",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "grip_diameter",
+    "label": "Grip width",
+    "value": 8,
+    "unit": "mm",
+    "min": 4,
+    "max": 10,
+    "step": 0.5,
+    "group": "Grip",
+    "source": "assumed",
+    "measure": {
+     "kind": "diameter",
+     "feature": "grip"
+    }
+   },
+   {
+    "id": "bore",
+    "label": "Shaft hole",
+    "value": 6.2,
+    "unit": "mm",
+    "min": 4,
+    "max": 10,
+    "step": 0.1,
+    "group": "Shaft",
+    "source": "standard",
+    "measure": null
+   },
+   {
+    "id": "flat",
+    "label": "Flat side to opposite side",
+    "value": 4.7,
+    "unit": "mm",
+    "min": 3.2,
+    "max": 8,
+    "step": 0.1,
+    "group": "Shaft",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "bore_depth",
+    "label": "Shaft hole depth",
+    "value": 10,
+    "unit": "mm",
+    "min": 6,
+    "max": 11,
+    "step": 0.5,
+    "group": "Shaft",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "edge",
+    "label": "Edge rounding",
+    "value": 2,
+    "unit": "mm",
+    "min": 0.5,
+    "max": 3,
+    "step": 0.5,
+    "group": "Edges",
+    "source": "assumed",
+    "measure": {
+     "kind": "radius",
+     "feature": "top_edge"
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "cylinder",
+    "diameter": "diameter",
+    "length": "height"
+   },
+   {
+    "id": "top_edge",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "around",
+      "face": "body.top"
+     }
+    ],
+    "radius": "edge"
+   },
+   {
+    "id": "grip",
+    "type": "cylinder",
+    "operation": "cut",
+    "diameter": "grip_diameter",
+    "length": "height + 2",
+    "at": [
+     "diameter / 2 + grip_diameter * 0.3",
+     0,
+     -1
+    ]
+   },
+   {
+    "id": "grip_ring",
+    "type": "circular_pattern",
+    "of": [
+     "grip"
+    ],
+    "count": "grips"
+   },
+   {
+    "id": "shaft_hole",
+    "type": "hole",
+    "on": "body.bottom",
+    "diameter": "bore",
+    "depth": "bore_depth"
+   },
+   {
+    "id": "shaft_flat",
+    "type": "block",
+    "size": [
+     "bore + 1",
+     "bore - min(flat, bore - 0.2) + 0.5",
+     "bore_depth + 0.5"
+    ],
+    "at": [
+     0,
+     "bore / 2 - (bore - min(flat, bore - 0.2)) / 2 + 0.25",
+     0
+    ]
+   },
+   {
+    "id": "pointer",
+    "type": "slot",
+    "on": "body.top",
+    "at": [
+     [
+      0,
+      "diameter / 4"
+     ]
+    ],
+    "length": "diameter / 4",
+    "width": 1.6,
+    "angle": 90,
+    "depth": 0.8
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.bottom"
+   ],
+   "load": []
+  },
+  "requirements": {
+   "dimensions": [
+    {
+     "said": "a 40 mm knob",
+     "label": "Outer width",
+     "measure": {
+      "kind": "size",
+      "axis": "y"
+     },
+     "at_least": 34,
+     "at_most": 40.05
+    }
+   ],
+   "no_supports": true,
+   "material": "PLA"
+  },
+  "assumptions": [
+   "The material is PLA.",
+   "The shaft is 6 mm wide, and 4.5 mm where it is flat. The hole gets 0.2 mm of extra room.",
+   "The line on the top shows where the knob points."
+  ]
+ }
+}
