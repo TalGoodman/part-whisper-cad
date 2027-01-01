@@ -24,6 +24,19 @@ class RecipeRequest(Message):
     recipe: Recipe
 
 
+class ReportPicture(Message):
+    """A view of the part, drawn by the browser."""
+
+    title: Annotated[str, Field(min_length=1, max_length=80)]
+    png: Annotated[str, Field(min_length=8, max_length=6_000_000)]
+    """PNG file as base64, without a "data:" prefix"""
+
+
+class ReportRequest(Message):
+    recipe: Recipe
+    pictures: Annotated[list[ReportPicture], Field(max_length=8)] = Field(default_factory=list)
+
+
 class RecordedStep(Message):
     """One step of a recorded chat. It is always shown as recorded."""
 

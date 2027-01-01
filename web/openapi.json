@@ -3477,6 +3477,51 @@
     "title": "RecordedStep",
     "type": "object"
    },
+   "ReportPicture": {
+    "additionalProperties": false,
+    "description": "A view of the part, drawn by the browser.",
+    "properties": {
+     "png": {
+      "maxLength": 6000000,
+      "minLength": 8,
+      "title": "Png",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "png"
+    ],
+    "title": "ReportPicture",
+    "type": "object"
+   },
+   "ReportRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "pictures": {
+      "items": {
+       "$ref": "#/components/schemas/ReportPicture"
+      },
+      "maxItems": 8,
+      "title": "Pictures",
+      "type": "array"
+     },
+     "recipe": {
+      "$ref": "#/components/schemas/Recipe"
+     }
+    },
+    "required": [
+     "recipe"
+    ],
+    "title": "ReportRequest",
+    "type": "object"
+   },
    "RequirementRow": {
     "additionalProperties": false,
     "description": "One row of \"What you asked for / what you got\".",
@@ -5244,7 +5289,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RecipeRequest"
+        "$ref": "#/components/schemas/ReportRequest"
        }
       }
      },

@@ -1,0 +1,238 @@
+"""The server with a stand-in for the CAD workers and the AI."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from part_whisper.contracts import (
+    BuildResult,
+    ChatResult,
+    ChecksResult,
+    LighterResult,
+    PrintResult,
+    RequirementRow,
+    StressResult,
+    recipe_hash,
+)
+from part_whisper.recipe.schema import Recipe
+from part_whisper.server.app import create_app
+from part_whisper.server.models import ProviderStatus
+from part_whisper.server.store import SettingsStore, load_examples
+
+KEY = "test-key-that-must-stay-private"
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 20).decode()
+
+
+class StandIn:
+    def __init__(self) -> None:
+        self.ready = True
+        self.keys: dict[str, str] = {}
+        self.check_calls = 0
+        self.check_seconds = 0.0
+        self.fail = False
+
+    async def start(self) -> None: ...
+    async def stop(self) -> None: ...
+
+    async def build(self, recipe: Recipe) -> BuildResult:
+        row = RequirementRow(id="a", asked="<b>two</b> holes", got="2 holes", status="met")
+        return BuildResult(recipe_hash=recipe_hash(recipe), ok=True, rows=[row], weight_g=42.4)
+
+    async def export(self, recipe: Recipe, kind: str) -> bytes:
+        return f"{kind} of {recipe.name}".encode()
+
+    async def checks(self, recipe: Recipe, settings: Any, progress: Any) -> ChecksResult:
+        self.check_calls += 1
+        progress(0.5, "Half way")
+        await asyncio.sleep(self.check_seconds)
+        if self.fail:
+            raise RuntimeError("secret detail")
+        mark = recipe_hash(recipe)
+        return ChecksResult(
+            recipe_hash=mark,
+            stress=StressResult(
+                recipe_hash=mark,
+                verdict="looks_ok",
+                headline="Looks OK",
+                material="PLA",
+                not_checked=["Wall screws"],
+            ),
+            printing=PrintResult(recipe_hash=mark, status="ok", headline="No supports needed"),
+        )
+
+    async def lighter(self, recipe: Recipe, settings: Any, progress: Any) -> LighterResult:
+        return LighterResult(found=False, before_g=1, tried=3, passed=0, explanation="Nothing.")
+
+    async def chat(self, request: Any, settings: Any) -> ChatResult:
+        return ChatResult(kind="not_understood", message="What do you mean?")
+
+    async def provider_status(self, settings: Any) -> ProviderStatus:
+        return ProviderStatus(provider="none", reachable=False, message="No AI chosen.")
+
+    def save_key(self, provider: str, key: str) -> None:
+        self.keys[provider] = key
+
+    def delete_key(self, provider: str) -> None:
+        self.keys.pop(provider, None)
+
+    def has_key(self, provider: str) -> bool:
+        return provider in self.keys
+
+
+@pytest.fixture
+def backend() -> StandIn:
+    return StandIn()
+
+
+@pytest.fixture
+def client(backend: StandIn, tmp_path: Path) -> Iterator[TestClient]:
+    app = create_app(backend, SettingsStore(tmp_path), web_files=None)
+    with TestClient(app, base_url="http://127.0.0.1:8765", raise_server_exceptions=False) as client:
+        yield client
+
+
+@pytest.fixture
+def body() -> dict[str, Any]:
+    return {"recipe": load_examples()["wall_bracket"].recipe.model_dump(mode="json")}
+
+
+def wait(client: TestClient, job: dict[str, Any], *states: str) -> dict[str, Any]:
+    for _ in range(200):
+        job = client.get(f"/api/jobs/{job['id']}").json()
+        if job["state"] in states:
+            return job
+        time.sleep(0.01)
+    raise AssertionError(f"job stayed {job['state']}")
+
+
+def test_examples_start_with_the_bracket(client: TestClient) -> None:
+    infos = client.get("/api/examples").json()
+    assert infos[0]["id"] == "wall_bracket"
+    assert client.get("/api/examples/flange").json()["recipe"]["name"] == "Flange"
+    missing = client.get("/api/examples/..%2Fsecret")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "not_found"
+
+
+def test_build_returns_the_hash_of_the_recipe(client: TestClient, body: dict[str, Any]) -> None:
+    answer = client.post("/api/build", json=body).json()
+    assert answer["recipe_hash"] == recipe_hash(Recipe.model_validate(body["recipe"]))
+
+
+def test_not_ready_is_said_plainly(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    backend.ready = False
+    answer = client.post("/api/build", json=body)
+    assert answer.status_code == 503
+    assert "starting" in answer.json()["message"]
+
+
+def test_checks_are_remembered_until_something_changes(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    job = wait(client, client.post("/api/checks", json=body).json(), "done")
+    assert job["checks"]["stress"]["headline"] == "Looks OK"
+    assert client.post("/api/checks", json=body).json()["state"] == "done"
+    assert backend.check_calls == 1
+
+    settings = client.get("/api/settings").json()
+    settings.pop("has_key")
+    settings["checks"]["safety_factor_plastic"] = 4
+    client.put("/api/settings", json=settings)
+    wait(client, client.post("/api/checks", json=body).json(), "done")
+    body["recipe"]["parameters"][0]["value"] = 70
+    wait(client, client.post("/api/checks", json=body).json(), "done")
+    assert backend.check_calls == 3
+
+
+def test_a_new_check_stops_the_one_before(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    backend.check_seconds = 30
+    first = client.post("/api/checks", json=body).json()
+    wait(client, first, "running")
+    backend.check_seconds = 0
+    body["recipe"]["parameters"][0]["value"] = 70
+    second = client.post("/api/checks", json=body).json()
+    assert wait(client, first, "cancelled")["checks"] is None
+    assert wait(client, second, "done")["checks"]["recipe_hash"] == second["recipe_hash"]
+
+
+def test_cancel_and_failure(client: TestClient, backend: StandIn, body: dict[str, Any]) -> None:
+    backend.check_seconds = 30
+    job = client.post("/api/checks", json=body).json()
+    assert client.delete(f"/api/jobs/{job['id']}").json()["state"] == "cancelled"
+    backend.check_seconds, backend.fail = 0, True
+    failed = wait(client, client.post("/api/checks", json=body).json(), "failed")
+    assert "secret detail" not in failed["message"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "name"),
+    [("step", "wall-bracket.step"), ("stl", "wall-bracket.stl"), ("script", "wall-bracket.py")],
+)
+def test_export_names(client: TestClient, body: dict[str, Any], kind: str, name: str) -> None:
+    body["recipe"]["name"] = 'Wall "bracket"\r\nX-Bad: 1'
+    answer = client.post(f"/api/export/{kind}", json=body)
+    assert answer.status_code == 200
+    assert "x-bad" not in answer.headers
+    body["recipe"]["name"] = "Wall bracket"
+    header = client.post(f"/api/export/{kind}", json=body).headers["content-disposition"]
+    assert header == f'attachment; filename="{name}"'
+
+
+def test_keys_are_never_sent_back(client: TestClient, backend: StandIn) -> None:
+    assert client.put("/api/keys/anthropic", json={"key": KEY}).status_code == 204
+    assert backend.keys == {"anthropic": KEY}
+    settings = client.get("/api/settings")
+    assert KEY not in settings.text
+    assert settings.json()["has_key"] == {"anthropic": True, "openai_compatible": False}
+    assert client.delete("/api/keys/anthropic").status_code == 204
+    assert client.get("/api/settings").json()["has_key"]["anthropic"] is False
+
+
+def test_an_error_never_repeats_a_key(client: TestClient) -> None:
+    answer = client.put("/api/keys/anthropic", json={"key": KEY, "extra": KEY})
+    assert answer.status_code == 400
+    assert KEY not in answer.text
+
+
+def test_forms_from_other_pages_are_refused(client: TestClient) -> None:
+    answer = client.post("/api/build", content="a=1", headers={"content-type": "text/plain"})
+    assert answer.status_code == 415
+
+
+def test_report_escapes_texts_and_checks_pictures(client: TestClient, body: dict[str, Any]) -> None:
+    wait(client, client.post("/api/checks", json=body).json(), "done")
+    evil = '<script>alert(1)</script>"'
+    body["recipe"]["assumptions"] = [evil]
+    body["pictures"] = [
+        {"title": "Front", "png": PNG},
+        {"title": evil, "png": base64.b64encode(b"<svg onload=alert(1)>").decode()},
+    ]
+    html = client.post("/api/report", json=body).text
+    assert "<script" not in html
+    assert "<b>two" not in html
+    assert html.count("<img") == 1
+    assert "Looks OK" in html
+    assert "Wall screws" in html
+    assert "can't prove" in html
+
+
+def test_settings_survive_a_restart_and_a_broken_file(tmp_path: Path) -> None:
+    store = SettingsStore(tmp_path)
+    changed = store.load().model_copy(update={"provider": "ollama", "model": "some-model"})
+    store.save(changed)
+    assert SettingsStore(tmp_path).load() == changed
+    store.path.write_text("{broken", encoding="utf-8")
+    assert SettingsStore(tmp_path).load().provider == "none"
+    assert list(tmp_path.glob("*.tmp")) == []
