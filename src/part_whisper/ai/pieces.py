@@ -1193,6 +1193,10 @@ class _Maker:
     def faces(self) -> tuple[list[str], list[str]]:
         """Where the part is held, and where its load sits."""
         screws = [cut for cut in self.plan.cuts if cut.kind == "screw_hole"]
+        fixing = re.compile(r"mount|screw|fix|wall")
+        screws = screws or [
+            cut for cut in self.plan.cuts if cut.kind == "round_hole" and fixing.search(cut.id)
+        ]
         solids = list(self.solids.values())
         if screws:
             held = self.solids[screws[0].into]

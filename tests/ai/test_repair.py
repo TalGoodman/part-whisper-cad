@@ -34,10 +34,14 @@ def sizes(**values: float) -> list[dict[str, Any]]:
     ]
 
 
-def ask(text: str, understood: dict[str, Any], *drafts: dict[str, Any]) -> ChatResult:
+def ask(
+    text: str, understood: dict[str, Any], *drafts: dict[str, Any], strong: bool = False
+) -> ChatResult:
     from part_whisper.ai import chat
 
     ai = Scripted(understood, *drafts)
+    if strong:
+        ai.name = "anthropic"
     return asyncio.run(chat(ChatRequest(message=text), AppSettings(), provider=ai, try_build=build))
 
 

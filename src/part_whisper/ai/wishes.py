@@ -19,7 +19,7 @@ from part_whisper.ai.facts import (
     Shape,
     Understanding,
 )
-from part_whisper.ai.fastening import too_thick, without_negations
+from part_whisper.ai.fastening import bites, too_thick, without_negations
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.scan import look_along
 from part_whisper.contracts import BuildResult
@@ -223,6 +223,10 @@ def left_out(
     missing += _too_many(text, built)
     for name in too_thick(text):
         missing.append(Missing("", f"holes for {name} screws (the largest size is M10)"))
+    holes = [f for f in recipe.features if isinstance(f, Hole) and f.for_screw]
+    if bites(text) and holes and all(f.depth == "through" for f in holes):
+        wide = "the holes go through the part, so they are wide enough for the whole screw"
+        missing.append(Missing("", f"screws that hold in the plastic ({wide})"))
     limit = said.own_weight(text)
     if limit and not _WEIGHS.search(text):
         missing.append(Missing("", f"the weight limit of {limit} (the table shows the weight)"))
@@ -236,7 +240,8 @@ _WEIGHS = re.compile(rf"\b(?:weighs|wiegt) (?={said.NUMBER})", re.IGNORECASE)
 """ "The bracket weighs 300 g" sets no limit"""
 _WITH = re.compile(
     r"\b(?:with|plus|including)\s+(?:an? |the |its |some |\d+ |two |three |four |five |six )?"
-    r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are)\b)[a-z]+[ -]?){1,4})",
+    r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are)\b)"
+    r"[a-z]+(?![a-z\d])[ -]?){1,4})",
     re.IGNORECASE,
 )
 _PLAIN_ENGLISH = re.compile(r"[\x00-\x7f°²³½¼¾”“’″×±–-]*")

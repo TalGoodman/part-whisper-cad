@@ -6,6 +6,7 @@ parts are really built and measured.
 
 from __future__ import annotations
 
+import asyncio
 import random
 import time
 from contextlib import suppress
@@ -15,16 +16,19 @@ import numpy as np
 import pytest
 
 from evals import fit
-from part_whisper.ai import inner, pieces, said, sense
+from part_whisper.ai import chat, inner, pieces, said, sense
 from part_whisper.ai.by_pieces import compiled
-from part_whisper.ai.describe import part_name
+from part_whisper.ai.describe import describe, part_name
 from part_whisper.ai.draft import Draft, DraftProblem
 from part_whisper.ai.facts import SaidScrews, load_requirement, said_count, settle_load
 from part_whisper.ai.fastening import no_screws
 from part_whisper.ai.plan import Cut, Piece, Plan
 from part_whisper.ai.scan import Scan
 from part_whisper.ai.standards import standards_in
-from part_whisper.contracts import BuildResult, ChatResult
+from part_whisper.contracts import BuildResult, ChatRequest, ChatResult
+from part_whisper.recipe.schema import Recipe
+from part_whisper.server.models import AppSettings
+from tests.ai.helpers import Scripted, example, facts
 from tests.ai.test_by_pieces import (
     build_part,
     cut,
@@ -36,6 +40,7 @@ from tests.ai.test_by_pieces import (
     understood,
     widths,
 )
+from tests.ai.test_repair import ask, build
 from tests.ai.test_usual import size as said_size
 
 SCREWS = {"said": "screws", "size": "M4", "count": 2}
@@ -437,7 +442,8 @@ def random_plan(dice: random.Random) -> tuple[str, dict[str, Any]]:
         kind = dice.choice(list(parts["kind"].__args__))  # type: ignore[union-attr]
         side = dice.choice(list(parts["side"].__args__))  # type: ignore[union-attr]
         wide = [dice.choice(sizes[:10]) for _ in range(dice.choice([1, 1, 1, 2, 3]))]
-        cuts.append(cut(f"{dice.choice(NAMES.split())}_{index}", dice.choice(used), side, kind, *wide,
+        name = f"{dice.choice(NAMES.split())}_{index}"
+        cuts.append(cut(name, dice.choice(used), side, kind, *wide,
                         **more))  # fmt: skip
     text = dice.choice(PHRASES)
     if dice.random() < 0.5:
@@ -765,3 +771,189 @@ def test_the_name_of_a_part_is_only_a_name(task: str, name: str) -> None:
     found = part_name(task)
     assert found == name or (name == "Part" and found in {"Part", "Hook", "Bracket"})
     assert all(c.isalnum() or c in " -" for c in found)
+
+
+# --------------------------------------------------------------------------- holes of the text
+
+
+TUBES = {"id": "tube", "label": "Tubes", "value": 17, "unit": "mm", "asked": "exact"}
+WIDTH = {"id": "width", "label": "Width", "value": 60, "unit": "mm", "asked": "exact"}
+
+
+def test_a_named_hole_is_for_no_screw() -> None:
+    """ "A 5 mm hole" became "a hole for an M5 screw" and 5.5 mm wide."""
+    answer = plan(
+        piece("tag", "block", (50, 20, 3)),
+        cuts=(cut("hole", "tag", "top", "screw_hole", 5, from_edge=6),),
+    )
+    text = "A key tag, 50 x 20 mm, 3 mm thick, with round ends and a 5 mm hole at one end."
+    result = made(text, answer)
+    assert widths(solid(result)) == [5]
+    assert "screw" not in result.message
+
+
+@pytest.mark.parametrize(
+    ("words", "depth", "width", "note"),
+    [
+        ("a plate for the wall with two M5 screw holes", "through", 5.5, ""),
+        # Seen: blind holes in a bracket, and then 4.2 mm wide, as for a thread in the plastic.
+        ("a plate for the wall with two M5 screw holes", 15, 5.5, ""),
+        ("a block with two M5 screw holes, tapped", 15, 4.2, ""),
+        ("a block with two M5 screw holes, the screws bite into the plastic", 15, 4.2, ""),
+        ("a block with two M5 screw holes, the screws bite into the plastic", "through", 5.5,
+         "screws that hold in the plastic"),
+    ],
+)  # fmt: skip
+def test_a_screw_goes_through_its_hole(words: str, depth: Any, width: float, note: str) -> None:
+    """A narrow core hole is only for a screw that cuts its own thread, when the user says so."""
+    features = [
+        {"type": "block", "id": "plate", "size": [60, 20, 60]},
+        {"type": "hole", "id": "screws", "on": "plate.front", "at": [[-20, 0], [20, 0]],
+         "diameter": "hole_width", "depth": depth, "for_screw": "M5"},
+    ]  # fmt: skip
+    answer = {
+        "name": "Plate", "summary": "A plate.", "assumptions": [], "features": features,
+        "parameters": [{"id": "hole_width", "label": "Hole", "value": 5, "unit": "mm",
+                        "asked": "no"}],
+        "fixed_faces": [], "load_faces": [],
+    }  # fmt: skip
+    screws = [{"said": "M5", "size": "M5", "count": 2}]
+    understood = facts(shape="outline", task=words, screws=screws)
+    result = ask(words, understood, *[answer] * 3, strong=True)
+    found = solid(result)
+    assert widths(found) == [width, width]
+    assert all(row.status == "met" for row in found.rows), found.rows
+    assert note in result.message
+    assert "yourself: M" not in result.message
+
+
+@pytest.mark.parametrize(
+    ("text", "thick"),
+    [
+        ("A drill guide block, 20 mm thick, with straight holes of 4, 5 and 6 mm.", 20),
+        ("A plate for a 20 mm thick shelf", 3),
+        ("A tray with walls 20 mm thick", 3),
+        ("A block, 60 x 20 x 3 mm, 20 mm thick at most", 3),
+    ],
+)
+def test_a_named_thickness_is_the_thickness(text: str, thick: float) -> None:
+    answer = plan(piece("block", "block", (60, 20, 3)))
+    assert better(text, answer).pieces[0].height == thick
+
+
+def test_holes_that_go_through_the_floor_are_reported() -> None:
+    """The count comes from the finished part, whoever has planned it."""
+    features = [
+        {"type": "block", "id": "floor", "size": [160, 60, 5]},
+        {"type": "block", "id": "back", "size": [160, 5, 80], "at": [0, 27.5, 5]},
+        {"type": "block", "id": "shelf", "size": [160, 60, 5], "at": [0, 0, 80]},
+        {"type": "hole", "id": "tubes", "on": "shelf.top", "diameter": "tube", "depth": "through",
+         "at": [[-50, -5], [-25, -5], [0, -5], [25, -5], [50, -5], [70, -5]]},
+    ]  # fmt: skip
+    answer = {"name": "Rack", "summary": "A rack.", "assumptions": [], "features": features,
+              "parameters": [TUBES], "fixed_faces": [], "load_faces": []}  # fmt: skip
+    text = "a test tube rack with six 17 mm holes in the upper shelf"
+    result = ask(text, facts(shape="outline", task=text), *[answer] * 3, strong=True)
+    assert len(round_holes(result, 17)) == 12
+    assert "Not done as you asked: 6 holes of 17 mm (there are 12)" in result.message
+
+
+# --------------------------------------------------------------------------- strong models (7, 8)
+
+
+def test_a_strong_model_may_think_for_long_and_is_still_corrected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("part_whisper.ai.service.PATIENCE", -1.0)
+    good = {"name": "Plate", "summary": "A plate.", "assumptions": [], "parameters": [WIDTH],
+            "features": [{"type": "block", "id": "plate", "size": ["width", 40, 4]}],
+            "fixed_faces": [], "load_faces": []}  # fmt: skip
+    bad = good | {"features": [{"type": "block", "id": "plate", "size": ["width", "missing", 4]}]}
+    text = "a plate, 60 x 40 x 4 mm"
+    result = ask(text, facts(shape="outline", task=text), bad, good, strong=True)
+    assert size_of(solid(result)) == [60, 40, 4]
+
+
+def drawn(name: str, kind: str, *corners: list[float], **more: Any) -> dict[str, Any]:
+    start, *rest = corners
+    outline = {"start": start, "segments": [{"kind": "line", "to": spot} for spot in rest]}
+    return {"type": kind, "id": name, "outline": outline, "operation": "cut", **more}
+
+
+PLAIN = {"type": "block", "id": "plate", "size": [80, 60, 4]}
+DISC = {"type": "cylinder", "id": "disc", "diameter": 60, "length": 12}
+POT = {"type": "cylinder", "id": "pot", "diameter": 80, "length": 70}
+HOLLOW = {"type": "hollow", "id": "inside", "wall": 3, "open": ["pot.top"]}
+
+
+@pytest.mark.parametrize(
+    ("features", "words", "never"),
+    [
+        ([PLAIN, drawn("window", "extrude", [-15, -10], [15, -10], [0, 15], plane="xy", length=4)],
+         "a triangular opening, 30 x 25 mm", "without holes"),
+        ([DISC, drawn("groove", "revolve", [26, 4], [31, 4], [31, 8], [26, 8])],
+         "a groove all around, 4 mm wide", "without holes"),
+        ([POT, HOLLOW, {"type": "hole", "id": "drain", "on": "pot.bottom", "diameter": 20,
+                        "depth": 5, "at": [[0, 0]]}],
+         "hollow, with a round hole of 20 mm", "end to end"),
+        ([POT, HOLLOW, {"type": "hole", "id": "drains", "on": "pot.bottom", "diameter": 12,
+                        "depth": 5, "at": [[20, 0], [-20, 0], [0, 20], [0, -20]]}],
+         "hollow, with 4 round holes of 12 mm", "end to end"),
+    ],
+)  # fmt: skip
+def test_what_is_cut_out_is_named(features: list[dict[str, Any]], words: str, never: str) -> None:
+    size = "length" if features[0]["type"] == "cylinder" else "size"
+    value = features[0]["length"] if size == "length" else features[0]["size"][2]
+    height = {"id": "high", "label": "Height", "value": value, "unit": "mm", "min": 1, "max": 99}
+    first = features[0] | {size: "high" if size == "length" else [*features[0]["size"][:2], "high"]}
+    features = [first, *features[1:]]
+    recipe = example("electronics_box").model_dump(mode="json") | {
+        "parameters": [height], "features": features, "name": "Part", "summary": "Part.",
+        "faces": {"fixed": [], "load": []},
+    }  # fmt: skip
+    needs = recipe["requirements"]
+    needs |= {"load": None, "screws": [], "max_size": None, "dimensions": []}
+    part = Recipe.model_validate(recipe)
+    sentence = describe(part, build_part(part))
+    assert words in sentence
+    assert never not in sentence
+
+
+# --------------------------------------------------------------------------- the locked load (N5)
+
+
+@pytest.mark.parametrize(
+    ("text", "answer", "kind"),
+    [
+        ("Max weight 200 g", "", "questions"),
+        ("höchstens 200 g schwer", "", "questions"),
+        ("it may weigh 200 g at most", "", "questions"),
+        ("the bracket weighs 200 g", "", "not_understood"),
+        ("Max weight 200 g", "It may weigh at most 200 g itself", "not_understood"),
+        ("Max weight 200 g", "200 g in all", "recipe"),
+        ("it only has to carry 200 g", "", "recipe"),
+    ],
+)
+def test_a_weight_limit_never_becomes_the_load(text: str, answer: str, kind: str) -> None:
+    data = example("wall_bracket").model_dump(mode="json")
+    data["requirements"]["load"] |= {"said": "50 kg", "mass_kg": 50, "source": "user"}
+    recipe = Recipe.model_validate(data)
+    edit = {"wish": "change", "message": "Done.", "operations": [
+        {"op": "set_load", "value": 0.2, "unit": "kg", "direction": "down"}]}  # fmt: skip
+    answers = {"load": answer} if answer else {}
+    request = ChatRequest(message=text, recipe=recipe, answers=answers)
+    result = asyncio.run(
+        chat(request, AppSettings(), provider=Scripted(*[edit] * 3), try_build=build)
+    )
+    assert result.kind == kind, result.message
+    if result.recipe and result.recipe.requirements.load:
+        assert result.recipe.requirements.load.mass_kg == (0.2 if kind == "recipe" else 50)
+
+
+def test_the_text_of_an_example_follows_its_screw_holes() -> None:
+    recipe = example("wall_bracket")
+    request = ChatRequest(message="add two more screw holes", recipe=recipe)
+    result = asyncio.run(chat(request, AppSettings(), provider=Scripted(), try_build=build))
+    assert result.recipe
+    assert "two screw holes" in recipe.summary
+    assert "four screw holes" in result.recipe.summary

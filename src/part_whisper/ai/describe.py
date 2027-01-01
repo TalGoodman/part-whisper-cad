@@ -369,16 +369,17 @@ _COUNTED = re.compile(r"\b(an?|one|two|three|four|five|six|eight|\d{1,2}) screw 
 _WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 
 
-def _recounted(recipe: Recipe) -> str:
-    """A sentence of somebody else stays, but the number of screw holes in it follows the part."""
+def _recounted(recipe: Recipe, old: str) -> str:
+    """A sentence of somebody else with another number of screw holes. Empty when its number is
+    right, or when it has none."""
     layout = lay_out(recipe)
     screws = [f for f in recipe.features if isinstance(f, Hole) and f.for_screw]
     number = sum(layout.copies.get(f.id, len(f.at)) for f in screws)
-    found = _COUNTED.findall(recipe.summary)
-    if len(found) != 1 or not number:
-        return recipe.summary
+    if len(_COUNTED.findall(old)) != 1 or not number:
+        return ""
     words = "a screw hole" if number == 1 else f"{_WORDS.get(number, number)} screw holes"
-    return _COUNTED.sub(words, recipe.summary)
+    new = _COUNTED.sub(words, old)
+    return "" if new == old else new
 
 
 def refreshed(recipe: Recipe, built: BuildResult | None, before: str | None = None) -> str:
@@ -388,7 +389,7 @@ def refreshed(recipe: Recipe, built: BuildResult | None, before: str | None = No
     old = before or recipe.summary
     match = _SIZE.search(old)
     if match is None:
-        return _recounted(recipe)
+        return _recounted(recipe, old) or recipe.summary
     if old.startswith(f"{recipe.name},") and match.start() == len(recipe.name):
         return describe(recipe, built)
     return with_size(_SIZE.sub("", old) if recipe.summary == old else recipe.name, recipe, built)

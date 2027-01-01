@@ -120,6 +120,37 @@ def both_sides(plan: Plan, text: str) -> None:
         set_dim(one, wider, missing)
 
 
+_THICK = re.compile(
+    rf"(?P<before>[^.;]{{0,40}})(?<![\w.,/]){said.NUMBER} ?(?:mm|cm|inch(?:es)?|in)"
+    r"[ -](?:thick|dick|stark)\b",
+    re.IGNORECASE,
+)
+_A_THICK_THING = re.compile(
+    r"\b(?:for|over|on|onto|to|of|under|around|walls?|floor|rim|für|auf|über|wand|boden)\b"
+    r"(?:[^,]{0,30})$",
+    re.IGNORECASE,
+)
+
+
+def thick_as_said(plan: Plan, text: str) -> None:
+    """ "A block, 20 mm thick" has no side of 3 mm. Small models put the 20 mm elsewhere."""
+    one = plan.pieces[0]
+    sizes = dims(one)
+    thin = min(range(3), key=lambda axis: sizes[axis])
+    found = list(_THICK.finditer(text))
+    if len(plan.pieces) != 1 or len(found) != 1 or one.shape != "block" or one.inside != "solid":
+        return
+    if _A_THICK_THING.search(found[0]["before"]):
+        return
+    thick = next((mm for name, mm in said.named_sizes(text) if name == "thickness"), 0.0)
+    wrong = [axis for axis in range(3) if abs(sizes[axis] - thick) < 0.01]
+    if thick <= sizes[thin] or not wrong or said.said_length(sizes[thin], text):
+        return
+    set_dim(one, thin, thick)
+    if said.times_said(thick, text) == 1:
+        set_dim(one, wrong[0], float(round(1.25 * thick)))  # its size was the thickness
+
+
 _SPACER = re.compile(
     r"\bspacers?\b|\bstand-?offs?\b|\bwashers?\b|\b(?:distanz|abstand|unterleg)\w*|דיסקית|שייבה|מרווח",
     re.IGNORECASE,

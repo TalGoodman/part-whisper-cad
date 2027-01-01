@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from part_whisper.ai import ends, forms, inner, inside, intent, said
 from part_whisper.ai.draft import DraftProblem
 from part_whisper.ai.facts import Understanding, checked_sizes
+from part_whisper.ai.fastening import speaks_of_screws
 from part_whisper.ai.guard import (
     CUT_THINGS,
     Guard,
@@ -103,6 +104,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     rule(inside.drains, text)
     rule(inside.open_to_the_front, text)
     rule(forms.both_sides, text)
+    rule(forms.thick_as_said, text)
     rule(ends.on_board_edge, text)
     rule(ends.pointed_strip, facts, text)
     rule(ends.ring_is_open, text, drops=True)
@@ -154,7 +156,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
         rule(intent.cap, facts, text, is_square(text), drops=True)
     rule(_exact_openings, text)
     rule(_standard_sizes, facts, text, known, drops=True)
-    rule(_right_kinds)
+    rule(_right_kinds, text)
     rule(_depths, facts, text)
     if not well_formed(rule.plan):
         raise DraftProblem(["each name may be used once, and a piece sits on an earlier piece"])
@@ -166,9 +168,12 @@ def _long_rounds(plan: Plan, text: str) -> None:
         inner.long_round(one, text)
 
 
-def _right_kinds(plan: Plan) -> None:
+def _right_kinds(plan: Plan, text: str) -> None:
     for cut in plan.cuts:
         _right_kind(cut)
+        named = len(set(cut.widths)) == 1 and said.said_length(cut.widths[0], text)
+        if cut.kind == "screw_hole" and named and not speaks_of_screws(text):
+            cut.kind = "round_hole"  # "a 5 mm hole" stays 5 mm wide, and is for no M5 screw
 
 
 def _without_writing(plan: Plan) -> None:

@@ -27,6 +27,7 @@ from part_whisper.ai.draft import (
     validation_problems,
 )
 from part_whisper.ai.facts import Shape, Understanding, said_count, settle_load, too_large
+from part_whisper.ai.fastening import bites, screwed_on
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.more_holes import more_screw_holes
 from part_whisper.ai.plan import Plan
@@ -435,7 +436,9 @@ class _Service:
         misplaced: set[str] = set()
         recipe, missing = await asyncio.to_thread(complete, draft, facts, text, misplaced)
         purpose = purpose_of(facts, recipe.name, text)
-        repair = Repair(self.try_build, purpose, sunk=asks_sunk(text))
+        repair = Repair(
+            self.try_build, purpose, sunk=asks_sunk(text), bites=bites(text), onto=screwed_on(text)
+        )
         count = said_count(facts.screws[0], text) if len(facts.screws) == 1 else None
         holes = {name for needs in recipe.requirements.screws for name in needs.holes}
         if count and holes and sum(lay_out(recipe).copies.get(h, 1) for h in holes) != count:

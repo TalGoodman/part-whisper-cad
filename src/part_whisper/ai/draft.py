@@ -30,7 +30,7 @@ from part_whisper.ai.facts import (
     screw_requirement,
     special_use_in,
 )
-from part_whisper.ai.fastening import no_screws, screw_notes, without_screw_holes
+from part_whisper.ai.fastening import PILOT, bites, no_screws, screw_notes, without_screw_holes
 from part_whisper.ai.finish import (
     CLEARANCE,
     direct_uses,
@@ -269,8 +269,9 @@ def to_parameter(draft: DraftParameter, text: str) -> Parameter:
     )
 
 
-def fit_screws(features: list[Any], parameters: list[Parameter]) -> list[Parameter]:
-    """Screw holes get the medium clearance of ISO 273, unless the user named a hole size."""
+def fit_screws(features: list[Any], parameters: list[Parameter], text: str) -> list[Parameter]:
+    """Screw holes get the medium clearance of ISO 273, unless the user named a hole size or says
+    that the screws cut their own thread."""
     by_id = {parameter.id: parameter for parameter in parameters}
     for feature in features:
         if not isinstance(feature, Hole) or not feature.for_screw:
@@ -283,6 +284,8 @@ def fit_screws(features: list[Any], parameters: list[Parameter]) -> list[Paramet
         named = parameter.source == "user" and parameter.value > float(feature.for_screw[1:])
         if not named:
             medium = CLEARANCE[feature.for_screw][1]
+            if bites(text) and feature.depth != "through":
+                medium = round(PILOT * float(feature.for_screw[1:]), 1)
             by_id[name] = parameter.model_copy(update={"value": medium, "source": "standard"})
     return [by_id[parameter.id] for parameter in parameters]
 
@@ -318,7 +321,7 @@ def complete(
         # There is nothing to cut yet, so this can only be a slip.
         features[0] = features[0].model_copy(update={"operation": "add"})
     drafts = _once(_mark_said(drafts, facts, text), facts, text)
-    parameters = fit_screws(features, [to_parameter(p, text) for p in drafts])
+    parameters = fit_screws(features, [to_parameter(p, text) for p in drafts], text)
     summary = honest_summary(draft.summary, features, text)
     ids = {feature.id for feature in features}
     fixed, loaded = (

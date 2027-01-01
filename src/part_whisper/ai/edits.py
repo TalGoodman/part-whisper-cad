@@ -315,7 +315,7 @@ class _Editor:
         self.parameters += added
         self.fresh |= {p.id for p in added}
         if isinstance(feature, Hole) and str(feature.diameter) in {p.id for p in added}:
-            self.parameters = fit_screws([feature], self.parameters)
+            self.parameters = fit_screws([feature], self.parameters, self.text)
         return feature
 
     def add_feature(self, op: AddFeature) -> None:
