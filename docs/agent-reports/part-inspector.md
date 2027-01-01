@@ -62,3 +62,28 @@ exported files and pictures, never a recipe or code.
 | 3 | low | The arm of the shelf support is wider, with the rib still at one edge | The strength check covers it: 6.7 times the needed strength |
 
 Not checked: strength, real prints, and real boards, phones and plugs.
+
+## 2027-01-01: ten parts from new descriptions, first try
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), high effort
+- **Inspected state:** parts that the local AI `qwen3.5:9b` made with commit `1b6c327`, one try each.
+  The main session wrote the ten descriptions. The AI rules were never tuned for them.
+- **Result:** 1 of 10 matches. STL and STEP agree for all parts (sizes within 0.01 mm, volume within
+  0.04 %).
+
+| Part | Verdict | What is wrong |
+| --- | --- | --- |
+| Saucer, 120 wide, 15 high | matches | |
+| Bookend, 120 high | does not match | a plain block without a foot under the books |
+| Cable comb for five cables | does not match | closed slots that touch each other, no open teeth |
+| Door sign with a name | does not match | a rectangular opening where the name should be |
+| Drill guide, 4, 5 and 6 mm | does not match | the 6 mm hole lies outside the block |
+| Funnel | does not match | a closed cup without cone and spout |
+| Aluminum plate for a NEMA 17 motor | does not match | no holes at all, and PLA instead of aluminum |
+| T-shaped plate with six holes | does not match | four holes, and an L instead of a T |
+| Cap for a square tube | does not match | round |
+| Stand for a paper towel roll | no part | the app said that it did not manage |
+
+In four of the nine wrong cases the app said so itself ("Not met", "Not done as you asked", or no
+part). In the others its one-sentence summary claimed something that the part does not have. That is
+the worse problem. Both go back to the AI designer.
