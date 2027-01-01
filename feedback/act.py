@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import re
-import shutil
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -330,6 +329,7 @@ def log_entry(manifest: Manifest, checked: Checked, decisions: Decisions, result
         f"{len(manifest.empty)} without content",
         f"{len(checked.rejected)} left for the next round",
         f"{count_kind(checked.items, 'abuse')} insults",
+        f"{checked.blocked or 0} blocked tries of feedback-manager",
     ]
     lines = [
         f"## {manifest.day}",
@@ -366,10 +366,12 @@ def main(arguments: list[str] | None = None) -> int:
         manifest = rules.read_model(rules.ROUND / "manifest.json", Manifest)
         nothing = not manifest.items
         checked = (
-            Checked(day=manifest.day, items=[], groups=[], rejected=[], asked=[])
+            Checked(day=manifest.day, items=[], groups=[], rejected=[], asked=[], blocked=0)
             if nothing
             else rules.read_model(rules.ROUND / "checked.json", Checked)
         )
+        if checked.blocked is None:
+            raise RoundError("checked.json is from a trial without the guard. It can't be used.")
         decisions = (
             rules.read_model(rules.ROUND / "decisions.json", Decisions)
             if checked.groups
@@ -388,8 +390,6 @@ def main(arguments: list[str] | None = None) -> int:
     if options.apply:
         write_log(log_entry(manifest, checked, decisions, result), rules.LOG)
         print(f"Written to {rules.LOG.relative_to(rules.ROOT).as_posix()}")
-        if not result.failed:
-            shutil.rmtree(rules.INBOX, ignore_errors=True)
     return 1 if result.failed else 0
 
 

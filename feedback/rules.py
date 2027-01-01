@@ -8,17 +8,27 @@ from __future__ import annotations
 import html
 import json
 import re
+import shutil
 import unicodedata
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 INBOX = ROOT / "feedback" / "inbox"
 """Original texts. Only the agent feedback-manager reads them."""
 ROUND = ROOT / "feedback" / "round"
 """Working files of the current round, without original texts."""
+GUARD = "guard"
+"""The folder in ROUND with the records of feedback/guard.py"""
 REPLIES = ROOT / ".github" / "feedback-replies"
 LOG = ROOT / "docs" / "feedback" / "LOG.md"
 
@@ -121,6 +131,10 @@ class Asked(Strict):
 
 class Manifest(Strict):
     day: str
+    collected: AwareDatetime
+    """Records of the guard from before this moment belong to another round."""
+    files: list[str]
+    """The files in feedback/inbox/ that feedback-manager has to read"""
     items: list[Entry]
     empty: list[Source]
     """Messages without content"""
@@ -142,6 +156,16 @@ class Checked(Strict):
     groups: list[Group]
     rejected: list[str]
     asked: list[Asked]
+    blocked: int | None
+    """How many calls of feedback-manager the guard blocked. None if nobody checked that the guard
+    ran. Such a file is only for trials, and feedback.act refuses it."""
+
+
+class GuardRecord(Strict):
+    """What feedback/guard.py writes for one call."""
+
+    time: AwareDatetime
+    allowed: Annotated[str, StringConstraints(pattern=r"^items-[0-9]{2}\.json$")] | None
 
 
 class RoundError(RuntimeError):
@@ -227,6 +251,15 @@ def clean_version(text: str) -> str:
 
 
 # Files
+
+
+def remove_folder(path: Path) -> None:
+    """Stops when something is left, for example because another program has a file open."""
+    shutil.rmtree(path, ignore_errors=True)
+    if path.exists():
+        raise RoundError(
+            f"feedback/{path.name}/ could not be deleted completely. Another program may use it."
+        )
 
 
 def write_json(path: Path, data: BaseModel | dict[str, Any]) -> None:

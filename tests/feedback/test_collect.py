@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from feedback.collect import collect, fingerprint, read_issue
-from feedback.rules import clean_original, clean_summary, has_content
+from feedback.rules import RoundError, clean_original, clean_summary, has_content
 
 from feedback import collect as script
 from feedback import rules
@@ -135,9 +135,30 @@ def test_files_of_an_earlier_round_are_gone(folders: tuple[Path, Path]) -> None:
     for folder in folders:
         folder.mkdir()
         (folder / "old.json").write_text("{}")
+    (folders[1] / "guard").mkdir()
+    (folders[1] / "guard" / "old.json").write_text("{}")
     collect(FakeGitHub(), FakeService(), *folders)
     assert not list(folders[0].iterdir())
-    assert [path.name for path in folders[1].iterdir()] == ["manifest.json"]
+    assert sorted(path.name for path in folders[1].iterdir()) == ["guard", "manifest.json"]
+    assert not list((folders[1] / "guard").iterdir())
+
+
+def test_old_files_that_stay_stop_the_collection(
+    monkeypatch: pytest.MonkeyPatch, folders: tuple[Path, Path]
+) -> None:
+    folders[1].mkdir()
+    monkeypatch.setattr(rules.shutil, "rmtree", lambda path, ignore_errors: None)
+    with pytest.raises(RoundError, match="could not be deleted"):
+        collect(FakeGitHub(), FakeService(), *folders)
+
+
+def test_the_manifest_names_every_file(folders: tuple[Path, Path]) -> None:
+    github = FakeGitHub()
+    for number in range(11):
+        github.add(f"Problem {number}", form(f"Problem {number}"))
+    manifest = collect(github, None, *folders)
+    assert manifest.files == ["items-01.json", "items-02.json"]
+    assert sorted(path.name for path in folders[0].iterdir()) == manifest.files
 
 
 def test_the_manifest_holds_no_text(folders: tuple[Path, Path]) -> None:

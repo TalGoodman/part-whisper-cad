@@ -95,3 +95,63 @@ Both show a local copy with the test keys of Turnstile.
 
 1. [The form, filled in by the app](screenshots/feedback-builder-2027-01-01-1.png)
 2. [After sending, on a phone in the dark, with a made-up answer](screenshots/feedback-builder-2027-01-01-2.png)
+
+## 2027-01-01: The round stops when the guard did not run
+
+- Model it says it is running on: Opus 5.6 (`claude-opus-5-6`)
+- Started from: `8d125fd`
+
+### Goal
+
+Claude Code skips the hook of feedback-manager without a message when nobody has trusted the folder.
+The agent can then read any file. A round must notice this and refuse the reply.
+
+### What changed
+
+- `feedback/guard.py` writes one small file per call into `feedback/round/guard/`: the time, and the
+  name of the items file, or null for a blocked call. If it can't write, it blocks. It also blocks files
+  that do not belong to the round.
+- `feedback.collect` removes old records and writes into the manifest when it collected and which files
+  there are. It stops if old files can't be deleted.
+- `feedback.check` looks at the records before it opens the reply. Without a record for every file, made
+  after the collection, it stops and says what the owner has to do. It shows the number of blocked tries,
+  and the log entry has it too.
+- `tests/feedback/trial.py score` needs the records as well. Only `--without-guard` goes without them,
+  and `feedback.act` refuses the result of such a trial.
+- The skill says what to do in each case.
+
+### Other things that fail without a message
+
+| What | Now |
+| --- | --- |
+| Hooks turned off, `uv` missing, an old Claude Code, another agent in place of feedback-manager | no records, so the reply is refused |
+| The original texts could not be deleted, so product-decider could still find them | `check` stops and writes no result |
+| The check before a push is off in a new copy of the repo | the skill runs it by hand before the push |
+| A blocked model is replaced by the default model | not solved: a hook before a tool call does not see the model |
+
+Two things already had a message: a missing token of the service, and allow rules that wait for trust.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `uv run pytest tests/feedback -q -n 3` | 158 passed |
+| The exact command of the hook, by hand in this copy | allowed, blocked and recorded as expected |
+| format, lint, types, private, licenses | passed |
+
+### Not proven
+
+- A real feedback-manager in a trusted folder, with its records. No agent was started for this.
+- A record shows that the guard let a call pass, not that the agent read the whole file.
+- The records belong to the round, not to one start of the agent. If feedback-manager runs with the guard
+  and is then started again without it in the same round, the second reply passes.
+- The check comes after the reading. An agent without the guard can still read other files, and its reply
+  reaches the session that runs the round. The scripts only refuse to use it.
+
+### Changes needed from others
+
+- owner: trust the folder once, before the first round.
+- main session: think about a second hook in `.claude/settings.json`. According to the documentation,
+  hooks there also run in a folder that is not trusted, so they could stop the agent before it reads. The
+  guard would then need a way to let other agents pass.
+- main session: the label "approved" for agents is a question to the owner, not a change on request.

@@ -47,7 +47,7 @@ class Round:
         hidden = self.judgement.get("kind") in {"spam", "abuse"}
         groups = [] if hidden else [group("g1", names, **self.judgement)]
         answer = {"items": [item(name, **self.judgement) for name in names], "groups": groups}
-        self.checked: Checked = check(answer, self.manifest)
+        self.checked: Checked = check(answer, self.manifest, blocked=2)
 
     def act(self, decision: str | None = None, apply: bool = True, **more: Any) -> Result:
         one = {"group": "g1", "decision": decision, "reason": "A good reason", **more}
@@ -314,7 +314,19 @@ def test_the_command_changes_nothing_unless_it_is_told_to(
     log = (tmp_path / "LOG.md").read_text(encoding="utf-8")
     assert log.startswith("# Log\n\n## 20")
     assert "Decision: no action. Too rare From:" in log
-    assert not (tmp_path / "inbox").exists()
+    assert "2 blocked tries of feedback-manager" in log
+
+
+def test_the_result_of_a_trial_without_the_guard_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    now = prepare_files(monkeypatch, tmp_path)
+    trial = now.checked.model_copy(update={"blocked": None})
+    rules.write_json(tmp_path / "round" / "checked.json", trial)
+    assert script.main(["--apply"]) == 1
+    assert "trial without the guard" in capsys.readouterr().out
+    assert now.github.changes == []
+    assert (tmp_path / "LOG.md").read_text(encoding="utf-8") == "# Log\n"
 
 
 def test_every_answer_exists_and_has_no_place_to_fill_in() -> None:

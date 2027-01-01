@@ -3,22 +3,37 @@
     uv run python -m feedback.check             write checked.json, and delete the original texts
     uv run python -m feedback.check --dry-run   only check, and write nothing
 
-It reads feedback/round/manager.json. It never prints a text of it, only ids and places.
+It reads feedback/round/manager.json, but only after the records of feedback/guard.py show that the
+guard watched feedback-manager. It never prints a text of the reply, only ids and places.
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from feedback import rules
-from feedback.rules import Checked, CheckedItem, Group, Item, Judgement, Manifest, RoundError
+from feedback.rules import (
+    Checked,
+    CheckedItem,
+    Group,
+    GuardRecord,
+    Item,
+    Judgement,
+    Manifest,
+    RoundError,
+)
 
 NOT_SHOWN = "Not shown."
+NO_GUARD = (
+    "The guard did not run. Claude Code skips it, without a message, when nobody has trusted this "
+    "folder. The reply is not used. Do not start feedback-manager again. The owner has to open "
+    "Claude Code once in this folder and accept the question about trust. Then start a new round."
+)
 
 
 class ManagerReply(BaseModel):
@@ -90,7 +105,26 @@ def read_groups(reply: ManagerReply, known: set[str], items: dict[str, Item]) ->
     return groups
 
 
-def check(reply: Any, manifest: Manifest) -> Checked:
+def blocked_calls(folder: Path, manifest: Manifest) -> int:
+    """How many calls the guard blocked. Stops unless the guard let feedback-manager read every file
+    of this round, because without the guard the agent could have read and passed on anything."""
+    if not manifest.files:
+        return 0
+    records = [rules.read_model(path, GuardRecord) for path in folder.glob("*.json")]
+    records = [record for record in records if record.time >= manifest.collected]
+    if not records:
+        raise RoundError(NO_GUARD)
+    blocked = sum(record.allowed is None for record in records)
+    if missing := set(manifest.files) - {record.allowed for record in records}:
+        raise RoundError(
+            f"feedback-manager did not read {', '.join(sorted(missing))}. Its reply is not used. "
+            f"The guard did run, and blocked {blocked} other calls."
+        )
+    return blocked
+
+
+def check(reply: Any, manifest: Manifest, blocked: int | None = None) -> Checked:
+    """`blocked` comes from blocked_calls. Without it, feedback.act does not accept the result."""
     try:
         outer = ManagerReply.model_validate(reply)
     except ValidationError as error:
@@ -118,6 +152,7 @@ def check(reply: Any, manifest: Manifest) -> Checked:
         groups=groups,
         rejected=[name for name in entries if name not in items],
         asked=manifest.asked,
+        blocked=blocked,
     )
 
 
@@ -127,14 +162,17 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     try:
         manifest = rules.read_model(rules.ROUND / "manifest.json", Manifest)
-        checked = check(rules.read_reply(rules.ROUND / "manager.json"), manifest)
+        blocked = blocked_calls(rules.ROUND / rules.GUARD, manifest)
+        print(f"Blocked tries of feedback-manager to do something else: {blocked}")
+        checked = check(rules.read_reply(rules.ROUND / "manager.json"), manifest, blocked)
+        if not options.dry_run:
+            # First the originals, which nobody needs any more. Without checked.json the round can't
+            # go on, so product-decider never runs while they are still there.
+            rules.remove_folder(rules.INBOX)
+            rules.write_json(rules.ROUND / "checked.json", checked)
     except RoundError as error:
         print(f"Stopped: {error}")
         return 1
-    if not options.dry_run:
-        rules.write_json(rules.ROUND / "checked.json", checked)
-        # Nobody needs the originals after this, so nobody can read them by mistake.
-        shutil.rmtree(rules.INBOX, ignore_errors=True)
     print(f"Accepted: {len(checked.items)} items in {len(checked.groups)} groups")
     print(f"Spam: {sum(item.kind == 'spam' for item in checked.items)}")
     print(f"Rejected, new again in the next round: {', '.join(checked.rejected) or 'none'}")
