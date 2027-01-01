@@ -101,6 +101,13 @@ class GitHub:
         found = self.call("GET", f"issues?state=all&labels={NEEDS_OWNER}&per_page=100", pages=True)
         return [issue for issue in found if "pull_request" not in issue and author(issue) == OWNER]
 
+    def planned_fixes(self) -> list[int]:
+        """Open issues that a round has promised to fix, oldest first."""
+        found = self.call(
+            "GET", "issues?state=open&labels=fix-planned&direction=asc&per_page=100", pages=True
+        )
+        return [issue["number"] for issue in found if "pull_request" not in issue]
+
     def label_names(self) -> set[str]:
         return {
             label["name"].lower() for label in self.call("GET", "labels?per_page=100", pages=True)

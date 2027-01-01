@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import unicodedata
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -21,21 +22,27 @@ from pydantic import (
     StringConstraints,
     ValidationError,
 )
+from scripts import check_private
 
 ROOT = Path(__file__).resolve().parents[1]
 INBOX = ROOT / "feedback" / "inbox"
 """Original texts. Only the agent feedback-manager reads them."""
 ROUND = ROOT / "feedback" / "round"
 """Working files of the current round, without original texts."""
-GUARD = "guard"
-"""The folder in ROUND with the records of feedback/guard.py"""
+GUARDS = {"feedback-manager": "guard", "product-decider": "guard-decider"}
+"""The folders in ROUND with the records of feedback/guard.py"""
 REPLIES = ROOT / ".github" / "feedback-replies"
+ROADMAP = ROOT / "ROADMAP.md"
 LOG = ROOT / "docs" / "feedback" / "LOG.md"
+QUESTIONS = ROOT / "docs" / "feedback" / "questions.json"
+"""A code for the text of every question to the owner, to notice a later change"""
 
 OWNER = "TalGoodman"
 REPOSITORY = "TalGoodman/part-whisper-cad"
 
 MAX_TEXT = 2000
+MAX_RAW = 5 * MAX_TEXT
+"""A longer message is cut before it is cleaned. HTML may take up the rest."""
 MAX_ITEMS = 50
 MAX_COPIES = 200
 MAX_FIXES = 3
@@ -139,6 +146,8 @@ class Manifest(Strict):
     empty: list[Source]
     """Messages without content"""
     asked: list[Asked]
+    planned: list[int]
+    """Open issues with a fix that an earlier round has planned"""
 
 
 class CheckedItem(Item):
@@ -152,10 +161,14 @@ class Checked(Strict):
     """The only view of the messages that anyone but feedback-manager gets."""
 
     day: str
+    time: AwareDatetime
+    """Records of product-decider from before this moment don't count."""
     items: list[CheckedItem]
     groups: list[Group]
     rejected: list[str]
     asked: list[Asked]
+    planned: list[int]
+    """Open issues with a fix that an earlier round has planned"""
     blocked: int | None
     """How many calls of feedback-manager the guard blocked. None if nobody checked that the guard
     ran. Such a file is only for trials, and feedback.act refuses it."""
@@ -165,7 +178,9 @@ class GuardRecord(Strict):
     """What feedback/guard.py writes for one call."""
 
     time: AwareDatetime
-    allowed: Annotated[str, StringConstraints(pattern=r"^items-[0-9]{2}\.json$")] | None
+    allowed: (
+        Annotated[str, StringConstraints(pattern=r"^((items-[0-9]{2}|checked)\.json|repo)$")] | None
+    )
 
 
 class RoundError(RuntimeError):
@@ -189,7 +204,7 @@ COMMAND = re.compile(
 )
 MENTION = re.compile(r"(?<!\w)[@#](?=\w)")
 COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
-HIDDEN = re.compile(r"(?is)<(script|style|template)\b.*?</\1\s*>")
+HIDDEN = re.compile(r"(?i)<(script|style|template)\b")
 TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?/?>")
 
 
@@ -203,10 +218,27 @@ def visible(text: str) -> str:
     )
 
 
+def without_hidden(text: str) -> str:
+    """Without scripts and styles. An opening tag without an end stays, and is searched only once,
+    so that a text full of them costs no time."""
+    kept, at, never_closed = [], 0, set()
+    for opening in HIDDEN.finditer(text):
+        name = opening[1].lower()
+        if opening.start() < at or name in never_closed:
+            continue
+        end = re.compile(rf"(?i)</{name}\s*>").search(text, opening.end())
+        if end:
+            kept.append(text[at : opening.start()])
+            at = end.end()
+        else:
+            never_closed.add(name)
+    return "".join([*kept, text[at:]])
+
+
 def without_html(text: str) -> str:
     for _ in range(3):
         before = text
-        text = TAG.sub("", HIDDEN.sub("", COMMENT.sub("", html.unescape(text))))
+        text = TAG.sub("", without_hidden(COMMENT.sub("", html.unescape(text))))
         if text == before:
             break
     return text
@@ -215,7 +247,7 @@ def without_html(text: str) -> str:
 def clean_original(text: str) -> str:
     """A message for feedback-manager: no HTML, nothing invisible, at most 2,000 characters."""
     # Cut first too, so that a huge text can't keep the patterns busy.
-    text = visible(without_html(visible(text[: 20 * MAX_TEXT])))
+    text = visible(without_html(visible(text[:MAX_RAW])))
     return re.sub(r"\n{3,}", "\n\n", text).strip()[:MAX_TEXT].rstrip()
 
 
@@ -230,14 +262,18 @@ def clean_summary(text: str) -> str:
 
 
 def has_content(text: str) -> bool:
-    """False only for texts that nobody could use: fewer than three letters, or one letter again
-    and again."""
-    letters = [letter.casefold() for letter in text if letter.isalpha()]
-    return len(letters) >= 3 and len(set(letters)) > 1
+    """False only for texts that nobody could use: no letter and no digit, a single Latin letter,
+    or the same letter again and again. In Chinese, for example, two letters can say it all."""
+    letters = [letter.casefold() for letter in text if letter.isalnum()]
+    if len(letters) < 3:
+        return bool(letters) and (len(letters) > 1 or not letters[0].isascii())
+    return len(set(letters)) > 1
 
 
 def says_something(summary: str) -> bool:
-    return has_content(summary.replace("(removed)", ""))
+    """A summary is in English, so it needs a few letters."""
+    summary = summary.replace("(removed)", "")
+    return has_content(summary) and sum(letter.isalpha() for letter in summary) >= 3
 
 
 def same(text: str) -> str:
@@ -248,6 +284,37 @@ def same(text: str) -> str:
 def clean_version(text: str) -> str:
     text = text.strip()
     return text if re.fullmatch(r"[0-9A-Za-z.+-]{1,20}", text) else "unknown"
+
+
+# Private data
+
+KNOWN_KEYS = {"items", "groups", "decisions", "question", "summary", "reason", "title", "text"}
+
+
+def all_texts(data: object, place: str = "") -> Iterator[tuple[str, str]]:
+    """Every text in a reply, also the names of fields, and where it stands."""
+    if isinstance(data, str):
+        yield place, data
+    elif isinstance(data, dict):
+        for key, value in data.items():
+            yield place, str(key)
+            yield from all_texts(value, f"{place} {key}" if key in KNOWN_KEYS else place)
+    elif isinstance(data, list):
+        for number, value in enumerate(data, 1):
+            yield from all_texts(value, f"{place} {number}")
+
+
+def refuse_private(who: str, data: object) -> None:
+    """Stops the round when a text of an agent holds a key, an address or a private path. This has
+    to see the texts before they are cleaned, because cleaning can hide such a thing."""
+    for place, text in all_texts(data):
+        plain = re.sub(r"[`*|<>\[\]]", "", unicodedata.normalize("NFKC", visible(text)))
+        if found := check_private.kinds(text) | check_private.kinds(plain):
+            raise RoundError(
+                f"The reply of {who} holds private data ({', '.join(sorted(found))}) in"
+                f"{place or ' an unknown place'}. Nothing of it is used. It has to be written "
+                "without that."
+            )
 
 
 # Files

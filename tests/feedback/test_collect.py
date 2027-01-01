@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
 from feedback.collect import collect, fingerprint, read_issue
-from feedback.rules import RoundError, clean_original, clean_summary, has_content
+from feedback.rules import RoundError, clean_original, clean_summary, has_content, without_hidden
 
 from feedback import collect as script
 from feedback import rules
@@ -88,14 +89,64 @@ def test_cuts_to_2000_characters_also_when_the_text_is_huge() -> None:
         assert len(clean_original(hostile)) <= 2000
 
 
-@pytest.mark.parametrize("text", ["", "...!!", "12 34", "aaaaaaaa", "👍👍", "x"])
+@pytest.mark.parametrize("text", ["", "...!!", "aaaaaaaa", "👍👍", "x"])
 def test_texts_without_content(text: str) -> None:
     assert not has_content(text)
 
 
-@pytest.mark.parametrize("text", ["It broke", "אין", "Hilfe", "it dont work", "壊れました"])
+@pytest.mark.parametrize(
+    "text", ["It broke", "אין", "Hilfe", "it dont work", "壊れました", "崩溃", "坏", "M5", "12 34"]
+)
 def test_short_real_texts_have_content(text: str) -> None:
     assert has_content(text)
+
+
+def test_a_text_full_of_opening_tags_takes_no_time() -> None:
+    start = time.perf_counter()
+    for text in ("<script " * 8000, "<script><style><template>" * 2600, "<!-- " * 13000):
+        clean_original(text)
+        without_hidden(text)
+    for text in (
+        "### Your message" + "\n" * 65000,
+        "### Your message\n" + "### App version\n" * 4000,
+    ):
+        read_issue({"number": 1, "title": "a", "body": text})
+    assert time.perf_counter() - start < 0.5
+
+
+def test_scripts_and_styles_are_removed() -> None:
+    text = "a<script>1</script>b<STYLE x>2</style >c<script>d<template>3</template>e"
+    assert without_hidden(text) == "abc<script>de"
+
+
+def test_the_last_headings_of_the_form_count() -> None:
+    body = form("My text\n\n### App version\n\nis an old one", "0.2.0", "{}")
+    new = read_issue({"number": 1, "title": "Title", "body": body.replace("\n", "\r\n")})
+    assert new.text == "Title\n\nMy text\n\n### App version\n\nis an old one"
+    assert new.version == "0.2.0"
+    assert new.recipe
+    assert not read_issue({"number": 1, "title": "Title", "body": form("My text")}).recipe
+
+
+def test_open_work_is_named_and_keeps_the_round_going(folders: tuple[Path, Path]) -> None:
+    github = FakeGitHub()
+    assert "End the round" in script.report(collect(github, None, *folders), live=True)
+    fix = github.add("Broken", form("It broke"))
+    for name in ("fix-planned", "handled"):
+        github.label(fix, name)
+    manifest = collect(github, None, *folders)
+    assert manifest.planned == [fix]
+    text = script.report(manifest, live=True)
+    assert f"still open: #{fix}" in text
+    assert "End the round" not in text
+    github.issues[fix]["state"] = "closed"
+    question = github.add("A question", "text", login=rules.OWNER)
+    github.label(question, "needs-owner")
+    github.label(question, "approved")
+    text = script.report(collect(github, None, *folders), live=True)
+    assert "End the round" not in text
+    github.issues[question]["state"] = "closed"
+    assert "End the round" in script.report(collect(github, None, *folders), live=True)
 
 
 def test_exact_copies_stay_with_the_first_message(folders: tuple[Path, Path]) -> None:
@@ -139,7 +190,8 @@ def test_files_of_an_earlier_round_are_gone(folders: tuple[Path, Path]) -> None:
     (folders[1] / "guard" / "old.json").write_text("{}")
     collect(FakeGitHub(), FakeService(), *folders)
     assert not list(folders[0].iterdir())
-    assert sorted(path.name for path in folders[1].iterdir()) == ["guard", "manifest.json"]
+    names = sorted(path.name for path in folders[1].iterdir())
+    assert names == ["guard", "guard-decider", "manifest.json"]
     assert not list((folders[1] / "guard").iterdir())
 
 

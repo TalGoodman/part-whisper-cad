@@ -31,7 +31,21 @@ MANIFEST = Manifest(
     ],
     empty=[],
     asked=[Asked(number=9, title="Add inches", open=True, approved=False)],
+    planned=[],
 )
+
+
+# In two halves, so that this file itself passes the check.
+RANDOM = "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2"
+PRIVATE = [
+    "sk-" + f"ant-{RANDOM}",
+    "gh" + f"p_{RANDOM}",
+    "`gh`" + f"p_{RANDOM}",
+    "gh\u200b" + f"p_{RANDOM}",
+    "C:" + r"\Users\Somebody\file.step",
+    "/ho" + "me/somebody",
+    "somebody@" + "a-real-company.com",
+]
 
 
 def item(name: str, **more: Any) -> dict[str, Any]:
@@ -59,6 +73,10 @@ def record(folder: Path, allowed: str | None, seconds: float = 1) -> None:
     time = (MANIFEST.collected + timedelta(seconds=seconds)).isoformat()
     path = folder / f"{len(list(folder.iterdir()))}.json"
     path.write_text(json.dumps({"time": time, "allowed": allowed}), encoding="utf-8")
+
+
+def blocked(folder: Path) -> int:
+    return blocked_calls(folder, "feedback-manager", MANIFEST.collected, MANIFEST.files)
 
 
 def reply(**changes: Any) -> dict[str, Any]:
@@ -124,6 +142,26 @@ def test_unsure_means_unclear(kind: str) -> None:
     assert [group.id for group in sure.groups] == ["g2"]
 
 
+@pytest.mark.parametrize("kind", ["spam", "abuse"])
+def test_unsure_spam_without_a_group_does_not_stop_the_round(kind: str) -> None:
+    answer = reply(kind=kind, confidence=0.5)
+    del answer["groups"][0]
+    checked = check(answer, MANIFEST)
+    assert checked.items[0].kind == "unclear"
+    assert [group.id for group in checked.groups] == ["g2"]
+
+
+@pytest.mark.parametrize("text", PRIVATE)
+@pytest.mark.parametrize("place", ["items", "groups"])
+def test_private_data_stops_the_round_without_showing_it(text: str, place: str) -> None:
+    answer = reply()
+    answer[place][0]["summary"] = f"The app shows {text} in a message"
+    with pytest.raises(RoundError, match=f"private data .* in {place} 1 summary") as error:
+        check(answer, MANIFEST)
+    assert text not in str(error.value)
+    assert "Ab1" not in str(error.value)
+
+
 def test_a_group_of_useful_messages_is_never_spam() -> None:
     answer = reply()
     answer["groups"][0] |= {"kind": "spam", "confidence": 1.0}
@@ -184,6 +222,30 @@ def test_the_command_writes_only_without_dry_run(
     assert checked.blocked == 1
 
 
+def test_a_refused_reply_takes_its_records_with_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(rules, "ROUND", tmp_path)
+    monkeypatch.setattr(rules, "INBOX", tmp_path / "inbox")
+    rules.write_json(tmp_path / "manifest.json", MANIFEST)
+    rules.write_json(tmp_path / "manager.json", {"wrong": 1})
+    for name in (*MANIFEST.files, None):
+        record(tmp_path / "guard", name)
+    assert script.main([]) == 1
+    assert "wrong format" in capsys.readouterr().out
+    assert script.main([]) == 1
+    assert "manager.json is missing" in capsys.readouterr().out
+    rules.write_json(tmp_path / "manager.json", reply())
+    assert script.main([]) == 1
+    assert "did not read" in capsys.readouterr().out
+    for name in MANIFEST.files:
+        path = tmp_path / "guard" / f"again-{name}"
+        time = (MANIFEST.collected + timedelta(seconds=9)).isoformat()
+        rules.write_json(path, {"time": time, "allowed": name})
+    assert script.main([]) == 0
+    assert rules.read_model(tmp_path / "checked.json", rules.Checked).blocked == 1
+
+
 @pytest.mark.parametrize("old", [False, True])
 def test_a_reply_without_a_record_of_this_round_is_refused_before_it_is_read(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str], old: bool
@@ -214,22 +276,23 @@ def test_a_reply_without_a_record_of_this_round_is_refused_before_it_is_read(
 
 
 def test_every_file_of_the_round_needs_a_record(tmp_path: Path) -> None:
-    record(tmp_path, "items-02.json", seconds=-1)
-    record(tmp_path, "items-01.json")
-    record(tmp_path, None)
+    folder = tmp_path / "guard"
+    record(folder, "items-02.json", seconds=-1)
+    record(folder, "items-01.json")
+    record(folder, None)
     with pytest.raises(RoundError, match=r"did not read items-02\.json.*blocked 1 other"):
-        blocked_calls(tmp_path, MANIFEST)
-    record(tmp_path, "items-02.json")
-    assert blocked_calls(tmp_path, MANIFEST) == 1
+        blocked(tmp_path)
+    record(folder, "items-02.json")
+    assert blocked(tmp_path) == 1
 
 
 @pytest.mark.parametrize("text", ["", "[]", '{"time": 1, "allowed": null}', '{"allowed": null}'])
 def test_a_damaged_record_stops_the_round(tmp_path: Path, text: str) -> None:
     for name in MANIFEST.files:
-        record(tmp_path, name)
-    (tmp_path / "damaged.json").write_text(text, encoding="utf-8")
+        record(tmp_path / "guard", name)
+    (tmp_path / "guard" / "damaged.json").write_text(text, encoding="utf-8")
     with pytest.raises(RoundError):
-        blocked_calls(tmp_path, MANIFEST)
+        blocked(tmp_path)
 
 
 def test_originals_that_stay_stop_the_round(

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +33,7 @@ from feedback.rules import (
 NOT_SHOWN = "Not shown."
 NO_GUARD = (
     "The guard did not run. Claude Code skips it, without a message, when nobody has trusted this "
-    "folder. The reply is not used. Do not start feedback-manager again. The owner has to open "
+    "folder. The reply of the agent is not used. Do not start it again. The owner has to open "
     "Claude Code once in this folder and accept the question about trust. Then start a new round."
 )
 
@@ -52,9 +54,11 @@ def careful[Kind: Judgement](judgement: Kind) -> Kind:
     return judgement
 
 
-def read_items(reply: ManagerReply, known: set[str]) -> dict[str, Item]:
-    """The items in the right format. The others are left out, and stay new for the next round."""
+def read_items(reply: ManagerReply, known: set[str]) -> tuple[dict[str, Item], set[str]]:
+    """The items in the right format. The others are left out, and stay new for the next round.
+    Also the names of those that were called spam or abuse without enough confidence."""
     good: dict[str, Item] = {}
+    unsure: set[str] = set()
     twice: set[str] = set()
     for raw in reply.items:
         try:
@@ -70,12 +74,17 @@ def read_items(reply: ManagerReply, known: set[str]) -> dict[str, Item]:
         if item.id in good:
             twice.add(item.id)
         good[item.id] = careful(item.model_copy(update={"summary": summary}))
-    return {name: item for name, item in good.items() if name not in twice}
+        if good[item.id].kind != item.kind:
+            unsure.add(item.id)
+    return {name: item for name, item in good.items() if name not in twice}, unsure
 
 
-def read_groups(reply: ManagerReply, known: set[str], items: dict[str, Item]) -> list[Group]:
+def read_groups(
+    reply: ManagerReply, known: set[str], items: dict[str, Item], unsure: set[str]
+) -> list[Group]:
     """Every useful item belongs to exactly one group. A mistake here stops the round, because a
-    conclusion could then belong to the wrong messages."""
+    conclusion could then belong to the wrong messages. Only those in `unsure` may be without a
+    group, because feedback-manager gives none to spam. They get the answer for unclear messages."""
     useful = {name for name, item in items.items() if item.kind not in {"spam", "abuse"}}
     groups: list[Group] = []
     used: set[str] = set()
@@ -100,38 +109,62 @@ def read_groups(reply: ManagerReply, known: set[str], items: dict[str, Item]) ->
             if group.kind in {"spam", "abuse"}:
                 group = group.model_copy(update={"kind": "unclear"})
             groups.append(group)
-    if missing := useful - used:
+    if missing := useful - used - unsure:
         raise RoundError(f"Without a group: {', '.join(sorted(missing))}")
     return groups
 
 
-def blocked_calls(folder: Path, manifest: Manifest) -> int:
-    """How many calls the guard blocked. Stops unless the guard let feedback-manager read every file
-    of this round, because without the guard the agent could have read and passed on anything."""
-    if not manifest.files:
+def blocked_calls(folder: Path, agent: str, since: datetime, files: list[str]) -> int:
+    """How many calls the guard blocked. Stops unless the guard let the agent read all its files
+    after that moment, because without the guard it could have read and passed on anything."""
+    if not files:
         return 0
-    records = [rules.read_model(path, GuardRecord) for path in folder.glob("*.json")]
-    records = [record for record in records if record.time >= manifest.collected]
+    places = (folder / rules.GUARDS[agent]).glob("*.json")
+    records = [rules.read_model(path, GuardRecord) for path in places]
+    records = [record for record in records if record.time >= since]
     if not records:
         raise RoundError(NO_GUARD)
     blocked = sum(record.allowed is None for record in records)
-    if missing := set(manifest.files) - {record.allowed for record in records}:
+    if missing := set(files) - {record.allowed for record in records}:
         raise RoundError(
-            f"feedback-manager did not read {', '.join(sorted(missing))}. Its reply is not used. "
+            f"{agent} did not read {', '.join(sorted(missing))}. Its reply is not used. "
             f"The guard did run, and blocked {blocked} other calls."
         )
     return blocked
 
 
+def checked_reply[Result](
+    name: str, agent: str, use: Callable[[Any], Result], keep: bool = False
+) -> Result:
+    """Uses the reply of an agent. A refused reply is removed together with the records of its
+    reading, so that the next one needs its own. Blocked tries stay, because they are counted."""
+    path = rules.ROUND / name
+    try:
+        return use(path)
+    except RoundError:
+        if not keep:
+            path.unlink(missing_ok=True)
+            for place in (rules.ROUND / rules.GUARDS[agent]).glob("*.json"):
+                if rules.read_model(place, GuardRecord).allowed:
+                    place.unlink()
+        raise
+
+
+def require_reply(name: str) -> None:
+    if not (rules.ROUND / name).exists():
+        raise RoundError(f"{name} is missing. Save the reply of the agent there.")
+
+
 def check(reply: Any, manifest: Manifest, blocked: int | None = None) -> Checked:
     """`blocked` comes from blocked_calls. Without it, feedback.act does not accept the result."""
+    rules.refuse_private("feedback-manager", reply)
     try:
         outer = ManagerReply.model_validate(reply)
     except ValidationError as error:
         raise RoundError(f"The reply has the wrong format: {rules.where(error)}") from None
     entries = {entry.id: entry for entry in manifest.items}
-    items = read_items(outer, set(entries))
-    groups = read_groups(outer, set(entries), items)
+    items, unsure = read_items(outer, set(entries))
+    groups = read_groups(outer, set(entries), items, unsure)
     checked = []
     for name, entry in entries.items():
         if item := items.get(name):
@@ -146,12 +179,16 @@ def check(reply: Any, manifest: Manifest, blocked: int | None = None) -> Checked
                     copies=len(entry.copies),
                 )
             )
+    # Once more, because cleaning can also bring two halves together.
+    rules.refuse_private("feedback-manager", [one.summary for one in [*checked, *groups]])
     return Checked(
         day=manifest.day,
+        time=datetime.now(UTC),
         items=checked,
         groups=groups,
         rejected=[name for name in entries if name not in items],
         asked=manifest.asked,
+        planned=manifest.planned,
         blocked=blocked,
     )
 
@@ -162,9 +199,15 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     try:
         manifest = rules.read_model(rules.ROUND / "manifest.json", Manifest)
-        blocked = blocked_calls(rules.ROUND / rules.GUARD, manifest)
+        require_reply("manager.json")
+        blocked = blocked_calls(rules.ROUND, "feedback-manager", manifest.collected, manifest.files)
         print(f"Blocked tries of feedback-manager to do something else: {blocked}")
-        checked = check(rules.read_reply(rules.ROUND / "manager.json"), manifest, blocked)
+        checked = checked_reply(
+            "manager.json",
+            "feedback-manager",
+            lambda path: check(rules.read_reply(path), manifest, blocked),
+            keep=options.dry_run,
+        )
         if not options.dry_run:
             # First the originals, which nobody needs any more. Without checked.json the round can't
             # go on, so product-decider never runs while they are still there.
