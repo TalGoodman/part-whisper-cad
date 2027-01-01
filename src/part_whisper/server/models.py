@@ -90,6 +90,8 @@ class SettingsView(AppSettings):
     used with these settings."""
 
     has_key: dict[str, bool] = Field(default_factory=dict)
+    other_key_address: str | None = None
+    """A key is stored for this other address. It is not used, but the user can remove it."""
 
 
 class KeyInput(Message):

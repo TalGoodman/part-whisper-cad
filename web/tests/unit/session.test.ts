@@ -10,6 +10,7 @@ const SETTINGS: SettingsView = {
   provider: 'ollama', model: 'm', base_url: '', ask_above_usd: 0.15, price_input_usd: null, price_output_usd: null,
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
+  other_key_address: null,
 }
 const TIMES = { checksAfter: 1, poll: 1, health: 1, sameMove: 1000 }
 
@@ -44,7 +45,7 @@ function fake(change: Partial<Api> = {}) {
     exportPart: async () => ({ name: 'x', data: new Blob() }),
     report: async () => ({ name: 'x', data: new Blob() }),
     settings: async () => SETTINGS,
-    saveSettings: async (settings) => ({ ...settings, has_key: SETTINGS.has_key }),
+    saveSettings: async (settings) => ({ ...settings, has_key: SETTINGS.has_key, other_key_address: null }),
     saveKey: async () => undefined,
     deleteKey: async () => undefined,
     provider: async () => ({ provider: 'ollama', reachable: true, message: '', models: [] }),
