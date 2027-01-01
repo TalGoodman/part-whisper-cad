@@ -16,7 +16,7 @@ from part_whisper.ai.facts import (
     checked_sizes,
     largest_size,
 )
-from part_whisper.ai.said import count_before, named_sizes, size_list
+from part_whisper.ai.said import SCREWS, count_before, named_sizes, size_list
 from part_whisper.recipe.formula import FormulaError, evaluate
 from part_whisper.recipe.schema import (
     Block,
@@ -201,7 +201,7 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
     if facts.screws and not _ANY_SCREW.search(text):
         # "Three hooks" are no three screws.
         changes["screws"] = []
-    count = count_before(text, _SCREWS)
+    count = count_before(text, SCREWS)
     named = _THREAD.search(text) is not None
     if count and not named:
         # Screws without a size: M4 is usual for things around the house.
@@ -220,7 +220,6 @@ _FIGURE = re.compile(
 _ANY_SCREW = re.compile(
     r"screw|bolt|schraub|gewinde|thread|ברג|בורג|(?<![a-z])M ?\d", re.IGNORECASE
 )
-_SCREWS = r"(?:\w+ )?(?:screws?|bolts?|schrauben?)\b|ברגים|בורג"
 
 
 def object_size(facts: Understanding, text: str) -> float | None:

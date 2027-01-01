@@ -183,7 +183,9 @@ def load_requirement(load: SaidLoad | None, text: str) -> LoadRequirement | None
 
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
-    return screws.count if said.said_number(screws.count, text) else None
+    if said.said_number(screws.count, text):
+        return screws.count
+    return said.count_before(text, said.SCREWS)  # "one screw on each side"
 
 
 def screw_requirement(

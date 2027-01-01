@@ -34,7 +34,7 @@ _STANDS_IN = (
 _HOLDS = r"holder|stand|rack|halter|ständer|block|מחזיק|מעמד|מתקן|סטנד"
 _KINDS: list[tuple[Shape, str]] = [
     ("adapter", r"adapt[eo]r|reducer|reduzier|übergangsstück|מתאם"),
-    ("knob", r"\bknobs?\b|knauf|drehknopf|כפתור"),
+    ("knob", r"\bknobs?\b|round (?:handle|pull)|runder griff|ידית עגולה|knauf|drehknopf|כפתור"),
     ("wedge", r"\bwedge|door ?stop|keil\b|türstopper|טריז|מעצור"),
     ("divider", r"divider|partition|trennwand|trenner|fachteiler|מחיצה|מפריד"),
     ("plug", r"\bplug\b|stopper|stopfen|stöpsel|פקק"),
@@ -65,6 +65,8 @@ def kind_of(facts: Understanding, text: str) -> Shape:
             match = re.search(words, source, re.IGNORECASE | re.DOTALL)
             if match:
                 found[kind] = match.start()
+        if "knob" in found:
+            found.pop("handle", None)  # "a round handle"
         if facts.shape in found:
             return facts.shape
         if found:
@@ -480,9 +482,12 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     count = count_before(text, _HOOKS) or 1
     screws = said_count(facts.screws[0], text) if facts.screws else None
     design = _Design("coat_hook")
+    newtons = facts.load.value * {"N": 1, "kg": 9.81}.get(facts.load.unit, 1e3) if facts.load else 0
+    # An arm of 40 x 8 mm bends with about 10 MPa at this width.
+    wide = _round_up(max(18.0, 0.35 * newtons), 2)
     if count == 1:
         for name, words, usual, least, most in (
-            ("width", r"wid|broad", 18, 14, 60),
+            ("width", r"wid|broad", wide, 14, 60),
             ("reach", r"length|depth|reach|long|deep", 40, 25, 80),
             ("height", r"height|high|tall", 70, 60, 200),
         ):
@@ -493,7 +498,12 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
             value = design.put(name, sizes.take(words), usual)
             if not least <= value <= most:
                 return None
-    if sizes.left or count > 8 or (count > 1 and screws not in {None, 2}):
+    if (
+        sizes.left
+        or count > 8
+        or (count > 1 and wide > 18)
+        or (count > 1 and screws not in {None, 2})
+    ):
         return None
     if count > 1:
         design.add("spacing", "Distance between the hooks", 35)

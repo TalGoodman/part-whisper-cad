@@ -145,6 +145,7 @@ def test_a_wish_that_is_not_usual_goes_to_the_ai() -> None:
         ("knob for a shaft", "cap", "knob"),
         ("Halter für ein Rohr", "bracket", "clip"),
         ("holder for my headphones", "stand", "hook"),
+        ("ידית עגולה למגירה", "handle", "knob"),
         ("Deckel für ein Marmeladenglas", "round", "cap"),
         ("holder for 6 batteries", "box", "rack"),
         ("a wall bracket for a shelf", "bracket", "bracket"),
@@ -164,6 +165,16 @@ def test_screws_without_a_size_are_m4_and_their_number_counts() -> None:
     assert [(s.size, s.count) for s in sharper.screws] == [("M4", 4)]
     named = sharper_facts(understood, "hook with four M3 screws")
     assert [(s.size, s.count) for s in named.screws] == [("M3", 4)]
+    both = sharper_facts(understood, "clip with one screw on each side")
+    assert [(s.size, s.count) for s in both.screws] == [("M4", 2)]
+
+
+def test_known_things_need_no_question() -> None:
+    open_question = {"about": "use", "text": "Where is it used?", "choices": ["Home", "Work"]}
+    understood = facts(shape="rack", wish="unclear", questions=[open_question])
+    assert ask("Halter für 9 Bleistifte", understood).kind == "recipe"
+    jar = facts(shape="cap", wish="unclear", questions=[open_question])
+    assert ask("a lid for a jar", jar).kind == "questions"
 
 
 @pytest.mark.parametrize(

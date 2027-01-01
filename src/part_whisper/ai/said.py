@@ -171,10 +171,17 @@ def count_before(text: str, things: str) -> int | None:
         word = match.group(1).casefold()
         value = float(word) if word.isdigit() else _WORD_VALUES.get(word.lstrip("וב"))
         if value and 1 <= value <= 20 and value == int(value):
-            return int(value)
+            both = _EACH_SIDE.search(text[match.end() : match.end() + 60])
+            return int(value) * (2 if both else 1)
     return None
 
 
+SCREWS = r"(?:\w+ )?(?:screws?|bolts?|schrauben?)\b|ברגים|בורג"
+_EACH_SIDE = re.compile(
+    r"^[^.;,]*\b(?:(?:each|both|either) (?:sides?|ends?)|(?:jeder|beiden) seiten?)"
+    r"|^[^.;,]*(?:בכל|משני) צד",
+    re.IGNORECASE,
+)
 _NAMES_OF_SIZES = {
     "height": r"high|height|tall|hoch|höhe|גבוה|גובה",
     "width": r"wide|width|breit|breite|רחב|רוחב",

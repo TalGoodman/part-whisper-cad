@@ -268,6 +268,10 @@ class _Service:
             return self.refusal(facts.wish)
         if facts.wish == "not_a_part":
             return self.result("not_understood", replies.NOT_A_PART)
+        if not facts.conflict and usual_design(facts, text):
+            # A usual thing leaves nothing open, whatever the AI would like to know.
+            may_ask = False
+            facts = facts.model_copy(update={"wish": "part"})
         questions = as_questions(facts) if may_ask and needs_questions(facts) else []
         if questions:
             return self.result(
