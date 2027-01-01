@@ -23,8 +23,10 @@ from part_whisper.ai.tidy import asks_hole, asks_rounding, asks_sunk
 # --------------------------------------------------------------------------- the kind of part
 
 _PIPE = r"pipe|tube|hose|cable|cord|\brod\b|broom|pole|rohr|schlauch|kabel|stange|besen|צינור|כבל"
-_LEANS = r"(?<!head)(?<!ear)phone|tablet|ipad|e-?reader|\bbook|cookbook|handy"
-    r"|telefon|buch|טלפון|טאבלט|נייד|ספר"
+_LEANS = (
+    r"(?<!head)(?<!ear)phone|tablet|ipad|e-?reader|\bbook|cookbook|handy|telefon|buch|טלפון|טאבלט"
+    r"|נייד|ספר"
+)
 _STANDS_IN = (
     r"batter|akku|brush|bürste|\bpens?\b|pencil|marker|stift|screwdriver|schraubendreher|chisel"
     r"|\bfiles?\b|drill bit|bohrer|test tube|candle|kerze|סוללות|מברשות|עטים|עפרונות|מברגים|נר"
