@@ -449,7 +449,7 @@ def _smaller_ribs(search: _Search, start: _Version) -> _Version:
             sliders = {slider["id"]: slider for slider in data["parameters"]}
             legs = []
             for leg in feature.legs:
-                if leg in sliders and _uses(start.recipe, leg) == 1:
+                if isinstance(leg, str) and leg in sliders and _uses(start.recipe, leg) == 1:
                     # The slider belongs to this leg alone, so it moves too and shows the new size.
                     before = start.recipe.parameter(leg)
                     sliders[leg]["value"] = _on_grid(before, max(before.value * share, before.min))

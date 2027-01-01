@@ -451,11 +451,13 @@ def _buckling_direct(system: _System, softening: Any, enough: float) -> tuple[fl
             maxiter=BUCKLING_STEPS,
         )
         return float(values[0]), shapes[:, 0]
-    except ArpackError as error:
-        # No single shape stands out. This is normal when almost nothing is pressed together.
-        if _stays_stiff(system.stiffness - enough * softening):
-            return 1 / enough, np.zeros(size)
-        raise CalculationError("The buckling calculation did not reach a result.") from error
+    except ArpackError:
+        pass
+    # No single shape stands out. This is normal when almost nothing is pressed together.
+    system.factor = None  # two of them at once could be too much for the memory
+    if _stays_stiff(system.stiffness - enough * softening):
+        return 1 / enough, np.zeros(size)
+    raise CalculationError("The buckling calculation did not reach a result.")
 
 
 def _stays_stiff(matrix: Any) -> bool:

@@ -283,7 +283,8 @@ def test_wording() -> None:
         found.append(words.special_use_notice(use))
     for material in MATERIALS:
         found += words.not_checked(material)
-    found += [words.CREEP_PLA, *words.HEADLINES.values()]
+    found += [words.CREEP_PLA, *words.HEADLINES.values(), words.HELD_WITH_HOLES]
+    found += words.not_checked("S235", loose=True)
     assert len(found) > 100
     assert [text for text in found if BANNED.search(text)] == []
 

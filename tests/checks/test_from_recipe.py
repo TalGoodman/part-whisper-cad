@@ -152,6 +152,19 @@ def test_narrow_places_beside_holes(places: list[list[float]], finer: float) -> 
     assert result.judged_stress == pytest.approx(finer, rel=0.08)
 
 
+def test_a_small_hole_beside_a_sharp_corner_is_not_left_out_with_it() -> None:
+    """A hole of 2 mm runs 1.2 mm below the inner corner of a step, to the left of it.
+
+    No line behind the two faces or through the corner meets it. So it was left out together with
+    the peak at the corner, and the part looked as if it had no hole: 138 MPa.
+    """
+    hole = {"id": "h", "type": "hole", "on": "a.front", "at": [[-1.26, -1.8]], "diameter": 2}
+    step = block("c", (50, 22, 20), (-25, 0, 10), operation="cut")
+    result = check(pulled([block("a", (80, 20, 20)), step, hole], 600)).stress
+    # The stress on the surface of the hole, with elements 0.5 and 0.3 times as large: 232 and 236.
+    assert result.judged_stress == pytest.approx(236, rel=0.08)
+
+
 def test_a_neck_that_is_too_narrow_for_the_elements_gives_no_number(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -185,11 +198,31 @@ def test_a_thin_web_buckles_at_the_lowest_load() -> None:
     assert system is not None
     softening = -fem._stress_stiffness(case.results[0].solution, system.free)
     case.calculate_buckling()
+    assert case.buckling is not None
     assert case.buckling == pytest.approx(2.31, rel=0.03)
     # Proof without any search for the value: a little below it the part still resists every
     # movement, and a little above it there is one that it does not resist.
     assert fem._stays_stiff(system.stiffness - 0.97 * case.buckling * softening)
     assert not fem._stays_stiff(system.stiffness - 1.03 * case.buckling * softening)
+
+
+def test_the_search_for_the_buckling_load_does_not_stop_too_early() -> None:
+    """A foot, a wall of 1.5 mm and a plate on top. The value comes down from above: 1.66 is not
+    the end of it, although it hardly changes there. The direct solution gives 1.435."""
+    parts = [
+        block("a", (60, 30, 6)),
+        block("s", (60, 1.5, 50), (0, 0, 6)),
+        block("c", (60, 30, 6), (0, 0, 56)),
+    ]
+    case = case_of(
+        pulled(parts, 20, held="a.bottom", at="c.top", area="outer_third", material="PLA")
+    )
+    case.calculate()
+    system = case.results[0].solution.system
+    assert system is not None
+    assert system.factor is None  # so the search is used, and not the direct solution
+    case.calculate_buckling()
+    assert case.buckling == pytest.approx(1.435, rel=0.01)
 
 
 @pytest.mark.parametrize(
@@ -233,6 +266,30 @@ def test_a_part_that_is_too_large_for_the_direct_solution_gives_a_reason(
     assert "too thin for this calculation" in (result.reason or "")
 
 
+def test_only_one_direct_solution_is_kept_in_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each takes gigabytes in a large part, and a worker may only use 6 GB."""
+    case = case_of(pulled([block("a", (60, 20, 6))], 50))
+    monkeypatch.setattr(fem, "MAX_STEPS", 1)  # solved directly
+    case.calculate()
+    system = case.results[0].solution.system
+    assert system is not None
+    assert system.factor is not None
+    kept: list[bool] = []
+    proof = fem._stays_stiff
+
+    def look(matrix: Any) -> bool:
+        kept.append(system.factor is not None)
+        return proof(matrix)
+
+    def no_shape(*_: Any, **__: Any) -> None:
+        raise fem.ArpackError(-9999)
+
+    monkeypatch.setattr(fem, "eigsh", no_shape)
+    monkeypatch.setattr(fem, "_stays_stiff", look)
+    case.calculate_buckling()
+    assert kept == [False]
+
+
 def test_buckling_that_does_not_get_close_enough_stays_on_the_list(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -262,8 +319,8 @@ def l_profile(radius: float | None) -> Recipe:
 @pytest.mark.slow
 def test_the_fillet_in_the_advice_makes_the_part_stronger() -> None:
     """A small one only looks worse than the sharp corner, so the advice names a useful size."""
-    sharp, small, useful = (check(l_profile(radius)).stress for radius in (None, 1.0, 5.0))
-    assert any("A fillet of about 5 mm radius there" in text for text in sharp.warnings)
+    sharp, small, useful = (check(l_profile(radius)).stress for radius in (None, 1.0, 7.5))
+    assert any("A fillet of about 7.5 mm radius there" in text for text in sharp.warnings)
     assert small.weak_spot is not None
     assert "make the rounded edge there larger" in small.weak_spot.suggestion
     factors = [result.safety_factor or 0 for result in (small, sharp, useful)]

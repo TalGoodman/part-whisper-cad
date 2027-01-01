@@ -257,11 +257,11 @@ def thickness_parameters(recipe: Recipe, features: Sequence[str] | None = None) 
 
 
 def useful_radius(wall_mm: float) -> float:
-    """The fillet radius in mm that is worth it: as large as the wall is thick.
+    """The fillet radius in mm that is worth it: one and a half times as large as the wall is thick.
 
     docs/ENGINEERING.md has the measurements behind this.
     """
-    return max(math.ceil(2 * wall_mm - 1e-6) / 2, 0.5)
+    return max(math.ceil(2 * 1.5 * wall_mm - 1e-6) / 2, 0.5)
 
 
 def fillet_text(wall_mm: float, recipe: Recipe) -> str:
@@ -293,12 +293,12 @@ def suggestion(
     small = [
         feature
         for feature in (recipe.feature(name) for name in features if name)
-        if feature.type == "fillet" and evaluate(feature.radius, recipe.values()) < 0.9 * radius
+        if feature.type == "fillet" and evaluate(feature.radius, recipe.values()) < wall_mm
     ]
     if kind == "inner_corner":
         steps.append(
-            f"round the sharp inner corner there with {fillet_text(wall_mm, recipe)}, because a "
-            "much smaller one does not help"
+            f"round the sharp inner corner there with {fillet_text(wall_mm, recipe)} if there is "
+            "room for it, because a much smaller one does not help"
         )
     elif small and kind != "buckling":
         steps.append(

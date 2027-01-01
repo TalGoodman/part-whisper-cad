@@ -35,8 +35,7 @@ DIRECTIONS: tuple[tuple[DirectionId, tuple[float, float, float], str], ...] = (
 )
 SAME_HEIGHT = 1e-3
 SMALLEST_STEP = 0.05
-"""mm. Steps lower than this disappear in the print: it is a quarter of the usual layer of 0.2 mm,
-and a slicer cuts each layer in its middle."""
+"""mm. Steps lower than this can't be printed: it is half of the thinnest usual layer."""
 ANGLE_ROOM = 1.5
 """Degrees. A surface at exactly the limit still counts as printable, also when it is round and its
 flat triangles lean a little more than the real surface."""
