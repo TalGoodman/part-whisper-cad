@@ -109,3 +109,9 @@ export async function reportPictures(build: BuildResult, recipe: Recipe): Promis
   const drawn = await drawPictures(build, null, names, { look: 'paper', unit: recipe.display_unit, recipe })
   return names.flatMap((name) => (drawn[name] ? [{ title: TITLES[name], png: pngBase64(drawn[name]) }] : []))
 }
+
+/** The small picture in the list of saved parts. Twice as large as it is shown, for sharp screens. */
+export async function partPicture(build: BuildResult, recipe: Recipe): Promise<string | null> {
+  const { main } = await drawPictures(build, null, ['main'], { width: 176, height: 132, recipe })
+  return main ? pngBase64(main) : null
+}

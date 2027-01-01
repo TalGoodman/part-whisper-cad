@@ -9,8 +9,11 @@ worker processes        build worker: fast, answers sliders
                         check worker: slow, stress, print check, "make it lighter"
 ```
 
-- The browser sends the whole recipe with every request. The server keeps no part, so undo is a list
-  of recipes in the browser.
+- The browser sends the whole recipe with every request. The server does not know which part is open,
+  so undo is a list of recipes in the browser.
+- Saved parts are files next to the settings, one per part (`server/parts.py`). A file holds the recipe,
+  the time, a small picture and the size for the list. Nothing else that was measured or checked is
+  stored: it is made again after opening.
 - CadQuery, Netgen and the stress calculation run only in worker processes with a time limit and a
   memory limit. A crash or a hang ends the worker, not the app.
 - Every result carries the `recipe_hash` it belongs to. A result with another hash is outdated.

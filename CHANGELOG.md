@@ -18,6 +18,10 @@ All notable changes to this project are listed here. The format follows
 - A table that compares what was asked for with what was measured.
 - A stress check with a verdict, a print check, and a search for a lighter version. Both checks are a
   first estimate for hobby parts.
-- Export to STL, STEP and a CadQuery script, and a one-page HTML report.
+- Export to 3MF in the checked print direction, STL, STEP and a CadQuery script, and a one-page HTML
+  report.
+- A PDF drawing: one page with three views, the measured slider sizes and a title block.
+- A library of saved parts on this computer.
+- A warning for parts that could fall over while printing.
 - A "Send feedback" button that opens a prefilled form on GitHub.
 - An evaluation set for AI models, in `evals/`.

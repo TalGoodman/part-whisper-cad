@@ -339,13 +339,44 @@ button.term:hover:not(:disabled) {
 }
 
 .picker {
-  max-width: 270px;
+  max-width: 330px;
+}
+
+.picker-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .picker-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.picker-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--warn);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.save {
+  min-width: 88px;
+}
+
+button[aria-disabled='true'] {
+  cursor: default;
+}
+
+button.save.done,
+button.save.done:hover:not(:disabled) {
+  background: none;
+  color: var(--good);
 }
 
 .server {
@@ -442,6 +473,10 @@ button.term:hover:not(:disabled) {
   box-shadow: 0 12px 32px rgb(8 30 24 / 0.24);
 }
 
+.menu-panel.wide {
+  width: min(460px, calc(100vw - 24px));
+}
+
 .menu-panel.left {
   left: 0;
 }
@@ -478,6 +513,149 @@ button.term:hover:not(:disabled) {
 
 .examples button[aria-current='true'] {
   background: var(--press);
+}
+
+.parts {
+  display: grid;
+  gap: 12px;
+  padding: 6px;
+}
+
+.parts h3 {
+  padding: 0 10px 4px;
+}
+
+.parts p {
+  padding: 2px 10px;
+}
+
+.parts > p:empty {
+  display: none;
+}
+
+.find {
+  position: relative;
+  display: block;
+}
+
+.find .icon {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: var(--soft);
+}
+
+.find input {
+  width: 100%;
+  padding-left: 34px;
+}
+
+.part-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.examples .part-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.examples .part-row > .icon-only {
+  display: inline-flex;
+  flex: none;
+  width: 36px;
+  padding: 0;
+  color: var(--soft);
+}
+
+.part-picture {
+  display: grid;
+  flex: none;
+  width: 88px;
+  height: 66px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--stage);
+}
+
+.examples .part-picture {
+  color: var(--stage-ink);
+}
+
+.part-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.part-text strong,
+.one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part-facts-small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.part-gone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 4px 10px;
+}
+
+.part-gone > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.examples .part-gone button {
+  display: inline-flex;
+  flex: none;
+  width: auto;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  font-weight: 560;
+}
+
+.examples .part-text strong {
+  color: var(--ink);
+}
+
+.parts-now {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.parts-now > p {
+  overflow-wrap: anywhere;
+}
+
+.parts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.parts-actions button {
+  padding: 5px 10px;
+}
+
+.dialog-body > ul {
+  padding-left: 20px;
+  overflow-wrap: anywhere;
 }
 
 dialog {
@@ -1581,7 +1759,23 @@ button.source:hover:not(:disabled) {
 
   .picker {
     max-width: 100%;
-    padding: 5px 8px;
+    min-height: 36px;
+    padding: 1px 8px;
+  }
+
+  .picker-text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    line-height: 1.2;
+  }
+
+  .picker-name {
+    max-width: 100%;
+  }
+
+  .save-word {
+    display: none;
   }
 
   .export-word,
@@ -1634,6 +1828,13 @@ button.source:hover:not(:disabled) {
 
   .toast {
     bottom: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The name of the part and the save button need the room. */
+  .brand {
+    display: none;
   }
 }
 

@@ -587,6 +587,36 @@ export interface Rib {
   type: "rib"
 }
 
+export interface SavePartRequest {
+  picture: string | null
+  recipe: Recipe
+  size_mm: number[] | null
+  version: number | null
+}
+
+export interface SavedPart {
+  info: SavedPartInfo
+  recipe: Recipe
+}
+
+/** A line in the list of saved parts. Size and picture are from the moment of saving. */
+export interface SavedPartInfo {
+  description: string
+  display_unit: "mm" | "in"
+  has_picture: boolean
+  id: string
+  name: string
+  saved_at: string
+  size_mm: number[] | null
+  version: number
+}
+
+export interface SavedParts {
+  limit: number
+  parts: SavedPartInfo[]
+  problems: string[]
+}
+
 export interface ScrewRequirement {
   count: number
   holes: string[]

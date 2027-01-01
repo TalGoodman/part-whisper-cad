@@ -11,6 +11,10 @@ import type {
   ProviderStatus,
   Recipe,
   ReportPicture,
+  SavedPart,
+  SavedPartInfo,
+  SavedParts,
+  SavePartRequest,
   SettingsView,
 } from './schema.ts'
 
@@ -39,6 +43,14 @@ export interface Api {
   health(): Promise<Health>
   examples(): Promise<ExampleInfo[]>
   example(id: string): Promise<Example>
+  /** The saved parts of this computer, newest first */
+  parts(): Promise<SavedParts>
+  part(id: string): Promise<SavedPart>
+  saveNewPart(part: SavePartRequest): Promise<SavedPartInfo>
+  savePart(id: string, part: SavePartRequest): Promise<SavedPartInfo>
+  deletePart(id: string): Promise<void>
+  /** Brings back a part that was deleted a short time ago */
+  restorePart(id: string): Promise<SavedPartInfo>
   build(recipe: Recipe, signal?: AbortSignal): Promise<BuildResult>
   startChecks(recipe: Recipe): Promise<Job>
   startLighter(recipe: Recipe): Promise<Job>
@@ -103,12 +115,21 @@ async function file(path: string, body: unknown, fallback: string): Promise<File
   return { name: name ?? fallback, data: await response.blob() }
 }
 
+/** The version makes sure that no picture from before is shown. */
+export const pictureAddress = ({ id, version }: SavedPartInfo): string => `/api/parts/${encodeURIComponent(id)}/picture?version=${version}`
+
 const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', '3mf': '.3mf', pdf: '.pdf', script: '.py' }
 
 export const api: Api = {
   health: () => json('GET', 'health'),
   examples: () => json('GET', 'examples'),
   example: (id) => json('GET', `examples/${encodeURIComponent(id)}`),
+  parts: () => json('GET', 'parts'),
+  part: (id) => json('GET', `parts/${encodeURIComponent(id)}`),
+  saveNewPart: (part) => json('POST', 'parts', part),
+  savePart: (id, part) => json('PUT', `parts/${encodeURIComponent(id)}`, part),
+  deletePart: async (id) => void (await send('DELETE', `parts/${encodeURIComponent(id)}`)),
+  restorePart: (id) => json('POST', `parts/${encodeURIComponent(id)}/restore`, {}),
   build: (recipe, signal) => json('POST', 'build', { recipe }, signal),
   startChecks: (recipe) => json('POST', 'checks', { recipe }),
   startLighter: (recipe) => json('POST', 'lighter', { recipe }),

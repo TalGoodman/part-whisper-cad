@@ -36,10 +36,10 @@ color:#4c5a5f}.good{color:#1b6b3a}.warn{color:#7a4b00}.bad{color:#a32020}.muted{
 """
 
 
-def checked_png(picture: ReportPicture) -> str | None:
-    """Only real PNG data gets into the report."""
+def checked_png(png: str) -> str | None:
+    """Only real PNG data gets into the report and into saved parts."""
     try:
-        data = base64.b64decode(picture.png, validate=True)
+        data = base64.b64decode(png, validate=True)
     except (binascii.Error, ValueError):
         return None
     return base64.b64encode(data).decode() if data.startswith(PNG_START) else None
@@ -126,7 +126,7 @@ def make_report(
         f'<figure><img alt="{escape(p.title)}" src="data:image/png;base64,{png}">'
         f"<figcaption>{escape(p.title)}</figcaption></figure>"
         for p in pictures
-        if (png := checked_png(p))
+        if (png := checked_png(p.png))
     )
     sizes = "".join(
         f"<tr><td>{escape(p.label)}</td><td>{_value(p, recipe)}</td>"

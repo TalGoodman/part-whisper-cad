@@ -65,6 +65,16 @@ const SHAPES: Record<string, ReactNode> = {
   stop: <rect x="5" y="5" width="10" height="10" />,
   close: <path d="m5 5 10 10M15 5 5 15" />,
   flip: <path d="M6 4 3 7l3 3M3 7h14M14 10l3 3-3 3M17 13H3" />,
+  save: <path d="M3.5 3.5h10l3 3v10h-13zM6.5 3.5v4h6v-4M6.5 16.5v-5h7v5" />,
+  edit: <path d="M4 16l.8-3.6L13.3 4l2.7 2.7-8.4 8.5zM11.3 6l2.7 2.7" />,
+  copy: <path d="M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7" />,
+  trash: <path d="M3.5 5.5h13M8 5.5V3h4v2.5M5 5.5l.8 11.5h8.4L15 5.5M8.3 9v4.5M11.7 9v4.5" />,
+  search: (
+    <>
+      <circle cx="8.5" cy="8.5" r="5" />
+      <path d="m12.3 12.3 4.7 4.7" />
+    </>
+  ),
   play: <path d="M6 4v12l10-6z" />,
 }
 

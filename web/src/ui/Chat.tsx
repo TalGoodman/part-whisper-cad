@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Usage } from '../api/schema.ts'
 import { useSession, useSessionState } from '../state/context.ts'
+import { currentWork } from '../state/library.ts'
 import type { ChatItem } from '../state/session.ts'
 import { plain, weightText } from '../units.ts'
 import { Explained } from './explain.tsx'
@@ -110,7 +111,9 @@ function Message({ item, busy, onText }: { item: ChatItem; busy: boolean; onText
 
 export function Chat({ onSettings }: { onSettings: () => void }) {
   const session = useSession()
-  const { chat, chatBusySince, settings, example, recordedAt, steps, server, lighterJob } = useSessionState()
+  const state = useSessionState()
+  const { chat, chatBusySince, settings, example, recordedAt, steps, server, lighterJob, live } = state
+  const saved = Boolean(currentWork(state)?.saved)
   const [text, setText] = useState('')
   const [choice, setChoice] = useState<'new' | 'change' | null>(null)
   const [seconds, setSeconds] = useState(0)
@@ -119,7 +122,7 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
   const noAi = !settings || settings.provider === 'none'
   const busy = chatBusySince !== null
   // An example that nobody touched is only there to look at, so the first message means a new part.
-  const fresh = (choice ?? (example && steps.length === 1 ? 'new' : 'change')) === 'new'
+  const fresh = (choice ?? (example && !saved && steps.length === 1 ? 'new' : 'change')) === 'new'
   const recorded = example?.recorded_chat[recordedAt]
 
   useEffect(() => {
@@ -157,7 +160,15 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
       <div className="chat-list" ref={list} tabIndex={0} aria-label="Messages">
         {chat.length === 0 && (
           <div className="welcome">
-            {example ? (
+            {saved && live ? (
+              <>
+                <h2>This is your saved part</h2>
+                <p dir="auto">
+                  <Explained text={live.summary} />
+                </p>
+                <p>Move a slider to change it, or drag the part to turn it. “Save” keeps your changes.</p>
+              </>
+            ) : example ? (
               <>
                 <h2>This is an example</h2>
                 <p>
