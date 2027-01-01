@@ -30,7 +30,7 @@ def describe(part: BuiltPart) -> BuildResult:
         part = part.whole
     mesh, watertight = surface_mesh(part)
     meter = Meter(part)
-    readings, missing = _read_parameters(meter)
+    readings, missing = read_sizes(meter)
     measurements = _measurements(meter, readings, watertight)
     return BuildResult(
         recipe_hash=part.recipe_hash,
@@ -40,11 +40,11 @@ def describe(part: BuiltPart) -> BuildResult:
         mesh=mesh,
         dimensions=_dimension_lines(meter, readings),
         rows=make_rows(meter, readings, measurements),
-        weight_g=_weight(part, measurements.volume_mm3),
+        weight_g=weight(part, measurements.volume_mm3),
     )
 
 
-def _read_parameters(meter: Meter) -> tuple[dict[str, Reading], dict[str, str]]:
+def read_sizes(meter: Meter) -> tuple[dict[str, Reading], dict[str, NotFound]]:
     """The measured size behind every slider, and why some are missing."""
     readings, missing = {}, {}
     for parameter in meter.recipe.parameters:
@@ -53,7 +53,7 @@ def _read_parameters(meter: Meter) -> tuple[dict[str, Reading], dict[str, str]]:
         try:
             readings[parameter.id] = meter.measure(parameter.measure, parameter.value)
         except NotFound as error:
-            missing[parameter.id] = str(error)
+            missing[parameter.id] = error
     return readings, missing
 
 
@@ -104,7 +104,7 @@ def _line(parameter: str | None, label: str, reading: Reading) -> DimensionLine:
 
 
 def _problems(
-    part: BuiltPart, meter: Meter, readings: dict[str, Reading], missing: dict[str, str]
+    part: BuiltPart, meter: Meter, readings: dict[str, Reading], missing: dict[str, NotFound]
 ) -> list[Problem]:
     """What does not fit between the recipe and the finished part."""
     unit = part.recipe.display_unit
@@ -167,7 +167,7 @@ def _problems(
     return problems
 
 
-def _weight(part: BuiltPart, volume: float) -> float | None:
+def weight(part: BuiltPart, volume: float) -> float | None:
     """The weight comes from the material table of the checks, when they are installed."""
     try:
         weight_g = import_module("part_whisper.checks").weight_g

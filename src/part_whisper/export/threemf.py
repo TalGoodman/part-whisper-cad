@@ -57,9 +57,9 @@ Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
 class ExportError(Exception):
     """There is no such file for this part. The message is written for the user."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, code: str = "no_print_direction") -> None:
         super().__init__(message)
-        self.problem = Problem(level="error", code="no_print_direction", message=message)
+        self.problem = Problem(level="error", code=code, message=message)
 
 
 def threemf_file(part: BuiltPart, printing: PrintResult | None) -> bytes:
