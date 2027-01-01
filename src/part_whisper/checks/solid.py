@@ -61,7 +61,7 @@ class Surface:
 
 
 def read_surface(solid: Any, tolerance: float = 0.05, angle: float = 0.15) -> Surface:
-    """Triangles of every face. Works on a copy, so the triangles of the 3D view stay as they are."""
+    """Triangles of every face. Works on a copy, so those of the 3D view stay as they are."""
     copy = solid.copy()
     BRepMesh_IncrementalMesh(copy.wrapped, tolerance, False, angle, False)
     points: list[Array] = []
@@ -324,27 +324,32 @@ def _distance_to_next_zone(
 
 def distance_to_triangles(points: Array, triangles: Array) -> Array:
     """Shortest distance from each point to a set of triangles (k x 3 x 3)."""
-    if not len(triangles):
-        return np.full(len(points), np.inf)
     best = np.full(len(points), np.inf)
-    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
-    normal = np.cross(b - a, c - a)
+    if not len(triangles):
+        return best
+    # Written with matrix products only, because this runs for many thousand points.
+    origin = triangles.reshape(-1, 3).mean(axis=0)
+    triangles, points = triangles - origin, points - origin
+    normal = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-30)[:, None]
-    step = max(1, 1_000_000 // len(a))
+    level = (normal * triangles[:, 0]).sum(-1)
+    step = max(1, 2_000_000 // len(triangles))
     for begin in range(0, len(points), step):
-        p = points[begin : begin + step][:, None, :]
-        height = ((p - a[None]) * normal[None]).sum(-1)
-        foot = p - height[..., None] * normal[None]
-        within = np.ones(height.shape, dtype=bool)
-        edge_distance = np.full(height.shape, np.inf)
-        for start, end in ((a, b), (b, c), (c, a)):
-            along = end - start
-            to_foot = foot - start[None]
-            within &= (np.cross(along[None], to_foot) * normal[None]).sum(-1) >= -1e-12
+        part = points[begin : begin + step]
+        square = (part**2).sum(-1)[:, None]
+        nearest = np.full((len(part), len(triangles)), np.inf)
+        within = np.ones(nearest.shape, dtype=bool)
+        for corner in range(3):
+            start = triangles[:, corner]
+            along = triangles[:, (corner + 1) % 3] - start
+            inward = np.cross(normal, along)
+            within &= part @ inward.T >= (inward * start).sum(-1) - 1e-12
             length = np.maximum((along**2).sum(-1), 1e-30)
-            share = np.clip(((p - start[None]) * along[None]).sum(-1) / length, 0, 1)
-            nearest = start[None] + share[..., None] * along[None]
-            edge_distance = np.minimum(edge_distance, np.linalg.norm(p - nearest, axis=-1))
-        distance = np.where(within, np.abs(height), edge_distance)
-        best[begin : begin + step] = distance.min(axis=1)
+            forward = part @ along.T - (along * start).sum(-1)
+            share = np.clip(forward / length, 0, 1)
+            away = square - 2 * part @ start.T + (start**2).sum(-1)
+            np.minimum(nearest, away + share * (share * length - 2 * forward), out=nearest)
+        height = (part @ normal.T - level) ** 2
+        nearest = np.where(within, height, nearest)
+        best[begin : begin + step] = np.sqrt(np.maximum(nearest.min(axis=1), 0))
     return best

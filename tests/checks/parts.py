@@ -39,8 +39,7 @@ def plane(axis: str, place: float, sign: int) -> Pick:
             return False
         centre, normal = face.Center(), face.normalAt()
         return (
-            abs(getattr(centre, axis) - place) < 1e-4
-            and abs(getattr(normal, axis) - sign) < 1e-6
+            abs(getattr(centre, axis) - place) < 1e-4 and abs(getattr(normal, axis) - sign) < 1e-6
         )
 
     return pick
@@ -110,9 +109,7 @@ def simple_recipe(name: str, size: tuple[float, float, float], **requirements: A
                 {"id": "depth", "label": "Depth", "value": depth, "min": 1, "max": 1000},
                 {"id": "thickness", "label": "Thickness", "value": height, "min": 1, "max": 1000},
             ],
-            "features": [
-                {"id": "body", "type": "block", "size": ["length", "depth", "thickness"]}
-            ],
+            "features": [{"id": "body", "type": "block", "size": ["length", "depth", "thickness"]}],
             "faces": {"fixed": ["body.left"], "load": ["body.right"]},
             "requirements": requirements,
         }

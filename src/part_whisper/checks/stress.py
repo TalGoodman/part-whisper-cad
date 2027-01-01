@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial import KDTree
 
 from part_whisper.checks import fem
 from part_whisper.checks.fem import Array, CalculationError, Ints, Solution, von_mises
@@ -28,6 +28,8 @@ from part_whisper.contracts import Verdict
 MESH_STEPS = (1.0, 0.7, 0.5)
 """Element sizes of the first, second and third calculation"""
 MESH_AGREEMENT = 0.10
+MORE_ELEMENTS = 1.4
+"""A finer calculation has at least this many times the elements of the one before"""
 MAX_ELEMENTS = 60_000
 BORDERLINE_SHARE = 2 / 3
 LINE_POINTS = 15
@@ -170,8 +172,20 @@ class StressCase:
     def elements(self) -> list[int]:
         return [result.solution.solid_mesh.elements for result in self.results]
 
+    def used(self, stress: Array, up: Array | None) -> Array:
+        return utilisation(stress, self.material, self.strength, up)
+
+    def governing_strength(self, stress: Array, up: Array | None) -> float:
+        """The strength that decides for one stress state: along the layers, or between them."""
+        layers = self.material.layer_strength
+        if up is None or layers is None:
+            return self.strength
+        along = float(von_mises(stress)[0]) / self.strength
+        between = float(layer_stress(stress, up)[0]) / layers
+        return layers if between > along else self.strength
+
     def worst(self, result: Calculated, up: Array | None) -> tuple[float, int]:
-        used = utilisation(result.stress, self.material, self.strength, up)
+        used = self.used(result.stress, up)
         place = int(np.argmax(used))
         return float(used[place]), place
 
@@ -192,20 +206,23 @@ class StressCase:
         number = len(self.results)
         if number >= len(MESH_STEPS):
             return False
-        rule = self.sizes.scaled(MESH_STEPS[number])
         room = MAX_ELEMENTS / (3.0 if number == 0 else 1.0)
-        mesh = None
-        for _ in range(4):
-            mesh = self.mesher.mesh(rule)
-            if mesh.elements <= room:
+        least = MORE_ELEMENTS * self.elements[-1] if number else 0
+        factor = MESH_STEPS[number]
+        for _ in range(6):
+            mesh = self.mesher.mesh(self.sizes.scaled(factor))
+            if mesh.elements > room:
+                factor *= 1.1 * (mesh.elements / room) ** (1 / 3)
+            elif mesh.elements < least:
+                factor *= 0.8
+            else:
                 break
-            rule = rule.scaled(1.1 * (mesh.elements / room) ** (1 / 3))
-            if number == 0:
-                self.sizes = rule
-        if mesh is None or mesh.elements > 1.5 * room:
+        else:
+            if number:
+                return False
             raise CalculationError("The part has too many small details for this calculation.")
-        if number and mesh.elements < 1.3 * self.results[-1].solution.solid_mesh.elements:
-            return False
+        if number == 0:
+            self.sizes = self.sizes.scaled(factor)
         load = fem.Load(self.loaded, self.force, self.share)
         solution = fem.solve(mesh, self.held, load, self.material.stiffness, self.material.poisson)
         self.results.append(self._judge(solution))
@@ -258,9 +275,8 @@ def _outline(solution: Solution) -> Ints:
 
 def _surface_points(solution: Solution, outline: Ints) -> tuple[Array, Array]:
     """Points on the surface, closer together than the nodes, with the averaged stress there."""
-    weights = np.array(
-        [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]]
-        + [[1 / 3, 1 / 3, 1 / 3]]
+    weights = (
+        np.array([[6, 0, 0], [0, 6, 0], [0, 0, 6], [3, 3, 0], [0, 3, 3], [3, 0, 3], [2, 2, 2]]) / 6
     )
     points = np.einsum("wk,tkc->twc", weights, solution.nodes[outline]).reshape(-1, 3)
     stress = np.einsum("wk,tkc->twc", weights, solution.node_stress[outline]).reshape(-1, 6)
@@ -283,7 +299,7 @@ def in_zones(zones: Sequence[Zone], points: Array) -> Any:
                     ends.append(zone.points[row] + (zone.points[row] - inner) / 2)
             groups.setdefault(round(radius, 2), []).append(_fill(ends, radius / 4))
     for radius, pieces in groups.items():
-        tree = cKDTree(np.concatenate(pieces))
+        tree = KDTree(np.concatenate(pieces))
         distance, _ = tree.query(points, distance_upper_bound=radius)
         found |= distance < radius
     return found

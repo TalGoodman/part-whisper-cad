@@ -22,7 +22,8 @@ from netgen.occ import OCCGeometry
 from numpy.typing import NDArray
 from pyamg.multilevel import MultilevelSolver
 from pyamg.relaxation.smoothing import change_smoothers
-from scipy.spatial import cKDTree
+from scipy.linalg import cho_factor, cho_solve
+from scipy.spatial import KDTree
 from skfem import Basis, ElementTetP2, FacetBasis, MeshTet
 
 from part_whisper.checks.solid import Surface
@@ -158,7 +159,7 @@ class Solution:
         """Stress at points inside the part, straight from the element each one lies in."""
         mesh = self.solid_mesh.mesh
         corners = mesh.p.T[mesh.t.T]
-        tree = cKDTree(corners.mean(axis=1))
+        tree = KDTree(corners.mean(axis=1))
         count = min(40, len(corners))
         _, near = tree.query(points, k=count)
         near = near.reshape(len(points), count)
@@ -298,7 +299,7 @@ def _solve(matrix: Any, force: Array, nodes: Array, free: Ints, edges: Ints) -> 
     ).levels
     first = MultilevelSolver.Level()
     first.A, first.P, first.R = matrix, up, down
-    solver = MultilevelSolver([first, *levels], coarse_solver="pinv")
+    solver = MultilevelSolver([first, *levels], coarse_solver=_Coarsest())
     smoother = [("block_gauss_seidel", {"sweep": "symmetric"})]
     change_smoothers(solver, smoother, smoother)
     history: list[float] = []
@@ -309,6 +310,21 @@ def _solve(matrix: Any, force: Array, nodes: Array, free: Ints, edges: Ints) -> 
     if not np.isfinite(left) or left > 1e-3:
         raise CalculationError("The stress calculation did not reach a result.")
     return answer.reshape(-1, 3), len(history) - 1
+
+
+class _Coarsest:
+    """Solves the smallest level directly. Much faster than the choices that pyamg offers."""
+
+    def __init__(self) -> None:
+        self._factor: Any = None
+
+    def __call__(self, matrix: Any, force: Array) -> Array:
+        if self._factor is None:
+            full = matrix.toarray()
+            # A tiny extra stiffness, because a group of few nodes can't turn on its own.
+            full[np.diag_indices_from(full)] += 1e-10 * np.abs(full).max()
+            self._factor = cho_factor(full)
+        return cho_solve(self._factor, force.ravel()).reshape(force.shape)
 
 
 def _rigid_movements(nodes: Array) -> Array:

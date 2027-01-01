@@ -7,17 +7,18 @@ Owner: engineering-checks.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Literal
 
 import cadquery as cq
 import numpy as np
+from OCP.BRepAdaptor import BRepAdaptor_Surface
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 from part_whisper.built_part import Triangles
 from part_whisper.checks.solid import Array, Ints, triangle_normals
-from part_whisper.contracts import PrintDirection, PrinterSettings
+from part_whisper.contracts import PrintDirection, PrinterSettings, Verdict
 
 DirectionId = Literal["x+", "x-", "y+", "y-", "z+", "z-"]
 
@@ -30,10 +31,13 @@ DIRECTIONS: tuple[tuple[DirectionId, tuple[float, float, float], str], ...] = (
     ("y-", (0.0, -1.0, 0.0), "lying on its back"),
 )
 SAME_HEIGHT = 1e-3
-ANGLE_ROOM = 0.2
-"""Degrees. A face at exactly the limit still counts as printable."""
+ANGLE_ROOM = 0.5
+"""Degrees. A face at exactly the limit still counts as printable, also when it is round and its
+flat triangles are a little steeper than the real surface."""
 SMALLEST_OVERHANG = 0.5
 """mm2. Less than this is rounding."""
+LEDGE_LINES = 2.0
+"""A ledge may reach out this many printed lines without supports"""
 
 
 @dataclass(slots=True)
@@ -47,8 +51,6 @@ class Overhang:
     height: float
     footprint: tuple[float, float]
     starts_in_air: bool
-    small_holes: int = 0
-    bridges: int = 0
 
     @property
     def needs_supports(self) -> bool:
@@ -71,8 +73,6 @@ class PrintModel:
     """For every edge: the third point of both triangles, n x 2"""
     hole_diameter: Array
     """Per triangle: diameter of the round hole it belongs to, 0 when there is none"""
-    hole_axis: Array
-    warnings: list[str] = field(default_factory=list)
 
 
 def read_model(solid: Any, mesh: Triangles) -> PrintModel:
@@ -94,7 +94,6 @@ def read_model(solid: Any, mesh: Triangles) -> PrintModel:
     order = np.lexsort((edges[:, 1], edges[:, 0]))
     edges, third, owner = edges[order], third[order], owner[order]
     twin = np.flatnonzero((edges[1:] == edges[:-1]).all(axis=1))
-    diameter, axis = _hole_walls(solid, points[triangles], normals)
     return PrintModel(
         points,
         triangles,
@@ -103,18 +102,16 @@ def read_model(solid: Any, mesh: Triangles) -> PrintModel:
         np.stack([owner[twin], owner[twin + 1]], axis=1),
         edges[twin],
         np.stack([third[twin], third[twin + 1]], axis=1),
-        diameter,
-        axis,
+        _hole_walls(solid, points[triangles], normals),
     )
 
 
-def _hole_walls(solid: Any, corners: Array, normals: Array) -> tuple[Array, Array]:
+def _hole_walls(solid: Any, corners: Array, normals: Array) -> Array:
     diameter = np.zeros(len(corners))
-    axes = np.zeros((len(corners), 3))
     for face in solid.Faces():
         if face.geomType() != "CYLINDER":
             continue
-        cylinder = face._geomAdaptor().Cylinder()
+        cylinder = BRepAdaptor_Surface(face.wrapped).Cylinder()
         radius = cylinder.Radius()
         middle = cq.Vector(cylinder.Axis().Location())
         base = np.array(middle.toTuple())
@@ -123,13 +120,13 @@ def _hole_walls(solid: Any, corners: Array, normals: Array) -> tuple[Array, Arra
         across = offset - (offset @ line)[..., None] * line
         on_wall = (np.abs(np.linalg.norm(across, axis=-1) - radius) < 1e-3).all(axis=1)
         inward = (normals * across.mean(axis=1)).sum(-1) < 0
-        found = on_wall & inward
-        diameter[found] = 2 * radius
-        axes[found] = line
-    return diameter, axes
+        diameter[on_wall & inward] = 2 * radius
+    return diameter
 
 
-def look_from(model: PrintModel, up: tuple[float, float, float], printer: PrinterSettings) -> Overhang:
+def look_from(
+    model: PrintModel, up: tuple[float, float, float], printer: PrinterSettings
+) -> Overhang:
     """Overhangs, print bed and height for one direction."""
     upward = np.array(up)
     height = model.points @ upward
@@ -139,14 +136,15 @@ def look_from(model: PrintModel, up: tuple[float, float, float], printer: Printe
     on_bed = (at < SAME_HEIGHT).all(axis=1) & (slope < -0.999)
     limit = np.sin(np.radians(printer.overhang_deg + ANGLE_ROOM))
     hanging = (slope < -limit) & ~on_bed & (model.areas > 1e-9)
+    # The roof of a small round hole, or of the round end of a slot, holds itself.
+    small_hole = (model.hole_diameter > 0) & (
+        model.hole_diameter <= printer.unsupported_hole_mm + 1e-6
+    )
+    hanging &= ~small_hole
 
     needs = np.zeros(len(slope), dtype=bool)
-    small_holes = bridges = 0
     for region in _regions(model, hanging):
-        kind = _prints_anyway(model, region, height, slope, upward, printer)
-        small_holes += kind == "hole"
-        bridges += kind == "bridge"
-        needs[region] = kind is None
+        needs[region] = not _prints_anyway(model, region, height, slope, upward, printer)
 
     flat = [axis for axis in range(3) if abs(up[axis]) < 0.5]
     size = np.ptp(model.points, axis=0)
@@ -157,8 +155,6 @@ def look_from(model: PrintModel, up: tuple[float, float, float], printer: Printe
         height=float(height.max()),
         footprint=(float(size[flat[0]]), float(size[flat[1]])),
         starts_in_air=_starts_in_air(model, height, slope),
-        small_holes=small_holes,
-        bridges=bridges,
     )
 
 
@@ -195,13 +191,8 @@ def _prints_anyway(
     slope: Array,
     upward: Array,
     printer: PrinterSettings,
-) -> Literal["hole", "bridge", "ledge"] | None:
-    """Why this hanging surface needs no supports, or None when it needs them."""
-    diameter = model.hole_diameter[region]
-    small_hole = (diameter > 0) & (diameter <= printer.unsupported_hole_mm + 1e-6)
-    if small_hole.all():
-        return "hole"
-
+) -> bool:
+    """True for a narrow ledge, and for a flat surface that plastic can bridge."""
     inside = np.zeros(len(slope), dtype=bool)
     inside[region] = True
     member = inside[model.pairs]
@@ -218,12 +209,10 @@ def _prints_anyway(
         spots = np.concatenate(
             [model.points[model.triangles[region]].reshape(-1, 3), ends.mean(axis=1)]
         )
-        if _distance_to_lines(spots, ends[held]).max() <= printer.nozzle_mm + 1e-6:
-            return "ledge"
+        if _distance_to_lines(spots, ends[held]).max() <= LEDGE_LINES * printer.nozzle_mm + 1e-6:
+            return True
     flat = slope[region] < -np.cos(np.radians(1.0))
-    if (flat | small_hole).all() and _is_bridge(ends, held, upward, printer.bridge_mm):
-        return "bridge"
-    return None
+    return bool(flat.all()) and _is_bridge(ends, held, upward, printer.bridge_mm)
 
 
 def _distance_to_lines(points: Array, lines: Array) -> Array:
@@ -297,3 +286,96 @@ def direction_result(
         needs_supports=view.needs_supports,
         strength_factor=None if factor is None else round(factor, 3),
     )
+
+
+# ---------------------------------------------------------------------------- choosing
+
+_ORDER: dict[bool, list[tuple[Verdict, bool]]] = {
+    # Supports were ruled out by the user: a borderline part without them comes before a part that
+    # looks OK but needs them. A part that is likely too weak never does.
+    True: [
+        ("looks_ok", False),
+        ("borderline", False),
+        ("looks_ok", True),
+        ("borderline", True),
+        ("likely_too_weak", False),
+        ("likely_too_weak", True),
+    ],
+    # Otherwise strength comes first, because supports can be removed after printing.
+    False: [
+        ("looks_ok", False),
+        ("looks_ok", True),
+        ("borderline", False),
+        ("borderline", True),
+        ("likely_too_weak", False),
+        ("likely_too_weak", True),
+    ],
+}
+
+
+def rank(
+    view: Overhang,
+    printer: PrinterSettings,
+    verdict: Verdict | None,
+    spare: float | None,
+    no_supports: bool,
+) -> tuple[float, ...]:
+    """Smaller is better. `spare` is the safety factor divided by the required one."""
+    group = _ORDER[no_supports].index((verdict or "looks_ok", view.needs_supports))
+    # Small differences in strength must not decide, and more than twice the need helps nobody.
+    strength = 0.0 if spare is None else -round(min(spare, 2.0) * 5) / 5
+    return (
+        0.0 if fits(view, printer) else 1.0,
+        group,
+        round(view.area, 1),
+        strength,
+        -round(view.contact, 1),
+        round(view.height, 1),
+    )
+
+
+def explain(
+    number: int,
+    views: list[Overhang],
+    verdicts: list[Verdict | None],
+    spares: list[float | None],
+    printer: PrinterSettings,
+) -> str:
+    """One sentence on why this direction was chosen, compared with the best other one."""
+    label = DIRECTIONS[number][2]
+    chosen = views[number]
+    start = (
+        f"Printed {label}, the part needs {'supports' if chosen.needs_supports else 'no supports'}"
+    )
+    spare = spares[number]
+    others = [i for i in range(len(views)) if i != number and fits(views[i], printer)]
+
+    def weaker(i: int) -> bool:
+        other = spares[i]
+        return spare is not None and other is not None and min(other, 2.0) < 0.95 * min(spare, 2.0)
+
+    if not chosen.needs_supports:
+        rivals = [i for i in others if not views[i].needs_supports and weaker(i)]
+        if rivals:
+            # Name the one that looks most tempting on the print bed.
+            rival = max(rivals, key=lambda i: views[i].contact)
+            return (
+                f"{start} and is stronger than {DIRECTIONS[rival][2]}, because there the load "
+                "pulls more at the joints between the layers."
+            )
+        strong = [i for i in others if views[i].needs_supports and spare is not None]
+        better = [i for i in strong if (spares[i] or 0) > 1.1 * (spare or 0)]
+        if better and verdicts[number] != "looks_ok":
+            best = max(better, key=lambda i: spares[i] or 0)
+            return f"{start}, but it would be stronger {DIRECTIONS[best][2]}, with supports."
+        if any(views[i].needs_supports for i in others):
+            return f"{start}, and it lies well on the print bed."
+        return f"{start}, like in every other direction, and it lies well on the print bed."
+    free = [i for i in others if not views[i].needs_supports and weaker(i)]
+    if free:
+        rival = max(free, key=lambda i: spares[i] or 0)
+        return (
+            f"{start}, but it is stronger than {DIRECTIONS[rival][2]}, where no supports are "
+            "needed but the load pulls more at the joints between the layers."
+        )
+    return f"{start}, because parts of it hang over in every direction. This one needs the fewest."

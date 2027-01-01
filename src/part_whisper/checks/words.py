@@ -1,0 +1,243 @@
+"""The sentences that the checks show to the user.
+
+People without engineering knowledge rely on them. They must not promise anything: a part is never
+called safe, certified or guaranteed, and what was not checked is always listed.
+
+Owner: engineering-checks.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator, Sequence
+from typing import Any
+
+from part_whisper.checks.materials import MATERIALS, MaterialData
+from part_whisper.contracts import Verdict
+from part_whisper.recipe.schema import LoadRequirement, Material, Parameter, Recipe, SpecialUse
+
+HEADLINES: dict[Verdict, str] = {
+    "looks_ok": "Looks OK",
+    "borderline": "Borderline",
+    "likely_too_weak": "Likely too weak",
+    "could_not_check": "Could not check",
+    "not_rated": "Not rated",
+}
+
+_USES: dict[SpecialUse, str] = {
+    "holds_people": "parts that hold people",
+    "vehicle": "parts for vehicles",
+    "climbing": "climbing equipment",
+    "pressure": "parts under pressure",
+    "lifting": "lifting equipment",
+    "medical": "parts for medical use",
+}
+
+
+def special_use_notice(use: SpecialUse) -> str:
+    return (
+        f"PartWhisper does not rate {_USES[use]}, because people can get hurt when such a part "
+        "breaks. You can still use the model, but its strength was not checked at all. Ask a "
+        "qualified engineer before anyone relies on it."
+    )
+
+
+def not_checked(material: Material) -> list[str]:
+    """Everything that the strength check leaves out. Always shown."""
+    data = MATERIALS[material]
+    items = [
+        "Wall screws, anchors and the wall itself. The calculation holds the whole marked face, "
+        "but screws hold it only at a few points.",
+        "Impact, for example when something falls on the part or pulls at it suddenly.",
+        "Repeated loads. A part can break after many loads that it holds once.",
+    ]
+    if data.printed:
+        items += [
+            f"Heat. {data.label} gets soft from about {data.softens_at:.0f} °C.",
+            "Print quality. The strength values are for a solid print (100% infill) with layers "
+            "that stick together well.",
+            "Slow bending of plastic under a constant load. It goes on for weeks and months.",
+        ]
+    else:
+        items += [
+            "Heat.",
+            "The quality of the material and of the work on it, such as welding.",
+        ]
+    items += [
+        "Thin parts that suddenly bend to the side when they are pressed together (buckling).",
+        "The weight of the part itself.",
+    ]
+    return items
+
+
+CREEP_PLA = (
+    "PLA slowly gives way under a constant load. This part can bend more and more over weeks and "
+    "months, also at room temperature, and may break later. This was not calculated. For a load "
+    "that stays on, PETG or ABS in a thicker shape, or metal, is the better choice."
+)
+
+
+def load_text(load: LoadRequirement) -> str:
+    """What the user asked for, in the same words as the interface uses."""
+    if load.said:
+        return load.said
+    if load.mass_kg is not None:
+        return f"Holds {load.mass_kg:g} kg"
+    return f"Holds {load.force_n:g} newtons"
+
+
+# ------------------------------------------------------------------------------- places
+
+_BODY_FACES = {
+    "left": "the left side",
+    "right": "the right side",
+    "front": "the front",
+    "back": "the back",
+    "bottom": "the underside",
+    "top": "the top",
+    "inner_floor": "the floor",
+    "inner_wall": "the wall",
+    "inner_left": "the left wall",
+    "inner_right": "the right wall",
+    "floor_front": "the floor",
+    "floor_back": "the floor",
+    "wall_front": "the wall",
+    "wall_back": "the wall",
+    "top_left": "the top of the left wall",
+    "top_right": "the top of the right wall",
+    "inner_bottom": "the floor inside",
+    "inner_top": "the ceiling inside",
+    "inner_front": "the front wall",
+    "inner_back": "the back wall",
+}
+_FEATURES = {
+    "hole": "a hole",
+    "slot": "a slot",
+    "pocket": "a recess",
+    "boss": "a raised pillar",
+    "rib": "the rib",
+    "fillet": "a rounded edge",
+    "chamfer": "a slanted edge",
+}
+
+
+def face_words(recipe: Recipe, name: str) -> str | None:
+    """Plain words for a face name such as "rib.slope", or None when there are none."""
+    feature_id, _, face = name.partition(".")
+    try:
+        kind = recipe.feature(feature_id).type
+    except KeyError:
+        return None
+    if kind == "hole" and recipe.feature(feature_id).for_screw:
+        return "a screw hole"
+    return _FEATURES.get(kind) or _BODY_FACES.get(face)
+
+
+def place_words(share: Sequence[float]) -> str:
+    """Where a point lies in the part. `share` runs from 0 to 1 along X, Y and Z."""
+    names = (("on the left", "on the right"), ("at the front", "at the back"))
+    words = []
+    for value, (low, high) in zip(
+        share, (*names, ("near the bottom", "near the top")), strict=True
+    ):
+        if value < 0.3:
+            words.append(low)
+        elif value > 0.7:
+            words.append(high)
+    return ", ".join(words) if words else "in the middle of the part"
+
+
+def weak_sentence(recipe: Recipe, near: Sequence[str], share: Sequence[float]) -> str:
+    """One sentence on where the weakest spot is."""
+    words = []
+    for name in near:
+        text = face_words(recipe, name)
+        if text and text not in words:
+            words.append(text)
+    where = place_words(share)
+    if len(words) >= 2:
+        return f"The weakest spot is where {words[0]} meets {words[1]}, {where}."
+    if words:
+        return f"The weakest spot is at {words[0]}, {where}."
+    return f"The weakest spot is {where}."
+
+
+# ---------------------------------------------------------------------------- sliders
+
+_NAME = re.compile(r"(?<![a-z0-9_])[a-z_][a-z0-9_]*")
+_THICK = re.compile(r"thick|wall|rib|web", re.IGNORECASE)
+
+
+def names_in(value: Any) -> set[str]:
+    """Parameter names in a formula, or in any list of formulas."""
+    if isinstance(value, str):
+        return set(_NAME.findall(value)) - {"min", "max", "through"}
+    if isinstance(value, list):
+        return set().union(*(names_in(item) for item in value)) if value else set()
+    return set()
+
+
+def _sizes(feature: Any) -> Iterator[tuple[str, Any]]:
+    for name in ("thickness", "wall", "legs", "size", "diameter", "length", "width", "height"):
+        if hasattr(feature, name):
+            yield name, getattr(feature, name)
+    outline = getattr(feature, "outline", None)
+    if outline is not None:
+        points = [outline.start]
+        for segment in outline.segments:
+            points += [segment.to, *([segment.via] if segment.kind == "arc" else [])]
+        yield "outline", points
+
+
+def thickness_parameters(recipe: Recipe, features: Sequence[str] | None = None) -> list[Parameter]:
+    """Sliders that set how thick the material is, in the order of the recipe.
+
+    A slider counts when a feature uses it as its thickness or its wall, or when the outline or the
+    size of a body uses it and its name or label says "thickness", "wall" or "rib".
+    """
+    found: set[str] = set()
+    for feature in recipe.features:
+        if features is not None and feature.id not in features:
+            continue
+        if feature.type in ("hole", "slot", "pocket"):
+            continue
+        for field, value in _sizes(feature):
+            names = names_in(value)
+            if field in ("thickness", "wall"):
+                found |= names
+            else:
+                found |= {
+                    name
+                    for name in names
+                    if _THICK.search(name) or _THICK.search(recipe.parameter(name).label)
+                }
+    return [p for p in recipe.parameters if p.id in found and p.unit == "mm"]
+
+
+def suggestion(
+    recipe: Recipe,
+    near: Sequence[str],
+    kind: str | None,
+    material: MaterialData,
+    passed: bool,
+) -> str:
+    """One sentence on what would help at the weakest spot."""
+    features = []
+    for name in near:
+        feature = recipe.feature(name.partition(".")[0])
+        # A hole has no thickness of its own, so look at the body it is in.
+        features += [feature.id, str(getattr(feature, "on", "")).partition(".")[0]]
+    sliders = thickness_parameters(recipe, features or None)
+    start = "To make it even stronger, " if passed else "What would help: "
+    steps = []
+    if sliders:
+        steps.append(f"raise “{sliders[0].label}”")
+    elif kind != "held_edge":
+        steps.append("make the part thicker there")
+    if kind == "inner_corner":
+        steps.append("round the sharp inner corner there (add a fillet)")
+    elif kind == "held_edge":
+        steps.append("make the part thicker toward the face where it is held")
+    elif not passed:
+        steps.append("use a stronger material" if material.printed else "shorten the lever arm")
+    return start + ", or ".join(steps) + "."
