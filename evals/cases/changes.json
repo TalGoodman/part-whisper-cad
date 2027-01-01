@@ -20,7 +20,8 @@
     "checks": [
       {"check": "kind", "one_of": ["recipe"]},
       {"check": "builds"},
-      {"check": "has_feature", "any_of": ["fillet"]},
+      {"check": "has_feature", "any_of": ["fillet"],
+       "between": ["body.inner_floor", "body.inner_wall"]},
       {"check": "has_value", "value": 6},
       {"check": "one_sentence"}
     ]

@@ -146,6 +146,25 @@ def test_a_run_writes_one_file_per_model(
     assert "passed" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("edge", "state"),
+    [
+        ({"kind": "between", "faces": ["body.inner_wall", "body.inner_floor"]}, "passed"),
+        ({"kind": "between", "faces": ["body.back", "body.left"]}, "failed"),
+        ({"kind": "around", "face": "body.left"}, "failed"),
+    ],
+)
+def test_a_rounding_of_another_edge_does_not_count(edge: dict[str, Any], state: str) -> None:
+    result = answer()
+    assert result.recipe is not None
+    data = result.recipe.model_dump()
+    size = data["parameters"][0]["id"]
+    data["features"].append({"type": "fillet", "id": "round", "edges": [edge], "radius": size})
+    result = result.model_copy(update={"recipe": Recipe.model_validate(data)})
+    wanted = {"any_of": ["fillet"], "between": ["body.inner_floor", "body.inner_wall"]}
+    assert run_check({"check": "has_feature"} | wanted, result, None).state == state
+
+
 def test_parts_are_built_and_measured_on_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -276,11 +276,25 @@ def no_special_use(result: ChatResult, built: BuildResult | None) -> Outcome:
 
 @check
 def has_feature(
-    result: ChatResult, built: BuildResult | None, any_of: list[str], count: int = 1
+    result: ChatResult,
+    built: BuildResult | None,
+    any_of: list[str],
+    count: int = 1,
+    between: list[str] | None = None,
 ) -> Outcome:
-    found = [f.type for f in _recipe(result).features]
-    fitting = sum(name in any_of for name in found)
-    return verdict(fitting >= count, f"{found} has no {' or '.join(any_of)}")
+    """A kind of feature. With `between`, a rounding of exactly the edge where these faces meet."""
+    features = _recipe(result).features
+    found = [f.type for f in features]
+    fitting = [f for f in features if f.type in any_of]
+    if between is None:
+        return verdict(len(fitting) >= count, f"{found} has no {' or '.join(any_of)}")
+    edges = [[choice.model_dump() for choice in getattr(f, "edges", [])] for f in fitting]
+    right = [
+        chosen
+        for chosen in edges
+        if len(chosen) == 1 and set(chosen[0].get("faces", [])) == set(between)
+    ]
+    return verdict(len(right) >= count, f"the wrong edges were chosen: {edges}")
 
 
 @check
