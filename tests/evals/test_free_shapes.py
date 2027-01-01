@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from evals.run import Case, judge, load_cases
 
+from evals import fit
 from part_whisper.ai.by_pieces import compiled
 from part_whisper.ai.describe import describe, part_name
 from part_whisper.ai.draft import Draft, complete
@@ -18,7 +19,7 @@ from part_whisper.ai.plan import Plan
 from part_whisper.contracts import ChatResult
 from part_whisper.geometry import build_part
 from part_whisper.geometry import describe as measure
-from tests.ai.test_by_pieces import cut, piece, plan, understood
+from tests.ai.test_by_pieces import cut, made, piece, plan, solid, understood
 
 CASES = {case.id: case for case in load_cases(only="free_shapes")}
 CAP = piece("cap", "block", (34, 34, 14), inside="open_bottom", wall=2)
@@ -152,3 +153,13 @@ GOOD: list[tuple[str, dict[str, Any]]] = [
 @pytest.mark.parametrize(("name", "answer"), GOOD, ids=[name for name, _ in GOOD])
 def test_a_good_part_passes(name: str, answer: dict[str, Any]) -> None:
     assert verdict(CASES[name], answer, repaired=True) == set()
+
+
+def test_legs_are_counted_in_a_level_cut() -> None:
+    answer = plan(
+        piece("top", "block", (80, 50, 4)),
+        piece("legs", "round", (6, 6, 38), on="top", side="bottom", count=4, arrange="corners"),
+    )
+    found = solid(made("a small table with four legs", answer))
+    assert fit.separate(found, 0.2) == 4
+    assert fit.separate(found, 0.97) == 1

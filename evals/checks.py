@@ -535,10 +535,20 @@ def pegs(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
 
 
 @check
-def slots(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
+def separate(result: ChatResult, built: BuildResult | None, count: int, height: float) -> Outcome:
+    """So many legs at this share of the height."""
+    found = fit.separate(built, height) if built and built.ok else 0
+    return verdict(found == count, f"{found} separate pieces at {height:.0%} instead of {count}")
+
+
+@check
+def slots(
+    result: ChatResult, built: BuildResult | None, count: int, at_least: bool = False
+) -> Outcome:
     """Long openings that go all the way through a flat part, next to its middle."""
     found = fit.long_openings(built) if built and built.ok else 0
-    return verdict(found == count, f"{found} long slots instead of {count}")
+    ok = found >= count if at_least else found == count
+    return verdict(ok, f"{found} long slots instead of {count}")
 
 
 @check

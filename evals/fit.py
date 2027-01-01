@@ -245,6 +245,30 @@ def free_through(built: BuildResult, axis: int) -> bool:
     return not scan.material(axis, spot)[0]
 
 
+def separate(built: BuildResult, share: float) -> int:
+    """How many separate pieces a level cut through the part shows, such as the legs of a table."""
+    if built.mesh is None:
+        return 0
+    scan = Scan.of(built.mesh)
+    z = scan.low[2] + share * (scan.high[2] - scan.low[2])
+    rows = np.arange(scan.low[1] + 0.25, scan.high[1], 0.5)
+    groups: list[set[int]] = []
+    before: list[tuple[float, float, int]] = []
+    for runs in scan.material(0, np.array([[y, z] for y in rows])):
+        now: list[tuple[float, float, int]] = []
+        for low, high in runs:
+            touching = {g for a, b, g in before if a < high and low < b}
+            if not touching:
+                groups.append({len(groups)})
+                touching = {len(groups) - 1}
+            joined = set.union(*(groups[g] for g in touching))
+            for g in joined:
+                groups[g] = joined
+            now.append((low, high, min(joined)))
+        before = now
+    return len({min(group) for group in groups})
+
+
 def pegs(built: BuildResult) -> int:
     """How many separate things stick out at the front or the back, cut 3 mm behind their ends."""
     if built.mesh is None:
