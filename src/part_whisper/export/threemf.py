@@ -4,7 +4,7 @@ The file follows the 3MF core specification 1.4. The part is turned into the pri
 print check and stands on the print bed.
 
 The strength check assumes a part that is solid inside (docs/ENGINEERING.md, section 2) and no
-special layer height or number of walls. So the only print setting in the file is an infill of 100 %:
+special layer height or number of walls. So the only print setting in the file is the infill, 100 %:
 
 - PrusaSlicer reads it from `Metadata/Slic3r_PE_model.config`.
 - Cura reads it from the `cura:` entry of the object.
