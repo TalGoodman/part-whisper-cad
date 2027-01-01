@@ -174,7 +174,9 @@ _BEFORE = re.compile(r"^(?:small|large|big|simple|custom|3d[- ]printed|printed)\
 
 def part_name(task: str, fallback: str = "Part") -> str:
     """What the user wants to make, without praise and without a material."""
-    name = name_from(task)
+    task = re.sub(r"\b(NEMA|VESA|CR|AA|AAA) (?=\d)", "\\1\xad", task)  # no cut at this number
+    name = name_from(re.split(r"\b(?:made|from|joining|that|consisting|featuring)\b", task, maxsplit=1)[0])
+    name = name.replace("\xad", " ")
     words = [w for w in name.split() if not mentions_material(w)]
     name = " ".join(words)
     if not name or without_claims(f"{name} for that thing.") != f"{name} for that thing.":
@@ -202,7 +204,7 @@ def describe(recipe: Recipe, built: BuildResult | None, name: str | None = None)
         parts.append(hollow)
     if openings:
         parts.append(f"with {_list(openings[:4]).rstrip(',')}".replace(", and", " and"))
-    elif len(bodies) == 1 and not hollow:
+    elif not parts:
         parts.append("solid, without holes")
     return f"{', '.join([text, *parts])}."
 

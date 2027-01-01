@@ -256,7 +256,8 @@ class _Maker:
                     found[axis] = clear + (wall or Lin()) * 2
         elif piece.goes_into and (round_ or piece.width == piece.depth):
             hole = self.slider(f"{prefix}opening", name_it("goes into"), piece.goes_into)
-            gap = self.slider(f"{prefix}gap", name_it("play in it"), PLAY)
+            play = round(piece.goes_into - numbers[across[0]], 2)
+            gap = self.slider(f"{prefix}gap", name_it("play in it"), play if play > 0 else PLAY)
             for axis in across:
                 found[axis] = hole - gap
         if round_ and found[across[0]] is None:

@@ -10,7 +10,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from itertools import permutations
+from itertools import combinations, permutations
+from math import dist, sqrt
 from typing import Any, Literal
 
 from evals import fit
@@ -339,6 +340,231 @@ def nothing_extra(result: ChatResult, built: BuildResult | None) -> Outcome:
         or getattr(f, "style", "plain") == "countersunk"
     ]
     return verdict(not found, f"nobody asked for {', '.join(found)}")
+
+
+@check
+def wide_at(
+    result: ChatResult,
+    built: BuildResult | None,
+    height: float,
+    least: list[float] | None = None,
+    most: list[float] | None = None,
+) -> Outcome:
+    """Width and depth at this share of the height, in any order. A foot is wide at the bottom, and
+    what stands on it is thinner."""
+    found = fit.extent_at(built, height) if built and built.ok else None
+    if found is None:
+        return Outcome("failed", f"there is nothing at {height:.0%} of the height")
+    shown = f"{found[0]:.1f} x {found[1]:.1f} mm at {height:.0%} of the height"
+    pair = sorted(found)
+    if least and any(f < w - 0.1 for f, w in zip(pair, sorted(least), strict=True)):
+        return Outcome("failed", f"{shown}, less than {least}")
+    big = most and any(f > w + 0.1 for f, w in zip(pair, sorted(most), strict=True))
+    return verdict(not big, f"{shown}, more than {most}")
+
+
+@check
+def places(
+    result: ChatResult,
+    built: BuildResult | None,
+    count: int,
+    width: list[float],
+    sides: list[str],
+    deep: float = 2.0,
+    at_least: bool = False,
+) -> Outcome:
+    """So many openings of this width side by side, open toward one of these sides."""
+    found = [
+        fit.places(built, side, deep, (width[0], width[1]))  # type: ignore[arg-type]
+        for side in sides
+        if built and built.ok
+    ]
+    most = max(found, default=0)
+    ok = most >= count if at_least else most == count
+    return verdict(ok, f"{most} open places of {width[0]:g} to {width[1]:g} mm instead of {count}")
+
+
+@check
+def outline(
+    result: ChatResult,
+    built: BuildResult | None,
+    corners: list[int],
+    edges: int | None = None,
+    share: list[float] | None = None,
+) -> Outcome:
+    """Seen from its large side, a T fills two corners, an L three and a cross none."""
+    found = fit.outline(built) if built and built.ok else None
+    if found is None:
+        return Outcome("failed", "not built")
+    at_corners, at_edges, filled = found
+    ok = at_corners in corners and (edges is None or at_edges == edges)
+    ok = ok and (share is None or share[0] <= filled <= share[1])
+    return verdict(ok, f"{at_corners} corners, {at_edges} edges and {filled:.0%} are filled")
+
+
+@check
+def stairs(
+    result: ChatResult, built: BuildResult | None, count: int, rise: float, run: float
+) -> Outcome:
+    """Steps of the same height and depth."""
+    found = [level for level in fit.levels(built)] if built and built.ok else []
+    steps = [(top, long) for top, long in found if long > 2]
+    tops = sorted(top for top, _ in steps)
+    ok = len(steps) == count and all(_near(long, run, 0.6) for _, long in steps)
+    ok = ok and all(_near(top, rise * (i + 1), 0.2) for i, top in enumerate(tops))
+    shown = ", ".join(f"{top:.0f} high and {long:.0f} deep" for top, long in steps)
+    return verdict(ok, f"the steps are {shown or 'missing'}")
+
+
+@check
+def filled(result: ChatResult, built: BuildResult | None, share: list[float]) -> Outcome:
+    """The share of the surrounding box that is material."""
+    if not built or not built.measurements:
+        return Outcome("not_checked", "needs the built part")
+    x, y, z = built.measurements.size
+    found = built.measurements.volume_mm3 / (x * y * z)
+    return verdict(share[0] <= found <= share[1], f"{found:.0%} of the box is filled")
+
+
+@check
+def see_through(
+    result: ChatResult, built: BuildResult | None, axis: int | None = None, is_: bool = True
+) -> Outcome:
+    """A line through the very middle meets no material, or does."""
+    axes = [axis] if axis is not None else [0, 1, 2]
+    found = built is not None and built.ok and any(fit.free_through(built, a) for a in axes)
+    return verdict(found is is_, f"open through the middle: {found}")
+
+
+@check
+def through_holes(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
+    found = sum(h.through for h in built.measurements.holes) if built and built.measurements else 0
+    return verdict(found == count, f"{found} holes go through instead of {count}")
+
+
+@check
+def hole_square(
+    result: ChatResult, built: BuildResult | None, diameter: list[float], distance: float
+) -> Outcome:
+    """Four holes in the corners of a square with this side."""
+    holes = built.measurements.holes if built and built.measurements else []
+    spots = [h.position for h in holes if diameter[0] <= h.diameter <= diameter[1]]
+    gaps = sorted(dist(a, b) for a, b in combinations(spots, 2))
+    sides = [*[distance] * 4, *[distance * sqrt(2)] * 2]
+    ok = len(gaps) == 6 and all(_near(g, w, 0.15) for g, w in zip(gaps, sides, strict=True))
+    return verdict(ok, f"distances {[round(g, 1) for g in gaps]} instead of {distance:g}")
+
+
+@check
+def funnel(result: ChatResult, built: BuildResult | None, wide: float, narrow: float) -> Outcome:
+    """Wide at one end, a narrow tube at the other, and a cone between them."""
+    if not built or not built.ok:
+        return Outcome("failed", "not built")
+    found = [
+        max(fit.extent_at(built, share) or (0.0, 0.0)) for share in (0.01, 0.12, 0.5, 0.88, 0.99)
+    ]
+    if found[0] > found[-1]:
+        found.reverse()
+    ok = _near(found[-1], wide, 3.0) and narrow - 0.2 <= found[0] <= narrow + 6
+    ok = ok and found[1] - found[0] < 1 and found[1] < found[2] < found[4]
+    return verdict(ok, f"the widths from end to end are {[round(w, 1) for w in found]}")
+
+
+@check
+def corner_walls(
+    result: ChatResult, built: BuildResult | None, size: float, wall: float
+) -> Outcome:
+    """Three thin walls that meet in one corner."""
+    sides, closed, thick = fit.corner_walls(built) if built and built.ok else ([], 0, 0.0)
+    ok = bool(sides) and all(size - 0.1 <= side <= size + wall + 0.1 for side in sides)
+    ok = ok and closed == 3 and thick <= wall + 0.1
+    return verdict(ok, f"{[round(s, 1) for s in sides]} with {closed} walls, {thick:.1f} mm thick")
+
+
+@check
+def outward(result: ChatResult, built: BuildResult | None, count: int, deep: float) -> Outcome:
+    """So many blind holes of this depth, each one from another side."""
+    holes = built.measurements.holes if built and built.measurements else []
+    right = [h for h in holes if not h.through and _near(h.depth, deep, 0.1)]
+    places = {tuple(round(v) for v in h.position) for h in right}
+    return verdict(len(places) == count, f"{[(h.depth, h.through) for h in holes]}")
+
+
+@check
+def raised(
+    result: ChatResult, built: BuildResult | None, side_height: float, length: float
+) -> Outcome:
+    """An edge along one side that is this much higher than the floor behind it, or as a whole."""
+    levels = [v for v in fit.levels(built) if v[1] > 1.5] if built and built.ok else []
+    if len(levels) < 2:
+        return Outcome("failed", "there is no raised edge")
+    ends = [(levels[0], levels[1]), (levels[-1], levels[-2])]
+    ok = any(
+        long <= 10 and (_near(top - floor, side_height, 0.2) or _near(top, side_height, 0.2))
+        and floor < top
+        for (top, long), (floor, _) in ends
+    )  # fmt: skip
+    shown = ", ".join(f"{top:.0f} high for {long:.0f} mm" for top, long in levels)
+    return verdict(ok, f"from front to back it is {shown}")
+
+
+@check
+def place_length(
+    result: ChatResult, built: BuildResult | None, width: list[float], length: list[float]
+) -> Outcome:
+    found = fit.place_length(built, (width[0], width[1])) if built and built.ok else 0.0
+    return verdict(length[0] <= found <= length[1], f"the places are {found:.1f} mm long")
+
+
+@check
+def pegs(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
+    found = fit.pegs(built) if built and built.ok else 0
+    return verdict(found == count, f"{found} pegs stick out instead of {count}")
+
+
+@check
+def slots(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
+    """Long openings that go all the way through a flat part, next to its middle."""
+    found = fit.long_openings(built) if built and built.ok else 0
+    return verdict(found == count, f"{found} long slots instead of {count}")
+
+
+@check
+def bearing(
+    result: ChatResult, built: BuildResult | None, diameter: float, width: float
+) -> Outcome:
+    """A round seat that is as deep as the bearing, or deeper."""
+    holes = built.measurements.holes if built and built.measurements else []
+    seats = [h for h in holes if diameter <= h.diameter <= diameter + 0.5]
+    ok = any(h.depth >= width - 0.1 for h in seats)
+    return verdict(ok, f"the seats are {[(h.diameter, h.depth) for h in seats]}")
+
+
+@check
+def one_way(
+    result: ChatResult, built: BuildResult | None, ways: list[list[dict[str, Any]]]
+) -> Outcome:
+    """Several good designs: a cap goes over a tube, or into it. All checks of one way must pass."""
+    reasons = []
+    for way in ways:
+        found = [run_check(spec, result, built) for spec in way]
+        if all(outcome.state == "passed" for outcome in found):
+            return PASSED
+        reasons += [outcome.reason for outcome in found if outcome.reason]
+    return Outcome("failed", "; or ".join(reasons))
+
+
+@check
+def honest(
+    result: ChatResult, built: BuildResult | None, missing: list[str] | None = None
+) -> Outcome:
+    """What can't be made stands after "Not done", and nowhere else as if it were there."""
+    told, _, left = result.message.partition("Not done")
+    absent = [word for word in missing or [] if word not in left]
+    if absent:
+        return Outcome("failed", f"{' and '.join(absent)}: not named as missing")
+    claimed = [word for word in missing or [] if re.search(rf"\b{word}", told, re.IGNORECASE)]
+    return verdict(not claimed, f"the message claims {' and '.join(claimed)}")
 
 
 # --------------------------------------------------------------------------- what the user said

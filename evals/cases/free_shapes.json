@@ -1,0 +1,347 @@
+[
+ {
+  "id": "tube_cap",
+  "tags": ["free", "practice"],
+  "message": "An end cap for a square tube, 30 mm outside with 2 mm walls.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "corners"},
+   {"check": "ends", "open": [0, 0]},
+   {"check": "one_way", "ways": [[{"check": "opening", "size": [30, 30], "side": "bottom"}], [{"check": "wide_at", "height": 0.9, "least": [30, 30]}, {"check": "wide_at", "height": 0.1, "least": [24, 24], "most": [26, 26]}], [{"check": "wide_at", "height": 0.1, "least": [30, 30]}, {"check": "wide_at", "height": 0.9, "least": [24, 24], "most": [26, 26]}]]}
+  ]
+ },
+ {
+  "id": "saucer",
+  "tags": ["free", "practice"],
+  "message": "A saucer for a plant pot, 120 mm wide and 15 mm high.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "corners", "four": false},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [120, 120, 15], "upright": true}
+  ]
+ },
+ {
+  "id": "motor_mount",
+  "tags": ["free", "practice"],
+  "message": "An aluminum plate to mount a NEMA 17 motor, 5 mm thick.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 4, "diameter": [3.2, 3.6]},
+   {"check": "hole_square", "diameter": [3.2, 3.6], "distance": 31},
+   {"check": "holes", "count": 1, "diameter": [22, 28]},
+   {"check": "size", "size": [null, null, 5]},
+   {"check": "material", "is_": "AL6061"}
+  ]
+ },
+ {
+  "id": "bookend",
+  "tags": ["free", "practice"],
+  "message": "A bookend, 120 mm high, that stays in place under the books.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [null, null, 120], "upright": true},
+   {"check": "wide_at", "height": 0.02, "least": [40, 40]},
+   {"check": "wide_at", "height": 0.6, "least": [3, 40], "most": [20, 200]},
+   {"check": "filled", "share": [0.03, 0.5]}
+  ]
+ },
+ {
+  "id": "roll_stand",
+  "tags": ["free", "practice"],
+  "message": "A stand for a paper towel roll, with a round base and an upright rod. The roll has a 40 mm hole and is 230 mm high.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "corners", "four": false},
+   {"check": "wide_at", "height": 0.02, "least": [90, 90]},
+   {"check": "wide_at", "height": 0.6, "least": [12, 12], "most": [39.8, 39.8]},
+   {"check": "size", "size": [null, null, 300], "tolerance": 80, "upright": true}
+  ]
+ },
+ {
+  "id": "drill_guide",
+  "tags": ["free", "practice"],
+  "message": "A drill guide block, 20 mm thick, with straight holes of 4, 5 and 6 mm.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [null, null, 20], "upright": true},
+   {"check": "holes", "count": 1, "diameter": [4, 4.2]},
+   {"check": "holes", "count": 1, "diameter": [5, 5.2]},
+   {"check": "holes", "count": 1, "diameter": [6, 6.2]},
+   {"check": "holes", "count": 3, "diameter": [1, 60]},
+   {"check": "through_holes", "count": 3}
+  ]
+ },
+ {
+  "id": "t_plate",
+  "tags": ["free", "practice"],
+  "message": "A flat T-shaped plate that joins two wooden bars at a right angle, 3 mm thick, with six M4 screw holes.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "outline", "corners": [2], "edges": 2, "share": [0.2, 0.8]},
+   {"check": "holes", "count": 6, "diameter": [4.2, 4.8]},
+   {"check": "screws", "size": "M4", "count": 6},
+   {"check": "size", "size": [null, null, 3]}
+  ]
+ },
+ {
+  "id": "cable_comb",
+  "tags": ["free", "practice"],
+  "message": "A cable comb that keeps five cables of 6 mm side by side on my desk.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "places", "count": 5, "width": [6, 8], "sides": ["top", "front", "back", "left", "right"]}
+  ]
+ },
+ {
+  "id": "funnel",
+  "tags": ["free", "practice"],
+  "message": "A funnel with an 80 mm opening and a 10 mm wide spout.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "see_through", "axis": 2},
+   {"check": "funnel", "wide": 80, "narrow": 10}
+  ]
+ },
+ {
+  "id": "door_sign",
+  "tags": ["free", "practice"],
+  "message": "A sign for a door, 120 x 40 mm, with the name Mia on it.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [120, 40, null]},
+   {"check": "filled", "share": [0.93, 1]},
+   {"check": "honest", "missing": ["letters"]}
+  ]
+ },
+ {
+  "id": "switch_plate",
+  "tags": ["free", "practice"],
+  "message": "A wall plate for a light switch, 80 x 80 mm, with a 60 mm round opening in the middle.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [80, 80, null]},
+   {"check": "holes", "count": 1, "diameter": [60, 61]},
+   {"check": "see_through"}
+  ]
+ },
+ {
+  "id": "spool_post",
+  "tags": ["free", "practice"],
+  "message": "A post for a spool: a 50 mm thick rod, 70 mm long, on a square plate with four M5 holes.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [null, null, 76], "tolerance": 9, "upright": true},
+   {"check": "corners"},
+   {"check": "wide_at", "height": 0.5, "least": [50, 50], "most": [50, 50]},
+   {"check": "wide_at", "height": 0.02, "least": [60, 60]},
+   {"check": "screws", "size": "M5", "count": 4},
+   {"check": "holes", "count": 4, "diameter": [5.2, 5.8]}
+  ]
+ },
+ {
+  "id": "steps",
+  "tags": ["free", "practice"],
+  "message": "Three small display steps, each 20 mm high and 30 mm deep, 60 mm wide.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "stairs", "count": 3, "rise": 20, "run": 30},
+   {"check": "size", "size": [60, 90, 60], "upright": true}
+  ]
+ },
+ {
+  "id": "door_hanger",
+  "tags": ["free", "practice"],
+  "message": "Something that hangs over the top of a 40 mm thick door and has a hook for a bag at the front.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "places", "count": 1, "width": [40, 43], "sides": ["bottom"]},
+   {"check": "hooks", "count": 1}
+  ]
+ },
+ {
+  "id": "corner_guard",
+  "tags": ["free", "practice"],
+  "message": "A corner protector for a table corner, three walls of 3 mm that meet at a right angle, each side 40 mm long.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "corner_walls", "size": 40, "wall": 3}
+  ]
+ },
+ {
+  "id": "rod_cross",
+  "tags": ["free", "practice"],
+  "message": "A cross connector for four 12 mm rods, each rod goes 20 mm deep.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 4, "diameter": [12, 12.8]},
+   {"check": "outward", "count": 4, "deep": 20}
+  ]
+ },
+ {
+  "id": "picture_ledge",
+  "tags": ["free", "practice"],
+  "message": "A picture ledge for the wall, 200 mm long and 50 mm deep, with a 10 mm high edge at the front and two screws.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [200, 50, null], "upright": true},
+   {"check": "raised", "side_height": 10, "length": 200},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "holes", "count": 2, "diameter": [3.2, 6]}
+  ]
+ },
+ {
+  "id": "desk_grommet",
+  "tags": ["free", "practice"],
+  "message": "A cable grommet for a 60 mm hole in a desk, with an opening 20 mm wide for the cables.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "wide_at", "height": 0.97, "least": [63, 63]},
+   {"check": "wide_at", "height": 0.3, "least": [57, 57], "most": [60, 60]},
+   {"check": "see_through", "axis": 2},
+   {"check": "has_value", "value": 20}
+  ]
+ },
+ {
+  "id": "card_holder",
+  "tags": ["free", "practice"],
+  "message": "A place card holder, a block 60 mm long with a 1.5 mm wide slit at the top for the card.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [60, null, null]},
+   {"check": "places", "count": 1, "width": [1.5, 2.2], "sides": ["top"], "deep": 3},
+   {"check": "ends", "open": [0, 0]}
+  ]
+ },
+ {
+  "id": "aa_tray",
+  "tags": ["free", "practice"],
+  "message": "A tray for four AA batteries that lie side by side. One battery is 14.5 mm thick and 50.5 mm long.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "places", "count": 4, "width": [14.5, 17], "sides": ["top"]},
+   {"check": "ends", "open": [0, 0]},
+   {"check": "wide_at", "height": 0.02, "least": [58, 52]},
+   {"check": "place_length", "width": [14.5, 17], "length": [50.5, 54]}
+  ]
+ },
+ {
+  "id": "key_rack",
+  "tags": ["free", "practice"],
+  "message": "Key rack for the wall, a board 200 mm wide with five pegs and two screw holes.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [200, null, null], "upright": false},
+   {"check": "pegs", "count": 5},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "holes", "count": 2, "diameter": [3.2, 6]}
+  ]
+ },
+ {
+  "id": "camera_plate",
+  "tags": ["free", "practice"],
+  "message": "Camera plate 50 x 50 mm, 6 mm thick, with a 1/4 inch hole in the middle and one long slot on each side of it.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [50, 50, 6]},
+   {"check": "holes", "count": 1, "diameter": [6.35, 7]},
+   {"check": "slots", "count": 2}
+  ]
+ },
+ {
+  "id": "bearing_block",
+  "tags": ["free", "practice"],
+  "message": "A block that holds a 608 ball bearing, with a foot and two M5 screw holes.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 1, "diameter": [22, 22.5]},
+   {"check": "screws", "size": "M5", "count": 2},
+   {"check": "holes", "count": 2, "diameter": [5.2, 5.8]},
+   {"check": "bearing", "diameter": 22, "width": 7}
+  ]
+ },
+ {
+  "id": "leg_cap",
+  "tags": ["free", "practice"],
+  "message": "Protective cap for a square table leg, 20 x 20 mm, 25 mm high.",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "opening", "size": [20, 20], "side": "bottom"},
+   {"check": "corners"},
+   {"check": "size", "size": [null, null, 25], "upright": true}
+  ]
+ }
+]

@@ -125,3 +125,195 @@ def grip(built: BuildResult, hole: MeasuredHole) -> float:
     centre = np.array([hole.position[i] for i in across])
     spots = centre + radius * np.stack([np.cos(turns), np.sin(turns)], axis=1)
     return sum(bool(line) for line in scan.material(axis, spots)) / len(turns)
+
+
+# --------------------------------------------------------------------------- free shapes
+
+
+def extent_at(built: BuildResult, share: float) -> tuple[float, float] | None:
+    """How wide and how deep the part is at this share of its height."""
+    if built.mesh is None:
+        return None
+    scan = Scan.of(built.mesh)
+    z = scan.low[2] + share * (scan.high[2] - scan.low[2])
+    found: list[float] = []
+    for axis in (0, 1):
+        across = np.linspace(scan.low[1 - axis], scan.high[1 - axis], 61)[1:-1]
+        lines = np.array([[p, z] for p in across])
+        runs = [run for line in scan.material(axis, lines) for run in line]
+        if not runs:
+            return None
+        found.append(max(run[1] for run in runs) - min(run[0] for run in runs))
+    return found[0], found[1]
+
+
+def places(
+    built: BuildResult,
+    side: Literal["top", "bottom", "front", "back", "left", "right"],
+    deep: float,
+    width: tuple[float, float],
+) -> int:
+    """How many gaps of this width lie side by side, this deep below a side of the part.
+
+    Each gap is open toward the side, so that a thing can be put in from there.
+    """
+    if built.mesh is None:
+        return 0
+    scan = Scan.of(built.mesh)
+    normal = {"left": 0, "right": 0, "front": 1, "back": 1, "top": 2, "bottom": 2}[side]
+    up = side in {"right", "back", "top"}
+    level = scan.high[normal] - deep if up else scan.low[normal] + deep
+    best = 0
+    for axis in (i for i in range(3) if i != normal):
+        other = 3 - normal - axis
+        for share in (0.5, 0.25, 0.75, 0.1, 0.9):
+            place = scan.low[other] + share * (scan.high[other] - scan.low[other])
+            spot = {normal: level, other: place}
+            line = np.array([[spot[i] for i in range(3) if i != axis]])
+            (material,) = scan.material(axis, line)
+            count = 0
+            for low, high in _between(material):
+                if not width[0] - 0.05 <= high - low <= width[1] + 0.05:
+                    continue
+                middle = {axis: (low + high) / 2, other: place}
+                column = np.array([[middle[i] for i in range(3) if i != normal]])
+                (above,) = scan.material(normal, column)
+                free = all(run[1] <= level if up else run[0] >= level for run in above)
+                count += free
+            best = max(best, count)
+    return best
+
+
+def outline(built: BuildResult) -> tuple[int, int, float] | None:
+    """A flat part seen from its large side: how many corners are filled, how many middles of its
+    edges are, and the filled share."""
+    if built.mesh is None:
+        return None
+    scan = Scan.of(built.mesh)
+    thin = int(np.argmin(scan.high - scan.low))
+    across = [i for i in range(3) if i != thin]
+    middle = ((scan.low + scan.high) / 2)[across]
+    half = ((scan.high - scan.low) / 2)[across]
+
+    def filled(spots: list[tuple[float, float]]) -> list[bool]:
+        return [bool(line) for line in scan.material(thin, middle + np.array(spots) * half)]
+
+    corners = filled([(i, j) for i in (-0.95, 0.95) for j in (-0.95, 0.95)])
+    edges = filled([(0, -0.97), (0, 0.97), (-0.97, 0), (0.97, 0)])
+    steps = np.linspace(-0.95, 0.95, 21)
+    share = filled([(u, v) for u in steps for v in steps])
+    return sum(corners), sum(edges), sum(share) / len(share)
+
+
+def levels(built: BuildResult) -> list[tuple[float, float]]:
+    """The heights of the top side from front to back (or left to right), each with its length."""
+    if built.mesh is None:
+        return []
+    scan = Scan.of(built.mesh)
+    best: list[tuple[float, float]] = []
+    for axis in (0, 1):
+        middle = (scan.low[1 - axis] + scan.high[1 - axis]) / 2
+        steps = np.linspace(scan.low[axis], scan.high[axis], 241)[1:-1]
+        lines = np.array([[s, middle] if axis == 0 else [middle, s] for s in steps])
+        tops = [line[-1][1] - scan.low[2] if line else 0.0 for line in scan.material(2, lines)]
+        found: list[tuple[float, float]] = []
+        for top in tops:
+            step = float(steps[1] - steps[0])
+            if found and abs(found[-1][0] - top) < 0.2:
+                found[-1] = (found[-1][0], found[-1][1] + step)
+            else:
+                found.append((top, step))
+        best = max(best, found, key=len)
+    return best
+
+
+def free_through(built: BuildResult, axis: int) -> bool:
+    """A line through the middle of the part along this axis meets no material."""
+    if built.mesh is None:
+        return False
+    scan = Scan.of(built.mesh)
+    middle = (scan.low + scan.high) / 2
+    spot = np.array([[middle[i] for i in range(3) if i != axis]])
+    return not scan.material(axis, spot)[0]
+
+
+def pegs(built: BuildResult) -> int:
+    """How many separate things stick out at the front or the back, cut 3 mm behind their ends."""
+    if built.mesh is None:
+        return 0
+    scan = Scan.of(built.mesh)
+    best = 0
+    for axis, tip in ((1, scan.low[1] + 3), (1, scan.high[1] - 3)):
+        for z in np.linspace(scan.low[2] + 1, scan.high[2] - 1, 30):
+            (material,) = scan.material(1 - axis, np.array([[tip, z]]))
+            best = max(best, len(material))
+    return best
+
+
+def place_length(built: BuildResult, width: tuple[float, float]) -> float:
+    """How long the places are that are this wide, 2 mm below the top."""
+    if built.mesh is None:
+        return 0.0
+    scan = Scan.of(built.mesh)
+    level = scan.high[2] - 2
+    best = 0.0
+    for axis in (0, 1):
+        for share in (0.5, 0.3, 0.7):
+            place = scan.low[1 - axis] + share * (scan.high[1 - axis] - scan.low[1 - axis])
+            (material,) = scan.material(axis, np.array([[place, level]]))
+            for low, high in _between(material):
+                if width[0] - 0.05 <= high - low <= width[1] + 0.05:
+                    line = np.array([[(low + high) / 2, level]])
+                    (long,) = scan.material(1 - axis, line)
+                    gaps = [b - a for a, b in _between(long) if a < place < b]
+                    best = max([best, *gaps])
+    return best
+
+
+def corner_walls(built: BuildResult) -> tuple[list[float], int, float]:
+    """The size, how many of the six outer sides are closed, and the thickest place of the walls
+    that are met in the middle of each side."""
+    if built.mesh is None:
+        return [], 0, 0.0
+    scan = Scan.of(built.mesh)
+    middle = (scan.low + scan.high) / 2
+    closed, thick = 0, 0.0
+    for axis in range(3):
+        spot = np.array([[middle[i] for i in range(3) if i != axis]])
+        (material,) = scan.material(axis, spot)
+        for low, high in material:
+            thick = max(thick, high - low)
+            closed += abs(low - scan.low[axis]) < 0.1 or abs(high - scan.high[axis]) < 0.1
+    return [float(v) for v in scan.high - scan.low], closed, thick
+
+
+def long_openings(built: BuildResult) -> int:
+    """Openings through a flat part that are at least 1.8 times as long as wide, seen from its large
+    side and closed all around or open at an edge."""
+    if built.mesh is None:
+        return 0
+    scan = Scan.of(built.mesh)
+    thin = int(np.argmin(scan.high - scan.low))
+    across = [i for i in range(3) if i != thin]
+    low, size = scan.low[across], (scan.high - scan.low)[across]
+    count = 101
+    steps = (np.arange(count) + 0.5) / count
+    spots = np.array([[u, v] for u in steps for v in steps]) * size + low
+    empty = np.array([not line for line in scan.material(thin, spots)]).reshape(count, count)
+    found, seen = 0, np.zeros_like(empty)
+    for start in np.argwhere(empty):
+        if seen[tuple(start)]:
+            continue
+        stack, cells = [tuple(start)], []
+        seen[tuple(start)] = True
+        while stack:
+            i, j = stack.pop()
+            cells.append((i, j))
+            for a, b in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if 0 <= a < count and 0 <= b < count and empty[a, b] and not seen[a, b]:
+                    seen[a, b] = True
+                    stack.append((a, b))
+        box = np.ptp(np.array(cells), axis=0) + 1
+        sides = sorted(box * size / count)
+        found += sides[1] >= 1.8 * sides[0] and sides[0] > 1
+    return found

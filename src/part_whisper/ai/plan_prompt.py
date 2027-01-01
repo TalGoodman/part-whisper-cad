@@ -187,6 +187,19 @@ PLAN_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
         ),
     ),
     (
+        "inner corner brace for a wooden crate, three plates of 50 x 50 mm",
+        _plan(
+            "Three plates meet in one corner at right angles: one lies, one stands at its back and "
+            "one at its left.",
+            {"lies on the bottom": "floor", "rear wall": "back_wall", "side wall": "left_wall"},
+            [
+                _piece("floor", "block", (50, 50, 4)),
+                _piece("back_wall", "block", (50, 4, 46), "floor", "top", "back_edge"),
+                _piece("left_wall", "block", (4, 50, 46), "floor", "top", "left_edge"),
+            ],
+        ),
+    ),
+    (
         "corner connector for three 10 mm tubes, 15 mm deep",
         _plan(
             "Three tubes are pushed into a block from the left, from the front and from above. It "

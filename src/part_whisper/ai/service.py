@@ -37,9 +37,10 @@ from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.purpose import Purpose, purpose_of
 from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows, lopsided
-from part_whisper.ai.said import weights
+from part_whisper.ai.said import lengths_mm, weights
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.sense import Gap, cannot_do
+from part_whisper.ai.standards import standards_in
 from part_whisper.ai.tidy import asks_hole, asks_sunk, hole_larger_than_part, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out, unsure
@@ -57,6 +58,8 @@ from part_whisper.server.models import AppSettings, ProviderStatus
 
 TRIES = 3
 """The first answer, and at most two corrections"""
+PATIENCE = 20.0
+"""Seconds after which the last way to a part gets only one try"""
 
 EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
 """Tokens of a usual answer, thinking included"""
@@ -227,7 +230,11 @@ class _Talk:
         return reply.text
 
     async def correct[Model: BaseModel](
-        self, ask: Ask, model: type[Model], use: Callable[[Model], Awaitable[Any]]
+        self,
+        ask: Ask,
+        model: type[Model],
+        use: Callable[[Model], Awaitable[Any]],
+        tries: int = TRIES,
     ) -> Any:
         """Ask, check and, if needed, send the errors back at most twice.
 
@@ -235,7 +242,7 @@ class _Talk:
         """
         turns = list(ask.turns)
         problem = DraftProblem(["no answer"])
-        for attempt in range(TRIES):
+        for attempt in range(tries):
             text = "{}"
             try:
                 text = await self.ask(Ask(ask.name, ask.system, turns, ask.schema, attempt))
@@ -345,7 +352,7 @@ class _Service:
             # A usual thing leaves nothing open, whatever the AI would like to know.
             may_ask = False
             facts = facts.model_copy(update={"wish": "part"})
-        questions = as_questions(facts) if may_ask and needs_questions(facts) else []
+        questions = as_questions(facts) if may_ask and needs_questions(facts, text) else []
         if loads:
             others = [question for question in questions if question.id != LOAD]
             questions = [load_question(loads), *others[:1]]
@@ -494,6 +501,9 @@ class _Service:
         self, facts: Understanding, text: str, answers: dict[str, str]
     ) -> ChatResult:
         """The AI writes the features itself."""
+        ask = self.design_ask(facts, text, answers)
+        # The user should not wait a second time as long as for the plans before this.
+        tries = 1 if time.perf_counter() - self.talk.started > PATIENCE else TRIES
         best: list[tuple[int, Made]] = []
         sent_back = False
 
@@ -518,7 +528,7 @@ class _Service:
             return part
 
         try:
-            part = await self.talk.correct(self.design_ask(facts, text, answers), Draft, use)
+            part = await self.talk.correct(ask, Draft, use, tries)
         except DraftProblem as problem:
             if not best:
                 return self.result("not_understood", gave_up(problem))
@@ -563,6 +573,7 @@ class _Service:
         wishes = [*part.missing, *left_out(recipe, facts, text, part.built)]
         names = [wish.for_user for wish in wishes if wish.for_user]
         if written := cannot_do(text):
+            open_wishes = [wish for wish in open_wishes if not cannot_do(wish)]
             names = [*written, *(name for name in names if not name.startswith("text or a picture"))]
         names = list(dict.fromkeys(names))
         note = f" Not done as you asked: {cut('; '.join(names), 300)}." if names else ""
@@ -685,12 +696,13 @@ def neutral(facts: Understanding, text: str) -> Shape:
 _TYPICAL = Understanding(wish="part", shape="bracket", task="")
 
 
-def needs_questions(facts: Understanding) -> bool:
+def needs_questions(facts: Understanding, text: str = "") -> bool:
     """Only when nothing concrete was said, or when the wishes contradict each other.
 
     Small models like to ask for sizes and materials. These are assumed, listed and have sliders.
     """
-    concrete = facts.sizes or facts.load or facts.screws or facts.max_size
+    told = facts.sizes or facts.load or facts.screws or facts.max_size
+    concrete = told or lengths_mm(text) or standards_in(text)
     return bool(facts.conflict) or facts.wish == "unclear" or not concrete
 
 

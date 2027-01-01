@@ -458,12 +458,7 @@ def _requirements(features: list[Any], facts: Understanding, text: str) -> Requi
         if ids:
             count = said_count(wanted, text) or wanted.count
             screws.append(screw_requirement(wanted, ids[:20], count, text))
-    material: Material = facts.material or "PLA"
-    named = facts.material is not None and names_material(text, material)
-    if facts.material and not named and mentions_material(text):
-        # The text names another material, or one of something else: "for a steel rod".
-        others: list[Material] = [m for m in MATERIAL_NAMES if names_material(text, m)]
-        material, named = (others[0], True) if others else ("PLA", False)
+    material, named = chosen_material(facts, text)
     return Requirements(
         load=load_requirement(facts.load, text),
         screws=screws,
@@ -474,6 +469,31 @@ def _requirements(features: list[Any], facts: Understanding, text: str) -> Requi
         # The words of the user are surer than the label that the AI chose.
         special_use=special_use_in(text) or facts.special_use,
     )
+
+
+_THINGS_OF_METAL = re.compile(
+    r"\b(?:steel|metal|alumini?um|plastic|stahl|metall|kunststoff)[ -]?(?:\w+ )?(?:screws?|bolts?|nails?"
+    r"|rods?|pipes?|tubes?|balls?|wires?|cables?|ropes?|sheets?|bottles?|schrauben?|rohre?n?|stangen?)\b",
+    re.IGNORECASE,
+)
+"""Other things that are made of it: "with two steel screws" """
+
+
+def chosen_material(facts: Understanding, text: str) -> tuple[Material, bool]:
+    """The material, and whether the user has named it. What the text says counts, also when the AI
+    left the field empty. Any plastic is fine for PLA, and "metal" means aluminum."""
+    own = _THINGS_OF_METAL.sub(" ", text)
+    named: list[Material] = [
+        m for m in MATERIAL_NAMES if mentions_material(own) and names_material(own, m)
+    ]
+    if facts.material in named:
+        return facts.material, True
+    if named:
+        return named[0], True
+    if facts.material and not mentions_material(text):
+        # Nobody spoke of a material, or the AI read it in words that we don't know.
+        return facts.material, False
+    return "PLA", False
 
 
 def _made_for(features: Iterable[Any], size: str) -> list[Any]:

@@ -193,6 +193,14 @@ def ring_spots(count: int) -> list[tuple[float, float]]:
 # --------------------------------------------------------------------------- making room
 
 
+_OF_A_PIECE = re.compile(
+    r"(?:high|tall|hohe[nrsm]?)\s+(?:[a-z]+\s+)?(?:lip|edge|rim|wall|border|ledge|post|rod|back|front|side"
+    r"|arm|hook|kante|rand|wand)\b",
+    re.IGNORECASE,
+)
+""" "A 10 mm high edge" is the height of the edge alone"""
+
+
 class _Room:
     def __init__(self, plan: Plan, text: str) -> None:
         self.plan = plan
@@ -230,12 +238,29 @@ class _Room:
                  "Use fewer or smaller ones, or put them on another piece"]
             )  # fmt: skip
         size = math.ceil(size)
+        twin = self.square_twin(piece, axis)
         for other in list(self.family(piece, axis)):
             set_dim(other, axis, size)
             if other.shape in {"round", "hexagon", "cone"} and axis != along_of_before(other, axis):
                 for across in range(3):
                     if across not in {axis, along_of_before(other, axis)}:
                         set_dim(other, across, size)
+        if twin is not None and dims(piece)[twin] < size and not self.named(dims(piece)[twin]):
+            self.grow(piece, twin, size, None, why)
+
+    def shrink(self, piece: Piece, axis: int, needed: float) -> None:
+        """A plate that is several times as long as its row of holes is a waste of material."""
+        alone = len(self.plan.pieces) == 1 and len(self.plan.cuts) == 1
+        now = dims(piece)[axis]
+        if alone and piece.shape == "block" and now > 1.7 * needed and not self.named(now):
+            set_dim(piece, axis, math.ceil(1.15 * needed))
+
+    def square_twin(self, piece: Piece, axis: int) -> int | None:
+        """The other side of a square plate, which grows with this one."""
+        sizes = dims(piece)
+        equal = [i for i in range(3) if i != axis and abs(sizes[i] - sizes[axis]) < 0.01]
+        asked = re.search(r"\bsquared?\b|quadrat|מרובע|ריבוע", self.text, re.IGNORECASE)
+        return equal[0] if asked and len(equal) == 1 and piece.shape == "block" else None
 
     # ------------------------------------------------------------------ one piece
 
@@ -273,9 +298,11 @@ class _Room:
         if piece.goes_into:
             across = [i for i in range(3) if i != along_of(piece)]
             even = abs(dims(piece)[across[0]] - dims(piece)[across[1]]) < 0.02 * piece.goes_into
+            now = min(dims(piece)[i] for i in across)
+            loose = 0.6 * piece.goes_into <= now < piece.goes_into - PLAY
             if even or piece.shape != "block":
                 for axis in across:
-                    set_dim(piece, axis, max(piece.goes_into - PLAY, 0.5))
+                    set_dim(piece, axis, now if loose else max(piece.goes_into - PLAY, 0.5))
             else:
                 piece.goes_into = None
 
@@ -457,6 +484,8 @@ class _Room:
             self.grow(piece, across, -(-number // columns) * pitch + edge, None, why)
             cut.arrange, cut.spacing = "grid", None
             return
+        self.shrink(piece, axis, needed)
+        self.shrink(piece, across, max(wide + edge, 0.35 * needed, 15.0))
         self.grow(piece, axis, needed, None, why)
         if not long_hole:
             self.grow(piece, across, wide + edge, cut.widths[0], why)
@@ -495,16 +524,14 @@ class _Room:
 
     def whole_height(self) -> None:
         """ "120 mm high" is the height of the part, not of the piece that stands on a foot."""
-        named = re.search(
-            r"(?:total|overall|whole|gesamt)", self.text, re.IGNORECASE
-        )
         heights = [
             mm for name, mm in said.named_sizes(self.text) if name == "height"
         ]
         if len(set(heights)) != 1 or re.search(r"\b(?:each|je|every)\b", self.text, re.IGNORECASE):
             return
-        _ = named
         high = heights[0]
+        if _OF_A_PIECE.search(self.text):
+            return
         for piece in self.plan.pieces:
             parent = self.pieces.get(piece.on or "")
             if (
