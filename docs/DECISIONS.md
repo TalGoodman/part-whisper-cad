@@ -47,3 +47,13 @@ Decisions made after the build prompt. Newest at the bottom.
 - **The model list works from the project file** (2027-01-01). Tested with a list that held only
   haiku: a request for sonnet was not followed. The session ran on the account's default model
   instead, without a message. Agent reports therefore name the model that ran.
+- **The license is Apache-2.0, confirmed by the owner** (2027-01-01). CadQuery uses the same one, no
+  package that we use asks for another, and it covers patents and limits liability. Open CASCADE and
+  Netgen are LGPL, which fits because users install them unchanged. A ready-made installer would contain
+  them, so their rules have to be checked before one is offered.
+- **The table and the report name the load that was calculated** (2027-01-01), never the words of the
+  user, because those can hold another number, also in a file from somebody else.
+- **An opening that another feature cuts into a plain hole is no fault** (2027-01-01), such as the mouth
+  of a clip. A screw hole with an open side is still reported.
+- **A feedback fix may change only a short list of places without the owner** (2027-01-01). A script
+  compares the files with this list and stops for everything else.
