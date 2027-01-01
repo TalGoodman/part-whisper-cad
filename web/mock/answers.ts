@@ -21,6 +21,10 @@ import type {
 import { factorText } from '../src/units.ts'
 import { buildMock, CantBuild, type MockPart } from './parts.ts'
 
+const NO_LOAD = 'No load is given for this part. Say in the chat what it has to hold, and the strength check starts.'
+const PRINTED_FLAT = 'Printed standing as drawn, the part needs no supports, and it lies well on the print bed.'
+const LIGHTER = 'The part now weighs 37 g instead of 43 g, which is 15% less. Its strength still looks OK: it has 3.3 times the strength it needs, and 3 times is wanted. Under the load it bends 0.96 mm instead of 0.63 mm.'
+
 const DENSITY = { PLA: 1.24, PETG: 1.27, ABS: 1.04, AL6061: 2.7, S235: 7.85 }
 const STRENGTH = { PLA: 50, PETG: 45, ABS: 38, AL6061: 276, S235: 235 }
 
@@ -254,9 +258,9 @@ export function lighter(recipe: Recipe): LighterResult {
   const thickness = value(recipe, 'thickness')
   const locked = recipe.parameters.some((parameter) => parameter.id === 'thickness' && parameter.source === 'user')
   if (!thickness || thickness <= 4 || locked)
-    return { found: false, recipe: null, before_g, after_g: null, tried: 14, passed: 0, explanation: 'No lighter version passed the strength and print checks.', changes: [] }
+    return { found: false, recipe: null, before_g, after_g: null, tried: 14, passed: 0, explanation: 'No lighter version passes. 14 versions were tried, and each of them was too weak, too thin to make, needed supports, or broke one of your requirements.', changes: [] }
   const light = change(recipe, { thickness: 4, rib_thickness: 4 })
-  return { found: true, recipe: light, before_g, after_g: build(light).weight_g, tried: 14, passed: 5, explanation: LIGHTER, changes: [`Thickness: 4 mm instead of ${thickness} mm`, 'Rib thickness: 4 mm instead of 5 mm'] }
+  return { found: true, recipe: light, before_g, after_g: build(light).weight_g, tried: 14, passed: 5, explanation: LIGHTER.replace('37 g', `${round(build(light).weight_g!, 0)} g`).replace('43 g', `${round(before_g, 0)} g`).replace('15%', `${round(100 - (100 * build(light).weight_g!) / before_g, 0)}%`), changes: [`Thickness: 4 mm instead of ${thickness} mm`, 'Rib thickness: 4 mm instead of 5 mm'] }
 }
 
 // ------------------------------------------------------------------ chat
@@ -284,7 +288,7 @@ export function chat(request: ChatRequest, settings: SettingsView, examples: Exa
     const width = request.recipe.parameters.find((parameter) => parameter.id === 'width' || parameter.id === 'plate_diameter')
     if (width) {
       const to = Math.min(width.max, wide ? Number(wide[1]) : width.value + 20)
-      return { ...answer, kind: 'recipe', message: `It is now ${to} mm wide.`, recipe: change(request.recipe, { [width.id]: to }), changed_parameters: [width.id] }
+      return { ...answer, kind: 'recipe', message: `“${width.label}” changed from ${width.value} mm to ${to} mm.`, recipe: change(request.recipe, { [width.id]: to }), changed_parameters: [width.id] }
     }
   }
   return answer

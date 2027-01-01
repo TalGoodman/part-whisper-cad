@@ -13,6 +13,11 @@ from part_whisper.i18n.catalog import PLURAL_FORMS, TRANSLATED, Entry, Hole, cat
 LTR, AUTO, END = "\u2066", "\u2068", "\u2069"
 
 
+def plain(text: str) -> str:
+    """In Hebrew, with common spaces"""
+    return translate(text, "he").replace("\u00a0", " ")
+
+
 def holes(line: tuple[str | Hole, ...]) -> set[str]:
     return {part.name for part in line if isinstance(part, Hole)}
 
@@ -66,10 +71,21 @@ def test_numbers_are_written_as_the_user_writes_them() -> None:
     assert number("4.5 mm", "en") == "4.5 mm"
 
 
+def test_a_number_stays_on_one_line_with_its_unit() -> None:
+    assert "60\u00a0x\u00a050\u00a0x\u00a060\u00a0mm" in translate("Largest size 60 x 50 x 60 mm", "de")
+    assert "\u00a0" not in translate("Largest size 60 x 50 x 60 mm", "en")
+
+
+def test_several_unknown_sentences_stay_one_text() -> None:
+    """Their order must not be turned around by marks around each of them."""
+    text = "My own first sentence. And my second one."
+    assert translate(text, "he") == text
+
+
 def test_sizes_run_from_left_to_right_in_hebrew() -> None:
-    text = translate("Largest size 60 x 50 x 60 mm", "he")
+    text = plain("Largest size 60 x 50 x 60 mm")
     assert f"{LTR}60 x 50 x 60 mm{END}" in text
-    below = translate("Blade width: -5 mm", "he")
+    below = plain("Blade width: -5 mm")
     assert f"{AUTO}Blade{END}" in below
     assert f"{LTR}-5 mm{END}" in below
     for mark in (LTR, AUTO):

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Usage } from '../api/schema.ts'
-import { say, t, type Key } from '../i18n/text.ts'
+import { say, unmarked, t, type Key } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork } from '../state/library.ts'
 import type { ChatItem } from '../state/session.ts'
@@ -152,7 +152,7 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
   }
 
   const write = (words: string) => {
-    setText(words)
+    setText(unmarked(words))
     field.current?.focus()
   }
 
@@ -263,7 +263,7 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
           <textarea
             ref={field}
             rows={3}
-            dir="auto"
+            dir={text ? 'auto' : undefined}
             maxLength={4000}
             value={text}
             aria-label={fresh ? t('chat.describe') : t('chat.say')}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { pictureAddress } from '../api/client.ts'
 import type { SavedPartInfo } from '../api/schema.ts'
-import { local, say, t } from '../i18n/text.ts'
+import { local, say, t, unmarked } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork, isUnsaved, matches } from '../state/library.ts'
 import { dateText, sizeText } from '../units.ts'
@@ -252,7 +252,7 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
   const session = useSession()
   const { steps, at, saving } = useSessionState()
   const before = steps[at]?.recipe.name ?? ''
-  const [name, setName] = useState(() => say(before))
+  const [name, setName] = useState(() => unmarked(say(before)))
   const field = useRef<HTMLInputElement>(null)
   const help = useId()
   useEffect(() => field.current?.select(), [])
@@ -262,14 +262,14 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
     const text = name.trim()
     if (!text || saving) return
     // A name of ours that was only translated for the page stays the same name.
-    void session.save({ name: text === say(before) ? before : text, asNew: copy }).then(onClose)
+    void session.save({ name: text === unmarked(say(before)) ? before : text, asNew: copy }).then(onClose)
   }
   return (
     <Dialog title={copy ? t('saveAsNew') : t('changeName')} onClose={onClose}>
       <form onSubmit={save}>
         <div className="stacked">
           <label htmlFor={`${help}-name`}>{t('name')}</label>
-          <input id={`${help}-name`} ref={field} value={name} maxLength={80} dir="auto" autoComplete="off" aria-describedby={help} onChange={(event) => setName(event.target.value)} />
+          <input id={`${help}-name`} ref={field} value={name} maxLength={80} dir={name ? 'auto' : undefined} autoComplete="off" aria-describedby={help} onChange={(event) => setName(event.target.value)} />
           <p id={help} className="muted">
             {copy ? t('name.copyHelp') : t('name.help')}
           </p>

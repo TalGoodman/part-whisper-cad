@@ -66,7 +66,7 @@ export class MadeUpParts {
 
   restore(id: string): SavedPartInfo {
     const part = this.#parts.get(id)
-    if (!part) throw new Refused(404, 'This part can’t be brought back any more.', 'not_found')
+    if (!part) throw new Refused(404, 'This part can\'t be brought back any more.', 'not_found')
     part.deleted = false
     return structuredClone(part.info)
   }

@@ -14,8 +14,8 @@ const isRounding = (line: DimensionLine, recipe: Recipe | null): boolean =>
 
 const amount = (line: DimensionLine, unit: DisplayUnit, recipe: Recipe | null): string => {
   if (line.kind === 'count') return t('times', { count: Math.round(line.measured) })
-  const length = local(lengthText(line.measured, unit))
-  return line.kind === 'diameter' ? `⌀ ${length}` : isRounding(line, recipe) ? `R ${length}` : length
+  const sign = line.kind === 'diameter' ? '⌀ ' : isRounding(line, recipe) ? 'R ' : ''
+  return local(sign + lengthText(line.measured, unit))
 }
 
 export const dimensionWishes = (build: BuildResult, unit: DisplayUnit, recipe: Recipe | null): DimensionWish[] => {

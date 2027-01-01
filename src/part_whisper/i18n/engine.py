@@ -24,6 +24,9 @@ LONGEST = 6000
 _LTR, _AUTO, _END = "\u2066", "\u2068", "\u2069"
 _MARKS = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _RIGHT_TO_LEFT = re.compile(r"[\u0590-\u08ff]")
+_GAP = re.compile(
+    r"(?<=\d) (?=(?:[cm]?m|k?g|k?N|N?m|[MG]Pa|°C|%|\$|in|Zoll|אינץ׳)(?![^\W_]))|(?<=\d) (?=x \d)|(?<=\d x) (?=\d)"
+)
 _BETWEEN = re.compile(r"(?<=[.!?”])[ ]+(?=[^a-z])")
 _UNDER = {"de": "unter ", "he": "פחות מ־"}
 _WORDS = {
@@ -49,8 +52,17 @@ def _translate(text: str, language: Language) -> tuple[str, tuple[str, ...]]:
         return text, ()
     missing: list[str] = []
     done = "\n".join(_line(line, language, missing) for line in text.split("\n"))
-    nothing_known = len(missing) == 1 and missing[0].rstrip(".") == text.strip().rstrip(".")
-    return (text if nothing_known else done), tuple(missing)
+    nothing_known = _letters("".join(missing)) == _letters(text)
+    return (text if nothing_known else _together(done)), tuple(missing)
+
+
+def _letters(text: str) -> str:
+    return re.sub(r"[\s.]", "", text)
+
+
+def _together(text: str) -> str:
+    """A number stays on one line with its unit. Apart, they are hard to read from right to left."""
+    return _GAP.sub("\u00a0", text)
 
 
 def _line(text: str, language: Language, missing: list[str]) -> str:

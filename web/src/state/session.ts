@@ -917,8 +917,8 @@ export class Session {
   async chooseLanguage(next: Language): Promise<void> {
     const { settings } = this.#state
     if (!settings) return
-    const { has_key: _, other_key_address: __, ...stored } = settings
-    await this.saveSettings({ ...stored, language: next })
+    const { provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks } = settings
+    await this.saveSettings({ provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks, language: next })
     await this.#speak(next)
   }
 

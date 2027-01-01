@@ -65,7 +65,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
       </fieldset>
       <label className="stacked">
         {t('feedback.message')}
-        <textarea rows={3} dir="auto" maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
+        <textarea rows={3} dir={message ? 'auto' : undefined} maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
         <span className="muted small">
           {t('feedback.count', { count: message.length, all: MAX_MESSAGE })}
         </span>

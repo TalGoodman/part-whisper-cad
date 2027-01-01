@@ -132,7 +132,7 @@ export const he: Texts = {
 
   // The chat
   'chat.lighter': 'להפוך אותו לקל יותר',
-  'chat.wider': 'לשנות את הרוחב ל־80 mm',
+  'chat.wider': 'לשנות את הרוחב ל־\u206680\u00a0mm\u2069',
   'chat.round': 'לעגל את הפינה הפנימית',
   'usage.local': '{model}, במחשב הזה',
   'usage.unknown': '{model}, {tokens} טוקנים, העלות לא ידועה',
@@ -162,8 +162,8 @@ export const he: Texts = {
   'chat.new': 'חלק חדש',
   'chat.describe': 'תיאור של חלק חדש',
   'chat.say': 'מה צריך להשתנות',
-  'chat.describeExample': 'זווית לקיר שמחזיקה 5 kg, עם שני חורים לבורגי M4',
-  'chat.sayExample': 'להעמיק את המדף ב־10 mm',
+  'chat.describeExample': 'זווית לקיר שמחזיקה \u20665\u00a0kg\u2069, עם שני חורים לבורגי M4',
+  'chat.sayExample': 'להעמיק את המדף ב־\u206610\u00a0mm\u2069',
   'chat.send': 'שליחה',
   'chat.left': 'נותרו {count} תווים',
 

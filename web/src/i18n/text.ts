@@ -51,6 +51,9 @@ function tidy(text: string): string {
   return text.replaceAll(marks, '')
 }
 
+/** For a field: the marks are not seen there, but they would be sent along. */
+export const unmarked = (text: string): string => text.replaceAll(/[\u2066-\u2069]/g, '').replaceAll('\u00a0', ' ')
+
 /** Keeps the direction of a piece apart from the text around it. */
 const apart = (text: string, start: string): string => (text ? start + tidy(text) + END : text)
 
@@ -67,6 +70,8 @@ export function local(size: string, to: Language = language()): string {
   let text = (under ? size.slice(6) : size).replace(/ in$/, ` ${WORDS[to].inch}`)
   if (to === 'de') text = text.replaceAll(/[.,]/g, (sign) => (sign === '.' ? ',' : '.')).replace(/%$/, ' %')
   else if (/\D/.test(text) && !HEBREW.test(text)) text = apart(text, LEFT_TO_RIGHT)
+  // A number stays on one line with its unit. Apart, they are hard to read from right to left.
+  text = text.replaceAll(' ', '\u00a0')
   return (under ? WORDS[to].under : '') + text
 }
 
