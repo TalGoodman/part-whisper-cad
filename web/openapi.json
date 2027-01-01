@@ -4707,6 +4707,7 @@
   },
   "/api/chat": {
    "post": {
+    "description": "Ask the AI. When the browser stops waiting, the AI stops too, because it can cost money.",
     "operationId": "chat_api_chat_post",
     "requestBody": {
      "content": {
@@ -4767,6 +4768,19 @@
    "post": {
     "description": "Start the stress and print checks in the background.",
     "operationId": "start_checks_api_checks_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-tab",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 40,
+       "title": "X-Tab",
+       "type": "string"
+      }
+     }
+    ],
     "requestBody": {
      "content": {
       "application/json": {
@@ -5313,6 +5327,19 @@
    "post": {
     "description": "Start the search for a lighter version.",
     "operationId": "start_lighter_api_lighter_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-tab",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 40,
+       "title": "X-Tab",
+       "type": "string"
+      }
+     }
+    ],
     "requestBody": {
      "content": {
       "application/json": {

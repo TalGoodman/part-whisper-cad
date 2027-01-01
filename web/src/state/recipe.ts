@@ -13,19 +13,27 @@ export function withParameter(recipe: Recipe, id: string, change: Partial<Parame
 }
 
 /**
- * The user may move a slider while the AI is still writing. Those newer values win over the answer,
- * as long as the parameter still exists and allows the value.
+ * The user may move or lock a slider while the AI is still writing. What they did last wins over the
+ * answer, as long as the parameter still exists. A value of the user also widens the range.
  */
 export function keepNewerValues(asked: Recipe, now: Recipe, answer: Recipe): Recipe {
   let result = answer
-  for (const parameter of now.parameters) {
-    const before = asked.parameters.find((other) => other.id === parameter.id)
-    const after = result.parameters.find((other) => other.id === parameter.id)
-    if (!before || !after || before.value === parameter.value) continue
-    if (parameter.value < after.min || parameter.value > after.max) continue
-    result = withParameter(result, parameter.id, { value: parameter.value, source: parameter.source })
+  for (const { id, value, source } of now.parameters) {
+    const before = asked.parameters.find((other) => other.id === id)
+    const after = result.parameters.find((other) => other.id === id)
+    if (!before || !after || (before.value === value && before.source === source)) continue
+    const fits = value >= after.min && value <= after.max
+    if (!fits && source !== 'user') continue
+    result = withParameter(result, id, { value, source, min: Math.min(after.min, value), max: Math.max(after.max, value) })
   }
   return result
+}
+
+/** True when two recipes differ in the values of their sliders at most, not in their features. */
+export function sameFeatures(one: Recipe, other: Recipe): boolean {
+  const features = (recipe: Recipe) =>
+    partKey({ ...recipe, parameters: recipe.parameters.map((parameter) => ({ ...parameter, value: 0, source: 'assumed', min: 0, max: 0 })) })
+  return features(one) === features(other)
 }
 
 /** Ids of parameters that are new or have another value. */

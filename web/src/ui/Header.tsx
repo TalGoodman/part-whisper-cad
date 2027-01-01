@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { api, type ExportKind, type FileAnswer } from '../api/client.ts'
 import { useSession, useSessionState } from '../state/context.ts'
-import { partIsCurrent } from '../state/session.ts'
+import { checksAreCurrent, partIsCurrent } from '../state/session.ts'
 import { reportPictures } from '../view3d/pictures.ts'
+import { chosenDirection } from '../view3d/scene.ts'
 import { Icon, Mark } from './icons.tsx'
 import { Menu } from './menu.tsx'
 
@@ -26,6 +27,9 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
   const { examples, example, steps, at, live, built } = state
   const [busy, setBusy] = useState(false)
   const ready = live !== null && partIsCurrent(state) && state.server === 'ready' && !busy
+  // The file holds the part as it is drawn. Strength and supports were checked for one direction.
+  const direction = checksAreCurrent(state) ? chosenDirection(state.checks!.result) : null
+  const turn = direction && direction.id !== 'z+' ? ` Turn it there: the checks count for a part that is printed ${direction.label}.` : ''
   const undone = steps[at]?.note
   const redone = steps[at + 1]?.note
 
@@ -121,7 +125,7 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
                     }}
                   >
                     <strong>{name}</strong>
-                    <span>{text}</span>
+                    <span>{kind === 'stl' ? text + turn : text}</span>
                   </button>
                 </li>
               ))}

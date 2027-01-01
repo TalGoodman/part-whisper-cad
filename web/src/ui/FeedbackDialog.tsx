@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { anonymousAddress, githubAddress, MAX_MESSAGE, type Feedback, type FeedbackKind } from '../feedback.ts'
 import { useSessionState } from '../state/context.ts'
 import { Dialog } from './dialog.tsx'
@@ -10,10 +10,31 @@ const KINDS: { id: FeedbackKind; label: string }[] = [
   { id: 'other', label: 'Something else' },
 ]
 
+/** Kept until the page is closed, so that no click or key can lose what was written. */
+let draft: { kind: FeedbackKind; message: string } = { kind: 'problem', message: '' }
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => setCopied(false), [text])
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(
+          () => setCopied(true),
+          () => setCopied(false),
+        )
+      }
+    >
+      {copied ? 'Copied' : label}
+    </button>
+  )
+}
+
 export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const { links, live, version } = useSessionState()
-  const [kind, setKind] = useState<FeedbackKind>('problem')
-  const [message, setMessage] = useState('')
+  const [kind, setKind] = useState<FeedbackKind>(draft.kind)
+  const [message, setMessage] = useState(draft.message)
   const [withPart, setWithPart] = useState(false)
   const [way, setWay] = useState<'github' | 'anonymous'>('github')
   const anonymous = way === 'anonymous' && links?.anonymous_url ? links.anonymous_url : null
@@ -21,8 +42,11 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   const github = links ? githubAddress(links.github_url, feedback) : null
   const address = anonymous ? anonymousAddress(anonymous, feedback) : github?.address
   const part = feedback.recipe ? JSON.stringify(feedback.recipe) : null
-  const copyPart = Boolean(part && github?.recipeLeftOut)
-  const [copied, setCopied] = useState(false)
+  const copyPart = !anonymous && Boolean(part && github?.recipeLeftOut)
+  const copyMessage = !anonymous && Boolean(github?.messageLeftOut)
+  useEffect(() => {
+    draft = { kind, message }
+  }, [kind, message])
 
   return (
     <Dialog title="Send feedback" onClose={onClose}>
@@ -92,22 +116,19 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
       </dl>
+      {copyMessage && (
+        <p className="banner">
+          <Icon name="question" size={16} />
+          <span>
+            Your text is too long to be filled in. Copy it and paste it into the form. <CopyButton text={feedback.message} label="Copy the text" />
+          </span>
+        </p>
+      )}
       {copyPart && (
         <p className="banner">
           <Icon name="question" size={16} />
           <span>
-            This part is too long to be filled in. Copy it and paste it into the form.{' '}
-            <button
-              type="button"
-              onClick={() =>
-                void navigator.clipboard.writeText(part!).then(
-                  () => setCopied(true),
-                  () => setCopied(false),
-                )
-              }
-            >
-              {copied ? 'Copied' : 'Copy the part'}
-            </button>
+            This part is too long to be filled in. Copy it and paste it into the form. <CopyButton text={part!} label="Copy the part" />
           </span>
         </p>
       )}
