@@ -72,6 +72,7 @@ PAGE_POLICY = (
 FILE_TYPES: dict[str, tuple[str, str]] = {
     "step": ("model/step", ".step"),
     "stl": ("model/stl", ".stl"),
+    "3mf": ("model/3mf", ".3mf"),
     "script": ("text/x-python; charset=utf-8", ".py"),
 }
 
@@ -114,6 +115,15 @@ def create_app(
 
     def checks_key(recipe: Recipe, settings: AppSettings) -> str:
         return recipe_hash(recipe) + settings.checks.model_dump_json()
+
+    async def check(recipe: Recipe, settings: AppSettings, progress: Progress) -> ChecksResult:
+        key = checks_key(recipe, settings)
+        if key not in known_checks:
+            known_checks[key] = await work().checks(recipe, settings.checks, progress)
+        known_checks.move_to_end(key)
+        while len(known_checks) > 24:
+            known_checks.popitem(last=False)
+        return known_checks[key]
 
     def view(settings: AppSettings) -> SettingsView:
         names: tuple[KeyProvider, ...] = get_args(KeyProvider)
@@ -226,7 +236,8 @@ def create_app(
     @app.post("/api/checks")
     async def start_checks(request: RecipeRequest, x_tab: Tab = "") -> Job:
         """Start the stress and print checks in the background."""
-        ready, recipe, settings = work(), request.recipe, store.load()
+        work()
+        recipe, settings = request.recipe, store.load()
         key, mark = checks_key(recipe, settings), recipe_hash(recipe)
         jobs.cancel_outdated("lighter", mark, x_tab)
         if key in known_checks:
@@ -234,11 +245,7 @@ def create_app(
             return jobs.finished("checks", mark, known_checks[key])
 
         async def run(progress: Progress) -> ChecksResult:
-            result = await ready.checks(recipe, settings.checks, progress)
-            known_checks[key] = result
-            while len(known_checks) > 24:
-                known_checks.popitem(last=False)
-            return result
+            return await check(recipe, settings, progress)
 
         return jobs.start("checks", mark, run, x_tab)
 
@@ -283,8 +290,12 @@ def create_app(
 
     @app.post("/api/export/{kind}")
     async def export(kind: ExportKind, request: RecipeRequest) -> Response:
-        """The finished part as a file."""
-        data = await work().export(request.recipe, kind)
+        """The finished part as a file. A 3MF file waits for the print check of this part."""
+        ready, printing = work(), None
+        if kind == "3mf":
+            checks = await check(request.recipe, store.load(), lambda *_: None)
+            printing = checks.printing
+        data = await ready.export(request.recipe, kind, printing)
         media_type, ending = FILE_TYPES[kind]
         name = file_name(request.recipe, ending)
         headers = {"Content-Disposition": f'attachment; filename="{name}"'}

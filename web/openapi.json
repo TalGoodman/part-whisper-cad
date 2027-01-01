@@ -5014,7 +5014,7 @@
   },
   "/api/export/{kind}": {
    "post": {
-    "description": "The finished part as a file.",
+    "description": "The finished part as a file. A 3MF file waits for the print check of this part.",
     "operationId": "export_api_export__kind__post",
     "parameters": [
      {
@@ -5025,6 +5025,7 @@
        "enum": [
         "step",
         "stl",
+        "3mf",
         "script"
        ],
        "title": "Kind",

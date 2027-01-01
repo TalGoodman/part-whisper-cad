@@ -11,12 +11,13 @@ from part_whisper.contracts import (
     CheckSettings,
     ChecksResult,
     LighterResult,
+    PrintResult,
 )
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.jobs import Progress
 from part_whisper.server.models import AppSettings, KeyProvider, ProviderStatus
 
-ExportKind = Literal["step", "stl", "script"]
+ExportKind = Literal["step", "stl", "3mf", "script"]
 
 
 class Backend(Protocol):
@@ -25,7 +26,9 @@ class Backend(Protocol):
     async def start(self) -> None: ...
     async def stop(self) -> None: ...
     async def build(self, recipe: Recipe) -> BuildResult: ...
-    async def export(self, recipe: Recipe, kind: ExportKind) -> bytes: ...
+    async def export(
+        self, recipe: Recipe, kind: ExportKind, printing: PrintResult | None = None
+    ) -> bytes: ...
     async def checks(
         self, recipe: Recipe, settings: CheckSettings, progress: Progress
     ) -> ChecksResult: ...

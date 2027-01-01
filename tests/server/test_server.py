@@ -48,6 +48,7 @@ class StandIn:
         self.check_seconds = 0.0
         self.fail = False
         self.worker_error: str | None = None
+        self.printing: PrintResult | None = None
         self.lighter_seconds = 0.0
 
     async def start(self) -> None: ...
@@ -57,8 +58,9 @@ class StandIn:
         row = RequirementRow(id="a", asked="<b>two</b> holes", got="2 holes", status="met")
         return BuildResult(recipe_hash=recipe_hash(recipe), ok=True, rows=[row], weight_g=42.4)
 
-    async def export(self, recipe: Recipe, kind: str) -> bytes:
+    async def export(self, recipe: Recipe, kind: str, printing: PrintResult | None = None) -> bytes:
         self.maybe_fail()
+        self.printing = printing
         return f"{kind} of {recipe.name}".encode()
 
     def maybe_fail(self) -> None:
@@ -228,7 +230,12 @@ def test_a_changed_part_stops_the_search_for_a_lighter_one(
 
 @pytest.mark.parametrize(
     ("kind", "name"),
-    [("step", "wall-bracket.step"), ("stl", "wall-bracket.stl"), ("script", "wall-bracket.py")],
+    [
+        ("step", "wall-bracket.step"),
+        ("stl", "wall-bracket.stl"),
+        ("3mf", "wall-bracket.3mf"),
+        ("script", "wall-bracket.py"),
+    ],
 )
 def test_export_names(client: TestClient, body: dict[str, Any], kind: str, name: str) -> None:
     body["recipe"]["name"] = 'Wall "bracket"\r\nX-Bad: 1'
@@ -238,6 +245,24 @@ def test_export_names(client: TestClient, body: dict[str, Any], kind: str, name:
     body["recipe"]["name"] = "Wall bracket"
     header = client.post(f"/api/export/{kind}", json=body).headers["content-disposition"]
     assert header == f'attachment; filename="{name}"'
+
+
+def test_a_3mf_file_gets_the_print_check_of_exactly_this_part(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    """Known checks are used. Unknown ones are made first, so that no direction is guessed."""
+    client.post("/api/export/stl", json=body)
+    assert (backend.check_calls, backend.printing) == (0, None)
+    for width, calls in [(60, 1), (60, 1), (70, 2)]:
+        body["recipe"]["parameters"][0]["value"] = width
+        answer = client.post("/api/export/3mf", json=body)
+        assert answer.headers["content-type"] == "model/3mf"
+        assert answer.headers["content-disposition"].endswith('.3mf"')
+        assert backend.check_calls == calls
+        assert backend.printing is not None
+        assert backend.printing.recipe_hash == recipe_hash(Recipe.model_validate(body["recipe"]))
+    assert client.post("/api/checks", json=body).json()["state"] == "done"
+    assert backend.check_calls == 2
 
 
 def test_keys_are_never_sent_back(client: TestClient, backend: StandIn) -> None:

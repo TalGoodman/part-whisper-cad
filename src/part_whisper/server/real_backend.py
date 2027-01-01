@@ -12,6 +12,7 @@ from part_whisper.contracts import (
     CheckSettings,
     ChecksResult,
     LighterResult,
+    PrintResult,
 )
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.backend import ExportKind
@@ -42,8 +43,10 @@ class RealBackend:
     async def build(self, recipe: Recipe) -> BuildResult:
         return await self._workers.build(recipe)
 
-    async def export(self, recipe: Recipe, kind: ExportKind) -> bytes:
-        return await self._workers.export(recipe, kind)
+    async def export(
+        self, recipe: Recipe, kind: ExportKind, printing: PrintResult | None = None
+    ) -> bytes:
+        return await self._workers.export(recipe, kind, printing)
 
     async def checks(
         self, recipe: Recipe, settings: CheckSettings, progress: Progress
