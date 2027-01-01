@@ -1,0 +1,44 @@
+# Secrets and personal settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.dev.vars
+
+# Agent worktrees
+.claude/worktrees/
+
+# Original feedback texts never go into this public repo
+feedback/inbox/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.wrangler/
+
+# Local output
+/output/
+/tmp/
+*.log
+
+# System and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
