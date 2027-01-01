@@ -406,9 +406,9 @@ Largest diameter / largest height in mm.
 | --- | --- | --- | --- | --- |
 | M2 | 4.0 / 1.6 | 3.8 | 3.98 / 2 | 4.7 |
 | M2.5 | 5.0 / 2.1 | 4.7 | 4.68 / 2.5 | 5.88 |
-| M3 | 5.6 / 2.4 | 5.5 | 5.68 / 3 | 6.72 |
+| M3 | 6.0 / 2.4 (ISO 7045: 5.6) | 5.5 | 5.68 / 3 | 6.72 |
 | M4 | 8.0 / 3.1 | 8.4 | 7.22 / 4 | 8.96 |
-| M5 | 9.5 / 3.7 | 9.3 | 8.72 / 5 | 11.20 |
+| M5 | 10.0 / 3.8 (ISO 7045: 9.5 / 3.7) | 9.3 | 8.72 / 5 | 11.20 |
 | M6 | 12.0 / 4.6 | 11.3 | 10.22 / 6 | 13.44 |
 | M8 | 16.0 / 6.0 | 15.8 | 13.27 / 8 | 17.92 |
 | M10 | 20.0 / 7.5 | 18.3 | 16.27 / 10 | 22.4 |
@@ -418,8 +418,9 @@ second source [45]:
 
 - Countersunk heads are the same. Socket cap heads without knurling are 0.2 to 0.3 mm smaller, so the larger
   ones are used.
-- **Pan heads differ.** The second source gives 6.0 mm for M3 (here 5.6), 10.0 / 3.8 for M5 (here 9.5 / 3.7) and a
-  height of 2.0 for M2.5 (here 2.1). The larger diameters would be the careful choice.
+- **Pan heads differ.** ISO 7045 gives 5.6 mm for M3 and 9.5 / 3.7 for M5, the second source 6.0 mm and
+  10.0 / 3.8. Room is made for the larger head, and a hole is judged as too large by the smaller one.
+  For M2.5 the second source has a height of 2.0, and the higher value of 2.1 is used.
 - Countersunk socket screws (ISO 10642) have larger heads than the ones used here. A countersunk hole made for
   ISO 7046-1 is too small for them.
 

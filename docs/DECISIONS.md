@@ -23,6 +23,13 @@ Decisions made after the build prompt. Newest at the bottom.
   rules.
 - **Strength and printing are checked in one step** (2027-01-01). They share the print direction, and
   section 5.3 asks to choose it with both checks together.
+- **Holes up to 8 mm and bridges up to 10 mm count as printable without supports** (2027-01-01). The
+  build prompt names about 8 mm for holes, and both values have sources. The most careful sources say
+  5 mm for both. Users can change both values, and docs/ENGINEERING.md names all sources.
+- **Two sources disagree on the heads of M3 and M5 pan head screws** (2027-01-01). Room is made for the
+  larger head, and a hole is judged as too large by the smaller one.
+- **Buckling counts in the stress check** (2027-01-01). Thin webs can buckle long before they break. The
+  shown safety factor is the lower one of strength and buckling.
 - **The model list works from the project file** (2027-01-01). Tested with a list that held only
   haiku: a request for sonnet was not followed. The session ran on the account's default model
   instead, without a message. Agent reports therefore name the model that ran.

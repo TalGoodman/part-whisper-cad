@@ -370,7 +370,7 @@ def _fit(place: ScrewPlace, size: str, unit: str) -> tuple[Status, str | None]:
         )
     if diameter < fine - 1e-3:
         return "warning", f"{text} is tight for an {size} screw. {length_text(medium, unit)} fits."
-    if diameter >= screws.PAN_HEAD[size].diameter - 0.5:
+    if diameter >= screws.PAN_HEAD[size].holds_over - 0.5:
         return "not_met", f"The head of an {size} screw falls through {text}."
     if diameter > coarse + 1e-3:
         return "warning", f"{text} is wide for an {size} screw. {length_text(medium, unit)} fits."

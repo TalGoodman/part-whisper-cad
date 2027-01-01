@@ -54,21 +54,30 @@ https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf
 class Head:
     diameter: float
     height: float
+    smaller: float | None = None
+    """Largest diameter in the other source, where two sources disagree"""
+
+    @property
+    def holds_over(self) -> float:
+        """The head a hole must not swallow: the smaller of the two values."""
+        return self.diameter if self.smaller is None else self.smaller
 
 
 PAN_HEAD: dict[str, Head] = {
     "M2": Head(4.0, 1.6),
     "M2.5": Head(5.0, 2.1),
-    "M3": Head(5.6, 2.4),
+    "M3": Head(6.0, 2.4, smaller=5.6),
     "M4": Head(8.0, 3.1),
-    "M5": Head(9.5, 3.7),
+    "M5": Head(10.0, 3.8, smaller=9.5),
     "M6": Head(12.0, 4.6),
     "M8": Head(16.0, 6.0),
     "M10": Head(20.0, 7.5),
 }
 """Largest head of a pan head screw with a cross recess, used for plain holes.
 
-Source: ISO 7045:2011, table 1, d_k max and k max.
+Source: ISO 7045:2011, table 1, d_k max and k max. For M3 and M5 another table gives larger heads
+(6.0 mm, and 10.0 mm with a height of 3.8 mm, fasten.it). Room is made for the larger head, and a
+hole is judged as too large by the smaller one.
 """
 
 COUNTERSUNK_HEAD: dict[str, float] = {
