@@ -8,20 +8,24 @@ from __future__ import annotations
 
 import ctypes
 import faulthandler
+import math
 import os
 import sys
 import time
 from typing import Any
 
+from part_whisper.built_part import BuiltPart
 from part_whisper.contracts import (
+    BuildResult,
     CheckSettings,
     ChecksResult,
     LighterResult,
+    Measurements,
     PrintResult,
     RequirementRow,
     StressResult,
+    recipe_hash,
 )
-from part_whisper.geometry import build_part
 
 MARK = "PW_TEST_"
 
@@ -61,8 +65,46 @@ def hold_the_interpreter() -> None:
 
 
 def build(recipe: Any) -> Any:
+    """The real CAD engine, after the mistake that the name asks for."""
+    from part_whisper.geometry import build_part
+
     misbehave(recipe.name.removeprefix("build "))
     return build_part(recipe)
+
+
+class Box:
+    """Stands for a solid, so that a worker starts without the CAD engine."""
+
+    def __init__(self, size: list[float]) -> None:
+        self.size = size
+
+    def Volume(self) -> float:
+        return math.prod(self.size)
+
+
+def light_build(recipe: Any) -> Any:
+    misbehave(recipe.name.removeprefix("build "))
+    box = Box([float(length) for length in recipe.features[0].size])
+    return BuiltPart(recipe, recipe_hash(recipe), box, {})
+
+
+def light_describe(part: Any) -> BuildResult:
+    now = Measurements(
+        size=part.solid.size,
+        volume_mm3=part.solid.Volume(),
+        area_mm2=1,
+        center_of_mass=(0, 0, 0),
+        solid_count=1,
+        valid=True,
+        watertight=True,
+        holes=[],
+        parameters={},
+    )
+    return BuildResult(recipe_hash=part.recipe_hash, ok=True, measurements=now)
+
+
+def light_export(part: Any, kind: str) -> bytes:
+    return kind.encode()
 
 
 def checks(part: Any, settings: CheckSettings, progress: Any) -> ChecksResult:

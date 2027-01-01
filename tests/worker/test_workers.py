@@ -22,6 +22,12 @@ FAKES = {
     "checks": "tests.worker.fakes:checks",
     "lighter": "tests.worker.fakes:lighter",
 }
+LIGHT = FAKES | {
+    "build": "tests.worker.fakes:light_build",
+    "describe": "tests.worker.fakes:light_describe",
+    "export": "tests.worker.fakes:light_export",
+}
+"""Without the CAD engine a worker starts much faster. For tests that are not about the engine."""
 SETTINGS = CheckSettings()
 GIGABYTE = 1 << 30
 
@@ -31,9 +37,10 @@ def named(name: str, size: float = 40) -> Recipe:
 
 
 @asynccontextmanager
-async def running(**limits: Any) -> AsyncIterator[Workers]:
+async def running(light: bool = False, **limits: Any) -> AsyncIterator[Workers]:
+    functions = LIGHT if light else FAKES
     workers = Workers(
-        limits=Limits(**limits), functions=FAKES, environment={"PYTHONPATH": str(ROOT)}
+        limits=Limits(**limits), functions=functions, environment={"PYTHONPATH": str(ROOT)}
     )
     await workers.start()
     try:
@@ -140,7 +147,7 @@ def test_a_crash_while_checking(name: str) -> None:
 @pytest.mark.parametrize("name", ["build hang", "build hang in C"])
 def test_a_build_that_hangs_ends_at_the_time_limit(name: str) -> None:
     async def test() -> None:
-        async with running(build=1.5) as workers:
+        async with running(light=True, build=1.5) as workers:
             start = time.perf_counter()
             result = await workers.build(named(name))
             assert time.perf_counter() - start < 6
@@ -153,7 +160,7 @@ def test_a_build_that_hangs_ends_at_the_time_limit(name: str) -> None:
 
 def test_a_check_that_hangs_ends_at_the_time_limit() -> None:
     async def test() -> None:
-        async with running(checks=1.5) as workers:
+        async with running(light=True, checks=1.5) as workers:
             work = workers.checks(named("check hang in C"), SETTINGS, quiet)
             assert await failure(work) == "too_slow"
 
@@ -176,13 +183,9 @@ def test_too_much_memory_gives_a_message() -> None:
 def test_the_memory_is_watched_without_help_of_the_system(monkeypatch: pytest.MonkeyPatch) -> None:
     """The way on macOS, which has no hard limit: the app looks and ends the process."""
     monkeypatch.setattr("part_whisper.worker.workers.make_job", lambda limit: None)
-    monkeypatch.setattr(
-        "part_whisper.worker.workers.FUNCTIONS",
-        {"build": "", "describe": "", "export": "", "checks": "", "lighter": ""},
-    )
 
     async def test() -> None:
-        async with running(check_memory=2 * GIGABYTE) as workers:
+        async with running(light=True, check_memory=2 * GIGABYTE) as workers:
             code = await failure(workers.checks(named("check memory"), SETTINGS, quiet))
             assert code == "too_much_memory"
 
@@ -192,7 +195,7 @@ def test_the_memory_is_watched_without_help_of_the_system(monkeypatch: pytest.Mo
 @pytest.mark.parametrize(("name", "same"), [("slow", True), ("hang", False), ("hang in C", False)])
 def test_cancelling_makes_room_for_the_next_job(name: str, same: bool) -> None:
     async def test() -> None:
-        async with running() as workers:
+        async with running(light=True) as workers:
             before = row(await workers.checks(named("x"), SETTINGS, quiet), "pid")
             started = asyncio.Event()
             job = asyncio.create_task(
@@ -213,7 +216,7 @@ def test_cancelling_makes_room_for_the_next_job(name: str, same: bool) -> None:
 
 def test_a_waiting_job_can_be_cancelled() -> None:
     async def test() -> None:
-        async with running() as workers:
+        async with running(light=True) as workers:
             started = asyncio.Event()
             first = asyncio.create_task(
                 workers.checks(named("check slow"), SETTINGS, lambda *_: started.set())
@@ -232,7 +235,7 @@ def test_a_waiting_job_can_be_cancelled() -> None:
 
 def test_builds_go_on_while_a_check_hangs() -> None:
     async def test() -> None:
-        async with running() as workers:
+        async with running(light=True) as workers:
             started = asyncio.Event()
             job = asyncio.create_task(
                 workers.checks(named("check hang in C"), SETTINGS, lambda *_: started.set())
@@ -249,7 +252,7 @@ def test_builds_go_on_while_a_check_hangs() -> None:
 
 def test_a_worker_that_dies_while_it_waits_is_replaced() -> None:
     async def test() -> None:
-        async with running() as workers:
+        async with running(light=True) as workers:
             pid = int(row(await workers.checks(named("x"), SETTINGS, quiet), "pid"))
             psutil.Process(pid).kill()
             result = await workers.checks(named("x"), SETTINGS, quiet)
@@ -261,7 +264,7 @@ def test_a_worker_that_dies_while_it_waits_is_replaced() -> None:
 def test_stopping_leaves_no_process_behind() -> None:
     async def test() -> None:
         before = {child.pid for child in psutil.Process().children(recursive=True)}
-        async with running() as workers:
+        async with running(light=True) as workers:
             await workers.checks(named("x"), SETTINGS, quiet)
             job = asyncio.create_task(workers.checks(named("check hang"), SETTINGS, quiet))
             await asyncio.sleep(0.3)
