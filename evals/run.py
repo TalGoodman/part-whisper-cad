@@ -129,7 +129,10 @@ async def evaluate(
             entry = judge(case, result, built)
             spent += entry["estimated_usd"] or 0.0
             results.append(entry)
-            print(f"{'pass' if entry['passed'] else 'FAIL'}  {entry['seconds']:6.1f} s  {case.id}", flush=True)
+            print(
+                f"{'pass' if entry['passed'] else 'FAIL'}  {entry['seconds']:6.1f} s  {case.id}",
+                flush=True,
+            )
             for check in entry["checks"]:
                 if check["state"] == "failed":
                     print(f"                 {check['check']}: {check['reason'][:200]}", flush=True)

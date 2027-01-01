@@ -15,7 +15,9 @@ from importlib import resources
 from typing import Any
 
 from part_whisper.ai.facts import Shape, Understanding, checked_sizes, said_count
-from part_whisper.ai.said import MM_PER, count_things, mentions, size_list
+from part_whisper.ai.finish import CLEARANCE
+from part_whisper.ai.said import MM_PER, count_before, count_things, mentions, size_list
+from part_whisper.ai.things import about_thing, known_thing
 from part_whisper.ai.tidy import asks_hole, asks_rounding, asks_sunk
 
 # --------------------------------------------------------------------------- the kind of part
@@ -70,10 +72,10 @@ def kind_of(facts: Understanding, text: str) -> Shape:
 
 _UNUSUAL = re.compile(
     r"\bslot|\bslit|groove|notch|\bribs?\b|engrav|letter|\btext\b|logo|\bname\b|magnet|hexag|oval"
-    r"|thread|angled|tilt|stack|compartment|\brow|corner|window|\bspring|hinge|vent|grid|pattern"
+    r"|thread|angled|tilt|stack|compartment|\brow|window|\bspring|hinge|vent|grid|pattern"
     r"|schlitz|\bnut\b|kerbe|rippe|gravur|schrift|sechseck|sechskant|eckig|gewinde|gekippt|fächer"
-    r"|\breihe|\becke|fenster|feder|scharnier|gitter|muster|חריץ|צלע|כיתוב|חריטה|משושה|תבריג|תאים"
-    r"|שורות|פינה|קפיץ|ציר|רשת",
+    r"|\breihe|fenster|feder|scharnier|gitter|muster|חריץ|צלע|כיתוב|חריטה|משושה|תבריג|תאים"
+    r"|שורות|קפיץ|ציר|רשת",
     re.IGNORECASE,
 )
 
@@ -89,7 +91,7 @@ class _Sizes:
 
     def __init__(self, facts: Understanding, text: str) -> None:
         self.left = [(s.of.casefold(), s.mm) for s in checked_sizes(facts, text) if s.unit != "deg"]
-        self.labels: dict[str, str] = {}
+        self.of_user = bool(self.left)
 
     def take(self, words: str, *, first: bool = False) -> float | None:
         """The size with one of these words in its name, or the first one that is left."""
@@ -415,6 +417,12 @@ def _rows(columns: int, rows: int) -> list[list[float | str]]:
 def _cup(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     flat = re.search(r"coaster|untersetzer|תחתית", f"{text} {facts.task}", re.IGNORECASE)
     design = _Design("cup")
+    if not sizes.of_user and not flat and sizes.left:
+        # A cup around a known thing, such as an egg.
+        thing = sizes.take(_ACROSS, first=True) or 0
+        design.put("width", None, _round_up(thing + 7))
+        design.put("height", None, _round_up(min(max(thing * 0.85, 20), 90)))
+        return design
     design.put("height", sizes.take(_OWN_HEIGHT), 8 if flat else 90)
     wide = sizes.take(_ACROSS, first=True)
     if wide is None and not flat:
@@ -459,17 +467,97 @@ def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     return design
 
 
+_HOOKS = r"(?:\w+ )?(?:hooks?\b|haken\b|ווים|קולבים)"
+
+
 def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
-    if sizes.left:
-        return None
+    count = count_before(text, _HOOKS) or 1
+    screws = said_count(facts.screws[0], text) if facts.screws else None
     design = _Design("coat_hook")
+    if count == 1:
+        for name, words, usual, least, most in (
+            ("width", r"wid|broad", 18, 14, 60),
+            ("reach", r"length|depth|reach|long|deep", 40, 25, 80),
+            ("height", r"height|high|tall", 70, 60, 200),
+        ):
+            value = design.put(name, sizes.take(words), usual)
+            if not least <= value <= most:
+                return None
+    if sizes.left or count > 8 or (count > 1 and screws not in {None, 2}):
+        return None
+    if count > 1:
+        design.add("spacing", "Distance between the hooks", 35)
+        design.put("height", None, 50)
+        design.feature("wall_plate")["size"][0] = f"{count} * spacing"
+        first = f"-{(count - 1) / 2:g} * spacing"
+        for name in ("arm", "tip"):
+            design.feature(name)["at"][0] = first
+        where = next(i for i, f in enumerate(design.data["features"]) if f["id"] == "inner_corner")
+        row = {
+            "type": "linear_pattern",
+            "id": "hooks",
+            "of": ["arm", "tip", "inner_corner"],
+            "axis": "x",
+            "count": count,
+            "spacing": "spacing",
+        }
+        design.data["features"].insert(where + 1, row)
+        design.feature("screw_holes")["at"] = [
+            [f"{sign}{(count - 1) / 2:g} * spacing", "height / 2 - hole_top"] for sign in ("-", "")
+        ]
+        design.data["summary"] = f"A wall plate with {count} hooks in a row."
+    elif screws and screws != 2:
+        rise = [f"height / 2 - hole_top - {i} * hole_gap" for i in range(screws)]
+        design.feature("screw_holes")["at"] = [[0, place] for place in rise]
     for feature in design.data["features"]:
         if feature["type"] == "hole":
             feature["for_screw"] = facts.screws[0].size if facts.screws else "M4"
     return design
 
 
+def _bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    """Only the plain angle that joins two things. A wall bracket with a load needs thought."""
+    joins = r"\bjoin|connect|corner|right angle|verbind|eckwinkel|חיבור|לחבר|מחבר"
+    count = (said_count(facts.screws[0], text) if facts.screws else None) or 4
+    if sizes.left or facts.load or count not in {2, 4, 6}:
+        return None
+    if not re.search(joins, f"{text} {facts.task}", re.IGNORECASE):
+        return None
+    size = facts.screws[0].size if facts.screws else "M4"
+    head = _round_up(2.2 * float(size[1:]))
+    each = count // 2
+    holes: list[dict[str, Any]] = []
+    for name, face in (
+        ("floor_holes", "body.inner_floor"),
+        ("wall_holes", "body.inner_wall"),
+    ):
+        spots = [
+            [f"{i - (each - 1) / 2:g} * hole_distance" if each > 1 else 0, 0] for i in range(each)
+        ]
+        hole = {"type": "hole", "id": name, "on": face, "at": spots}
+        holes.append(hole | {"diameter": "hole_diameter", "for_screw": size})
+    design = _Design("plate")
+    design.data |= {
+        "name": "Corner bracket",
+        "summary": f"An angle with {each} screw hole{'s' * (each > 1)} in each side.",
+        "parameters": [],
+        "fixed_faces": [],
+        "load_faces": [],
+        "assumptions": ["Both sides of the angle have the same length."],
+    }
+    design.add("width", "Width", each * (head + 12))
+    design.add("leg", "Length of each side", max(40, 2 * head + 20))
+    design.add("thickness", "Thickness", 5)
+    design.add("hole_diameter", "Screw holes", CLEARANCE[size][1])
+    if each > 1:
+        design.add("hole_distance", "Distance of the holes side by side", head + 12)
+    body = {"type": "profile", "id": "body", "shape": "l", "width": "width", "depth": "leg"}
+    design.data["features"] = [body | {"height": "leg", "thickness": "thickness"}, *holes]
+    return design
+
+
 _MAKERS: dict[Shape, Maker] = {
+    "bracket": _bracket,
     "cap": _cap,
     "lid": _lid,
     "plug": _plug,
@@ -506,8 +594,17 @@ def usual_design(facts: Understanding, text: str) -> dict[str, Any] | None:
     if len(facts.screws) > 1:
         return None
     sizes = _Sizes(facts, text)
+    usual = None if sizes.left or facts.shape in {"stand", "hook", "box"} else known_thing(text)
+    if usual:
+        sizes.left = list(usual[1].items())
     design = maker(sizes, facts, text)
-    if design is None or sizes.left or _number_left(design.data, facts, text):
+    if design is None or (sizes.left and not usual):
+        return None
+    if usual:
+        for parameter in design.data["parameters"]:
+            parameter["asked"] = "no"
+        design.data["assumptions"].append(about_thing(text))
+    elif _number_left(design.data, facts, text):
         return None
     design.data["name"] = name_from(facts.task) or design.data["name"]
     return design.data

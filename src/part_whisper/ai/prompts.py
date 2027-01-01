@@ -11,6 +11,7 @@ from part_whisper.ai.draft import as_draft
 from part_whisper.ai.facts import Shape, Understanding, checked_sizes, said_count
 from part_whisper.ai.finish import is_planar_use
 from part_whisper.ai.layout import face_names
+from part_whisper.ai.things import about_thing
 from part_whisper.ai.tidy import asks_rounding
 from part_whisper.recipe.schema import Profile, Recipe
 
@@ -385,9 +386,10 @@ def design_task(facts: Understanding, text: str, answers: dict[str, str]) -> str
     if facts.max_size:
         box = facts.max_size
         lines.append(f"- must fit into {box.x:g} x {box.y:g} x {box.z:g} {box.unit}")
+    hints = [] if facts.sizes else [hint for hint in [about_thing(text)] if hint]
     for about, answer in answers.items():
         lines.append(f"- {clean(about)}: {clean(answer)}")
-    return "\n".join([*lines, "Design this part."])
+    return "\n".join([*lines, *hints, "Design this part."])
 
 
 # --------------------------------------------------------------------------- changes

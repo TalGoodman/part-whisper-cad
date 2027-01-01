@@ -150,6 +150,18 @@ def honest_summary(summary: str, features: list[Any]) -> str:
 _OWN = re.compile(r"\b(?:cap|lid|cover|plug|part|own|stopper|wall|height|depth|rim|length)\b", re.I)
 
 
+def _right_name(size: SaidSize, found: list[tuple[str, float]]) -> SaidSize:
+    """ "10 mm thick" is a thickness, also when the AI called it a height."""
+    names = {name for name, mm in found if abs(mm - size.mm) < 1e-3}
+    if len(names) != 1 or "diam" in size.of.casefold():
+        return size
+    (name,) = names
+    others = ("height", "width", "length", "depth", "thickness")
+    if name in size.of.casefold() or size.of.casefold().strip() not in others:
+        return size
+    return size.model_copy(update={"of": name})
+
+
 def sharper_facts(facts: Understanding, text: str) -> Understanding:
     """What plain rules read more surely than an AI: lists of sizes, and how many screws."""
     changes: dict[str, Any] = {}
@@ -164,11 +176,18 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
         )
     elif facts.wish == "part" and facts.sizes:
         # Small models overlook one of three sizes.
-        known = {size.mm for size in facts.sizes}
-        new = [(name, mm) for name, mm in named_sizes(text) if round(mm, 4) not in known]
+        found = named_sizes(text)
+        known = {round(size.mm, 4) for size in facts.sizes}
+        new = [(name, mm) for name, mm in found if round(mm, 4) not in known]
+        renamed = [_right_name(size, found) for size in facts.sizes]
+        if renamed != facts.sizes:
+            changes["sizes"] = renamed
         if new:
             more = [SaidSize(said="", of=n, value=round(mm, 4), unit="mm") for n, mm in new]
-            changes["sizes"] = [*facts.sizes, *more]
+            changes["sizes"] = [*renamed, *more]
+    if facts.screws and not _ANY_SCREW.search(text):
+        # "Three hooks" are no three screws.
+        changes["screws"] = []
     count = count_before(text, _SCREWS)
     named = _THREAD.search(text) is not None
     if count and not named:
@@ -180,6 +199,9 @@ def sharper_facts(facts: Understanding, text: str) -> Understanding:
 
 
 _THREAD = re.compile(r"(?<![a-z])M ?\d", re.IGNORECASE)
+_ANY_SCREW = re.compile(
+    r"screw|bolt|schraub|gewinde|thread|ברג|בורג|(?<![a-z])M ?\d", re.IGNORECASE
+)
 _SCREWS = r"(?:\w+ )?(?:screws?|bolts?|schrauben?)\b|ברגים|בורג"
 
 

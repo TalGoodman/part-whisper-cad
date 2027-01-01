@@ -199,10 +199,13 @@ class Repair:
     def leave_out(self, recipe: Recipe, names: set[str]) -> Iterator[Recipe]:
         """Without a feature that changes nothing or can't be built, if the user named no size."""
         named = {p.id for p in recipe.parameters if p.source == "user"}
+        screws = {hole for needs in recipe.requirements.screws for hole in needs.holes}
         for name in sorted(names):
-            if name == recipe.features[0].id:
+            if name == recipe.features[0].id or name in screws:
                 continue
             features = without(recipe.features, {name})
+            if screws - {f.id for f in features}:
+                continue
             still = set().union(*(names_used(f) for f in features))
             if named <= still and (new := changed(recipe, features, recipe.parameters)):
                 yield new
@@ -332,6 +335,10 @@ class Repair:
             faces = [hole.on]
             if hole.for_screw and (other := place.other_side(recipe.features, hole.on)):
                 faces.append(other)
+            body = next((f for f in recipe.features if f.id == hole.on.split(".")[0]), None)
+            if hole.for_screw and isinstance(body, Profile) and body.shape == "l":
+                # The top of an L is only the edge of its wall. Screws go through the wall.
+                faces.append(f"{body.id}.inner_wall")
             found = None
             for on in faces:
                 async for new in self.placed(recipe, group, on, wanted, grow=True):

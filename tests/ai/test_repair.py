@@ -266,3 +266,36 @@ def test_words_that_ask_for_nothing_extra() -> None:
     assert not asks_hole("plug for a 35 mm hole")
     assert not asks_hole("Stopfen für ein 60 mm Loch")
     assert asks_hole("soap dish with holes in the bottom")
+
+
+def test_a_repair_never_loses_the_screw_holes() -> None:
+    """Holes in the thin edge of a wall once disappeared, and the text still named four."""
+    body = {
+        "type": "profile",
+        "id": "body",
+        "shape": "l",
+        "width": "width",
+        "depth": "depth",
+        "height": "height",
+        "thickness": "thickness",
+    }
+    hole = {
+        "type": "hole",
+        "id": "screw_holes",
+        "on": "body.top",
+        "at": [["-a", "-a"], ["a", "-a"], ["a", "a"], ["-a", "a"]],
+        "diameter": "hole",
+        "for_screw": "M5",
+    }
+    wrong = draft([body, hole], width=60, depth=60, height=45, thickness=5, a=18, hole=5.5)
+    four = [{"said": "four M5 screws", "size": "M5", "count": 4}]
+    result = ask(
+        "bracket for a shelf, four M5 screws", facts(shape="bracket", screws=four), wrong, wrong
+    )
+    part = built(result)
+    assert result.recipe
+    (needs,) = result.recipe.requirements.screws
+    layout = lay_out(result.recipe)
+    assert sum(layout.copies.get(name, 1) for name in needs.holes) == 4
+    assert part.measurements
+    assert len(part.measurements.holes) == 4

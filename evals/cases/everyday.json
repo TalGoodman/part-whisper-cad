@@ -1,50 +1,315 @@
 [
-  {"id": "jam_jar_lid", "tags": ["everyday", "closed"], "message": "a lid that goes over a jam jar, the jar is 70 mm wide outside",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "headphone_hook", "tags": ["everyday", "screws", "load"], "message": "something to hang my headphones on the side of my desk, 4 screws, about 1 kg",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "key_tray", "tags": ["everyday", "closed"], "message": "small tray for my keys, 15 x 10 cm and 2 cm high",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "chair_leg_cap", "tags": ["everyday", "closed", "german"], "message": "Kappe für ein Stuhlbein, das Rohr ist außen 25 mm dick",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "door_wedge", "tags": ["everyday", "german"], "message": "Ein Türkeil, 10 cm lang, 4 cm breit und hinten 3 cm hoch",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "pen_cup", "tags": ["everyday", "closed", "hebrew"], "message": "כוס לעטים לשולחן, קוטר 8 ס\"מ וגובה 10 ס\"מ",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "cabinet_foot", "tags": ["everyday", "screws"], "message": "round foot for a cabinet, 40 mm wide, 20 mm high, fixed with one M5 screw",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "switch_cover", "tags": ["everyday", "screws"], "message": "flat cover plate for a hole in the wall, 90 x 90 mm, two M3 screws",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "hose_adapter", "tags": ["everyday"], "message": "adapter for my vacuum cleaner, one end goes into a 32 mm hose, the other end into a 40 mm hose",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "pipe_holder", "tags": ["everyday", "screws", "german"], "message": "Halter für ein 15 mm Rohr zum Anschrauben an die Wand, zwei M4 Schrauben",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "towel_hook", "tags": ["everyday", "screws", "hebrew"], "message": "וו למגבת לחדר האמבטיה, עם שני ברגים M4",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "coaster", "tags": ["everyday", "closed"], "message": "a round coaster for a mug, 9 cm, with a small rim so nothing spills",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "plain_cube", "tags": ["everyday", "plain"], "message": "a cube with 35 mm sides",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "phone_holder", "tags": ["everyday", "german"], "message": "Handyhalter für den Schreibtisch, das Handy ist 75 mm breit und 9 mm dick",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "drawer_divider", "tags": ["everyday"], "message": "divider for a drawer, 25 cm long and 6 cm high, it should stand on its own",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "toothbrush_stand", "tags": ["everyday"], "message": "stand for 4 toothbrushes next to the sink, each brush is 13 mm thick",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "list_washer", "tags": ["everyday", "list", "hebrew"], "message": "דיסקית 40x10.5x4",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "list_sleeve", "tags": ["everyday", "list", "german"], "message": "Distanzhülse 20x10,2x25",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "cupboard_handle", "tags": ["everyday", "screws"], "message": "a handle for a kitchen cupboard, the two M5 screws are 128 mm apart",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "soap_dish", "tags": ["everyday", "closed"], "message": "soap dish 12 x 8 cm with holes in the bottom so the water runs out",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "table_plug", "tags": ["everyday", "closed", "german"], "message": "Stopfen für ein 60 mm Loch in der Tischplatte, mit Rand oben",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "box_lid", "tags": ["everyday", "closed", "hebrew"], "message": "מכסה לקופסה, הקופסה מבחוץ 100 על 60 מ\"מ",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "inch_knob", "tags": ["everyday", "inches"], "message": "knob for a 1/4 inch shaft, 1 1/4 inches across and 3/4 inch tall, the shaft does not go all the way through",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]},
-  {"id": "battery_holder", "tags": ["everyday"], "message": "holder that keeps 6 AA batteries upright in my drawer, a battery is 14.5 mm thick and 50 mm long",
-   "checks": [{"check": "kind", "one_of": ["recipe"]}, {"check": "builds"}]}
+ {
+  "id": "jam_jar_lid",
+  "tags": ["everyday", "closed"],
+  "message": "a lid that goes over a jam jar, the jar is 70 mm wide outside",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 70}
+  ]
+ },
+ {
+  "id": "headphone_hook",
+  "tags": ["everyday", "screws", "load"],
+  "message": "something to hang my headphones on the side of my desk, 4 screws, about 1 kg",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "screws", "size": "M4", "count": 4},
+   {"check": "load", "mass_kg": 1}
+  ]
+ },
+ {
+  "id": "key_tray",
+  "tags": ["everyday", "closed"],
+  "message": "small tray for my keys, 15 x 10 cm and 2 cm high",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [150, 100, 20]}
+  ]
+ },
+ {
+  "id": "chair_leg_cap",
+  "tags": ["everyday", "closed", "german"],
+  "message": "Kappe für ein Stuhlbein, das Rohr ist außen 25 mm dick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 25}
+  ]
+ },
+ {
+  "id": "door_wedge",
+  "tags": ["everyday", "german"],
+  "message": "Ein Türkeil, 10 cm lang, 4 cm breit und hinten 3 cm hoch",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [100, 40, 30]},
+   {"check": "hollow", "most": 0.65}
+  ]
+ },
+ {
+  "id": "pen_cup",
+  "tags": ["everyday", "closed", "hebrew"],
+  "message": "כוס לעטים לשולחן, קוטר 8 ס\"מ וגובה 10 ס\"מ",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [80, 80, 100]}
+  ]
+ },
+ {
+  "id": "cabinet_foot",
+  "tags": ["everyday", "screws"],
+  "message": "round foot for a cabinet, 40 mm wide, 20 mm high, fixed with one M5 screw",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [40, 40, 20]},
+   {"check": "screws", "size": "M5", "count": 1}
+  ]
+ },
+ {
+  "id": "switch_cover",
+  "tags": ["everyday", "screws"],
+  "message": "flat cover plate for a hole in the wall, 90 x 90 mm, two M3 screws",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [90, 90, null]},
+   {"check": "screws", "size": "M3", "count": 2}
+  ]
+ },
+ {
+  "id": "hose_adapter",
+  "tags": ["everyday"],
+  "message": "adapter for my vacuum cleaner, one end goes into a 32 mm hose, the other end into a 40 mm hose",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0.5, 1]},
+   {"check": "has_value", "value": 32},
+   {"check": "has_value", "value": 40}
+  ]
+ },
+ {
+  "id": "pipe_holder",
+  "tags": ["everyday", "screws", "german"],
+  "message": "Halter für ein 15 mm Rohr zum Anschrauben an die Wand, zwei M4 Schrauben",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "has_value", "value": 15},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "hollow", "most": 0.6}
+  ]
+ },
+ {
+  "id": "towel_hook",
+  "tags": ["everyday", "screws", "hebrew"],
+  "message": "וו למגבת לחדר האמבטיה, עם שני ברגים M4",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "screws", "size": "M4", "count": 2},
+   {"check": "hollow", "most": 0.5}
+  ]
+ },
+ {
+  "id": "coaster",
+  "tags": ["everyday", "closed"],
+  "message": "a round coaster for a mug, 9 cm, with a small rim so nothing spills",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [90, 90, null]}
+  ]
+ },
+ {
+  "id": "plain_cube",
+  "tags": ["everyday", "plain"],
+  "message": "a cube with 35 mm sides",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [35, 35, 35]},
+   {"check": "holes", "count": 0, "diameter": [0, 1000]}
+  ]
+ },
+ {
+  "id": "phone_holder",
+  "tags": ["everyday", "german"],
+  "message": "Handyhalter für den Schreibtisch, das Handy ist 75 mm breit und 9 mm dick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "hollow", "most": 0.4}
+  ]
+ },
+ {
+  "id": "drawer_divider",
+  "tags": ["everyday"],
+  "message": "divider for a drawer, 25 cm long and 6 cm high, it should stand on its own",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [250, 60, null]},
+   {"check": "hollow", "most": 0.4}
+  ]
+ },
+ {
+  "id": "toothbrush_stand",
+  "tags": ["everyday"],
+  "message": "stand for 4 toothbrushes next to the sink, each brush is 13 mm thick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 4, "diameter": [13.2, 15]}
+  ]
+ },
+ {
+  "id": "list_washer",
+  "tags": ["everyday", "list", "hebrew"],
+  "message": "דיסקית 40x10.5x4",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [40, 40, 4]},
+   {"check": "holes", "count": 1, "diameter": [10.5, 10.5]}
+  ]
+ },
+ {
+  "id": "list_sleeve",
+  "tags": ["everyday", "list", "german"],
+  "message": "Distanzhülse 20x10,2x25",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [20, 20, 25]},
+   {"check": "holes", "count": 1, "diameter": [10.2, 10.2]}
+  ]
+ },
+ {
+  "id": "cupboard_handle",
+  "tags": ["everyday", "screws"],
+  "message": "a handle for a kitchen cupboard, the two M5 screws are 128 mm apart",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "has_value", "value": 128},
+   {"check": "screws", "size": "M5", "count": 2},
+   {"check": "hollow", "most": 0.6}
+  ]
+ },
+ {
+  "id": "soap_dish",
+  "tags": ["everyday", "closed"],
+  "message": "soap dish 12 x 8 cm with holes in the bottom so the water runs out",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0.001, 0.5], "hollow": true},
+   {"check": "size", "size": [120, 80, null]}
+  ]
+ },
+ {
+  "id": "table_plug",
+  "tags": ["everyday", "closed", "german"],
+  "message": "Stopfen für ein 60 mm Loch in der Tischplatte, mit Rand oben",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0]},
+   {"check": "has_value", "value": 60}
+  ]
+ },
+ {
+  "id": "box_lid",
+  "tags": ["everyday", "closed", "hebrew"],
+  "message": "מכסה לקופסה, הקופסה מבחוץ 100 על 60 מ\"מ",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "has_value", "value": 100},
+   {"check": "has_value", "value": 60}
+  ]
+ },
+ {
+  "id": "inch_knob",
+  "tags": ["everyday", "inches"],
+  "message": "knob for a 1/4 inch shaft, 1 1/4 inches across and 3/4 inch tall, the shaft does not go all the way through",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "size", "size": [31.75, 31.75, 19.05]},
+   {"check": "ends", "open": [0, 0]}
+  ]
+ },
+ {
+  "id": "battery_holder",
+  "tags": ["everyday"],
+  "message": "holder that keeps 6 AA batteries upright in my drawer, a battery is 14.5 mm thick and 50 mm long",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "nothing_extra"},
+   {"check": "holes", "count": 6, "diameter": [14.7, 16.5]}
+  ]
+ }
 ]

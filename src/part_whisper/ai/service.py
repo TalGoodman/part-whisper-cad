@@ -328,9 +328,14 @@ class _Service:
                 recipe = saved
                 missing = [m for m in missing if m.for_ai.startswith("the summary names")]
                 missing += unmet(recipe, facts, text)
+        before = recipe
         recipe, built = await repair.improve(recipe)
         if not built.ok:
             raise DraftProblem(errors_of(built))
+        if recipe is not before:
+            # A repair may not lose a wish without a word.
+            known = {wish.for_ai for wish in missing}
+            missing += [w for w in unmet(recipe, facts, text) if w.for_ai not in known]
         rows = [f"{row.asked}: {row.got}. {row.detail or ''}".strip() for row in bad_rows(built)]
         if wrong := purpose.problem(built):
             missing.append(Missing(wrong, wrong.split(".", 1)[0]))

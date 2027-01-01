@@ -80,6 +80,15 @@ CASES: list[tuple[str, dict[str, Any]]] = [
         facts(shape="box", sizes=[size("width", 20, "cm"), size("depth", 12, "cm")]),
     ),
     ("a coat hook for the wall", facts(shape="hook")),
+    ("Haken 25 mm breit", facts(shape="hook", sizes=[size("width", 25)])),
+    ("מתלה עם שלושה ווים", facts(shape="hook", screws=screws(3, "M3"))),
+    ("rail with 4 hooks, two M4 screws", facts(shape="hook", screws=screws(2))),
+    (
+        "angle to join two boards, four M5 screws",
+        facts(shape="bracket", screws=screws(4, "M5"), task="A corner bracket."),
+    ),
+    ("an egg cup", facts(shape="cup")),
+    ("holder for 4 AA batteries", facts(shape="rack")),
 ]  # fmt: skip
 
 
@@ -207,3 +216,23 @@ def test_what_must_fit_follows_its_slider_and_goes_with_it() -> None:
         rows = [r.asked for r in asyncio.run(build(new)).rows]
         if expected:
             assert any(expected in row for row in rows), rows
+
+
+def test_a_row_of_hooks_has_as_many_hooks_as_asked() -> None:
+    for text, count in (("rail with 4 hooks", 4), ("מתלה עם שלושה ווים", 3)):
+        recipe = ask(text, facts(shape="hook")).recipe
+        assert recipe
+        assert recipe.feature("hooks").count == count  # type: ignore[union-attr]
+
+
+def test_usual_sizes_of_things_are_shown_as_assumed() -> None:
+    recipe = ask("holder for 4 AA batteries", facts(shape="rack")).recipe
+    assert recipe
+    assert recipe.parameter("marker").value == 14.5
+    assert not any(p.locked for p in recipe.parameters)
+    assert any("An AA battery is usually" in line for line in recipe.assumptions)
+
+
+def test_a_size_keeps_the_name_it_has_in_the_text() -> None:
+    wrong = Understanding.model_validate(facts(shape="stand", sizes=[size("height", 10)]))
+    assert sharper_facts(wrong, "the tablet is 10 mm thick").sizes[0].of == "thickness"
