@@ -141,3 +141,20 @@ def test_a_list_of_a_ring(text: str, sizes: tuple[float, float, float] | None) -
 )
 def test_the_number_of_screws(text: str, count: int | None) -> None:
     assert said.count_before(text, r"screws?|schrauben?|ברגים") == count
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a quarter inch thick", [("thickness", 6.35)]),
+        ("half an inch thick", [("thickness", 12.7)]),
+        ("1 1/2 inch high", [("height", 38.1)]),
+        ("3/8 in wide", [("width", 9.525)]),
+        ("2 cm hoch und 5,5 cm breit", [("height", 20), ("width", 55)]),
+        ('גובה 20 מ"מ', [("height", 20)]),
+        ("some inches wide", []),
+        ("1/0 inch wide", []),
+    ],
+)
+def test_sizes_beside_their_name_are_read(text: str, expected: list[tuple[str, float]]) -> None:
+    assert said.named_sizes(text) == [(name, pytest.approx(mm)) for name, mm in expected]

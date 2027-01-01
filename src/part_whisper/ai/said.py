@@ -208,18 +208,30 @@ _NAMES_OF_SIZES = {
 }
 
 
+def _amount(text: str) -> float | None:
+    """ "2,5", "1/4", "1 1/2" or "quarter" as a number."""
+    if re.fullmatch(r"\d+(?:[.,]\d+)?", text):
+        return float(text.replace(",", "."))
+    if "/" in text:
+        *whole, fraction = re.split(r"[ -]", text)
+        top, bottom = (int(part) for part in fraction.split("/"))
+        return sum(map(int, whole)) + top / bottom if bottom else None
+    return _WORD_VALUES.get(text.casefold())
+
+
 def named_sizes(text: str) -> list[tuple[str, float]]:
-    """Lengths right beside the word for a size: "2 cm high", "Höhe 2 cm". In millimeters."""
+    """Lengths right beside the word for a size: "a quarter inch thick", "Höhe 2 cm"."""
     found: list[tuple[str, float]] = []
+    number = r"(?<![\w.,/])((?:\d+[ -])?\d+/\d+|\d+(?:[.,]\d+)?|[^\W\d_]+)\s*-?\s*(?:(?:of )?an? )?"
     for name, words in _NAMES_OF_SIZES.items():
-        unit = _UNIT.pattern
-        number = r"(?<![\w.,/])(\d+(?:[.,]\d+)?)\s*-?\s*"
-        after = rf"{number}(?:{unit})\s*(?:{words})\b"
-        before = rf"(?:{words})\s*(?:of|von|is|ist|:|=|של)?\s*{number}(?:{unit})"
+        after = rf"{number}(?:{_UNIT.pattern})\s*-?\s*(?:{words})\b"
+        before = rf"(?:{words})\s*(?:of|von|is|ist|:|=|של)?\s*{number}(?:{_UNIT.pattern})"
         for pattern in (after, before):
             for match in re.finditer(pattern, text, re.IGNORECASE):
-                kind = next(k for k in MM_PER if match[k])
-                found.append((name, float(match[1].replace(",", ".")) * MM_PER[kind]))
+                amount = _amount(match[1])
+                if amount:
+                    kind = next(k for k in MM_PER if match[k])
+                    found.append((name, amount * MM_PER[kind]))
     return found
 
 
