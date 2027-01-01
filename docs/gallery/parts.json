@@ -12,7 +12,7 @@
       "facts": [
         "Holes for 2 M4 screws: 2 holes of 4.5 mm",
         "Room for the heads of the M4 screws and a screwdriver: Enough room",
-        "holding 5 kg: Looks OK: 4.4 times the strength it needs, bends 0.63 mm",
+        "Holding 5 kg: Looks OK: 4.4 times the strength it needs, bends 0.63 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -82,7 +82,7 @@
       "facts": [
         "Holes for 2 M4 screws: 2 holes of 4.5 mm",
         "Room for the heads of the M4 screws and a screwdriver: Enough room",
-        "holding 3 kg: Looks OK: 60.4 times the strength it needs, bends 0.01 mm",
+        "Holding 3 kg: Looks OK: 60.4 times the strength it needs, bends 0.01 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -109,7 +109,7 @@
         "Hole spacing: 25.4 mm: 25.4 mm",
         "Peg fits the hole (side): at most 4.6 mm: 4.4 mm",
         "Peg fits the hole (width): at most 4.6 mm: 4.4 mm",
-        "holding 1 kg: Looks OK: 5.4 times the strength it needs, bends 0.41 mm",
+        "Holding 1 kg: Looks OK: 5.4 times the strength it needs, bends 0.41 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -150,7 +150,7 @@
       "facts": [
         "Holes for 2 M5 screws: 2 holes of 5.5 mm",
         "Room for the heads of the M5 screws and a screwdriver: Enough room",
-        "holding 10 kg: Looks OK: 7.1 times the strength it needs, bends 2.28 mm",
+        "Holding 10 kg: Looks OK: 7.1 times the strength it needs, bends 2.28 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },

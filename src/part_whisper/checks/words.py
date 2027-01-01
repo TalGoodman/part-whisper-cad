@@ -81,7 +81,7 @@ CREEP_PLA = (
 def load_text(load: LoadRequirement) -> str:
     """What the user asked for, in the same words as the interface uses."""
     if load.said:
-        return load.said
+        return load.said[:1].upper() + load.said[1:]
     if load.mass_kg is not None:
         return f"Holds {load.mass_kg:g} kg"
     return f"Holds {load.force_n:g} newtons"

@@ -395,3 +395,8 @@ def test_printed_materials_are_weaker_between_layers() -> None:
         assert data.printed == (data.layer_strength is not None)
         if data.layer_strength is not None:
             assert data.layer_strength < data.strength
+
+
+def test_the_row_of_the_load_starts_with_a_capital_letter() -> None:
+    result = check(small({**LOAD, "said": "holding 2 kg"}))
+    assert [row.asked for row in result.rows if row.id == "load"] == ["Holding 2 kg"]
