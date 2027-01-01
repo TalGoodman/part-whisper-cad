@@ -1,17 +1,34 @@
 import { useState } from 'react'
 import { api, type ExportKind, type FileAnswer } from '../api/client.ts'
 import { useSession, useSessionState } from '../state/context.ts'
-import { checksAreCurrent, partIsCurrent } from '../state/session.ts'
+import { checksAreCurrent, partIsCurrent, type State } from '../state/session.ts'
 import { reportPictures } from '../view3d/pictures.ts'
 import { chosenDirection } from '../view3d/scene.ts'
 import { Icon, Mark } from './icons.tsx'
 import { Menu } from './menu.tsx'
 
 const EXPORTS: { kind: ExportKind; name: string; text: string }[] = [
+  { kind: '3mf', name: '3MF', text: 'For 3D printing. The part already lies the right way.' },
   { kind: 'stl', name: 'STL', text: 'For 3D printing. Open it in your slicer.' },
   { kind: 'step', name: 'STEP', text: 'The exact shape, for CAD programs and workshops.' },
   { kind: 'script', name: 'CadQuery script', text: 'A Python file that builds the same part.' },
 ]
+
+/**
+ * The 3MF file lies in the print direction that the checks chose, so it waits for them.
+ * Few slicers take the infill from the file, and none takes the material or the supports.
+ */
+function printFile(state: State): { possible: boolean; text: string } {
+  if (!checksAreCurrent(state)) {
+    return { possible: false, text: state.checksError ? ' Not possible, because the checks did not work.' : ' Possible as soon as the checks are done.' }
+  }
+  const { result } = state.checks!
+  if (result.printing.status === 'not_printed') return { possible: false, text: ' Not for this part, because its material is not printed.' }
+  const direction = chosenDirection(result)
+  if (!direction) return { possible: false, text: ' Not possible, because the checks found no print direction.' }
+  const material = state.live!.requirements.material
+  return { possible: true, text: ` In your slicer, choose ${direction.needs_supports ? `${material}, 100% infill and supports` : `${material} and 100% infill`}.` }
+}
 
 function save({ name, data }: FileAnswer): void {
   const link = document.createElement('a')
@@ -30,6 +47,8 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
   // The file holds the part as it is drawn. Strength and supports were checked for one direction.
   const direction = checksAreCurrent(state) ? chosenDirection(state.checks!.result) : null
   const turn = direction && direction.id !== 'z+' ? ` Turn it there: the checks count for a part that is printed ${direction.label}.` : ''
+  const print = printFile(state)
+  const more: Partial<Record<ExportKind, string>> = { stl: turn, '3mf': print.text }
   const undone = steps[at]?.note
   const redone = steps[at + 1]?.note
 
@@ -118,14 +137,14 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
                 <li key={kind}>
                   <button
                     type="button"
-                    disabled={!ready}
+                    disabled={!ready || (kind === '3mf' && !print.possible)}
                     onClick={() => {
                       close()
                       void run(() => api.exportPart(kind, live!))
                     }}
                   >
                     <strong>{name}</strong>
-                    <span>{kind === 'stl' ? text + turn : text}</span>
+                    <span>{text + (more[kind] ?? '')}</span>
                   </button>
                 </li>
               ))}

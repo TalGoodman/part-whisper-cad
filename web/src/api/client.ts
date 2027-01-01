@@ -14,7 +14,7 @@ import type {
   SettingsView,
 } from './schema.ts'
 
-export type ExportKind = 'step' | 'stl' | 'script'
+export type ExportKind = 'step' | 'stl' | '3mf' | 'script'
 export type KeyProvider = 'anthropic' | 'openai_compatible'
 
 /** An error in words for the user. `lost` means that the server did not answer at all. */
@@ -103,7 +103,7 @@ async function file(path: string, body: unknown, fallback: string): Promise<File
   return { name: name ?? fallback, data: await response.blob() }
 }
 
-const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', script: '.py' }
+const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', '3mf': '.3mf', script: '.py' }
 
 export const api: Api = {
   health: () => json('GET', 'health'),

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
-import type { SettingsView } from '../../src/api/schema.ts'
+import type { ChecksResult, SettingsView } from '../../src/api/schema.ts'
 import { SessionContext } from '../../src/state/context.ts'
 import { partKey, withParameter } from '../../src/state/recipe.ts'
 import type { State } from '../../src/state/session.ts'
@@ -219,6 +219,50 @@ it('names the print direction at the STL file, when it is not the drawn one', ()
   show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
   fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
   expect(screen.getByRole('button', { name: /^STL/ }).textContent).not.toContain('the checks count')
+})
+
+describe('the 3MF file', () => {
+  const checked = checks(shown.recipe, SETTINGS)
+  const button = (change: Partial<State>) => {
+    show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready(change))
+    fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
+    return screen.getByRole<HTMLButtonElement>('button', { name: /^3MF/ })
+  }
+  const with3mf = (printing: Partial<ChecksResult['printing']>) => button({ checks: { key, result: { ...checked, printing: { ...checked.printing, ...printing } } } })
+
+  it('says which settings to choose by hand', () => {
+    const ready3mf = with3mf({ directions: checked.printing.directions.map((one) => ({ ...one, needs_supports: false })) })
+    expect(ready3mf.disabled).toBe(false)
+    expect(ready3mf.textContent).toBe('3MFFor 3D printing. The part already lies the right way. In your slicer, choose PLA and 100% infill.')
+    cleanup()
+    const supported = with3mf({ directions: checked.printing.directions.map((one) => ({ ...one, needs_supports: true })) })
+    expect(supported.textContent).toMatch(/choose PLA, 100% infill and supports\.$/)
+  })
+
+  it('waits for the checks of the shown part', () => {
+    const waiting = button({ checks: null })
+    expect(waiting.disabled).toBe(true)
+    expect(waiting.textContent).toContain('Possible as soon as the checks are done.')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^STL/ }).disabled).toBe(false)
+    cleanup()
+    const outdated = button({ checks: { key: 'another part', result: checked } })
+    expect(outdated.disabled).toBe(true)
+  })
+
+  it('says why there is none', () => {
+    for (const [change, reason] of [
+      [{ status: 'not_printed', chosen: null }, 'its material is not printed'],
+      [{ status: 'could_not_check', chosen: null }, 'the checks found no print direction'],
+    ] as const) {
+      const off = with3mf({ ...change, directions: [] })
+      expect(off.disabled).toBe(true)
+      expect(off.textContent).toContain(reason)
+      cleanup()
+    }
+    const failed = button({ checks: null, checksError: 'The checks were stopped.' })
+    expect(failed.disabled).toBe(true)
+    expect(failed.textContent).toContain('the checks did not work')
+  })
 })
 
 it('explains a word by keyboard', () => {

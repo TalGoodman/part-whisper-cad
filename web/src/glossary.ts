@@ -32,6 +32,7 @@ export const GLOSSARY: Record<string, string> = {
   AL6061: 'A common aluminum alloy for machined parts.',
   S235: 'A common and inexpensive structural steel.',
   STEP: 'A file with the exact shape. Use it to go on working in a CAD program or to have the part machined.',
+  '3MF': 'A file for 3D printing. The part already lies in it the way it should be printed.',
   STL: 'A file with the surface as small triangles. Use it for 3D printing.',
   CadQuery: 'A free Python library that describes parts as code. The script builds the same part again.',
   parameter: 'One size of the part that you can change.',

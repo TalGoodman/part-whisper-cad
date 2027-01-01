@@ -19,7 +19,7 @@ from part_whisper.checks.words import not_checked
 from part_whisper.contracts import CheckSettings, PrintDirection, PrintResult
 from part_whisper.export import ExportError, export_part
 from part_whisper.export.files import one_line
-from part_whisper.export.threemf import CORE, CURA, FILL
+from part_whisper.export.threemf import CORE, CURA, INFILL
 from part_whisper.geometry import build_part
 from part_whisper.geometry.measure import outer_box
 from part_whisper.recipe.schema import Recipe
@@ -219,9 +219,9 @@ def test_the_part_is_turned_and_never_mirrored(chosen: str, up: tuple[float, flo
     assert np.linalg.det(turned) == pytest.approx(1), "turned, not mirrored"
 
 
-def test_only_the_fill_is_set_and_it_is_the_fill_of_the_strength_check() -> None:
+def test_only_the_infill_is_set_and_it_is_that_of_the_strength_check() -> None:
     """The file must not say more about the print than the checks count on."""
-    assert any(f"({FILL}% infill)" in line for line in not_checked("PLA"))
+    assert any(f"({INFILL}% infill)" in line for line in not_checked("PLA"))
     part = built(BLOCK)
     file = read(export_part(part, "3mf", print_check(part, "z+")))
 
@@ -250,9 +250,9 @@ def test_the_settings_can_be_read_by_people(supports: bool) -> None:
         "Title": "Test part",
         "Application": "PartWhisper",
         "Description": "The part lies here as it should be printed: lying on its back. "
-        f"Print it with PETG and 100% fill. Supports are {needed}.",
+        f"Print it with PETG and 100% infill. Supports are {needed}.",
         "partwhisper:Material": "PETG",
-        "partwhisper:Fill": "100%",
+        "partwhisper:Infill": "100%",
         "partwhisper:PrintDirection": "lying on its back",
         "partwhisper:Supports": needed,
     }

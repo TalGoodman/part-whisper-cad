@@ -90,9 +90,9 @@ test('the recorded chat is marked and changes the part', async ({ app, page }) =
   await expect(page.getByRole('button', { name: /^Undo: Recorded chat/ })).toBeEnabled()
 })
 
-test('all three files and the report can be saved', async ({ app, page }) => {
+test('all files and the report can be saved', async ({ app, page }) => {
   await app.checked()
-  for (const [name, ending] of [['STL', '.stl'], ['STEP', '.step'], ['CadQuery script', '.py']] as const) {
+  for (const [name, ending] of [['3MF', '.3mf'], ['STL', '.stl'], ['STEP', '.step'], ['CadQuery script', '.py']] as const) {
     await page.getByRole('button', { name: 'Export the part' }).click()
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-panel').getByRole('button', { name }).click()])
     expect(file.suggestedFilename()).toMatch(new RegExp(`\\${ending}$`))

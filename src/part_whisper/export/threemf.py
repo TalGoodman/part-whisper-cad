@@ -4,7 +4,7 @@ The file follows the 3MF core specification 1.4. The part is turned into the pri
 print check and stands on the print bed.
 
 The strength check assumes a part that is solid inside (docs/ENGINEERING.md, section 2) and no
-special layer height or number of walls. So the only print setting in the file is a fill of 100 %:
+special layer height or number of walls. So the only print setting in the file is an infill of 100 %:
 
 - PrusaSlicer reads it from `Metadata/Slic3r_PE_model.config`.
 - Cura reads it from the `cura:` entry of the object.
@@ -32,7 +32,7 @@ from part_whisper.export.files import STL_ANGLE, STL_TOLERANCE, one_line
 from part_whisper.geometry.mesh import triangulate
 from part_whisper.recipe.schema import Recipe
 
-FILL = 100
+INFILL = 100
 """Percent. The strength and the weight are calculated for a part that is solid inside."""
 CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 CURA = "http://software.ultimaker.com/xml/cura/3mf/2015/10"
@@ -132,9 +132,9 @@ def _model(
         "Title": name,
         "Application": "PartWhisper",
         "Description": f"The part lies here as it should be printed: {direction.label}. "
-        f"Print it with {material} and {FILL}% fill. Supports are {supports}.",
+        f"Print it with {material} and {INFILL}% infill. Supports are {supports}.",
         "partwhisper:Material": material,
-        "partwhisper:Fill": f"{FILL}%",
+        "partwhisper:Infill": f"{INFILL}%",
         "partwhisper:PrintDirection": direction.label,
         "partwhisper:Supports": supports,
     }
@@ -145,7 +145,7 @@ def _model(
         " <resources>",
         f'  <object id="1" name="{escape(name)}" type="model">',
         "   <metadatagroup>",
-        f'    <metadata name="cura:infill_sparse_density">{FILL}</metadata>',
+        f'    <metadata name="cura:infill_sparse_density">{INFILL}</metadata>',
         "   </metadatagroup>",
         "   <mesh>",
         "    <vertices>",
@@ -171,7 +171,7 @@ def _prusa_settings(name: str, triangles: int) -> str:
 
     Its usual patterns for the inside can't fill a part completely, so straight lines are chosen.
     """
-    settings = {"name": name, "fill_density": f"{FILL}%", "fill_pattern": "rectilinear"}
+    settings = {"name": name, "fill_density": f"{INFILL}%", "fill_pattern": "rectilinear"}
     lines = [
         f'  <metadata type="object" key="{key}" value="{escape(value)}"/>\n'
         for key, value in settings.items()
