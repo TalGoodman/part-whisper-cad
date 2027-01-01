@@ -7,9 +7,15 @@ printing.
 
 Developed with Claude (Claude Code).
 
-<!-- PENDING: pictures -->
+| Wall bracket | Phone stand | Electronics box |
+| --- | --- | --- |
+| <img src="docs/visual/pictures/wall_bracket-main.webp" alt="Wall bracket" width="260"> | <img src="docs/visual/pictures/phone_stand-main.webp" alt="Phone stand" width="260"> | <img src="docs/visual/pictures/electronics_box-main.webp" alt="Electronics box" width="260"> |
+| **Pipe clamp** | **Knob** | **Hook** |
+| <img src="docs/visual/pictures/pipe_clamp-main.webp" alt="Pipe clamp" width="260"> | <img src="docs/visual/pictures/knob-main.webp" alt="Knob" width="260"> | <img src="docs/visual/pictures/hook-main.webp" alt="Hook" width="260"> |
 
-<!-- PENDING: gallery link -->
+These are example parts that come with PartWhisper. [See all of them with sizes, stress and print
+direction](docs/visual/REPORT.md), or [turn them around in the online
+gallery](https://talgoodman.github.io/part-whisper-cad/gallery/).
 
 PartWhisper runs on your own computer and you use it in your web browser. You do not need to know CAD
 (computer-aided design, the software that engineers use to draw parts).

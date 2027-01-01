@@ -27,9 +27,9 @@ export function reportPage(parts: ReportPart[], has: (picture: string) => boolea
   const lines = ['# What the example parts look like', '', 'Written by `npm run pictures` in `web/`. The pictures come from the same 3D view as in the app, and all', 'numbers were measured on the finished parts.', '']
   for (const { id, name, description, build, checks } of parts) {
     const title = cell(name)
-    const show = (kind: string, text: string, width: number) => (has(`${id}-${kind}.png`) ? picture(`${id}-${kind}.png`, `${title}, ${text}`, width) : 'No picture')
+    const show = (kind: string, text: string, width: number) => (has(`${id}-${kind}.webp`) ? picture(`${id}-${kind}.webp`, `${title}, ${text}`, width) : 'No picture')
     lines.push(`## ${title}`, '', ...(description ? [`> ${cell(description)}`, ''] : []))
-    if (withBefore && has(`${id}-before.png`)) lines.push('| Before | Now |', '| --- | --- |', `| ${show('before', 'before this change', 400)} | ${show('main', 'now', 400)} |`, '')
+    if (withBefore && has(`${id}-before.webp`)) lines.push('| Before | Now |', '| --- | --- |', `| ${show('before', 'before this change', 400)} | ${show('main', 'now', 400)} |`, '')
     else lines.push(show('main', 'the part', 480), '')
     lines.push('| Front | Right side | Top |', '| --- | --- | --- |', `| ${show('front', 'from the front', 270)} | ${show('side', 'from the right side', 270)} | ${show('top', 'from above', 270)} |`, '')
     const stress = checks?.stress
