@@ -14,18 +14,27 @@ from part_whisper.ai.intent import letter_of, piece, rename_needs
 from part_whisper.ai.plan import Cut, Piece, Plan
 from part_whisper.ai.room import AXIS_OF, along_of, dims
 
-_NUMBER = r"(\d+(?:[.,]\d+)?)"
-_UNIT = r"(mm|cm|inch(?:es)?|in\b|\"|″)"
-_INSIDE = r"(?:inside|inner|internal(?:ly)?|interior|clear|innen\w*|lichte?\w*|פנימי\w*|בפנים)"
-_WIDE = r"(?:wide|width|across|long|length|breit|lang|diameter)"
+_NUMBER = rf"({said.NUMBER})"
+# "70 mm in diameter" are no inches.
+_UNIT = (
+    r"(mm|cm|inch(?:es)?|in\b(?! (?:diameter|the|width|length|height|depth|its?|an?|one|front)\b)"
+    r"|\"|″)"
+)
+# "Clear" can also be a material: "for 2 mm clear plastic".
+_INSIDE = (
+    r"(?:inside|inner|internal(?:ly)?|interior"
+    r"|clear(?= (?:inner |inside )?(?:width|opening|space|room|inside|diameter|height|length)\b)"
+    r"|innen\w*|lichte?\w*|פנימי\w*|בפנים)"
+)
+_WIDE = r"(?:(?:in )?(?:wide|width|across|long|length|breit|lang|diameter))"
+_NEXT = rf"(?: ?{_UNIT})? ?(?:x|×|by|auf|על) ?{_NUMBER}"
 _BEFORE = re.compile(
-    rf"{_NUMBER}(?: ?{_UNIT})?(?: ?(?:x|×|by|auf|על) ?{_NUMBER})? ?{_UNIT} (?:{_WIDE} )?"
-    rf"(?:on the |at the |im )?{_INSIDE}",
+    rf"{_NUMBER}(?:{_NEXT})? ?{_UNIT} (?:{_WIDE} )?(?:on the |at the |im )?{_INSIDE}",
     re.IGNORECASE,
 )
 _AFTER = re.compile(
-    rf"\b{_INSIDE} (?:{_WIDE} |size |measures? |dimensions? )?(?:of |is |: ?)?"
-    rf"{_NUMBER}(?: ?{_UNIT})?(?: ?(?:x|×|by) ?{_NUMBER})?(?: ?(?:x|×|by) ?{_NUMBER})? ?{_UNIT}",
+    rf"\b{_INSIDE} (?:{_WIDE} |size |measures? |dimensions? |opening |space |room )?"
+    rf"(?:of |is |: ?)?{_NUMBER}(?:{_NEXT})?(?:{_NEXT})? ?{_UNIT}",
     re.IGNORECASE,
 )
 
@@ -44,7 +53,7 @@ def inner_sizes(text: str) -> list[float]:
     if match := _BEFORE.search(text):
         first, _, second, unit = match.groups()
     elif match := _AFTER.search(text):
-        first, _, second, third, unit = match.groups()
+        first, _, second, _, third, unit = match.groups()
     else:
         return []
     numbers = (first, second, third)

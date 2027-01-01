@@ -40,8 +40,12 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | ai-designer | Opus 5.6 | Fifth round: unfamiliar parts are made of named pieces, and our code describes the built part | done, merged: old sets all pass, but of ten unseen descriptions only 2 were right. The small local model is the limit |
 | 2027-01-01 | three stand-in agents | Opus 5.6, Sonnet 5.6, Haiku 5.5 | Ten new descriptions with the exact instructions for paid services | all 30 parts were built, 29 with the first answer |
 | 2027-01-01 | part-inspector | Opus 5.6 | 40 parts of four models, without knowing which made which | local AI 1 of 10, Haiku 6, Sonnet 10, Opus 10 |
-| 2027-01-01 | reviewer | Opus 5.6 | Fourth review: the new way to make unfamiliar parts | 5 high, 7 medium. Being fixed in a sixth round of the ai-designer |
-| 2027-01-01 | security-reviewer | Opus 5.6 | Fourth security review | no high finding, 1 medium, 5 low. 1 fixed, the others are being fixed |
+| 2027-01-01 | reviewer | Opus 5.6 | Fourth review: the new way to make unfamiliar parts | 5 high, 7 medium. Fixed in the sixth round of the ai-designer |
+| 2027-01-01 | security-reviewer | Opus 5.6 | Fourth security review | no high finding, 1 medium, 5 low. Fixed, as far as the fifth review confirmed |
 | 2027-01-01 | main session | Opus 5.6 | Trial evaluation of `qwen3.5:9b` with all 145 tasks | 136 pass, also 8 of 10 held-back ones. The official run follows after the fixes |
 | 2027-01-01 | engineering-checks | Opus 5.6 | Roadmap R1 and R4: warning for parts that could fall over, page about the stress check | done on its own branch, 237 tests pass, the 12 examples keep their results. Waits for the merge of Milestone 1 |
 | 2027-01-01 | geometry | Opus 5.6 | Roadmap R2 and R3: 3MF export, a tested example with picture for every feature | done on its own branch. A crash found by the examples is already fixed in Milestone 1. Not yet opened in a real slicer |
+| 2027-01-01 | ai-designer | Opus 5.6 | Sixth round: the findings of the fourth reviews. Every repair rule undoes itself when something the user named gets lost | done, merged: 1,288 tests pass, 33,000 random plans without an error |
+| 2027-01-01 | security-reviewer | Opus 5.6 | Fifth security review, at `c0b9001` | no blocker, high or medium finding open. 6 low ones, 5 fixed, 1 in the roadmap |
+| 2027-01-01 | reviewer | Opus 5.6 | Fifth review, at `c0b9001` | the earlier findings are fixed, but the fixes caused 4 high and 3 medium ones |
+| 2027-01-01 | main session | Opus 5.6 | The rules that read free text act only when the text is clear. A weight is never taken for the one of the part when it can be a load | done, 1,368 related tests pass. All 20 parts of Sonnet and Opus from the blind trial stay the same |

@@ -85,8 +85,10 @@ search itself is done by `checks.make_lighter`, without any AI.
 4. **Build and look** (`ai/repair.py`, `ai/sense.py`): the part is built and measured. When something is
    missing, the AI gets the exact problems back, at most twice.
 5. **Describe** (`ai/describe.py`): our code writes the sentence about the part from the finished solid.
-   No sentence of the AI is shown. What is missing is named. A part without a tested design comes with
-   the advice to look at it from all sides.
+   The AI never describes the part. What is missing is named. A part without a tested design comes with
+   the advice to look at it from all sides. Two kinds of answers hold words of the AI, and both come
+   without a part: which wishes contradict each other, and a question when a change is unclear. Promises
+   about strength are cut out of them.
 
 Chat changes (`ai/edits.py`) are a few small operations on the recipe, checked against the text in the
 same way.
