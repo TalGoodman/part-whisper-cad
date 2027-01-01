@@ -32,9 +32,9 @@ export function App() {
   const closeDialog = useCallback(() => setDialog(null), [])
 
   // What the last answer changed stays marked until the next step.
-  const changed = useMemo(() => {
+  const [changed, changedWishes] = useMemo(() => {
     const last = chat.at(-1)
-    return last?.kind === 'answer' && steps[at]?.slider === undefined ? (last.changed ?? NONE) : NONE
+    return last?.kind === 'answer' && steps[at]?.slider === undefined ? [last.changed ?? NONE, last.changedWishes ?? NONE] : [NONE, NONE]
   }, [chat, steps, at])
 
   const point = useCallback((id: string | null, click = false) => {
@@ -129,7 +129,7 @@ export function App() {
           {live ? <Sliders recipe={live} active={active} changed={changed} problems={partIsCurrent(state) ? [] : buildProblems} onPoint={point} /> : <p className="muted">The sliders appear with the first part.</p>}
         </div>
         <div className="panel-results" id="panel-results" role="tabpanel" aria-labelledby="tab-results">
-          <Results onMode={showMode} />
+          <Results onMode={showMode} changed={changedWishes} />
         </div>
       </div>
       {notice && (

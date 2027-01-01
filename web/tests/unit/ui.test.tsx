@@ -53,6 +53,14 @@ afterEach(cleanup)
 
 const sliders = (recipe = shown.recipe) => <Sliders recipe={recipe} active={null} changed={[]} problems={[]} onPoint={() => undefined} />
 
+it('marks the wishes and the material that the last answer has changed', () => {
+  const { container } = show(<Results onMode={() => undefined} changed={['load', 'material']} />)
+  const marked = [...container.querySelectorAll('.changed')].map((element) => element.textContent)
+  expect(marked).toHaveLength(2)
+  expect(marked[0]).toContain('Holds 5 kg')
+  expect(marked[1]).toBe(shown.recipe.requirements.material)
+})
+
 it('has a slider for every parameter, in its group, with where the value came from', () => {
   show(sliders())
   expect(screen.getAllByRole('slider')).toHaveLength(shown.recipe.parameters.length)
@@ -125,7 +133,7 @@ it('sends the answers once every question has one', () => {
     { id: 'a', text: 'How heavy?', choices: [{ id: '1', label: 'Light' }, { id: '2', label: 'Heavy' }] },
     { id: 'b', text: 'How fixed?', choices: [{ id: '3', label: 'Glue' }] },
   ]
-  const request = { message: 'x', recipe: null, history: [], answers: {}, cost_confirmed: false }
+  const request = { message: 'x', recipe: null, history: [], answers: {}, cost_confirmed: false, confirmed_usd: null }
   const { answer } = show(<Chat onSettings={() => undefined} />, ready({ chat: [{ id: 7, kind: 'questions', text: 'Two things.', questions, request, done: false }] }))
   fireEvent.click(screen.getByRole('button', { name: 'Heavy' }))
   expect(answer).not.toHaveBeenCalled()

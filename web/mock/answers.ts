@@ -256,7 +256,7 @@ export function lighter(recipe: Recipe): LighterResult {
 
 export function chat(request: ChatRequest, settings: SettingsView, examples: Example[]): ChatResult {
   const usage: Usage = settings.provider === 'anthropic' ? { provider: 'anthropic', model: settings.model || 'paid-model', input_tokens: 2140, output_tokens: 310, estimated_usd: 0.011, seconds: 2.1 } : { provider: 'ollama', model: settings.model || 'local-model', input_tokens: 2140, output_tokens: 310, estimated_usd: null, seconds: 4.2 }
-  const answer: ChatResult = { kind: 'not_understood', message: 'I did not understand what should change. Name a part of the shape and what it should be, for example “make it 80 mm wide”.', recipe: null, changed_parameters: [], action: 'none', questions: [], alternative: null, usage }
+  const answer: ChatResult = { kind: 'not_understood', message: 'I did not understand what should change. Name a part of the shape and what it should be, for example “make it 80 mm wide”.', recipe: null, changed_parameters: [], changed_requirements: [], action: 'none', questions: [], alternative: null, usage }
   const text = request.message.toLowerCase()
   const bracket = examples[0]!.recipe
   if (text.includes('broken')) return { ...answer, kind: 'error', message: 'The AI did not answer in time. Try again, or choose a smaller model in the settings.' }

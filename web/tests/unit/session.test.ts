@@ -303,14 +303,36 @@ describe('chat', () => {
     expect(seen).toHaveLength(1)
     await session.chat('something expensive')
     await session.confirmCost(state().chat.at(-1)!.id, true)
-    expect(seen.at(-1)?.cost_confirmed).toBe(true)
+    expect(seen.map(({ cost_confirmed, confirmed_usd }) => [cost_confirmed, confirmed_usd])).toEqual([[false, null], [false, null], [true, 0.12]])
     expect(valueOf(state().live, 'width')).toBe(80)
+  })
+
+  it('remembers which wishes a change has changed, and asks back when a load is not clear', async () => {
+    const question = { id: 'load', text: 'Which load should the part hold?', choices: [{ id: '5 kg', label: '5 kg' }, { id: '50 kg', label: '50 kg' }] }
+    const seen: ChatRequest[] = []
+    const reply = async (request: ChatRequest): Promise<ChatResult> => {
+      seen.push(request)
+      const answer = chat(request, SETTINGS, examples)
+      if (!request.answers.load) return { ...answer, kind: 'questions', questions: [question] }
+      const recipe = structuredClone(request.recipe!)
+      recipe.requirements.load!.mass_kg = 50
+      return { ...answer, kind: 'recipe', message: 'The load is now 50 kg.', recipe, changed_requirements: ['load'] }
+    }
+    const { session, state } = await started(fake({ chat: reply }))
+    await session.chat('it holds 5 or rather 50 kg')
+    const item = state().chat.at(-1)!
+    expect(item.kind).toBe('questions')
+    await session.answer(item.id, { load: '50 kg' })
+    expect(seen.at(-1)).toMatchObject({ message: 'it holds 5 or rather 50 kg', answers: { load: '50 kg' } })
+    expect(seen.at(-1)?.recipe).not.toBeNull()
+    expect(state().live?.requirements.load?.mass_kg).toBe(50)
+    expect(state().chat.at(-1)).toMatchObject({ kind: 'answer', changed: [], changedWishes: ['load'] })
   })
 
   it('keeps a slider that was moved while the AI was writing', async () => {
     let finish: (result: ChatResult) => void = () => undefined
     const { session, state } = await started(fake({ chat: () => new Promise((done) => (finish = done)) }))
-    const request = { message: 'make it 80 mm wide', recipe: state().live, history: [], answers: {}, cost_confirmed: false }
+    const request = { message: 'make it 80 mm wide', recipe: state().live, history: [], answers: {}, cost_confirmed: false, confirmed_usd: null }
     const running = session.chat(request.message)
     session.setParameter('height', 90, true)
     finish(chat(request, SETTINGS, examples))
@@ -332,7 +354,7 @@ describe('chat', () => {
     session.setLocked('width', false)
     const running = session.chat('make it 80 mm wide')
     session.setLocked('width', true)
-    finish(chat({ message: 'make it 80 mm wide', recipe: asked, history: [], answers: {}, cost_confirmed: false }, SETTINGS, examples))
+    finish(chat({ message: 'make it 80 mm wide', recipe: asked, history: [], answers: {}, cost_confirmed: false, confirmed_usd: null }, SETTINGS, examples))
     expect(await running).toBe(true)
     expect(state().live?.parameters.find(({ id }) => id === 'width')).toMatchObject({ value: 60, source: 'user' })
   })
@@ -348,7 +370,7 @@ describe('chat', () => {
     session.undo()
     const undone = state().live
     expect(sameFeatures(undone!, withFillet)).toBe(false)
-    finish(chat({ message: 'make it 80 mm wide', recipe: withFillet, history: [], answers: {}, cost_confirmed: false }, SETTINGS, examples))
+    finish(chat({ message: 'make it 80 mm wide', recipe: withFillet, history: [], answers: {}, cost_confirmed: false, confirmed_usd: null }, SETTINGS, examples))
     expect(await running).toBe(false)
     expect(state().live).toBe(undone)
     expect(state().chat.at(-1)).toMatchObject({ kind: 'answer', problem: true, text: expect.stringContaining('was not used') })

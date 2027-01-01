@@ -112,7 +112,7 @@ function Facts({ items }: { items: [string, string | null][] }) {
   )
 }
 
-export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
+export function Results({ onMode, changed = [] }: { onMode: (mode: ViewMode) => void; changed?: readonly string[] }) {
   const session = useSession()
   const state = useSessionState()
   const { checks, checksJob, checksError, built, live, lighterJob } = state
@@ -164,7 +164,7 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
               {rows.map((row) => {
                 const { tone, word } = ROW_STATUS[row.status]
                 return (
-                  <tr key={row.id}>
+                  <tr key={row.id} className={changed.includes(row.id) ? 'changed' : undefined}>
                     <td>
                       <Explained text={row.asked.charAt(0).toUpperCase() + row.asked.slice(1)} />
                     </td>
@@ -270,7 +270,10 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
         {!impossible && typeof built?.result.weight_g === 'number' && (
           <p>
             <strong>{partIsCurrent(state) ? weightText(built.result.weight_g) : 'Measuring the changed part'}</strong> of{' '}
-            <Explained text={MATERIALS[built.recipe.requirements.material] ?? built.recipe.requirements.material} />, as a full solid part.
+            <span className={changed.includes('material') ? 'changed' : undefined}>
+              <Explained text={MATERIALS[built.recipe.requirements.material] ?? built.recipe.requirements.material} />
+            </span>
+            , as a full solid part.
           </p>
         )}
         {lighterJob ? (

@@ -41,6 +41,8 @@ export type ChatItem =
       alternative?: string | null
       usage?: Usage | null
       changed?: string[]
+      /** Rows of the table, and "material" */
+      changedWishes?: string[]
     }
   | { id: number; kind: 'questions'; text: string; questions: Question[]; request: ChatRequest; done: boolean; usage?: Usage | null }
   | { id: number; kind: 'cost'; text: string; usage: Usage | null; request: ChatRequest; done: boolean }
@@ -569,6 +571,7 @@ export class Session {
       history: fresh ? [] : this.#history(),
       answers: {},
       cost_confirmed: false,
+      confirmed_usd: null,
     }
     this.#closeQuestions()
     this.#say({ kind: 'user', text: message })
@@ -599,7 +602,7 @@ export class Session {
     const item = this.#state.chat.find((other) => other.id === itemId)
     if (item?.kind !== 'cost' || item.done) return
     this.#closeQuestions()
-    if (yes) await this.#ask({ ...item.request, cost_confirmed: true })
+    if (yes) await this.#ask({ ...item.request, cost_confirmed: true, confirmed_usd: item.usage?.estimated_usd ?? null })
     else this.#say({ kind: 'answer', text: 'Nothing was sent, and nothing was charged.' })
   }
 
@@ -646,7 +649,8 @@ export class Session {
       return true
     }
     const changed = result.recipe ? result.changed_parameters : []
-    this.#say({ kind: 'answer', recorded: usage?.provider === 'recorded', text: result.message, problem: result.kind !== 'recipe', alternative: result.alternative, usage, changed })
+    const changedWishes = result.recipe ? result.changed_requirements : []
+    this.#say({ kind: 'answer', recorded: usage?.provider === 'recorded', text: result.message, problem: result.kind !== 'recipe', alternative: result.alternative, usage, changed, changedWishes })
     if (result.action === 'make_lighter') void this.makeLighter()
     else if (result.kind === 'recipe' && result.recipe) {
       const recipe = isChange ? keepNewerValues(request.recipe!, now, result.recipe) : result.recipe

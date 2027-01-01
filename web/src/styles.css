@@ -1405,6 +1405,12 @@ button.source:hover:not(:disabled) {
   color: var(--tape-ink);
 }
 
+.results tr.changed td:first-child,
+.results span.changed {
+  background: var(--tape);
+  color: var(--tape-ink);
+}
+
 .slider-note {
   color: var(--warn);
   font-size: 14px;
