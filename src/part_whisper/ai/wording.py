@@ -93,7 +93,9 @@ def _mixed(word: str) -> bool:
     return len(alphabets & {"LATIN", "CYRILLIC", "GREEK"}) > 1
 
 
-_PRAISE = re.compile(r"^(?:(?:stabil|sicher|belastbar)(?:e[rsn]?)?\s+)+(?=\S)", re.IGNORECASE)
+_PRAISE = re.compile(
+    r"^(?:(?:(?:stabil|sicher|belastbar)(?:e[rsn]?)?|safe|sturdy|strong)\s+)+(?=\S)", re.IGNORECASE
+)
 
 
 def honest_name(name: str) -> str:
@@ -103,6 +105,23 @@ def honest_name(name: str) -> str:
     sentence = f"{name} for that thing."
     promises = CHECKED.search(name) or ADDRESS.search(name) or without_claims(sentence) != sentence
     return "" if promises or any(_mixed(word) for word in name.split()) else name
+
+
+_ASKS_FOR = re.compile(
+    r"\b(?:paste|send|enter|type|install|open|visit|call)\b.*\b(?:your|this|us)\b"
+    r"|\bapi[ _-]?keys?\b|password|passwort|סיסמ",
+    re.IGNORECASE,
+)
+
+
+def plain_name(name: str, instead: str = "") -> str:
+    """A name of a piece, a size or a feature as the user reads it: without the words that promise
+    something, so "reinforcement_rib" is a "rib". `instead` is used when nothing is left."""
+    name = " ".join(name[:200].replace("_", " ").split())
+    if ADDRESS.search(name) or _ASKS_FOR.search(name):
+        return instead
+    words = (word for word in _HEAVY.sub(" ", name).split() if re.search(r"\w", word))
+    return honest_name(name) or " ".join(filter(honest_name, words)) or instead
 
 
 def words_of_the_ai(text: str) -> str:
@@ -134,7 +153,7 @@ def for_user(problem: str) -> str:
     """A problem that was written for the AI, in words for the user."""
     name, colon, rest = problem.partition(": ")
     if colon and re.fullmatch(r"[a-z][a-z0-9_]*", name):
-        quoted = f"“{name.replace('_', ' ')}”"
+        quoted = f"“{plain_name(name, 'a piece')}”"
         for pattern, text in _KINDS:
             if re.search(pattern, rest):
                 return text.format(quoted)

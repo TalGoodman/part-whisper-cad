@@ -480,7 +480,8 @@ _PLACE = re.compile(
     r"(?<![\w.,])(?<!M )(?P<count>\d{1,3}|[^\W\d_]+)"
     r"(?: more| others?| further| weitere\w*| of them| נוספים)?"
     r" (?:M ?\d{1,2} )?(?:"
-    r"(?:at|on|in|into|below|above|near|under|an|am|auf|im|ins|ans) (?!(?:each|every|all|both"
+    r"(?:at|on|in|into|below|above|near|under|along|across|over|next to|an|am|auf|im|ins|ans|neben"
+    r"|über|entlang) (?!(?:each|every|all|both"
     r"|either|jede\w*|beiden"
     r"|a row|one row|einer reihe|total|all)\b)(?:the |der |dem |den |die )?[^\W\d_]{3,}"
     r"|(?:oben|unten|links|rechts|vorne|hinten)\b|(?:למעלה|למטה|בצד|מימין|משמאל|ב[^\W\d_]{3,}))",
@@ -505,7 +506,8 @@ class ScrewGroup:
 
 _AT_A_PLACE = re.compile(
     rf"^[^.;,]{{0,40}}?(?:{_SCREW}|holes?|löcher\w*|bohrungen|M ?\d+)"
-    r" (?:at|in|into|on|above|below|an|am|ins|oben|unten|links|rechts)"
+    r" (?:at|in|into|on|above|below|along|across|over|next to|an|am|ins|oben|unten|links|rechts"
+    r"|neben|über|entlang)"
     r" ?(?!(?:each|every|all|both|a row)\b)",
     re.IGNORECASE,
 )
@@ -612,16 +614,19 @@ _PAIRS_OF_SCREWS = re.compile(
 )
 _IN_THE_CORNERS = re.compile(
     rf"(?:{_SCREW}|\bholes?|löcher\w*|bohrungen|חורים) (?:in|at|on|near|an|ב)[- ]?"
-    r"(?:(?:the|all|all four|every|each|den|allen|jeder|כל) ?)?"
-    r"(?:corners?|ecken?|ה?פינות|פינה)\b"
+    r"(?:(?:(?:the|all|all four|den|allen|כל) ?)?(?:corners|ecken|ה?פינות)"
+    r"|(?:every|each|jeder|כל) (?:corner|ecke|פינה))\b"
     rf"|\bcorner (?:holes|{_SCREW})",
     re.IGNORECASE,
 )
 
 
+_NOT_FOUR_CORNERS = re.compile(r"triang|hexag|octag|dreieck|sechseck|achteck|משולש|משושה", re.I)
+
+
 def in_the_corners(text: str) -> bool:
     """ "Holes in the corners for M5" are four, although no number stands there."""
-    return bool(_IN_THE_CORNERS.search(text))
+    return bool(_IN_THE_CORNERS.search(text)) and not _NOT_FOUR_CORNERS.search(text)
 
 
 _GRID_OF_SCREWS = re.compile(
@@ -897,14 +902,18 @@ _WEIGHT_OF = re.compile(
 )
 _ITSELF_AFTER = re.compile(r"\S+(?:\s+\S+)?\s+(?:itself|selbst)\b", re.IGNORECASE)
 _HEBREW = re.compile(
-    r"(?P<who>[^\W\d_]*)\s*(?:(?P<must>צריכ?ה?|חייבת?|אמורה?)|יכולה?|עשויה?|(?P<no>לא))?\s*"
+    r"(?P<who>[^\W\d_]*)\s*(?P<itself>(?<=\s)עצמ[והם]\s+)?"
+    r"(?:(?P<must>צרי[ךכ]ה?|חייבת?|אמורה?|מותר|אסור)|יכולה?|עשויה?|(?P<no>לא))?\s*"
     r"(?<![^\W\d_])(?P<verb>ו?ש?ו?[לית]?שקול|ו?ש?שוקלת?|ב?משקל)\s+"
     r"(?P<limit>עד|פחות מ|מתחת ל|לכל היותר|(?P<more>יותר מ)|(?P<fact>))\s*-?\s*$"
 )
-_HEBREW_PART = re.compile(r"ה?ש?(?:תושבת|וו|מתלה|מחזיק|מעמד|חלק|ידית|קולב|זווית|מדף|הוא|היא)$")
+_HEBREW_PART = re.compile(
+    r"[הלש]{0,2}(?:תושבת|וו|מתלה|מחזיק|מעמד|חלק|ידית|קולב|זווית|מדף|הוא|היא)$"
+)
 _TAIL = re.compile(
     r"(?:\b(?:(?P<must>must|should|shall|has to|have to|needs? to|ought to|soll(?:te)?|muss|darf)"
-    r"|(?P<mustnt>(?:must|should|ca|wo|sha)n['’]?t|may not|cannot)|(?P<no>no|not|never|nicht)"
+    r"|(?P<mustnt>(?:must|should|ca|wo|sha)n['’]?t|may not|cannot)"
+    r"|(?P<no>no|not|never|nicht|(?:is|are|does|do)n['’]?t)"
     r"|(?P<which>that|which|who|(?<=, )(?:der|die|das))"
     r"|(?P<itself>itself|themselves|selbst)|will|would|can|could|may|might|to|be|is|are|only|just|also"
     r"|now|then|always|kann|wird|auch|jetzt|nur)|,(?=\s*$))\s*$",
@@ -1044,6 +1053,16 @@ def _limited(text: str, start: int) -> bool:
     )
 
 
+_HEBREW_LIMIT = re.compile(r"(?:עד|פחות מ|יותר מ|מתחת ל|לכל היותר)\s*-?\s*$")
+
+
+def has_limit(text: str, start: int) -> bool:
+    """ "Under 120 g" or "120 g at most"."""
+    before = text[max(0, start - 60) : start]
+    words = _LESS_AT_END.search(before) or _LESS_AFTER.match(text, start)
+    return bool(words or _HEBREW_LIMIT.search(before))
+
+
 def _much_lighter(text: str, start: int) -> bool:
     """The text has another weight that is at least three times as large: "4 kg speaker, the stand
     weighs under 500 g"."""
@@ -1053,6 +1072,10 @@ def _much_lighter(text: str, start: int) -> bool:
 
 
 _A_LATER_IT = re.compile(r"^(?:\W*|(?:it|this|es|er|sie))$", re.IGNORECASE)
+
+
+_PER_PART = re.compile(r"\b(?:per|pro)\s+[^\W\d_]+\s*$", re.IGNORECASE)
+""" "20 kg, at most 2 kg per hook": each hook carries that much"""
 
 
 def _who(text: str, start: int) -> Who:
@@ -1075,7 +1098,7 @@ def _who(text: str, start: int) -> Who:
         less = _LESS_AT_END.search(before, near)
         who, limit = before[: less.start()] if less else before, less is not None
         short = limit and (_THE_PART.search(who.rstrip()) or _ITSELF_AFTER.match(text, start))
-        if not short and not _WEIGHS_AFTER.match(text, start):
+        if (not short and not _WEIGHS_AFTER.match(text, start)) or _PER_PART.search(who):
             return ""
     must = which = no = False
     itself = bool(_ITSELF_AFTER.match(text, start))
@@ -1108,6 +1131,8 @@ def _hebrew_subject(match: re.Match[str], before: str) -> Who:
         return "thing"  # "more than 5 kg" is no limit
     if "משקל" in match["verb"] and _CARRIES.search(before):
         return "thing"
+    if match["itself"] and _HEBREW_PART.match(match["who"]) and not match["more"]:
+        return "part"  # "the shelf itself may weigh at most 200 g"
     who = "" if match["verb"].startswith("ו") else match["who"]  # "and weighs"
     if who in {"לא", "שלא"}:
         return "part"  # "that it will not weigh more than 50 g"

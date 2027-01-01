@@ -35,6 +35,7 @@ from part_whisper.ai.room import (
     slot_axis,
     two_sides_axis,
 )
+from part_whisper.ai.wording import plain_name
 
 NAMES = ("width", "depth", "height")
 MOST_BODIES = 12
@@ -123,7 +124,7 @@ def _rename(plan: Plan) -> None:
 
 
 def words_of(name: str) -> str:
-    return name.replace("_", " ").capitalize()
+    return plain_name(name, "piece").capitalize()
 
 
 class _Maker:

@@ -22,6 +22,7 @@ from part_whisper.ai.facts import (
 from part_whisper.ai.fastening import bites, too_thick, without_negations
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.scan import look_along
+from part_whisper.ai.wording import plain_name
 from part_whisper.contracts import BuildResult
 from part_whisper.recipe.schema import Boss, Hole, LoadRequirement, Recipe
 
@@ -245,7 +246,10 @@ def own_weight_left_out(text: str, load: LoadRequirement | None) -> str:
     if limit := said.own_weight(text):
         return f"the weight limit of {limit} (the table shows the weight)"
     checked = (load.force_n or (load.mass_kg or 0) * said.GRAVITY) if load else 0.0
-    for weight in said.weights(text):
+    found = said.weights(text)
+    if abs(sum(weight.newtons for weight in found) - checked) < 0.05:
+        return ""  # the answer to the question was "8 kg in all"
+    for weight in found:
         if said.who_weighs(text, weight.start) == "open" and abs(weight.newtons - checked) > 0.05:
             rest = "" if load else ", so no load is checked"
             return f"the weight of {weight} (taken for the part itself{rest})"
@@ -288,8 +292,8 @@ def unsure(recipe: Recipe, facts: Understanding, text: str) -> list[str]:
         ours = any(re.search(wish, match[1], re.IGNORECASE) for _, wish, _ in _WISHES)
         known = _SAID_ELSEWHERE.search(match[1]) or ours or head in _FILL
         if not known and head[: max(3, len(head) - 2)] not in names:
-            found.append(" ".join(words))
-    return list(dict.fromkeys(found))[:4]
+            found.append(plain_name(" ".join(words)))
+    return list(dict.fromkeys(filter(None, found)))[:4]
 
 
 def _closed(built: BuildResult) -> bool:

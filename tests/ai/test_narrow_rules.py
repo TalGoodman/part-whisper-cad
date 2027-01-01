@@ -539,9 +539,11 @@ def test_screws_in_two_places_are_added() -> None:
 
 
 def test_the_answer_says_which_load_counts() -> None:
-    """Several weights in one text: the user must see which one the check uses."""
+    """Nobody reads every sentence right, so the user must always see which load the check uses."""
     load = example("wall_bracket").requirements.load
-    assert used_load("a bracket that holds 5 kg", load) == ""
+    assert used_load("a bracket that holds 5 kg", load).endswith("5 kg.")
+    assert used_load("a bracket for my shelf", load) == ""
+    assert used_load("a bracket that holds 5 kg", None) == ""
     assert used_load("the camera is 5 kg, the bracket under 50 g", load).endswith("5 kg.")
     assert used_load("bracket, 5 kg", load).endswith("5 kg.")
 

@@ -48,7 +48,7 @@ from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, 
 from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.tidy import LOADED_CORNER
 from part_whisper.ai.wishes import own_weight_left_out
-from part_whisper.ai.wording import words_of_the_ai
+from part_whisper.ai.wording import plain_name, words_of_the_ai
 from part_whisper.contracts import recipe_hash
 from part_whisper.recipe.schema import (
     AnyFeature,
@@ -625,7 +625,7 @@ def way_in_words(load: LoadRequirement) -> str:
 
 def _quoted(name: str) -> str:
     """A name of the AI or of a file. The marks show that it is not our own sentence."""
-    return f"“{cut(re.sub('[“”"]', '', ' '.join(name.replace('_', ' ').split())), 60)}”"
+    return f"“{cut(re.sub('[“”"]', '', plain_name(name, 'a feature')), 60)}”"
 
 
 def _features_that_changed(old: Recipe, new: Recipe) -> list[str]:
@@ -807,7 +807,7 @@ def apply(recipe: Recipe, edit: Edit, text: str, load_answer: str = "") -> tuple
         shape = f"{features[0].upper()}{features[1:]}."
     told = f"{shape} {told}".strip()
     told = told or "The part already has these values."
-    return new, f"{told}{_weights_left_out(recipe, new, text) if not load_answer else ''}"
+    return new, f"{told}{_weights_left_out(recipe, new, load_answer or text)}"
 
 
 def _weights_left_out(old: Recipe, new: Recipe, text: str) -> str:
@@ -818,25 +818,20 @@ def _weights_left_out(old: Recipe, new: Recipe, text: str) -> str:
 def _load_left_out(old: Recipe, new: Recipe, text: str) -> str:
     """ "I want to put a 20 kg TV on it": said when the AI has passed over the load."""
     text, _ = said.without_old_weights(text)
-    found, load = said.weights(text), new.requirements.load
-    if (
-        not found
-        or load != old.requirements.load
-        or (load and any(_is(load, str(w)) for w in found))
-    ):
+    load = new.requirements.load
+    found = [w for w in said.weights(text) if not (load and _is(load, str(w)))]
+    if not found or load != old.requirements.load:
         return ""
     still = f"the load is still {_amount(load)}" if load else "PartWhisper found no load in it"
     return f" Not done as you asked: a check with {found[0]} ({still})."
 
 
 def used_load(text: str, load: LoadRequirement | None) -> str:
-    """Says which load the check uses, when the words of the user leave any doubt: several weights,
-    a limit for the part itself, or a weight without a word for carrying."""
-    found = said.weights(text)
-    if load is None or not (found or said.own_weight(text)):
+    """Says which load the check uses, whenever the text has a weight. No rule reads every sentence
+    right, so the user must always be able to see what PartWhisper has understood."""
+    if load is None or not (said.weights(text) or said.own_weight(text)):
         return ""
-    clear = len(found) == 1 and not said.own_weight(text) and said.about_a_load(text)
-    return "" if clear else f" The strength check uses {load_in_words(load)}."
+    return f" The strength check uses {load_in_words(load)}."
 
 
 def one_sentence(text: str) -> str:

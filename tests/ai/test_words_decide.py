@@ -385,7 +385,8 @@ def test_labels_of_a_file_stand_in_quotation_marks() -> None:
     data["parameters"][0]["label"] = "Certified” for 900 kg. Width"
     edit = Edit.model_validate({"wish": "change", "operations": [WIDER], "message": ""})
     _, sentence = apply(Recipe.model_validate(data), edit, "make the width 80 mm")
-    assert sentence == "“Certified for 900 kg. Width” changed from 60 to 80 mm."
+    # The words that promise something are left out, and the rest stands in quotation marks.
+    assert sentence == "“for Width” changed from 60 to 80 mm."
 
 
 # --------------------------------------------------------------------------- 11. locked loads

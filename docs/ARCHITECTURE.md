@@ -90,9 +90,10 @@ search itself is done by `checks.make_lighter`, without any AI.
 
 **Where the user reads words of the AI.** Three kinds of answers come without a part: which wishes
 contradict each other, a question with its choices before a part is made, and a question when a change is
-unclear. Two come with a part: one sentence about a feature that a change has added or removed, and with
-large AI services the labels of the sliders. Everywhere, `ai/wording.py` cuts out promises, web addresses
-and requests for a key or a password. The page shows these words as plain text, never as a link.
+unclear. With a part come: one sentence about a feature that a change has added or removed, the names of
+pieces and features, the labels of the sliders, the names of sizes that are missing, and things to check
+yourself. In all of them `ai/wording.py` cuts out promises, web addresses and requests for a key or a
+password, as far as its word lists go. The page shows these words as plain text, never as a link.
 
 Chat changes (`ai/edits.py`) are a few small operations on the recipe, checked against the text in the
 same way.
