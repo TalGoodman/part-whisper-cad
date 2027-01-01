@@ -216,7 +216,7 @@ def settle_load(
     they can mean several loads, these come back as choices for a question. `sure` is True when the
     first text answers such a question.
     """
-    if sure and said.own_weight(texts[0]):
+    if sure and said.own_weight(texts[0]) and not said.weights(texts[0]):
         return None, []  # the answer says that the weight is the one of the part itself
     text = next((text for text in texts if said.weights(text)), "")
     found = said.weights(text)
@@ -233,6 +233,12 @@ def settle_load(
             (own,), (other,) = unclear, [w for w in found if w is not unclear[0]]
             both = f"{other}, and it may weigh at most {own} itself"
             return load, [both, f"{_sum(found)} in all"]
+        small, large = sorted(found, key=lambda weight: weight.newtons)[:: len(found) - 1]
+        limited = said.has_limit(text, small.start)
+        if len(found) == 2 and limited and large.newtons >= 3 * small.newtons:
+            # "For 15 kg, and it should stay under 120 g"
+            both = f"{large}, and it may weigh at most {small} itself"
+            return load, [both, *choices, f"{_sum(found)} in all"]
         # "1,200 kg" is one number that can be read in two ways, and not two loads.
         apart = len({weight.start for weight in found}) == len(found)
         return load, [*choices, f"{_sum(found)} in all"] if apart else choices
@@ -522,10 +528,11 @@ def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup], text: str) 
         first, more = same[0], sum(open_ones)
         if len(open_ones) > 1 and more == first:
             return first  # "4 M5 screws, two into the wall and two into the shelf"
-        if groups[0].placed or groups[1].joined:
+        counted = screws.count == first + more
+        if groups[1].joined or (groups[0].placed and (more > 1 or counted)):
             return first + more  # "two M4 screws at the top, two at the bottom"
-        # "3 M4 screws, one in the middle" are three. Otherwise both can be meant.
-        return first + more if more > 1 and screws.count == first + more else first
+        # "3 M4 screws on the back, one in the middle" are three. Otherwise both can be meant.
+        return first + more if more > 1 and counted else first
     counts = [*same, *open_ones]
     return screws.count if screws.count in {*counts, sum(counts)} else None
 

@@ -156,14 +156,31 @@ only in part.
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
 | V1 | medium | One very long word before a weight can freeze the whole program | fixed: nothing is tried twice. 4,000 letters take 0.002 seconds |
-| V2 | low | The sentence about an added or removed feature was checked less strictly than other words of the AI | fixed: the same check everywhere |
-| V3 | low | An address before a full stop, "your OpenAI key" and "tests passed" were not noticed | fixed |
-| V4 | low | Tested designs and labels of sliders could carry a promise in their name | fixed: one function checks all names and labels |
+| V2 | low | The sentence about an added or removed feature was checked less strictly than other words of the AI | fixed for this sentence, see W1 |
+| V3 | low | An address before a full stop, "your OpenAI key" and "tests passed" were not noticed | fixed for the reported texts. A word list is never complete |
+| V4 | low | Tested designs and labels of sliders could carry a promise in their name | fixed for names and for labels that the AI writes, see W1 |
 | V5 | low | Texts were shortened before signs were normalised, which can make them longer | fixed: shortened afterwards |
-| V6 | low | A text with 1,000 weights takes 1.4 seconds | fixed: 0.4 seconds |
-| N5 | low | "It holds fine, use 200 g of plastic" still changed a locked load | fixed: only the words next to the weight count |
-
-The architecture page now names all five places where the user reads words of the AI.
+| V6 | low | A text with 1,000 weights takes 1.4 seconds | fixed: about half the time |
+| N5 | low | "It holds fine, use 200 g of plastic" still changed a locked load | fixed for the reported sentences. In others the answer names the new load |
 
 Checked and good: private data, hidden characters, huge numbers, and 51 new text patterns with 4,000
 hostile characters. Not checked: a real AI or paid service, the page in a browser, macOS and Linux.
+
+## 2027-01-02: third confirming review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `71d41d9`, compared with `026db1e`
+- **Result:** no blocker, high or medium finding is open. From the security side, nothing stands against
+  the merge.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| W1 | low | Names of missing sizes, of pieces and of things to check yourself reach the user without the filter | fixed: all of them pass it, and the architecture page lists them |
+| W2 | low | In a change, a second weight is not mentioned when another one equals the load | fixed |
+
+Measured: one very long word takes 0.001 seconds, and no text of 4,000 characters stops the server for more
+than 0.3 seconds. In 40,000 random changes every changed load was named, and in about 70,000 random texts
+no load was lost.
+
+Not checked: a real AI or paid service, the page in a browser, macOS and Linux, and new security notices for
+dependencies.

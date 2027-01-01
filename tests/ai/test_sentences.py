@@ -7,6 +7,7 @@ sentence, decide what it means first, and run the code only then.
 The fields: `load` and `own` (the limit for the weight of the part) hold a weight, "none" or "ask".
 `screws` and `holes` are numbers, `plain` are widths of holes that are for no screw, `screw_holes`
 are sizes that are for one, `through` says how far a hole goes, and `counts` are other things.
+`gap` is the test that this sentence does not pass yet. All gaps are in ROADMAP.md.
 """
 
 from __future__ import annotations
@@ -33,7 +34,22 @@ SENTENCES: list[dict[str, Any]] = json.loads(
 
 def _with(field: str, useful: Callable[[Any], bool] = bool) -> Any:
     found = [entry for entry in SENTENCES if field in entry and useful(entry[field])]
-    return pytest.mark.parametrize("entry", found, ids=[entry["text"][:70] for entry in found])
+
+    def for_each(test: Any) -> Any:
+        cases = [
+            pytest.param(
+                entry,
+                id=entry["text"][:70],
+                # strict: once the sentence is read right, its gap has to leave the collection
+                marks=pytest.mark.xfail(strict=True, reason="a known gap")
+                if entry.get("gap") == test.__name__
+                else (),
+            )
+            for entry in found
+        ]
+        return pytest.mark.parametrize("entry", cases)(test)
+
+    return for_each
 
 
 def _load(weight: str) -> SaidLoad:
@@ -59,7 +75,7 @@ def _weights(load: str | list[str]) -> list[str]:
 
 
 def test_the_collection_is_complete() -> None:
-    assert len(SENTENCES) >= 411
+    assert len(SENTENCES) >= 457
     assert len({entry["text"] for entry in SENTENCES}) == len(SENTENCES)
 
 

@@ -228,7 +228,7 @@ others. So the rules for weights, rows, plain holes and pairs are written anew, 
 | M2 | medium | "Two holes on each side" is called wrong, although it is right | fixed |
 | M3 | medium | Hebrew texts with a weight under 1 kg are misread | fixed |
 | M4 | medium | "A hole in each arm" goes through one arm only | fixed |
-| M5 | medium | A question does not offer the right answer | fixed |
+| M5 | medium | A question does not offer the right answer | fixed in part, see the next review |
 | M6 | medium | A weight limit in a chat change is dropped without a word | fixed: the answer names it |
 | M7 | medium | The test with 349 sentences proves too little | fixed: see below |
 | M8 | medium | Jaws that do not fit get a second clip instead of the right distance | fixed |
@@ -240,4 +240,35 @@ weight, and that no limit is made up. Nine texts whose number only follows from 
 "six in a row", are listed by name in the test.
 
 **A safety net.** When a text has several weights, or a weight without a clear word, the answer now says
-which load the strength check uses. So a wrong reading is visible and can be put right with one sentence.
+which load the strength check uses. The next review found cases in which it stayed silent.
+
+## 2027-01-02: third confirming review of the text rules
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `71d41d9`, compared with `026db1e`
+- **Result:** not yet ready. One high and one new medium finding are left, each with a fix of one line.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| N1 | high | "A hook that holds my headphones, use less than 40 g of plastic": the limit becomes the load, and the answer does not say so | fixed: whenever a text has a weight, the answer names the load of the check |
+| N2 | medium | "3 M4 screws on the long side, one in the middle" gives four screws, and the row says "met" | fixed: a single later screw is added only when the AI has counted it too |
+| N3 | medium | "Three along the top edge and two along the bottom" gives three | fixed |
+| N4 | medium | For "15 kg, the bracket itself under 120 g", no choice of the question holds both | fixed |
+| N5 | low | "Screws in the corner" gives four screws | fixed: only "the corners" or "each corner" |
+| N6 | low | "Isn't heavier than 20 g" is not read as a limit | fixed |
+| N7 | low | "Safe deposit holder" loses its name | fixed in part |
+
+The `web-ui` agent found one more mistake while translating: after the answer "5 kg, and it may weigh at
+most 3 kg itself" the load was lost, so nothing was checked. It is fixed and has a test.
+
+**46 new sentences**, written before the reviewer read the changes: 22 of 27 loads were kept right, 11 of 13
+limits were not taken for the load, and no limit was made up. In about 80 more sentences, silent wrong loads
+fell from 21 to 3. They are fixed with N1.
+
+The reviewer broke 24 rules on purpose, and the tests noticed 20. The other four have tests now. The
+collection has 457 sentences. Nine of them are not read right yet. They are marked in the collection, and
+the roadmap lists them.
+
+The reviewer advised against more rules for single wordings: each round brought one or two new mistakes. So
+what is left is accepted for the first version, because the answer shows how PartWhisper has understood the
+text.
