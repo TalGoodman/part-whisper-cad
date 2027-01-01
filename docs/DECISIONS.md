@@ -28,6 +28,12 @@ Decisions made after the build prompt. Newest at the bottom.
   5 mm for both. Users can change both values, and docs/ENGINEERING.md names all sources.
 - **Two sources disagree on the heads of M3 and M5 pan head screws** (2027-01-01). Room is made for the
   larger head, and a hole is judged as too large by the smaller one.
+- **The app asks before a message that costs more than $0.15** (2027-01-01). A new part costs about
+  $0.11 with Opus 5.6 and $0.055 with Sonnet 5.6, estimated with the prices of that day. A lower limit
+  would ask for almost every new part. Users can change it, and can enter the price of a model that
+  PartWhisper does not know.
+- **Ten of the thirty evaluation descriptions were held back** (2027-01-01). They are in
+  `evals/cases/held_back.json`. Their rules were written before any model had seen them.
 - **Buckling counts in the stress check** (2027-01-01). Thin webs can buckle long before they break. The
   shown safety factor is the lower one of strength and buckling.
 - **The model list works from the project file** (2027-01-01). Tested with a list that held only

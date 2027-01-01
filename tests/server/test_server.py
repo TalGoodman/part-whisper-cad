@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from part_whisper.ai.keys import KeyStoreError
 from part_whisper.contracts import (
     BuildResult,
     ChatResult,
@@ -89,6 +90,8 @@ class StandIn:
         return ProviderStatus(provider="none", reachable=False, message="No AI chosen.")
 
     def save_key(self, provider: str, key: str) -> None:
+        if " " in key:
+            raise KeyStoreError("This does not look like a key.")
         self.keys[provider] = key
 
     def delete_key(self, provider: str) -> None:
@@ -233,6 +236,20 @@ def test_keys_are_never_sent_back(client: TestClient, backend: StandIn) -> None:
     assert settings.json()["has_key"] == {"anthropic": True, "openai_compatible": False}
     assert client.delete("/api/keys/anthropic").status_code == 204
     assert client.get("/api/settings").json()["has_key"]["anthropic"] is False
+
+
+def test_a_key_that_cannot_be_stored_is_explained(client: TestClient) -> None:
+    answer = client.put("/api/keys/anthropic", json={"key": "two words of text"})
+    assert answer.status_code == 400
+    assert answer.json() == {"message": "This does not look like a key.", "code": "key_not_stored"}
+
+
+def test_an_example_brings_its_recorded_chat(client: TestClient) -> None:
+    steps = client.get("/api/examples/wall_bracket").json()["recorded_chat"]
+    assert [step["action"] for step in steps] == ["none", "make_lighter", "none"]
+    listed = {e["id"]: e["has_recorded_chat"] for e in client.get("/api/examples").json()}
+    assert listed["wall_bracket"]
+    assert not listed["flange"]
 
 
 def test_an_error_never_repeats_a_key(client: TestClient) -> None:

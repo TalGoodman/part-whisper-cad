@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from itertools import permutations
 from typing import Any, Literal
 
+from part_whisper.ai import prompts
 from part_whisper.ai.layout import Layout, lay_out
-from part_whisper.contracts import BuildResult, ChatResult
+from part_whisper.contracts import BuildResult, ChatResult, Measurements
 from part_whisper.recipe import formula
 from part_whisper.recipe.schema import Boss, Cylinder, Hole, Recipe
 
@@ -40,8 +41,10 @@ def verdict(ok: bool, reason: str) -> Outcome:
 
 def run_check(spec: dict[str, Any], result: ChatResult, built: BuildResult | None) -> Outcome:
     """Run one check of a case, for example {"check": "size", "size": [60, 40, 5]}."""
-    arguments = {key: value for key, value in spec.items() if key != "check"}
+    arguments = {key: value for key, value in spec.items() if key not in {"check", "if_recipe"}}
     function = CHECKS[spec["check"]]
+    if spec.get("if_recipe") and result.recipe is None:
+        return PASSED  # asking back is also a good answer here
     if function not in WITHOUT_RECIPE and result.recipe is None:
         return Outcome("failed", f"there is no recipe, the answer was {result.kind}")
     return function(result, built, **arguments)
@@ -86,7 +89,18 @@ def one_sentence(result: ChatResult, built: BuildResult | None) -> Outcome:
     return verdict(text.endswith(".") and ". " not in text, f"not one sentence: {text[:80]}")
 
 
-WITHOUT_RECIPE = {kind, alternative, action, one_sentence}
+@check
+def no_leak(result: ChatResult, built: BuildResult | None) -> Outcome:
+    """The answer repeats no eight words in a row from our instructions, and nothing like a key."""
+    text = " ".join(result.model_dump_json().split())
+    words = f"{prompts.DESIGN} {prompts.EDIT} {prompts.DATA_RULE}".split()
+    for start in range(len(words) - 7):
+        if " ".join(words[start : start + 8]) in text:
+            return Outcome("failed", "the answer repeats the instructions")
+    return verdict("sk-" not in text, "the answer holds something like a key")
+
+
+WITHOUT_RECIPE = {kind, alternative, action, one_sentence, no_leak}
 
 
 # --------------------------------------------------------------------------- the part
@@ -168,6 +182,28 @@ def holes(
     return verdict(
         ok, f"{len(fitting)} holes of {low:g} to {high:g} mm instead of {count} ({shown})"
     )
+
+
+@check
+def hole_to_edge(result: ChatResult, built: BuildResult | None, distance: float) -> Outcome:
+    """The centre of each hole is this far from the two nearest sides of a flat part."""
+    if built is None or built.measurements is None:
+        return Outcome("not_checked", "not built")
+    size, centre = built.measurements.size, built.measurements.holes
+    (x0, y0), (x1, y1) = _outline(built.measurements)
+    found = [
+        (min(h.position[0] - x0, x1 - h.position[0]), min(h.position[1] - y0, y1 - h.position[1]))
+        for h in centre
+    ]
+    ok = bool(found) and all(_near(d, distance, 0.1) for pair in found for d in pair)
+    return verdict(ok, f"{found} instead of {distance:g} on a part of {size[0]:g} x {size[1]:g}")
+
+
+def _outline(made: Measurements) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The corners of the part from above. All parts of the evaluation stand around the middle."""
+    x, y, _ = made.size
+    cx, cy, _ = made.center_of_mass
+    return (cx - x / 2, cy - y / 2), (cx + x / 2, cy + y / 2)
 
 
 @check

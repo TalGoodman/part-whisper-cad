@@ -55,7 +55,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "scripts/check_private.py" = ["E501", "S603", "S607"]
 
 [tool.pyright]
-include = ["src", "tests", "scripts"]
+include = ["src", "tests", "scripts", "evals"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."

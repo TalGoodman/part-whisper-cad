@@ -9,3 +9,4 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | geometry | Opus 5.6 | Step 2: formulas, CAD features, measuring, exports, workers | done, merged as 9d931b0: reference parts match, 12 examples x 200 random slider settings pass |
 | 2027-01-01 | geometry | Opus 5.6 | Follow-up: measures for slots, pockets and post holes | done, merged as ef9d402 |
 | 2027-01-01 | engineering-checks | Opus 5.6 | Step 2: stress, buckling, print check, lighter search, ENGINEERING.md | done, merged as 66f87fc: beam, plate and column match the formulas |
+| 2027-01-01 | ai-designer | Opus 5.6 | Step 2: providers, chat, recorded chat, evaluation set | done, merged as 3d74208: 24 of its own 26 cases with qwen3.5:9b, paid providers tested only with prepared answers |

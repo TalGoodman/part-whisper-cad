@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
 from part_whisper import __version__
+from part_whisper.ai.keys import KeyStoreError
 from part_whisper.contracts import (
     BuildResult,
     ChatRequest,
@@ -170,6 +171,10 @@ def create_app(
     async def http_error(_: Request, error: StarletteHTTPException) -> JSONResponse:
         codes = {404: "not_found", 503: "starting"}
         return _error(error.status_code, str(error.detail), codes.get(error.status_code, "error"))
+
+    @app.exception_handler(KeyStoreError)
+    async def key_not_stored(_: Request, error: KeyStoreError) -> JSONResponse:
+        return _error(400, str(error), "key_not_stored")
 
     @app.exception_handler(WorkerError)
     async def no_result(_: Request, error: WorkerError) -> JSONResponse:

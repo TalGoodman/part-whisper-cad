@@ -78,7 +78,10 @@ class AppSettings(Message):
     provider: Provider = "none"
     model: Annotated[str, Field(max_length=200)] = ""
     base_url: Annotated[str, Field(max_length=500)] = ""
-    ask_above_usd: Annotated[float, Field(ge=0, le=100)] = 0.05
+    ask_above_usd: Annotated[float, Field(ge=0, le=100)] = 0.15
+    price_input_usd: Annotated[float | None, Field(ge=0, le=10_000)] = None
+    """For a model whose price PartWhisper does not know: US dollars per million tokens"""
+    price_output_usd: Annotated[float | None, Field(ge=0, le=10_000)] = None
     checks: CheckSettings = Field(default_factory=CheckSettings)
 
 

@@ -56,7 +56,8 @@ class RealBackend:
         return await self._workers.lighter(recipe, settings, progress)
 
     async def chat(self, request: ChatRequest, settings: AppSettings) -> ChatResult:
-        return await self._ai.chat(request, settings)
+        # Errors of the CAD core go back to the AI, so that it can correct its part.
+        return await self._ai.chat(request, settings, try_build=self._workers.build)
 
     async def provider_status(self, settings: AppSettings) -> ProviderStatus:
         return await self._ai.provider_status(settings)

@@ -61,10 +61,14 @@ class SettingsStore:
 @lru_cache(maxsize=1)
 def load_examples() -> dict[str, Example]:
     """All example parts by id, in alphabetical order, the wall bracket first."""
+    from part_whisper.ai import recorded_steps
+
     found: dict[str, Example] = {}
     folder = resources.files("part_whisper") / "examples"
     for file in sorted(folder.iterdir(), key=lambda f: (f.name != "wall_bracket.json", f.name)):
         if file.name.endswith(".json"):
             example = Example.model_validate(json.loads(file.read_text(encoding="utf-8")))
+            example.recorded_chat = recorded_steps(example.info.id)
+            example.info.has_recorded_chat = bool(example.recorded_chat)
             found[example.info.id] = example
     return found

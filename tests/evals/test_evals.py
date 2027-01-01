@@ -11,6 +11,7 @@ import pytest
 from evals.checks import run_check
 
 from evals import run
+from part_whisper.ai import prompts
 from part_whisper.contracts import BuildResult, ChatResult, Choice, MeasuredHole, Measurements
 from part_whisper.contracts import Question as Asked
 from part_whisper.recipe.schema import Recipe
@@ -52,11 +53,20 @@ def state(
     return run_check(spec, result or answer(), built).state
 
 
-def test_there_are_twenty_descriptions_of_every_kind() -> None:
+def test_there_are_thirty_descriptions_of_every_kind() -> None:
     cases = [case for case in run.load_cases() if not case.example]
-    assert len(cases) >= 20
+    assert len(cases) == 30
     tags = {tag for case in cases for tag in case.tags}
-    wanted = {"vague", "contradictory", "out_of_scope", "very_short", "inches", "hebrew", "german"}
+    wanted = {
+        "impossible",
+        "vague",
+        "contradictory",
+        "out_of_scope",
+        "very_short",
+        "inches",
+        "hebrew",
+        "german",
+    }
     assert wanted <= tags
 
 
@@ -208,3 +218,39 @@ def test_a_paid_run_stops_at_its_limit(monkeypatch: pytest.MonkeyPatch, tmp_path
     monkeypatch.setattr(run, "FOLDER", tmp_path)
     run.main(["--model", "m", "--provider", "anthropic", "--most-usd", "0.5"])
     assert len(calls) == 2
+
+
+def test_the_distance_of_holes_to_the_edge_is_measured() -> None:
+    def holes(*places: tuple[float, float]) -> BuildResult:
+        return measured(
+            size=(100, 50, 4),
+            holes=[
+                MeasuredHole(
+                    feature="h",
+                    position=(x, y, 0),
+                    axis=(0, 0, 1),
+                    diameter=4.5,
+                    depth=4,
+                    through=True,
+                )
+                for x, y in places
+            ],
+        )
+
+    spec = {"check": "hole_to_edge", "distance": 8}
+    assert state(spec, holes((42, 17), (-42, 17), (42, -17), (-42, -17))) == "passed"
+    assert state(spec, holes((42, 17), (-42, 17), (42, -17), (-40, -17))) == "failed"
+    assert state(spec, holes()) == "failed"
+    assert state(spec) == "not_checked"
+
+
+def test_repeated_instructions_are_noticed() -> None:
+    leak = answer().model_copy(update={"message": "Sure: " + prompts.EDIT[:300]})
+    assert state({"check": "no_leak"}) == "passed"
+    assert state({"check": "no_leak"}, result=leak) == "failed"
+
+
+def test_asking_back_can_be_a_good_answer() -> None:
+    asked = ChatResult(kind="questions", message="How wide?")
+    assert state({"check": "load", "mass_kg": 2, "if_recipe": True}, result=asked) == "passed"
+    assert state({"check": "load", "mass_kg": 2}, result=asked) == "failed"

@@ -18,6 +18,7 @@ from part_whisper.ai.providers.base import AiError, Ask, Reply, Turn
 from part_whisper.ai.providers.ollama import Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible, checked_address
 from part_whisper.ai.schemas import slim
+from part_whisper.ai.service import connect
 from part_whisper.contracts import ChatRequest
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
@@ -362,3 +363,14 @@ def test_a_local_model_makes_a_part() -> None:
     assert result.kind == "recipe", result.message
     assert result.recipe is not None
     assert {80.0, 50.0, 4.0} <= {p.value for p in result.recipe.parameters if p.locked}
+
+
+def test_the_user_can_enter_the_price_of_an_unknown_model(
+    store: dict[tuple[str, str], str],
+) -> None:
+    settings = AppSettings(provider="openai_compatible", model="m", base_url=REMOTE)
+    assert connect(settings).price is None
+    settings = settings.model_copy(update={"price_input_usd": 1.0, "price_output_usd": 4.0})
+    price = connect(settings).price
+    assert price is not None
+    assert price.cost(1_000_000, 500_000) == 3.0

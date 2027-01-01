@@ -5,7 +5,7 @@
     "additionalProperties": false,
     "properties": {
      "ask_above_usd": {
-      "default": 0.05,
+      "default": 0.15,
       "maximum": 100.0,
       "minimum": 0.0,
       "title": "Ask Above Usd",
@@ -25,6 +25,32 @@
       "maxLength": 200,
       "title": "Model",
       "type": "string"
+     },
+     "price_input_usd": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Input Usd"
+     },
+     "price_output_usd": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Output Usd"
      },
      "provider": {
       "default": "none",
@@ -3945,7 +3971,7 @@
     "description": "What the browser may see. Keys are never sent back, only whether one is stored.",
     "properties": {
      "ask_above_usd": {
-      "default": 0.05,
+      "default": 0.15,
       "maximum": 100.0,
       "minimum": 0.0,
       "title": "Ask Above Usd",
@@ -3972,6 +3998,32 @@
       "maxLength": 200,
       "title": "Model",
       "type": "string"
+     },
+     "price_input_usd": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Input Usd"
+     },
+     "price_output_usd": {
+      "anyOf": [
+       {
+        "maximum": 10000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Output Usd"
      },
      "provider": {
       "default": "none",

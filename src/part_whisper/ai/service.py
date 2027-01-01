@@ -14,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 from part_whisper.ai import edits, keys, prompts, recorded, replies
 from part_whisper.ai.draft import Draft, DraftProblem, Missing, complete, cut, validation_problems
 from part_whisper.ai.facts import Understanding
-from part_whisper.ai.prices import in_words, tokens_in
+from part_whisper.ai.prices import Price, in_words, tokens_in
 from part_whisper.ai.providers.anthropic import SUGGESTED, Anthropic
 from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
@@ -84,7 +84,14 @@ def connect(settings: AppSettings) -> Provider:
         return Anthropic(key, settings.model)
     if settings.provider == "openai_compatible":
         key = keys.get("openai_compatible")
-        return OpenAiCompatible(settings.base_url, key, settings.model)
+        provider = OpenAiCompatible(settings.base_url, key, settings.model)
+        if (
+            provider.price is None
+            and settings.price_input_usd is not None
+            and settings.price_output_usd is not None
+        ):
+            provider.price = Price(settings.price_input_usd, settings.price_output_usd)
+        return provider
     raise AiError(replies.NO_AI)
 
 
@@ -463,7 +470,10 @@ async def chat(
 
 def cost_question(stop: _TooExpensive, model: str, limit: float) -> str:
     if stop.usd is None:
-        return f"The price of {model} is not known to PartWhisper. Send the request anyway?"
+        return (
+            f"The price of {model} is not known to PartWhisper. You can enter it in the settings. "
+            "Send the request anyway?"
+        )
     first = "The first answer did not work. Another try" if stop.spent else "This request"
     return (
         f"{first} will cost about {in_words(stop.usd)} with {model}. "
