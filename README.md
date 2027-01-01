@@ -102,11 +102,14 @@ sudo apt-get install libgl1 libglu1-mesa libxrender1 libxcursor1 libxft2 libxine
 
 ### The first start
 
-- The first start downloads and installs everything. FIRST_START_SIZE
+- The first start downloads and installs everything by itself: about 400 MB to download and about
+  1.3 GB on your disk (measured on Windows). If your computer has no Python 3.12, uv downloads that
+  too, which adds to these numbers.
+- On the test computer the first start took about 1 minute, and later starts about 20 seconds. With a
+  slower internet connection the first one takes longer.
 - Your browser opens by itself. The terminal shows the address, normally `http://127.0.0.1:8765`.
   Open it yourself if no window appears.
-- The wall bracket example appears as soon as the 3D core has loaded. This can take a minute the
-  first time.
+- The wall bracket example appears as soon as the 3D core has loaded.
 - To stop PartWhisper, press Ctrl+C in the terminal. To start it again, run `uv run part-whisper` in
   the folder `part-whisper-cad`.
 - If the port 8765 is taken, PartWhisper picks the next free one. To choose one yourself:
@@ -120,7 +123,8 @@ Linux.
 
 Without an AI you can open the examples, move sliders, run the checks, search for a lighter version
 and export. For the wall bracket there is also a recorded chat, clearly marked "Recorded", that shows
-how a chat works. To describe your own part, choose one of these.
+how a chat works: press the recorded message below the chat. To describe your own part, choose one of
+these.
 
 ### Free, on your own computer (Ollama)
 
@@ -135,8 +139,16 @@ about 8 GB of memory is recommended.
    ollama pull qwen3.5:9b
    ```
 
-3. In PartWhisper, press **Settings**, choose **On this computer, with Ollama**, press **Save and
-   test**, then **Save**.
+3. In PartWhisper, press **Settings** and choose **On this computer, with Ollama**. Press **Save
+   and test**.
+4. Look at the box **Model**. If it shows a name other than `qwen3.5:9b`, replace it with
+   `qwen3.5:9b`. Then press **Save**. (With several models installed, **Save and test** can fill in
+   another one.)
+
+On the test laptop, with an 8 GB graphics card, a new part took about half a minute.
+
+An AI makes mistakes. It can misread your wish or add something you did not ask for. Always read the
+table and the assumptions.
 
 Pick a model that runs on your computer. Ollama also offers "cloud" models that run on other
 computers. With those, your descriptions leave your computer.
@@ -170,6 +182,10 @@ Never share your `.env` file.
 
 ## Your first part in five steps
 
+In a small window some buttons show only a picture: the speech bubble is **Send feedback**, the two
+small sliders are **Settings** and the sheet of paper is **Report**. **Chat**, **Adjust** and
+**Results** are then tabs on the right.
+
 1. **Start** PartWhisper. The wall bracket example opens. Drag the picture to turn it.
 2. **Pick your part.** Press the name at the top to choose another example. Or, with an AI: choose
    **New part** in the chat, say what the part does, what it holds and how it is fixed, and press
@@ -177,8 +193,9 @@ Never share your `.env` file.
 3. **Adjust** the sizes with the sliders. Each one says where its value came from: **You said so**
    (the chat will not change it), **Standard** (for example the hole size for a screw) or **Assumed**
    (PartWhisper chose it, check it). Point at a slider to see its size on the part.
-4. **Check** the results: **Strength**, **Printing** and **What you asked for**. Press **Make it
-   lighter** if you like. **Undo** takes back the last change.
+4. **Check** the results: **Strength**, **Printing** and **What you asked for**. Open **Results**
+   for the details. There you also find **Make it lighter**, if you like. The search can take a
+   couple of minutes. **Undo** takes back the last change.
 5. **Export.** Press **Export** and choose **STL** for 3D printing. A slicer (the program that
    prepares a file for your 3D printer) opens STL files.
 
@@ -226,8 +243,9 @@ The **safety factor** says how many times the load the part could take, in this 
 - **Heat.** PLA gets soft from about 55 °C, PETG from about 68 °C, ABS from about 86 °C.
 - **Print quality.** The values are for a solid print (100% infill, the share of the inside that is
   filled) with layers that stick together well. A part with less infill is weaker.
-- **Slow bending of plastic under a constant load.** It goes on for weeks and months. PLA is most
-  affected.
+- **Slow bending of plastic under a constant load.** It goes on for weeks and months. **PLA with a
+  load that stays on it can bend more and more, and may break later**, even when the result says
+  "Looks OK". For such a load use PETG or ABS in a thicker shape, or metal.
 - **The weight of the part itself.**
 - Aging, sunlight, moisture, chemicals and screws that are tightened too much.
 
@@ -252,9 +270,10 @@ Every formula, limit and material value, with its source, is in
 
 ## Feedback and privacy
 
-Press **Send feedback** in the app. You see exactly what will be filled in. The button opens a form
-on GitHub in your browser, and nothing is sent until you send it there. GitHub is **public** and
-needs a free account. Your part is added only if you tick the box.
+Press **Send feedback** in the app. You see exactly what will be filled in. The button then opens a
+form on GitHub in your browser. Your text reaches GitHub when that page opens, and it is published
+only when you submit the form there. GitHub is **public** and needs a free account. Your part is added
+only if you tick the box.
 
 <!-- PENDING: anonymous feedback link -->
 
@@ -263,8 +282,9 @@ Privacy:
 - PartWhisper listens only on your own computer (address `127.0.0.1`). Other computers can't reach
   it.
 - It has no telemetry (it reports nothing about you or your use).
-- Only the chat can send your data elsewhere: with a paid AI, your descriptions and the data of the
-  current part go to that service. With Ollama they stay on your computer.
+- Your descriptions leave your computer in two cases only. With a paid AI, what you type in the chat
+  and the data of the current part go to that service. And feedback that you choose to send goes to
+  GitHub. With Ollama, the chat stays on your computer.
 - Settings are kept in a file on your computer, keys in its password store.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
