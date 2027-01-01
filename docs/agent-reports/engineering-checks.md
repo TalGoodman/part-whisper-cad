@@ -214,3 +214,111 @@ processor threads used by other programs, and 76 to 82 seconds beside a search f
   so 2.97 reads as 3.0 there. Please round down, as `words.times` does.
 - **Main session, `contracts.py`:** the comment of `StressResult.reason` says "Why it could not be checked or was
   not rated". Now it also says what the verdict holds for.
+
+## 2027-01-01: four points from the second review
+
+**Model:** Opus 5.6 (`claude-opus-5-6`), as it says itself. Same as in the agent file.
+
+**Goal:** sound thin parts get a result again, a shared load is named, small necks that are bent in two directions
+are judged correctly, and a missing buckling value makes a result uncertain.
+
+### What was done
+
+1. **Thin parts.** Where the direct solution is not possible, the step-by-step one goes on from where it is, up to
+   400 steps. The buckling search does the same. If the second calculation fails, the first one is shown as
+   uncertain. A buckling factor that means "likely too weak" is always shown. After 140 seconds no
+   calculation goes on, so that the limit of 180 seconds never ends a check without a result.
+2. **Shared load.** "The load is shared by 3 places. Each one carries 48.9 newtons." stands in the text of the
+   verdict and in the row of the load. Copies that touch, and two areas of one shelf, are one place. Pegs of one
+   feature with several positions count too, because it is the same situation. When the copies carry different
+   amounts, the largest is named. When the outer third reaches only the last copy, nothing is said.
+3. **Necks bent in two directions.** The cause: the highest stress is in the corner of the neck. The outermost line
+   stands up to a sixth of the edge away from it, and it was averaged with its neighbor. Now the second bending
+   moment is taken from the whole cross-section, and the missing part is added. This is done only when the smaller
+   moment is at least a tenth of the larger one. An earlier version did without this limit and judged necks
+   that are bent in one direction more strictly.
+4. **No buckling value.** "Looks OK" and "Borderline" are then marked as uncertain.
+
+**Also found: SuperLU never gives its memory back when it fails.** In a test it kept 4 GB. In the real worker, the
+panel of this review came after three other parts and got "Looks OK, 4.1", because nothing was left for its
+buckling value. Now the free memory is looked up before the direct solution starts.
+
+**The changed test:** `test_buckling_that_does_not_get_close_enough_stays_on_the_list` wanted "Looks OK" without
+any doubt. It is now `test_without_a_buckling_value_a_good_result_is_uncertain`. A thin wall can give way at a small
+part of the load that its material can take, so a good result without this value means little. The verdict and
+the entry in the list stay. Two other tests only set another constant, because its name changed.
+
+### Files changed
+
+`fem.py`, `lighter.py`, `run.py`, `stress.py`, `words.py` and the new `shared.py` in `src/part_whisper/checks/`,
+`tests/checks/test_from_recipe.py`, `docs/ENGINEERING.md` and this report.
+
+### Results
+
+Thin parts, one after the other in the same real worker:
+
+| Case | Before | Now | Time |
+| --- | --- | --- | --- |
+| Open box 150 × 100 × 50, wall 2 | could not check | 66.5, looks OK | 64 s |
+| Open box 100 × 60 × 40, wall 1.2 | could not check | 37.8, looks OK | 73 s |
+| Two walls of 1.5 mm, 75 mm high | could not check | 3.04, looks OK | 110 s |
+| Panel 60 × 60 × 1 | could not check | 0.30, likely too weak | 64 s |
+
+The two boxes had 92.7 and 64.1 in an old version. Those values were too high. Buckling decides here, and a
+precise direct solution gives 66.54 and 37.85.
+
+Two blocks of S235 that touch on a small area. By hand the factor is 2.00 each time:
+
+| Area | Two directions, before | Two directions, now | One direction, before and now |
+| --- | --- | --- | --- |
+| 3 × 3 mm | 2.46 | 1.83, uncertain | 2.01 |
+| 2 × 2 mm | 2.41 | 2.14 | - |
+| 5 × 5 mm | 2.44 | 2.01 | 1.96 |
+| 1.5 × 3 mm | 2.57 | 1.89 | - |
+| 4 × 2 mm | 2.54 | 1.86 | 1.78, uncertain |
+
+The stepped joints of the first review did not change: 1.13, 1.81, 1.97, 7.10 and 1.30.
+
+The 12 examples. Every verdict, print direction and status of a row is the same:
+
+| Example | Before | Now |
+| --- | --- | --- |
+| Drawer handle | 28.22 | 26.49 |
+| Flange | 79.85 | 79.85 |
+| Hook | 60.43 | 60.43 |
+| Pegboard hook | 5.18 | 5.18 |
+| Phone stand | 16.30 | 16.30 |
+| Pipe clamp | 36.46 | 36.46 |
+| Shelf support | 6.71 | 6.71 |
+| Wall bracket | 4.44 | 4.44 |
+| Cable clip, electronics box, knob, spacer | could not check, no load | the same |
+
+The neck in the drawer handle is bent in two directions, so its corner now counts. The thin-web shelf supports stay
+at 2.31, 2.60 and 3.15, in 37 to 41 seconds. The bracket takes 6 seconds in the worker.
+
+### Tests
+
+- The whole suite: 1,769 passed in 745 seconds with 2 processes. After that only two sentences in
+  docs/ENGINEERING.md and this report changed.
+- The beam test, the plate with a hole, the bracket in under 30 seconds, and the limits of 180 seconds and 6 GB are
+  unchanged.
+- Each fix was taken away once in a copy of the code, 16 times in all. The test that belongs to it failed every time.
+- `scripts/check.py --only` passed for format, lint, types, private data and licenses.
+
+### Open issues
+
+- **Two walls, 75 mm high, take 110 seconds** while other programs run. On a slower computer the time limit can end
+  the third calculation. The result is then shown as uncertain.
+- **Without any direct solution, a thin web is slow.** A shelf support with a web of 1.2 mm reached 2.31 that way,
+  but only with one calculation, in 141 seconds. This happens when less than about 2.5 GB are free.
+- **A failure of SuperLU is now unlikely, but not impossible.** A part that needs more than a quarter of what
+  SuperLU asks for could still lose some memory.
+- The places that share a load are counted from the loaded faces. The app can't know if each copy has to carry the
+  full load, it only says how the load was shared.
+
+### Needed from others
+
+- **Interface, `Results.tsx`, and server, `report.py`:** both explain every uncertain result with "two calculations
+  did not agree well". There are now three reasons. Please show the warnings that start with "Uncertain:" instead.
+- **Gallery:** `docs/gallery/parts.json` still has 28.2 for the drawer handle. It is 26.4 now (rounded down).
+- **Worker:** it would help to start a worker again when it holds much more memory after a job than before.

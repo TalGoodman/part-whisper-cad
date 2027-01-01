@@ -5,7 +5,8 @@ Owner: engineering-checks.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import itertools
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +38,12 @@ LINE_POINTS = 15
 NECK_ALLOWANCE = 1.25
 """Between two sharp edges the calculated stress misses 20 to 30 % of the real force and moment at
 this element size, because both ends are peaks. Measured against equilibrium in a stepped joint."""
+CORNER_REACH = 5.0
+"""The second bending moment of a neck comes from the part of it that is this many times as long as
+the neck is thick. Further away, the load can be another one."""
+ONE_WAY_BELOW = 0.1
+"""A neck is bent in one direction when the smaller moment causes less than this share of the stress
+of the larger one. This is the accuracy of the moments. Twice as much counts in full."""
 MOST_ALONG_NECK = 200
 """Elements along the edge of a neck. More would make the calculation too slow."""
 ROUGH_SHARE = 0.5
@@ -128,6 +135,12 @@ def load_share(
     return lambda points: (measure(points) >= limit).astype(float)
 
 
+def load_pieces(case: StressCase, face: int) -> tuple[Array, Array]:
+    """Small pieces of a loaded face: where they are, and the area that is pulled."""
+    centres, areas = _small_pieces(case.surface.corners[case.surface.face == face])
+    return centres, areas * case.share(centres)
+
+
 def _small_pieces(corners: Array) -> tuple[Array, Array]:
     """Centres and areas of the triangles, cut up until they are small against the face."""
     goal = np.linalg.norm(np.ptp(corners.reshape(-1, 3), axis=0)) / 60
@@ -182,6 +195,8 @@ class StressCase:
     buckling: float | None = None
     """How many times the load it takes until a thin wall gives way to the side"""
     buckling_spot: Array | None = None
+    deadline: float = np.inf
+    """Time of `time.perf_counter` at which a calculation gives up"""
 
     @property
     def elements(self) -> list[int]:
@@ -233,7 +248,7 @@ class StressCase:
         # A value that is surely higher than the strength in every direction never decides.
         enough = 2 * max(self.required, *(self.strength_factor(up) for up in ups))
         try:
-            self.buckling, self.buckling_spot = fem.buckling(solution, enough)
+            self.buckling, self.buckling_spot = fem.buckling(solution, enough, self.deadline)
         finally:
             solution.system = None
 
@@ -260,7 +275,9 @@ class StressCase:
         if number == 0:
             self.sizes = self.sizes.scaled(factor)
         load = fem.Load(self.loaded, self.force, self.share)
-        solution = fem.solve(mesh, self.held, load, self.material.stiffness, self.material.poisson)
+        fem.check_time(self.deadline)
+        elastic = self.material.stiffness, self.material.poisson
+        solution = fem.solve(mesh, self.held, load, *elastic, self.deadline)
         if number:
             solution.system = None  # only the first one is needed again, for the buckling
         self.results.append(self._judge(solution))
@@ -386,21 +403,98 @@ def section_stress(solution: Solution, zones: Sequence[Zone]) -> tuple[Array, Ar
     full = flat @ full @ flat
     bending = np.stack([full[:, i, j] for i, j in fem.VOIGT], axis=1)
 
+    corners: list[_Corner] = []
     begin = 0
     for row in rows:
         part = slice(begin, begin + len(row.starts))
+        weights = _neighbours(row)
         if row.neck is not None:
             mean[part] = NECK_ALLOWANCE * _carried(mean[part], row.neck)
             bending[part] = NECK_ALLOWANCE * _carried(bending[part], row.neck)
-        weights = _neighbours(row)
+            corners += _corners(row, row.neck, weights, begin)
         mean[part], bending[part] = weights @ mean[part], weights @ bending[part]
         begin = part.stop
-    ends = starts + directions * lengths[:, None]
-    return (
-        np.concatenate([starts, ends]),
-        np.concatenate([mean + bending, mean - bending]),
-        np.concatenate([rough, rough]),
-    )
+    found = [(starts, mean + bending, rough)]
+    found += [(starts + directions * lengths[:, None], mean - bending, rough)]
+    for corner, missing in _second_moment(solution, corners):
+        both = np.stack([mean[corner.line] + bending[corner.line]] * 2)
+        both[1] -= 2 * bending[corner.line]
+        found.append((corner.ends, both + missing, rough[[corner.line] * 2]))
+    places, stress, rough = (np.concatenate(item) for item in zip(*found, strict=True))
+    return places, stress, rough
+
+
+@dataclass(slots=True)
+class _Corner:
+    """One side of a neck, where the edge at its outermost line ends."""
+
+    line: int
+    """Number of the outermost line"""
+    ends: Array
+    """The two corners at this side"""
+    plane: Array
+    """Normal of the cross-section"""
+    grid: Array
+    """Places all over the cross-section, along the edge x across"""
+    left: float
+    """Share of the second bending stress that the outermost line does not show"""
+
+
+def _corners(row: Sections, plane: Array, weights: Array, begin: int) -> list[_Corner]:
+    """Both sides of every neck that these lines belong to. `begin` is the number of the first."""
+    count = len(row.starts)
+    breaks = [i + 1 for i in range(count - 1) if not _belong_together(row, i)]
+    place, _ = _closer_at_the_ends()
+    ends = row.starts + row.directions * row.lengths[:, None]
+    found = []
+    for first, last in itertools.pairwise([0, *breaks, count]):
+        if last - first < 2:
+            continue
+        # The lines stand in the middle of equal shares of the edge, so it goes on at both ends.
+        lines = np.hstack([row.starts, ends])[first:last]
+        before, after = 1.5 * lines[0] - 0.5 * lines[1], 1.5 * lines[-1] - 0.5 * lines[-2]
+        outline = np.vstack([before, lines, after])
+        steps = np.linalg.norm(np.diff(outline[:, :3], axis=0), axis=1)
+        along = np.concatenate([[0.0], np.cumsum(steps)])
+        reach = min(CORNER_REACH * float(np.median(row.lengths[first:last])), float(along[-1]))
+        averaged = weights[first:last, first:last] @ along[1:-1]
+        for line, corner, side, way in (
+            (first, before, 0.0, reach),
+            (last - 1, after, float(along[-1]), -reach),
+        ):
+            at = side + way * place
+            edges = np.stack([np.interp(at, along, outline[:, k]) for k in range(6)], axis=1)
+            near, far = edges[:, None, :3], edges[:, None, 3:]
+            grid = near + (far - near) * place[:, None]
+            left = 2 * abs(float(averaged[line - first]) - side) / reach
+            found.append(_Corner(begin + line, corner.reshape(2, 3), plane[line], grid, left))
+    return found
+
+
+def _second_moment(
+    solution: Solution, corners: Sequence[_Corner]
+) -> Iterator[tuple[_Corner, Array]]:
+    """What a second bending moment adds to the outermost lines of a neck, out to its corners.
+
+    A neck that is bent in two directions at once has its highest stress in a corner, and no line
+    lies there. As in a calculation by hand, both bending moments of the cross-section count. They
+    come from all of its area, because a single line depends on a few elements.
+    """
+    if not corners:
+        return
+    stress, _ = solution.stress_at(np.concatenate([item.grid.reshape(-1, 3) for item in corners]))
+    place, share = _closer_at_the_ends()
+    lever = 1 - 2 * place
+    size = share @ lever**2
+    for item, state in zip(corners, np.split(stress, len(corners)), strict=True):
+        plane = np.broadcast_to(item.plane, (len(state), 3))
+        pull = _on_plane(state, plane)[0].reshape(len(place), len(place))
+        first, second = share @ pull @ (share * lever) / size, (share * lever) @ pull @ share / size
+        low, high = sorted((abs(first), abs(second)))
+        counts = float(np.clip(low / max(ONE_WAY_BELOW * high, 1e-12) - 1, 0, 1))
+        if counts:
+            more = NECK_ALLOWANCE * counts * item.left * second
+            yield item, _as_stress(np.array([more]), np.zeros((1, 3)), item.plane[None])
 
 
 def _carried(stress: Array, plane: Array) -> Array:
@@ -408,13 +502,22 @@ def _carried(stress: Array, plane: Array) -> Array:
 
     The same as in a calculation by hand. The rest belongs to the peaks at the two edges.
     """
+    return _as_stress(*_on_plane(stress, plane), plane)
+
+
+def _on_plane(stress: Array, plane: Array) -> tuple[Array, Array]:
+    """Pull across a plane, and the shear along it as a vector."""
     full = np.empty((len(stress), 3, 3))
     for k, (i, j) in enumerate(fem.VOIGT):
         full[:, i, j] = full[:, j, i] = stress[:, k]
     pull = np.einsum("nij,nj->ni", full, plane)
-    straight = (pull * plane).sum(-1)[:, None]
-    along = pull - straight * plane
-    both = plane[:, :, None] * (straight * plane + 2 * along)[:, None, :]
+    straight = (pull * plane).sum(-1)
+    return straight, pull - straight[:, None] * plane
+
+
+def _as_stress(straight: Array, along: Array, plane: Array) -> Array:
+    """The stress state with only this pull and this shear on the plane."""
+    both = plane[:, :, None] * (straight[:, None] * plane + 2 * along)[:, None, :]
     both = (both + both.swapaxes(1, 2)) / 2
     return np.stack([both[:, i, j] for i, j in fem.VOIGT], axis=1)
 
@@ -428,10 +531,15 @@ def _line_points(row: Sections) -> tuple[Array, Array]:
     place = (np.arange(LINE_POINTS) + 0.5) / LINE_POINTS
     share = np.full(LINE_POINTS, 1 / LINE_POINTS)
     if not row.shifted:
-        share = 6 * place * (1 - place) / LINE_POINTS
-        place = place**2 * (3 - 2 * place)
+        place, share = _closer_at_the_ends()
     shape = (len(row.starts), LINE_POINTS)
-    return np.broadcast_to(place, shape), np.broadcast_to(share / share.sum(), shape)
+    return np.broadcast_to(place, shape), np.broadcast_to(share, shape)
+
+
+def _closer_at_the_ends() -> tuple[Array, Array]:
+    place = (np.arange(LINE_POINTS) + 0.5) / LINE_POINTS
+    share = place * (1 - place)
+    return place**2 * (3 - 2 * place), share / share.sum()
 
 
 def _neighbours(row: Sections) -> Array:
@@ -439,11 +547,16 @@ def _neighbours(row: Sections) -> Array:
     count = len(row.starts)
     weights = np.eye(count)
     for i in range(count - 1):
-        apart = np.linalg.norm(row.starts[i + 1] - row.starts[i])
-        alike = row.directions[i] @ row.directions[i + 1] > 0.98
-        if alike and apart <= max(row.lengths[i], row.lengths[i + 1]):
+        if _belong_together(row, i):
             weights[i, i + 1] = weights[i + 1, i] = 0.5
     return weights / weights.sum(axis=1, keepdims=True)
+
+
+def _belong_together(row: Sections, i: int) -> bool:
+    """Is the next line along the edge close by, and does it run in the same direction?"""
+    apart = np.linalg.norm(row.starts[i + 1] - row.starts[i])
+    alike = row.directions[i] @ row.directions[i + 1] > 0.98
+    return bool(alike and apart <= max(row.lengths[i], row.lengths[i + 1]))
 
 
 def prepare(
