@@ -809,11 +809,20 @@ def _number_left(data: dict[str, Any], facts: Understanding, text: str) -> bool:
 def name_from(task: str) -> str:
     """ "A cap for a chair leg with an outer diameter of 25 mm." -> "Cap for a chair leg" """
     text = re.sub(r"^(?:make |create |design )?(?:an?|the) ", "", task.strip(), flags=re.IGNORECASE)
+    # "Screw cap for a 30 mm bottle": without its size, the name keeps the bottle.
+    text = re.sub(
+        r"\s\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)*[ -]?(?:mm|cm|inch|in)\b"
+        r"(?: wide| thick| long)?"
+        r"(?=\s[a-z])",
+        "",
+        text,
+    )
     text = re.split(
         r"[,.;(]|\b(?:with|that|which|measuring|having|of \d|is|are|using|mounted|secured|whose)\b"
         r"|\b(?:the |its )?(?:outer|inner) diam|\s\d",
         text,
         maxsplit=1,
     )[0]
-    text = re.sub(r"\b(?:for|of|a|an|the|to|in|and|by)\s*$", "", text.strip()).strip()
+    text = re.sub(r"(?:\s+(?:for|of|a|an|the|to|in|on|at|and|by|from|over|into))+\s*$", "", text)
+    text = text.strip()
     return text[:1].upper() + text[1:] if 2 < len(text) <= 60 else ""

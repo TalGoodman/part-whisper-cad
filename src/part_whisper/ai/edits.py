@@ -35,9 +35,11 @@ from part_whisper.ai.facts import (
     ScrewSize,
     allows_supports,
     asks_no_supports,
+    changed_load,
     largest_size,
     load_requirement,
     mentions_material,
+    names_largest_size,
     names_material,
     settle_load,
     special_use_in,
@@ -169,6 +171,26 @@ _DIRECTION_WORDS = re.compile(
 )
 
 
+_OTHER_DETAIL = re.compile(
+    r"\b(?:holes?|corners?|edges?|ribs?|walls?|slots?|pockets?|labels?|screws?|lip|rim|feet"
+    r"|loch|löcher|bohrung\w*|ecken?|kanten?|rippen?|wand|schlitz\w*|schrauben?)\b"
+    r"|חור|פינ|קצה|צלע|קיר|חריץ|בורג|ברגים",
+    re.IGNORECASE,
+)
+
+
+def _names_direction(text: str) -> bool:
+    """A word such as "left" that belongs to the load, and not to "a hole on the left"."""
+    if len(text.split()) <= 6 and not _OTHER_DETAIL.search(text):
+        return bool(_DIRECTION_WORDS.search(text))
+    return any(
+        _DIRECTION_WORDS.search(part)
+        and (said.weights(part) or said.about_a_load(part))
+        and not _OTHER_DETAIL.search(part)
+        for part in re.split(r"[,.;:!?]\s|\b(?:and|und)\b", text)
+    )
+
+
 _OTHER_WAY = {
     "screw": "To change the screw size use set_screws",
     "radius": "To round an edge use add_feature with a fillet",
@@ -249,7 +271,7 @@ class _Editor:
                 self.store(parameter.model_copy(update={"source": "user"}))
             return
         if parameter.locked and not (asked or about):
-            raise self.locked(parameter.label, f"{parameter.value:g}")
+            raise self.locked(_quoted(parameter.label), f"{parameter.value:g}")
         if parameter.locked and parameter.unit == "mm" and not asked:
             wanted = said.other_size_said(value, self.text)
             if wanted is not None:
@@ -329,7 +351,7 @@ class _Editor:
             uses = [path for f, path in direct_uses(self.old, parameter.id) if f.id == before.id]
             kept = dict(expressions(after)) if after is not None else {}
             if any(kept.get(path) != parameter.id for path in uses):
-                raise self.locked(parameter.label, f"{parameter.value:g}")
+                raise self.locked(_quoted(parameter.label), f"{parameter.value:g}")
 
     def remove_feature(self, op: RemoveFeature) -> None:
         index = self.position(op.id)
@@ -367,28 +389,38 @@ class _Editor:
     def set_load(self, op: SetLoad) -> None:
         old = self.old.requirements.load
         asked = SaidLoad(said="", value=op.value, unit=op.unit, direction=op.direction)
-        texts = [self.load_answer, self.text]
-        load, choices = settle_load(asked, texts, sure=bool(self.load_answer))
+        text, replaced = said.without_old_weights(self.text)
+        texts = [self.load_answer, text]
+        new, choices = (
+            changed_load(asked, old, text) if old and not self.load_answer else (None, [])
+        )
+        if new is None and not choices:
+            load, choices = settle_load(asked, texts, sure=bool(self.load_answer))
+            new = load_requirement(load, " . ".join(texts))
         if choices:
             raise LoadUnclear(choices)
-        new = load_requirement(load, " . ".join(texts))
         if new is None:
             raise DraftProblem(["the load is outside the limits of PartWhisper"])
         if old:
             keep = {"area": old.area, "constant": old.constant}
-            if not _DIRECTION_WORDS.search(self.text):
+            if not _names_direction(self.text):
                 keep["direction"] = old.direction
             new = new.model_copy(update=keep)
             same = (new.mass_kg, new.force_n) == (old.mass_kg, old.force_n)
             if same and new.source != "user":
                 new = old.model_copy(update={"direction": new.direction})
-            elif not same and old.source == "user" and new.source != "user":
-                raise self.locked("The load", load_in_words(old))
+            elif not same and old.source == "user":
+                if new.source != "user":
+                    raise self.locked("The load", load_in_words(old))
+                # "For a 3 kg bag" in a message about a label is no new load for the part.
+                sure = self.load_answer or said.about_a_load(self.text) or _is(old, replaced)
+                if not sure:
+                    raise LoadUnclear([f"{_amount(new)} in all", f"{_amount(old)} in all"])
         elif new.source != "user" and not said.carries(self.text):
             raise DraftProblem(["the user named no load. Leave set_load out"])
         self.data["requirements"]["load"] = new.model_dump()
         found = said.weights(" . ".join(texts))
-        if len(found) == 1 and said.for_each(found[0], self.text) is None:
+        if len(found) == 1 and said.for_each(found[0], text) is None:
             self.notes.append(FOR_ALL)
 
     def set_material(self, op: SetMaterial) -> None:
@@ -416,8 +448,8 @@ class _Editor:
     def set_max_size(self, op: SetMaxSize) -> None:
         space = SaidSpace(said="", x=op.x, y=op.y, z=op.z, unit=op.unit)
         size = largest_size(space, self.text)
-        if size is None:
-            raise DraftProblem(["the user did not name this largest size"])
+        if size is None or not names_largest_size(size, self.text):
+            raise DraftProblem(["the user named no such largest size. Leave set_max_size out"])
         self.data["requirements"]["max_size"] = size
 
     # ------------------------------------------------------------------ the result
@@ -443,7 +475,7 @@ class _Editor:
         problems = [p for p in layout.problems if p not in known]
         if problems:
             raise DraftProblem(problems[:8])
-        if recipe_hash(recipe) == recipe_hash(self.old):
+        if recipe_hash(recipe) == recipe_hash(self.old) and not self.load_answer:
             raise DraftProblem(["the operations change nothing"])
         self.recount(recipe, before, layout)
         if wrong_numbers(recipe.summary, recipe, layout):
@@ -545,9 +577,20 @@ def measured_on(measure: Any) -> set[str]:
 
 def load_in_words(load: LoadRequirement) -> str:
     """The checked number. In the words of the user when these have another unit."""
-    text = f"{load.mass_kg:g} kg" if load.mass_kg else f"{load.force_n:g} N"
+    text = _amount(load)
     own = said.weights(load.said or "")
     return text if len(own) != 1 or str(own[0]) == text else f"{own[0]} ({text})"
+
+
+def _amount(load: LoadRequirement) -> str:
+    return f"{load.mass_kg:g} kg" if load.mass_kg else f"{load.force_n:g} N"
+
+
+def _is(load: LoadRequirement, text: str) -> bool:
+    """The only weight in the text is this load."""
+    found = said.weights(text)
+    newtons = load.force_n or (load.mass_kg or 0) * said.GRAVITY
+    return len(found) == 1 and abs(found[0].newtons - newtons) <= 0.03 * newtons
 
 
 def way_in_words(load: LoadRequirement) -> str:
@@ -564,9 +607,31 @@ def way_in_words(load: LoadRequirement) -> str:
     return f", {words[name]}" if name in words else ", in the same direction as before"
 
 
+def _quoted(name: str) -> str:
+    """A name of the AI or of a file. The marks show that it is not our own sentence."""
+    return f"“{cut(re.sub('[“”"]', '', ' '.join(name.replace('_', ' ').split())), 60)}”"
+
+
+def _features_that_changed(old: Recipe, new: Recipe) -> list[str]:
+    """Every added, changed and removed feature by its name, whatever the AI says about it."""
+    skip = {"for_screw"}  # `_screw_changes` tells this one
+    before = {f.id: f.model_dump(exclude=skip) for f in old.features}
+    after = {f.id: f.model_dump(exclude=skip) for f in new.features}
+    groups = {
+        "added": [name for name in after if name not in before],
+        "changed": [name for name in after if name in before and after[name] != before[name]],
+        "removed": [name for name in before if name not in after],
+    }
+    return [
+        f"{verb}: {', '.join(_quoted(name) for name in names)}"
+        for verb, names in groups.items()
+        if names
+    ]
+
+
 def _from_to(old: Parameter, new: Parameter) -> str:
     unit = {"mm": " mm", "deg": " degrees", "count": ""}[new.unit]
-    return f"{new.label} changed from {old.value:g} to {new.value:g}{unit}"
+    return f"{_quoted(new.label)} changed from {old.value:g} to {new.value:g}{unit}"
 
 
 def _screw_changes(old: Recipe, new: Recipe) -> dict[str, str]:
@@ -670,12 +735,12 @@ def _about_the_shape(message: str, old: Recipe, new: Recipe, text: str) -> str:
     angles |= {round(m.value, 3) for m in said.mentions(text)}
     turned = (m.value for m in said.mentions(sentence) if m.measure == "deg")
     if len(sentence) < 2 or _NOT_FOR_THE_AI.search(sentence):
-        return "The shape was changed."
+        return ""
     if any(round(angle, 3) not in angles for angle in turned):
-        return "The shape was changed."
+        return ""
     rest = _ADDED.sub(" ", sentence)
     if _wrong_count(sentence, old, new) or wrong_numbers(rest, new, lay_out(new), text):
-        return "The shape was changed."
+        return ""
     return sentence
 
 
@@ -716,9 +781,31 @@ def apply(recipe: Recipe, edit: Edit, text: str, load_answer: str = "") -> tuple
     new = editor.result()
     shapes = {"add_feature", "change_feature", "remove_feature"}
     told = what_changed(recipe, new)
+    features = "; ".join(_features_that_changed(recipe, new))
+    shape = ""
     if any(op.op in shapes for op in edit.operations):
-        told = f"{_about_the_shape(edit.message, recipe, new, text)} {told}".strip()
-    return new, told or "The part already has these values."
+        shape = _about_the_shape(edit.message, recipe, new, text)
+    if shape and features:
+        shape = f"{shape.removesuffix('.')} ({features})."
+    elif features:
+        shape = f"{features[0].upper()}{features[1:]}."
+    told = f"{shape} {told}".strip()
+    told = told or "The part already has these values."
+    return new, f"{told}{_load_left_out(recipe, new, text) if not load_answer else ''}"
+
+
+def _load_left_out(old: Recipe, new: Recipe, text: str) -> str:
+    """ "I want to put a 20 kg TV on it": said when the AI has passed over the load."""
+    text, _ = said.without_old_weights(text)
+    found, load = said.weights(text), new.requirements.load
+    if (
+        not found
+        or load != old.requirements.load
+        or (load and any(_is(load, str(w)) for w in found))
+    ):
+        return ""
+    still = f"the load is still {_amount(load)}" if load else "PartWhisper found no load in it"
+    return f" Not done as you asked: a check with {found[0]} ({still})."
 
 
 def one_sentence(text: str) -> str:

@@ -270,3 +270,81 @@ the parts did not get worse.
 - A swing plate is still not useful, and it gets no rating.
 - The sides of a square plug and the thickness of a thing in a stand still show "could not check".
 - The word lists know English, German and Hebrew. "Please check yourself" works best in English.
+
+## 2027-01-01, fourth round: the AI's answer stays when the words are not clear
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), as in the agent file.
+- **Goal:** the findings of the third code review and the third security review, both at `1b6c327`.
+- **Base:** `merge-step-3` at `102482e`. Last code commit: `62c2d61`.
+
+### The principle
+A rule about the text overrules the AI only with one number and one meaning. Otherwise the answer of the
+AI stays when the text supports it, or the user is asked. Rules that changed because of it:
+
+| Rule | Now |
+| --- | --- |
+| `no_screws` | Words about glue never beat a screw. A count or a size of screws always keeps the holes. |
+| `true_screws`, `said_count` | Counted per size. A second place, "each" or "the same" keeps the answer of the AI. |
+| `settle_load` | A multiple that the AI has read leads to a question when the text has words such as "each". |
+| `load_requirement` in changes | "3 kg more" is added to the old load. Any other sum of old and new leads to a question. |
+| `more_screw_holes` | Another screw size goes to the AI. |
+| direction of a load | "Left" and "back" count only in the part of the message that is about the load. |
+
+Read, and left as they are, because they belong to files of the other AI designer or need a list of
+three sizes: the order of width, depth and height, the three sizes of a ring, and the material of a new
+part.
+
+### Fixed
+1. Screw holes stay with "not glued", "no screw heads", "Klebeband" as the thing that is held, and
+   "nicht kleben", also in Hebrew.
+2. "Two M4 screws and one M6 bolt", "two at the top and two at the bottom" and "one in the short side"
+   give the right numbers.
+3. More, less, add, by, half and double work in three languages. "8 kg instead of 5 kg", "from 5 to 8 kg"
+   and "at least 8 kg" are the new load, without a question.
+4. Several loads also offer their sum.
+5. "Add two M5 screw holes" next to M4 holes is left to the AI.
+6. A change names a load that the AI has skipped.
+7. Names end with a whole word: "Screw cap for a bottle".
+8. Anthropic: our own code repeats a request only when it was turned away at once (429 or 529). After a
+   timeout, a lost connection or another error of the service, nothing is sent again, and the highest cost
+   of this one request counts.
+9. Every word of a long message is read once. Twelve patterns with 12,000 characters take under 1.5 s for
+   all readers together, and this is a test.
+10. Every added, changed and removed feature is named by our code. Names from the AI or a file stand in
+    quotation marks.
+11. A locked load changes only when the message is about a load. Otherwise the user is asked. A largest
+    size needs a word for a limit and a number for each side, or a cube.
+
+### Results with qwen3.5:9b, every part built
+| Set | Third round | Now |
+| --- | --- | --- |
+| everyday (24) | 24, median 5.6 s | 24, median 8.4 s |
+| everyday_fair (16) | 16, median 5.0 s | 16, median 4.8 s |
+| everyday_second (16) | 16, median 5.2 s | 16, median 5.1 s |
+| descriptions (20) | 20, median 9.0 s | 20, median 7.8 s |
+| changes (6) | 6, median 2.5 s | first 5, after the fix 6 and 6, median about 7 s |
+| precise (3) | 3 | 3 |
+| tricky (15) | 15, median 5.6 s | 15, median 10.0 s |
+
+- The miss in `changes` was real: the new names made a second sentence. They now stand in brackets inside
+  the sentence. Only `changes` ran again after that. The other sets ran on `6a807b0`. The later code
+  touches the texts of changes, the words of a changed load, and "screw-free" and "no-drill", which are in
+  none of these sets.
+- Another session used the same local model, so the times can not be compared.
+
+### Tests
+- New: `tests/ai/test_words_decide.py`, with every sentence of both reviews and made-up answers of the AI.
+- Changed, because the wanted text changed: three tests in `test_service.py` and `test_security.py` for
+  the quotation marks and the named features, and one for the sum of two loads.
+- Whole repo, `-m "not ollama"`, on commit `62c2d61`: 1864 passed. format, lint, types, private and
+  licenses pass. The web tests did not run here.
+
+### Files
+- `src/part_whisper/ai/`: `facts.py`, `fastening.py`, `more_holes.py`, `edits.py`, `wishes.py`, `said.py`,
+  `usual.py` (only `name_from`), `providers/anthropic.py`. Nothing outside the agreed files.
+
+### Open issues
+- When the AI reads 2 for "two at the top and two at the bottom", its 2 stays, because the text has it.
+- "It must hold less, only 3 kg" and other free wordings are read as a new load, not as a difference.
+- The word lists know English, German and Hebrew only.
+- "Add a hole for a light switch cable" and the swing plate are as in the third round.
