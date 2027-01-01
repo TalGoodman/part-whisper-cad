@@ -175,6 +175,30 @@ it('takes the price of an unknown model, and keeps an empty field as unknown', a
   vi.unstubAllGlobals()
 })
 
+it('asks for the key again when the address of the service changes', async () => {
+  const sent: { url: string; body: unknown }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'PUT') sent.push({ url: String(url), body: JSON.parse(String(init.body)) })
+    return new Response(JSON.stringify({ provider: 'openai_compatible', reachable: true, message: 'Connected.', models: [] }), { headers: { 'content-type': 'application/json' } })
+  }))
+  show(<SettingsDialog onClose={() => undefined} />, ready({ settings: { ...SETTINGS, provider: 'openai_compatible', base_url: 'https://one.example.com/v1', model: 'm', has_key: { anthropic: false, openai_compatible: true } } }))
+  const key = screen.getByLabelText<HTMLInputElement>('Key')
+  expect(key.placeholder).toContain('A key is stored')
+  // Another path on the same computer keeps the key, another computer does not.
+  fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'https://one.example.com/v2' } })
+  expect(key.placeholder).toContain('A key is stored')
+  fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'https://two.example.com/v1' } })
+  expect(key.placeholder).toBe('')
+  expect(screen.getByText(/belongs to the old address/)).toBeTruthy()
+  fireEvent.change(key, { target: { value: 'made-up-key' } })
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Save and test' })
+  fireEvent.click(button)
+  await vi.waitFor(() => expect(button.disabled).toBe(false))
+  expect(sent).toEqual([{ url: expect.stringContaining('keys/openai_compatible'), body: { key: 'made-up-key', address: 'https://two.example.com/v1' } }])
+  expect(key.placeholder).toContain('A key is stored')
+  vi.unstubAllGlobals()
+})
+
 it('never fills in a model that the user did not choose', async () => {
   const status = { provider: 'ollama', reachable: true, message: 'Connected with qwen3.5:9b.', models: ['another:8b', 'qwen3.5:9b'] }
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(status), { headers: { 'content-type': 'application/json' } })))

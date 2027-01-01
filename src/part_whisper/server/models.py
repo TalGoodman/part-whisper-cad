@@ -86,13 +86,16 @@ class AppSettings(Message):
 
 
 class SettingsView(AppSettings):
-    """What the browser may see. Keys are never sent back, only whether one is stored."""
+    """What the browser may see. Keys are never sent back, only whether one is stored that will be
+    used with these settings."""
 
     has_key: dict[str, bool] = Field(default_factory=dict)
 
 
 class KeyInput(Message):
     key: Annotated[str, Field(min_length=8, max_length=500)]
+    address: Annotated[str, Field(max_length=500)] = ""
+    """For an OpenAI-compatible service: the address the key belongs to. It is sent nowhere else."""
 
 
 class ProviderStatus(Message):

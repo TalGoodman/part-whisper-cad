@@ -49,7 +49,8 @@ export interface Api {
   report(recipe: Recipe, pictures: ReportPicture[]): Promise<FileAnswer>
   settings(): Promise<SettingsView>
   saveSettings(settings: AppSettings): Promise<SettingsView>
-  saveKey(provider: KeyProvider, key: string): Promise<void>
+  /** The address matters for an OpenAI-compatible service: the key is stored for it alone. */
+  saveKey(provider: KeyProvider, key: string, address: string): Promise<void>
   deleteKey(provider: KeyProvider): Promise<void>
   provider(): Promise<ProviderStatus>
   feedbackLinks(): Promise<FeedbackLinks>
@@ -106,7 +107,7 @@ export const api: Api = {
   report: (recipe, pictures) => file('report', { recipe, pictures }, 'part-report.html'),
   settings: () => json('GET', 'settings'),
   saveSettings: (settings) => json('PUT', 'settings', settings),
-  saveKey: async (provider, key) => void (await send('PUT', `keys/${provider}`, { key })),
+  saveKey: async (provider, key, address) => void (await send('PUT', `keys/${provider}`, { key, address })),
   deleteKey: async (provider) => void (await send('DELETE', `keys/${provider}`)),
   provider: () => json('GET', 'provider'),
   feedbackLinks: () => json('GET', 'feedback-links'),

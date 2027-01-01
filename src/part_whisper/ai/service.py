@@ -83,7 +83,7 @@ def connect(settings: AppSettings) -> Provider:
             raise AiError(replies.NO_KEY)
         return Anthropic(key, settings.model)
     if settings.provider == "openai_compatible":
-        key = keys.get("openai_compatible")
+        key = keys.get("openai_compatible", settings.base_url)
         provider = OpenAiCompatible(settings.base_url, key, settings.model)
         if (
             provider.price is None
