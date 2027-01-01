@@ -235,7 +235,8 @@ def make_lighter(
             tried=search.tried,
             passed=search.passed,
             explanation=(
-                f"The part now weighs {after_g:.0f} g instead of {before_g:.0f} g, which is "
+                f"The part now weighs {_grams(after_g, before_g)} instead of "
+                f"{_grams(before_g, before_g)}, which is "
                 f"{1 - after_g / before_g:.0%} less. Its strength still looks OK: it has "
                 f"{factor:.1f} times the strength it needs, and "
                 f"{result.stress.required_factor or 0:g} times is wanted. Under the load it bends "
@@ -256,6 +257,11 @@ def make_lighter(
         search.tried,
         search.passed,
     )
+
+
+def _grams(weight: float, heaviest: float) -> str:
+    """Light parts get a decimal, so that "4.2 g instead of 3.5 g" does not look like no change."""
+    return f"{weight:.1f} g" if heaviest < 20 else f"{weight:.0f} g"
 
 
 def _why_not(result: ChecksResult) -> str | None:

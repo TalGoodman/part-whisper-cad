@@ -315,7 +315,7 @@ def _verdict_reason(verdict: Verdict, factor: float, required: float) -> str | N
         f"It has only {factor:.1f} times the strength it needs for this load, and {required:g} "
         "times is wanted. Expect it to break or to bend for good."
         if factor >= 1
-        else "The load is higher than what the material can take. Expect it to break."
+        else "The load is higher than what the part can take. Expect it to break."
     )
 
 
