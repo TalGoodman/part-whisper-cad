@@ -29,7 +29,7 @@ from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.purpose import purpose_of
-from part_whisper.ai.repair import Repair, TryBuild, bad_rows
+from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows
 from part_whisper.ai.said import mentions
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.tidy import asks_sunk, sharper_facts
@@ -320,6 +320,7 @@ class _Service:
         holes = {name for needs in recipe.requirements.screws for name in needs.holes}
         if count and holes and sum(lay_out(recipe).copies.get(h, 1) for h in holes) != count:
             misplaced |= holes
+        misplaced |= along_an_edge(recipe)
         if misplaced:
             saved = await repair.rescue(recipe, misplaced, count)
             if saved is None:

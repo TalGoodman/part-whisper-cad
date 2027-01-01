@@ -245,7 +245,7 @@ class Repair:
                 yield new
         other = place.other_side(recipe.features, hole.on)
         count = lay_out(recipe).copies.get(name, 1)
-        for on in (hole.on, other):
+        for on in (instead_of_edge(recipe, hole), hole.on, other):
             if on and not (hole.style != "plain" and on in recipe.faces.fixed):
                 async for new in self.placed(recipe, [name], on, count):
                     yield new
@@ -333,12 +333,10 @@ class Repair:
             ]
             wanted = count if count and hole.for_screw and not elsewhere else now
             faces = [hole.on]
-            if hole.for_screw and (other := place.other_side(recipe.features, hole.on)):
+            if wall := instead_of_edge(recipe, hole):
+                faces = [wall]
+            elif hole.for_screw and (other := place.other_side(recipe.features, hole.on)):
                 faces.append(other)
-            body = next((f for f in recipe.features if f.id == hole.on.split(".")[0]), None)
-            if hole.for_screw and isinstance(body, Profile) and body.shape == "l":
-                # The top of an L is only the edge of its wall. Screws go through the wall.
-                faces.append(f"{body.id}.inner_wall")
             found = None
             for on in faces:
                 async for new in self.placed(recipe, group, on, wanted, grow=True):
@@ -350,6 +348,21 @@ class Repair:
                 return None
             recipe = found
         return recipe
+
+
+def instead_of_edge(recipe: Recipe, hole: Hole) -> str | None:
+    """The top of an L is only the edge of its wall. Screws go through the wall, not along it."""
+    body, _, side = hole.on.partition(".")
+    owner = next((f for f in recipe.features if f.id == body), None)
+    if not hole.for_screw or not isinstance(owner, Profile) or owner.shape != "l":
+        return None
+    return f"{body}.inner_wall" if side in {"top", "left", "right", "front"} else None
+
+
+def along_an_edge(recipe: Recipe) -> set[str]:
+    """Screw holes that run along a thin wall instead of through it."""
+    holes = [f for f in recipe.features if isinstance(f, Hole)]
+    return {f.id for f in holes if instead_of_edge(recipe, f)}
 
 
 def count_if(hole: Hole, count: int) -> int | None:
