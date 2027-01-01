@@ -19,7 +19,8 @@
 - The text under a new part is now written by our own code from the finished part, not by the AI.
 - The README and the other documents are written. The start guide was followed in a fresh folder on
   Windows.
-- The gallery page shows all 12 example parts in 3D. It goes online after the merge.
+- The gallery page shows all 12 example parts in 3D. It goes online after the merge. A page with
+  pictures, sizes and check results of all 12 is ready too.
 - The feedback system is built and tested with made-up messages. It is not live yet.
 - An inspector without access to the code checked all 12 example parts. Two could not be used (the
   pegboard hook and the phone stand). They were rebuilt, and now all 12 match their description.
@@ -34,7 +35,10 @@
 
 - Milestone 1, on the branch `milestone-1`. Nothing is merged into `main` before all serious findings are
   fixed and checked again.
-- The code and security reviews of the new AI part are running.
+- The reviews of the new AI part found no security hole, but five mistakes that must be fixed first. For
+  example, holes in an upper shelf also went through the floor below. The fixes are being made.
+- The first roadmap tasks are being built on their own branches: fall-over warning, 3MF export, a page
+  about the stress check and examples of every feature.
 
 ## Next
 

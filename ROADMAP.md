@@ -17,6 +17,7 @@ The tasks marked R1 to R8 are approved and follow right after Milestone 1.
 | Describe a part with a photo or sketch | L | A sketch with three dimensions gives a recipe with these dimensions |
 | Read dimensions from an existing STEP file | L | Outer size and holes of ten sample files are listed correctly |
 | Letters and names on parts | M | "A door sign with the name Mia" gives a part with readable letters, on Windows, macOS and Linux |
+| Better unusual parts with a free local AI | L | Of ten new descriptions of unusual parts, at least six are right with a model that fits into 8 GB of graphics memory |
 | Voice input | S | A spoken description fills the chat box, without sending sound to a paid service |
 | Price and print-time estimate | M | The estimate is within 25% of a slicer for all example parts |
 | Online demo | L | The example parts work in the browser without an installation |
