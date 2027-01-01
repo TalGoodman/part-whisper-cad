@@ -2,6 +2,7 @@
 
 uv run python scripts/check.py                 all checks
 uv run python scripts/check.py --only tests    one of them
+uv run python scripts/check.py --help          this text, without running anything
 """
 
 from __future__ import annotations
@@ -52,6 +53,9 @@ def run(name: str, command: list[str], folder: Path) -> tuple[str, int, float, s
 
 def main() -> int:
     wanted = checks()
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        print(f"{(__doc__ or '').strip()}\n\nChecks: {', '.join(wanted)}")
+        return 0
     if "--only" in sys.argv:
         name = sys.argv[sys.argv.index("--only") + 1]
         wanted = {name: wanted[name]}

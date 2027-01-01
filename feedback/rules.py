@@ -251,12 +251,17 @@ def clean_original(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()[:MAX_TEXT].rstrip()
 
 
-def clean_summary(text: str) -> str:
-    """A sentence of an agent in one line, without links, addresses, code, commands and mentions."""
+def without_links_and_code(text: str) -> str:
     text = without_html(visible(text))
     text = MARKDOWN_LINK.sub(r"\1", CODE.sub("", text))
     for pattern in (ADDRESS, LINK, DOMAIN, COMMAND):
         text = pattern.sub("(removed)", text)
+    return text
+
+
+def clean_summary(text: str) -> str:
+    """A sentence of an agent in one line, without links, addresses, code, commands and mentions."""
+    text = without_links_and_code(text)
     text = re.sub(r"[`*_<>|\[\]\\]", lambda found: {"[": "(", "]": ")"}.get(found[0], ""), text)
     return " ".join(MENTION.sub("", text).split())
 
@@ -304,12 +309,26 @@ def all_texts(data: object, place: str = "") -> Iterator[tuple[str, str]]:
             yield from all_texts(value, f"{place} {number}")
 
 
+def as_read(text: str) -> Iterator[str]:
+    """A text in every form on its way through the cleaning, so that nothing private can hide behind
+    HTML codes, invisible letters or marks that the cleaning takes away."""
+    forms = [text]
+    while len(forms) < 6 and (plain := html.unescape(forms[-1])) != forms[-1]:
+        forms.append(plain)
+    forms += [without_links_and_code(form) for form in forms]
+    for form in forms:
+        yield form
+        shown = unicodedata.normalize("NFKC", visible(form))
+        for marks in ("`*|<>[]", "`*|<>[]_"):
+            yield shown.translate(dict.fromkeys(map(ord, marks)))
+    yield clean_summary(text)
+
+
 def refuse_private(who: str, data: object) -> None:
     """Stops the round when a text of an agent holds a key, an address or a private path. This has
     to see the texts before they are cleaned, because cleaning can hide such a thing."""
     for place, text in all_texts(data):
-        plain = re.sub(r"[`*|<>\[\]]", "", unicodedata.normalize("NFKC", visible(text)))
-        if found := check_private.kinds(text) | check_private.kinds(plain):
+        if found := set().union(*map(check_private.kinds, set(as_read(text)))):
             raise RoundError(
                 f"The reply of {who} holds private data ({', '.join(sorted(found))}) in"
                 f"{place or ' an unknown place'}. Nothing of it is used. It has to be written "
