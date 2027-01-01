@@ -365,6 +365,33 @@ def along_an_edge(recipe: Recipe) -> set[str]:
     return {f.id for f in holes if instead_of_edge(recipe, f)}
 
 
+def lopsided(recipe: Recipe) -> set[str]:
+    """Three or more screw holes in one feature that mirror in no direction: a slip of the AI."""
+    layout = lay_out(recipe)
+    found: set[str] = set()
+    for hole in recipe.features:
+        spots = layout.positions.get(hole.id, [])
+        if not isinstance(hole, Hole) or not hole.for_screw or len(spots) < 3:
+            continue
+        middle = [sum(s[i] for s in spots) / len(spots) for i in range(3)]
+        flat = [tuple(round(s[i] - middle[i], 1) for i in range(3)) for s in spots]
+        axes = [i for i in range(3) if any(abs(s[i]) > 0.1 for s in flat)]
+        flips = [[axis] for axis in axes] + [axes]
+        same = any(
+            all(
+                any(
+                    all(abs((-s[i] if i in flip else s[i]) - o[i]) < 0.3 for i in range(3))
+                    for o in flat
+                )
+                for s in flat
+            )
+            for flip in flips
+        )
+        if not same:
+            found.add(hole.id)
+    return found
+
+
 def count_if(hole: Hole, count: int) -> int | None:
     return count if hole.for_screw else None
 

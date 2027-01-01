@@ -299,3 +299,20 @@ def test_a_repair_never_loses_the_screw_holes() -> None:
     assert sum(layout.copies.get(name, 1) for name in needs.holes) == 4
     assert part.measurements
     assert len(part.measurements.holes) == 4
+
+
+def test_lopsided_holes_are_spread_evenly() -> None:
+    three = [{"said": "3 M4 screws", "size": "M4", "count": 3}]
+    understood = facts(shape="plate", screws=three)
+    spots = positions(
+        ask("a plate with 3 M4 screws", understood, wall_plate([-12, 20], [12, 20], [12, 8]))
+    )
+    assert len(spots) == 3
+    assert sum(x for x, _ in spots) == pytest.approx(0, abs=0.1)
+    # A triangle is even enough, so it stays as it is.
+    triangle = [(-12.0, 20.0), (12.0, 20.0), (0.0, -20.0)]
+    kept = positions(
+        ask("a plate with 3 M4 screws", understood, wall_plate(*[list(p) for p in triangle]))
+    )
+    middle = 30  # of the wall plate
+    assert sorted(kept) == [pytest.approx((x, z + middle)) for x, z in sorted(triangle)]

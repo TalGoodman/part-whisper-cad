@@ -29,7 +29,7 @@ from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.purpose import purpose_of
-from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows
+from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows, lopsided
 from part_whisper.ai.said import mentions
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.tidy import asks_sunk, sharper_facts
@@ -333,6 +333,8 @@ class _Service:
                 recipe = saved
                 missing = [m for m in missing if m.for_ai.startswith("the summary names")]
                 missing += unmet(recipe, facts, text)
+        elif (uneven := lopsided(recipe)) and (even := await repair.rescue(recipe, uneven, None)):
+            recipe = even
         before = recipe
         recipe, built = await repair.improve(recipe)
         if not built.ok:
