@@ -267,6 +267,15 @@ def find_fit(
             measure = _by_field(recipe, feature, path, layout)
             if measure and opening == (end == "at_least"):
                 return measure, end
+    nudged = lay_out(recipe, after)
+    for (one, a), (two, b) in combinations(_flat_faces(layout), 2):
+        a2, b2 = nudged.faces.get(one), nudged.faces.get(two)
+        if a.axis != b.axis or a.body != b.body or a2 is None or b2 is None:
+            continue
+        gap = abs(a.center[a.axis] - b.center[a.axis]) - parameter.value
+        moved = abs(a2.center[a.axis] - b2.center[a.axis]) - parameter.value
+        if 0 < gap <= 3 and abs(moved - gap - NUDGE) < CLOSE:
+            return MeasureDistance(between=[one, two]), "at_least"
     return None
 
 

@@ -548,8 +548,8 @@ def with_fits(recipe: Recipe) -> Recipe:
     The size of the rod itself stands nowhere on the part, so it can't be measured.
     """
     data = recipe.model_dump()
-    alone = {p.label for p in recipe.parameters if p.locked and p.measure is None}
-    wanted = [d for d in recipe.requirements.dimensions if d.label not in alone]
+    alone = {p.id for p in recipe.parameters if p.locked and p.measure is None}
+    wanted = [d for d in recipe.requirements.dimensions if not alone & set(d.goals())]
     layout = lay_out(recipe)
     for parameter in recipe.parameters:
         if not parameter.locked or parameter.measure or parameter.unit != "mm":
@@ -559,7 +559,7 @@ def with_fits(recipe: Recipe) -> Recipe:
             measure, end = found
             wanted.append(
                 DimensionRequirement.model_validate(
-                    {"label": parameter.label, "measure": measure, end: parameter.value}
+                    {"label": parameter.label, "measure": measure, end: parameter.id}
                 )
             )
     data["requirements"]["dimensions"] = [d.model_dump() for d in wanted]

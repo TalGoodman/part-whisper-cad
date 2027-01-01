@@ -331,6 +331,21 @@ def _stand(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     design.put("lean", None, lean)
     depth = 5 + (thick or 12) + 2 + lean + 6 + 30
     design.put("depth", None, _round_up(depth, 5))
+    design.data["summary"] = "A stand that leans the thing back, with a lip in front."
+    if re.search(r"phone|tablet|ipad|handy|telefon|טלפון|טאבלט|נייד", text, re.IGNORECASE):
+        # A phone that stands upright is charged from below.
+        design.add("plug", "Opening for the charging plug", 16)
+        front = "lip + book + gap"
+        design.data["features"].append(
+            {
+                "type": "block",
+                "id": "plug_opening",
+                "operation": "cut",
+                "size": ["plug", front, "base + lip_height"],
+                "at": [0, f"({front}) / 2", 0],
+            }
+        )
+        design.data["summary"] = "A stand with a lip in front and an opening for a charging plug."
     return design
 
 

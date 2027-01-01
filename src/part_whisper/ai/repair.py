@@ -78,6 +78,7 @@ def changed(
         d
         for d, was in zip(needs["dimensions"], recipe.requirements.dimensions, strict=True)
         if measured_on(was.measure) <= ids
+        and all(goal in used for goal in was.goals() if isinstance(goal, str))
     ]
     try:
         new = Recipe.model_validate(data)

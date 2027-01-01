@@ -406,10 +406,12 @@ class _Editor:
         for screws in needs["screws"]:
             screws["holes"] = [name for name in screws["holes"] if name not in gone]
         needs["screws"] = [screws for screws in needs["screws"] if screws["holes"]]
+        known = {parameter.id for parameter in self.parameters}
         needs["dimensions"] = [
             d
             for d, old in zip(needs["dimensions"], self.old.requirements.dimensions, strict=True)
             if not measured_on(old.measure) & gone
+            and {goal for goal in old.goals() if isinstance(goal, str)} <= known
         ]
         for role in ("fixed", "load"):
             faces = self.data["faces"][role]

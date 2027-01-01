@@ -7,12 +7,14 @@ from typing import Any
 
 import pytest
 
+from part_whisper.ai import chat
 from part_whisper.ai.facts import Shape, Understanding
 from part_whisper.ai.scan import Scan, look_along
 from part_whisper.ai.tidy import sharper_facts
 from part_whisper.ai.usual import kind_of, name_from, usual_design
-from part_whisper.contracts import BuildResult
+from part_whisper.contracts import BuildResult, ChatRequest
 from part_whisper.recipe.schema import Recipe
+from part_whisper.server.models import AppSettings
 from tests.ai.helpers import Scripted, facts
 from tests.ai.test_repair import ask, build
 
@@ -175,3 +177,33 @@ def test_a_look_through_a_part() -> None:
     assert len(line) == 1
     assert line[0][1] - line[0][0] == pytest.approx(2, abs=0.01)
     assert Scripted(facts()).model
+
+
+def test_what_must_fit_follows_its_slider_and_goes_with_it() -> None:
+    made = ask(CASES[0][0], CASES[0][1]).recipe
+    assert made
+    (wanted,) = made.requirements.dimensions
+    assert wanted.at_least == "rod"
+    wider = {"op": "set_value", "parameter": "rod", "value": 70, "unit": "mm"}
+    plain = {
+        "op": "change_feature",
+        "feature": {
+            "type": "hole",
+            "id": "recess",
+            "on": "body.bottom",
+            "at": [[0, 0]],
+            "diameter": "inside",
+            "depth": "height - wall",
+        },
+        "parameters": [{"id": "inside", "label": "Inside", "value": 50, "unit": "mm"}],
+    }
+    for operations, expected in (([wider], "70 mm"), ([plain], None)):
+        answer = {"wish": "change", "operations": operations, "message": "Done."}
+        request = ChatRequest(message="for a 70 mm glass, 50 mm inside", recipe=made)
+        new = asyncio.run(
+            chat(request, AppSettings(), provider=Scripted(answer), try_build=build)
+        ).recipe
+        assert new
+        rows = [r.asked for r in asyncio.run(build(new)).rows]
+        if expected:
+            assert any(expected in row for row in rows), rows
