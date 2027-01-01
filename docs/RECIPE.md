@@ -89,11 +89,25 @@ Faces are always called `<feature id>.<face name>`, never by number.
 A name stands for every piece of its surface that is left in the finished part. When nothing is left
 of a face that is needed, the build reports it in plain words.
 
+## Details
+
+- `"through"` goes one way: from the face inward, through everything behind it.
+- A name can stand for several faces, for example after a mirror. A feature on such a name is made on
+  each of them. The centre of a face is the middle of its outer box.
+- `head_depth` of a countersunk hole is the depth of the whole head. Without `hole_depth`, the hole of
+  a boss is as deep as the boss is high.
+- `around` skips smooth edges and edges between two pieces with the same name.
+- A revolve below 360 degrees starts at the next axis (X for Z, Y for X, Z for Y) and turns
+  right-handed.
+- Sizes go from 0.01 to 2,000 mm.
+
 ## Order and patterns
 
 Features are built in the order of the list, and may only refer to earlier ones. The first feature
 must be a body that adds material. Patterns and mirrors repeat earlier features, and their counts
-include the original. Measurements and face names of a repeated feature cover all copies.
+include the original. A circular pattern of 360 degrees divides the circle by the count, a smaller
+angle is divided by the count minus one. At most 200 copies are made, and copies in the same place
+count once. Roundings are made again on every copy, and `hollow` can't be repeated. Measurements and face names of a repeated feature cover all copies.
 
 ## Requirements
 

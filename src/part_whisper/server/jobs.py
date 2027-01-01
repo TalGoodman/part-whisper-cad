@@ -14,6 +14,7 @@ from typing import Literal
 
 from part_whisper.contracts import ChecksResult, LighterResult
 from part_whisper.server.models import Job
+from part_whisper.worker import WorkerError
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +67,12 @@ class JobStore:
             task.cancel()
         return job
 
+    def cancel_outdated(self, kind: Kind, recipe_hash: str) -> None:
+        """Stop work on a part that is no longer shown."""
+        for job in list(self._jobs.values()):
+            if job.kind == kind and job.recipe_hash != recipe_hash:
+                self.cancel(job.id)
+
     async def stop(self) -> None:
         tasks = list(self._tasks.values())
         for job_id in list(self._tasks):
@@ -86,6 +93,10 @@ class JobStore:
         except asyncio.CancelledError:
             job.state = "cancelled"
             raise
+        except WorkerError as error:
+            job.state = "failed"
+            job.message = error.problem.message
+            return
         except Exception:
             log.exception("A background job failed")
             job.state = "failed"

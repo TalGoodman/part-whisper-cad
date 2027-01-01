@@ -90,7 +90,8 @@ class MeasureDiameter(Strict):
 
     kind: Literal["diameter"] = "diameter"
     feature: Ident
-    part: Literal["main", "head"] = "main"
+    part: Literal["main", "head", "hole"] = "main"
+    """"hole" is the hole in the centre of a boss"""
 
 
 class MeasureRadius(Strict):
@@ -125,6 +126,14 @@ class MeasureDepth(Strict):
     feature: Ident
 
 
+class MeasureExtent(Strict):
+    """Full length or width of a slot or a pocket. A pocket has its length along U."""
+
+    kind: Literal["extent"] = "extent"
+    feature: Ident
+    direction: Literal["length", "width"] = "length"
+
+
 class MeasureCount(Strict):
     """How many times a feature is found in the finished part."""
 
@@ -140,6 +149,7 @@ Measure = Annotated[
     | MeasureSpacing
     | MeasureToFace
     | MeasureDepth
+    | MeasureExtent
     | MeasureCount,
     Field(discriminator="kind"),
 ]
@@ -599,7 +609,7 @@ def _no_duplicates(names: list[str], what: str) -> None:
 
 _TEXT_FIELDS = frozenset(
     {"id", "type", "kind", "operation", "shape", "axis", "second_axis", "plane", "style"}
-    | {"for_screw", "part", "said", "label", "group", "unit", "source", "size_name"}
+    | {"for_screw", "part", "direction", "said", "label", "group", "unit", "source", "size_name"}
 )
 _ID_FIELDS = frozenset({"of", "feature", "holes"})
 _FACE_FIELDS = frozenset({"on", "between", "faces", "face", "open", "fixed", "load"})
