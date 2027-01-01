@@ -71,7 +71,7 @@ Download PartWhisper and start it:
 ```powershell
 git clone https://github.com/TalGoodman/part-whisper-cad.git
 cd part-whisper-cad
-uv run part-whisper
+uv run --no-dev part-whisper
 ```
 
 ### macOS (not tested)
@@ -81,7 +81,7 @@ Install Git and uv with the two links above. Then run:
 ```sh
 git clone https://github.com/TalGoodman/part-whisper-cad.git
 cd part-whisper-cad
-uv run part-whisper
+uv run --no-dev part-whisper
 ```
 
 ### Linux (not tested)
@@ -91,7 +91,7 @@ Install Git and uv with the two links above. Then run:
 ```sh
 git clone https://github.com/TalGoodman/part-whisper-cad.git
 cd part-whisper-cad
-uv run part-whisper
+uv run --no-dev part-whisper
 ```
 
 The 3D core needs some system libraries that small Linux installs may lack. On Ubuntu:
@@ -110,10 +110,10 @@ sudo apt-get install libgl1 libglu1-mesa libxrender1 libxcursor1 libxft2 libxine
 - Your browser opens by itself. The terminal shows the address, normally `http://127.0.0.1:8765`.
   Open it yourself if no window appears.
 - The wall bracket example appears as soon as the 3D core has loaded.
-- To stop PartWhisper, press Ctrl+C in the terminal. To start it again, run `uv run part-whisper` in
-  the folder `part-whisper-cad`.
+- To stop PartWhisper, press Ctrl+C in the terminal. To start it again, run
+  `uv run --no-dev part-whisper` in the folder `part-whisper-cad`.
 - If the port 8765 is taken, PartWhisper picks the next free one. To choose one yourself:
-  `uv run part-whisper --port 9000`
+  `uv run --no-dev part-whisper --port 9000`
 - To update later: `git pull` in the same folder.
 
 Tested on Windows 11 (64-bit) on a computer that already had Python 3.12. Not tested on macOS and
@@ -139,11 +139,8 @@ about 8 GB of memory is recommended.
    ollama pull qwen3.5:9b
    ```
 
-3. In PartWhisper, press **Settings** and choose **On this computer, with Ollama**. Press **Save
-   and test**.
-4. Look at the box **Model**. If it shows a name other than `qwen3.5:9b`, replace it with
-   `qwen3.5:9b`. Then press **Save**. (With several models installed, **Save and test** can fill in
-   another one.)
+3. In PartWhisper, press **Settings** and choose **On this computer, with Ollama**. Leave the box
+   **Model** empty to use the recommended model. Press **Save and test**.
 
 On the test laptop, with an 8 GB graphics card, a new part took about half a minute.
 
@@ -175,7 +172,7 @@ terminal) with one of the names in [.env.example](.env.example). To read them fr
 `.env.example` to `.env`, fill in your key and start with:
 
 ```sh
-uv run --env-file .env part-whisper
+uv run --no-dev --env-file .env part-whisper
 ```
 
 Never share your `.env` file.

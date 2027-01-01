@@ -104,6 +104,7 @@ Nothing that the AI or a user writes may ever be executed. Never use `eval` or `
 3. Run `uv run python scripts/check.py --only tests`. The tests try every example with 200 random
    slider settings, and each one must give a valid part or a clear message.
 4. Start the app and look at the part, its table and its checks.
+5. Run `uv run python scripts/write_gallery.py`. It writes the gallery from the example parts.
 
 Never report a wish as met only because the recipe says so. The finished part is measured.
 
