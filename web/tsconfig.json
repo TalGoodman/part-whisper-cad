@@ -18,5 +18,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "mock", "tools", "tests", "*.ts"]
+  "include": ["src", "gallery", "mock", "tools", "tests", "*.ts"]
 }

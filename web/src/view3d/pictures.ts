@@ -1,8 +1,9 @@
 import type { BuildResult, ChecksResult, ReportPicture } from '../api/schema.ts'
+import type { DimensionWish } from './dimensions.ts'
 import type { DisplayUnit } from '../units.ts'
 import type { LookName } from './colors.ts'
-import { readableFrom } from './dimensions.ts'
-import { partShape, stressShape, type Vec3 } from './mesh.ts'
+import { inFlatView } from './dimensions.ts'
+import { center, isHidden, partShape, radius, stressShape, type Vec3 } from './mesh.ts'
 import { chosenDirection, dimensionWishes, overhangTriangles } from './scene.ts'
 import { EMPTY_SCENE, FIRST_VIEW, Viewer, type Scene } from './viewer.ts'
 
@@ -32,14 +33,23 @@ export const TITLES: Record<PictureName, string> = {
   print: 'Print direction',
 }
 
-/** Every dimension goes into the first flat view in which it can be read, as in a drawing. */
-export function dimensionsPerView(build: BuildResult): Record<string, number[]> {
+/** Every dimension goes into the first flat view in which it can be read and seen, as in a drawing. */
+export function dimensionsPerView(build: BuildResult, unit: DisplayUnit = 'mm'): Record<string, DimensionWish[]> {
+  const result: Record<string, DimensionWish[]> = { front: [], side: [], top: [] }
+  if (!build.mesh) return result
+  const shape = partShape(build.mesh)
   const holes = build.measurements?.holes ?? []
-  const result: Record<string, number[]> = { front: [], side: [], top: [] }
-  build.dimensions.forEach((line, i) => {
-    const view = FLAT.find(({ way }) => readableFrom(line, way, holes))
-    if (view) result[view.name]!.push(i)
-  })
+  const far = radius(shape.box) * 50
+  for (const wish of dimensionWishes(build, unit)) {
+    for (const { name, way } of FLAT) {
+      const line = inFlatView(wish.line, way, holes, center(shape.box))
+      if (!line) continue
+      const eye = (point: readonly number[]) => point.map((v, i) => v + way[i]! * far)
+      if (isHidden(shape, line.start, eye(line.start)) && isHidden(shape, line.end, eye(line.end))) continue
+      result[name]!.push({ ...wish, line })
+      break
+    }
+  }
   return result
 }
 
@@ -54,7 +64,7 @@ export async function drawPictures(
   await Promise.all([document.fonts?.load('550 13px "Atkinson Hyperlegible Next Variable"'), document.fonts?.load('700 15px "Atkinson Hyperlegible Next Variable"')])
   const base: Scene = { ...EMPTY_SCENE, part: partShape(build.mesh) }
   const wishes = dimensionWishes(build, unit)
-  const perView = dimensionsPerView(build)
+  const perView = dimensionsPerView(build, unit)
   const pictures: Partial<Record<PictureName, HTMLCanvasElement>> = {}
   const draw = (viewer: Viewer, name: PictureName, scene: Scene, way: Vec3, room: number) => {
     viewer.resize(width, height, 1)
@@ -66,7 +76,7 @@ export async function drawPictures(
   const flat = FLAT.filter(({ name }) => names.includes(name))
   if (flat.length) {
     const viewer = new Viewer({ look, flat: true, still: true, mat: false })
-    for (const { name, way } of flat) draw(viewer, name, { ...base, dimensions: perView[name]!.map((i) => wishes[i]!) }, way, 1.35)
+    for (const { name, way } of flat) draw(viewer, name, { ...base, dimensions: perView[name]! }, way, 1.62)
     viewer.dispose()
   }
 

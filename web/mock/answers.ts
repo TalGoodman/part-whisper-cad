@@ -2,6 +2,7 @@
 // say nothing about real parts.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { toBase64 } from '../src/api/arrays.ts'
 import type {
   BuildResult,
@@ -49,12 +50,12 @@ function complete(recipe: Recipe): Recipe {
 const KNOWN = ['wall_bracket.json', 'electronics_box.json', 'flange.json']
 
 export function loadExamples(): Example[] {
-  const folder = new URL('../../src/part_whisper/examples/', import.meta.url)
+  const folder = join(import.meta.dirname, '../../src/part_whisper/examples')
   const files = readdirSync(folder).filter((name) => KNOWN.includes(name))
   files.sort((a, b) => KNOWN.indexOf(a) - KNOWN.indexOf(b))
-  const urls = [...files.map((name) => new URL(name, folder)), new URL('plate.json', import.meta.url)]
-  return urls.map((url) => {
-    const example = JSON.parse(readFileSync(url, 'utf-8')) as Example
+  const paths = [...files.map((name) => join(folder, name)), join(import.meta.dirname, 'plate.json')]
+  return paths.map((path) => {
+    const example = JSON.parse(readFileSync(path, 'utf-8')) as Example
     const recipe = complete(example.recipe)
     return { info: example.info, recipe, recorded_chat: example.info.id === 'wall_bracket' ? recorded(recipe) : [] }
   })

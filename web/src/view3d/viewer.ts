@@ -266,7 +266,12 @@ export class Viewer {
     this.#camera.near = Math.max(0.05, distance / 200)
     this.#camera.far = distance * 30
     if (this.#camera instanceof THREE.OrthographicCamera) {
-      const tall = Math.max(size, (size * this.#height) / this.#width) * room
+      // As large as the outline allows, with space for dimension lines around it.
+      const { min, max } = this.#shown.part?.box ?? { min: [-size, -size, -size], max: [size, size, size] }
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 0, 1), way).normalize()
+      const over = new THREE.Vector3().crossVectors(way, right)
+      const reach = (axis: THREE.Vector3) => axis.toArray().reduce((sum, v, i) => sum + (Math.abs(v) * (max[i]! - min[i]!)) / 2, 0) + size * (room - 1)
+      const tall = Math.max(reach(over), (reach(right) * this.#height) / this.#width)
       const wide = (tall * this.#width) / this.#height
       Object.assign(this.#camera, { left: -wide, right: wide, top: tall, bottom: -tall })
     }

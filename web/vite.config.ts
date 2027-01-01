@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 
 /** What is part of the built files. Their license texts go with them. */
-const SHIPPED = ['react', 'react-dom', 'scheduler', 'three', '@fontsource-variable/atkinson-hyperlegible-next']
+export const SHIPPED = ['react', 'react-dom', 'scheduler', 'three', '@fontsource-variable/atkinson-hyperlegible-next']
 
 export function licenses(names: string[]): Plugin {
   return {

@@ -168,13 +168,27 @@ function roundAxis(line: DimensionLine, holes: MeasuredHole[]): Vec3 | null {
   return hole ? hole.axis : null
 }
 
-/** True when a dimension can be read in a flat view from `direction`. */
-export function readableFrom(line: DimensionLine, direction: Vec3, holes: MeasuredHole[]): boolean {
+/**
+ * The dimension as it is drawn in a flat view from `way`, or null when it can't be read there. A line
+ * that would move toward the viewer is moved to the side of the part instead.
+ */
+export function inFlatView(line: DimensionLine, way: Vec3, holes: MeasuredHole[], middle: Vec3): DimensionLine | null {
   const length = line.end.map((v, i) => v - line.start[i]!)
-  if (size(length) < 1e-6 || along(length, direction) > 0.05) return false
+  if (size(length) < 1e-6 || along(length, way) > 0.05) return null
   if (line.kind === 'diameter') {
     const axis = roundAxis(line, holes)
-    return !axis || along(axis, direction) > 0.95
+    return !axis || along(axis, way) > 0.95 ? line : null
   }
-  return line.kind === 'radius' || size(line.offset_direction) < 1e-6 || along(line.offset_direction, direction) < 0.05
+  const away = line.offset_direction
+  if (line.kind === 'radius' || size(away) < 1e-6 || along(away, way) < 0.05) return line
+  const side: Vec3 = [
+    length[1]! * way[2] - length[2]! * way[1],
+    length[2]! * way[0] - length[0]! * way[2],
+    length[0]! * way[1] - length[1]! * way[0],
+  ]
+  // To the nearer outside of the part, and below it when both sides are equally near.
+  const offset = dot(line.start.map((v, i) => v - middle[i]!), side)
+  const lower = side[2] < 0 || (side[2] === 0 && side[1] < 0)
+  const sign = Math.abs(offset) > 1e-6 * size(side) ? Math.sign(offset) : lower ? 1 : -1
+  return { ...line, offset_direction: side.map((v) => (v * sign) / size(side)) as Vec3 }
 }
