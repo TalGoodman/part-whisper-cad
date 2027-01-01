@@ -307,6 +307,26 @@ describe('chat', () => {
     expect(valueOf(state().live, 'width')).toBe(80)
   })
 
+  it('says honestly what a stopped request has already used, and asks anew after a question', async () => {
+    const seen: ChatRequest[] = []
+    const usage = { provider: 'anthropic' as const, model: 'paid-model', input_tokens: 9000, output_tokens: 4000, estimated_usd: 0.9, seconds: 3 }
+    const question = { id: 'size', text: 'How heavy?', choices: [{ id: 'light', label: 'Light' }, { id: 'heavy', label: 'Heavy' }] }
+    const reply = async (request: ChatRequest): Promise<ChatResult> => {
+      seen.push(request)
+      const answer = { ...chat(request, SETTINGS, examples), usage }
+      return request.cost_confirmed ? { ...answer, kind: 'questions', questions: [question] } : { ...answer, kind: 'confirm_cost' }
+    }
+    const { session, state } = await started(fake({ chat: reply }))
+    await session.chat('a hook', true)
+    await session.confirmCost(state().chat.at(-1)!.id, false)
+    expect(state().chat.at(-1)).toMatchObject({ kind: 'answer', text: expect.stringContaining('Nothing more was sent') })
+    await session.chat('a hook', true)
+    await session.confirmCost(state().chat.at(-1)!.id, true)
+    await session.answer(state().chat.at(-1)!.id, { size: 'light' })
+    expect(seen.at(-2)).toMatchObject({ cost_confirmed: true, confirmed_usd: 0.9 })
+    expect(seen.at(-1)).toMatchObject({ cost_confirmed: false, confirmed_usd: null, answers: { size: 'light' } })
+  })
+
   it('remembers which wishes a change has changed, and asks back when a load is not clear', async () => {
     const question = { id: 'load', text: 'Which load should the part hold?', choices: [{ id: '5 kg', label: '5 kg' }, { id: '50 kg', label: '50 kg' }] }
     const seen: ChatRequest[] = []

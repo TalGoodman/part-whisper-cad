@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 from part_whisper.ai import said
-from part_whisper.ai.facts import SaidScrews, Understanding
+from part_whisper.ai.facts import SaidScrews, Understanding, said_count
 from part_whisper.ai.finish import CLEARANCE
 from part_whisper.recipe.schema import Boss, Hole
 
@@ -15,40 +16,88 @@ USUAL = "M4"
 _ANY_SCREW = re.compile(
     r"screw|bolt|schraub|gewinde|thread|ברג|בורג|(?<![a-z])M ?\d", re.IGNORECASE
 )
+_SCREW_WORDS = (
+    r"(?:screws?|bolts?|screwed|bolted|screwing)\b"
+    r"(?![ -]+(?:heads?|caps?|threads?|tips?|drivers?)\b)"
+)
 _NO_SCREWS = re.compile(
-    r"\b(?:no|without|not|zero|never|avoid|don'?t (?:want|need|use))\s+(?:any |to |wall )?"
-    r"(?:screws?|bolts?|drill\w*"
-    r"|screw holes|holes in the wall)\b"
-    r"|\bscrewless|\bdrill-?free|\bglued?\b(?! (?:gun|stick|bottle|tube)s?)|\bgluing\b|\badhesive"
+    r"\b(?:no|without|not|zero|never|avoid|don'?t (?:want|need|use)|instead of)\s+"
+    r"(?:any |to |be |wall |using )*(?:(?:\w+ )?" + _SCREW_WORDS + r"|drill\w*"
+    r"|screw holes?\b|holes in the wall\b)"
+    r"|\bscrewless|\b(?:drill|screw)[- ]?free|\bno[- ]drill\b"
+    r"|\b(?:ohne|kein\w*|nicht|statt)\s+(?:zu |an|fest)?(?:\w+ )?"
+    r"(?:\w*schrauben?|\w*geschraubt|bohr\w*|löcher)\b"
+    r"|(?:בלי|ללא|לא|במקום)\s+(?:ברגים|בורג|קידוח\w*|לקדוח|חורים|הברגה|להבריג)",
+    re.IGNORECASE,
+)
+_GLUE = re.compile(
+    r"\bglu(?:ed?|ing)\b(?! (?:gun|stick|bottle|tube)s?)|\badhesive"
     r"|\bsticky\b(?! notes?)|\bself-stick|\btaped\b|\bstick (?:it|this|on|to)\b|\bcommand strips?"
     r"|(?:\bwith|\bby|\busing|double[- ]sided|\bon)\s+(?:\w+ ){0,2}tape\b"
-    r"|\b(?:ohne|kein\w*|nicht)\s+(?:zu )?(?:\w+ )?(?:\w*schrauben?|bohr\w*|löcher)\b"
-    r"|\b(?:an|auf|fest)?(?:zu)?klebe[nt]?\b|\b(?:an|auf|fest)?geklebt\b|\bklebe(?:band|streifen|pad)s?\b"
-    r"|\bselbstklebend"
-    r"|(?:בלי|ללא)\s+(?:ברגים|בורג|קידוח\w*|לקדוח|חורים|הברגה)|(?<!\w)ב?ל?הדבק\w*|מודבק"
-    r"|(?<!\w)[בע]ם? ?דבק|דו[- ]צדדי",
+    r"|\b(?:an|auf|fest)?(?:zu)?klebe[nt]?\b|\b(?:an|auf|fest)?geklebt\b|\bkleber\b"
+    r"|\bklebe(?:band|streifen|pad)s?\b|\bselbstklebend"
+    r"|(?<!\w)[בל]*הדב[יקק]\w*|מודבק|(?<!\w)[בע]ם? ?דבק|דו[- ]צדדי",
     re.IGNORECASE,
 )
 _FOR_GLUE = re.compile(
     r"\b(?:for|für|holds?|of)\s+(?:\w+ ){0,3}$|\b(?:my|mein\w*)\s+(?:\w+ )?$", re.IGNORECASE
 )
+_NOT_THIS = re.compile(
+    r"(?:\b(?:no|not|never|without|don'?t|doesn'?t|isn'?t|nicht|kein\w*|ohne|nie)|(?<!\w)(?:לא|בלי|ללא|אין))"
+    r"\s+(?:(?!(?:but|only|just|sondern|nur|אלא|רק|\w*screw\w*|\w*bolt\w*|drill\w*|\w*schraub\w*|bohr\w*)"
+    r"\b)[^\W\d_]+\s+){0,3}$",
+    re.IGNORECASE,
+)
+"""Before a word about glue: "not glued", "nicht zu kleben" """
+_WITH_SCREWS = re.compile(
+    rf"\b{_SCREW_WORDS}|(?:schrauben?|geschraubt)\b|בורג|ברגים|ברגי|מוברג|להבריג|הברגה",
+    re.IGNORECASE,
+)
 _FOR_A_SCREW = re.compile(r"(?:^|_)(?:screws?|bolts?|mount\w*|schraub\w*)(?:_|$|\d)")
 
 
+def _not_glued(text: str) -> list[re.Match[str]]:
+    """ "Not glued" and "nicht kleben", from the "not" on."""
+    found = (
+        _NOT_THIS.search(text, max(0, match.start() - 60), match.start())
+        for match in _GLUE.finditer(text)
+    )
+    return [match for match in found if match]
+
+
+@lru_cache(maxsize=32)
 def no_screws(text: str) -> bool:
-    """ "Without screws", "no drilling" and "glued on". A holder for a glue gun is no such wish."""
+    """ "Without screws", "no drilling" and "glued on".
+
+    Never for a text that names screws with a count or a size. A word about glue alone is weaker: it
+    does not count after "not", for a thing that is held ("a holder for a glue gun"), or beside a
+    word for screws.
+    """
+    rest = _NO_SCREWS.sub(" ", text)
+    if said.screw_groups(rest) or said.screw_sizes(rest):
+        return False
+    if _NO_SCREWS.search(text):
+        return True
+    if _WITH_SCREWS.search(text):
+        return False
     return any(
-        not (
-            re.match(r"glue|sticky|adhesive|tape", match[0], re.IGNORECASE)
-            and _FOR_GLUE.search(text, max(0, match.start() - 40), match.start())
-        )
-        for match in _NO_SCREWS.finditer(text)
+        not _NOT_THIS.search(text, max(0, match.start() - 60), match.start())
+        and not _FOR_GLUE.search(text, max(0, match.start() - 40), match.start())
+        for match in _GLUE.finditer(text)
     )
 
 
 def without_negations(text: str) -> str:
-    """The text without its words about glue and missing screws."""
-    return _NO_SCREWS.sub(" ", text)
+    """The text without its words about missing screws and about glue that holds the part."""
+    if no_screws(text):
+        return _GLUE.sub(" ", _NO_SCREWS.sub(" ", text))
+    for match in reversed(_not_glued(text)):
+        glue = _GLUE.search(text, match.end())
+        text = f"{text[: match.start()]} {text[glue.end() if glue else match.end() :]}"
+    for match in reversed(list(_GLUE.finditer(text))):
+        if not _FOR_GLUE.search(text, max(0, match.start() - 40), match.start()):
+            text = f"{text[: match.start()]} {text[match.end() :]}"
+    return text
 
 
 def hole_for(diameter: float) -> str | None:
@@ -68,22 +117,39 @@ _DISTANCE = re.compile(
 """A distance between holes means at least two of them."""
 
 
+def _one_per_size(screws: list[SaidScrews]) -> list[SaidScrews]:
+    """Two groups of the same size become one with all of its screws."""
+    found: dict[str, SaidScrews] = {}
+    for item in screws:
+        if other := found.get(item.size):
+            count = min(other.count + item.count, 100)
+            item = other.model_copy(update={"count": count})
+        found[item.size] = item
+    return list(found.values())
+
+
 def true_screws(facts: Understanding, text: str) -> list[SaidScrews]:
-    """The screws that the text names. Size and count of the AI stay only where it names none."""
+    """The screws that the text names.
+
+    The text overrules the AI only where it is clear: one number of screws, or one size. With
+    several groups, such as "two at the top and two at the bottom", the answer of the AI stays.
+    """
     if no_screws(text) or not _ANY_SCREW.search(text):
         return []  # "Three hooks" are no three screws.
-    count = said.count_before(text, said.SCREWS)
+    groups = said.screw_groups(text)
     sizes = said.screw_sizes(text)
     known = [(size, hole) for size in sizes if (hole := hole_for(size.diameter))]
-    screws = list(facts.screws)
+    screws = _one_per_size(facts.screws)
     if len(known) > 1 or len(screws) > 1:
         return screws
     if not screws:
-        if not count:
+        if not groups:
             return []
-        screws = [SaidScrews(said="", size=USUAL, count=min(count, 100))]
+        total = min(sum(group.count for group in groups), 100)
+        screws = [SaidScrews(said="", size=USUAL, count=total)]
     (wanted,) = screws
-    if not count and wanted.count == 1 and _DISTANCE.search(text):
+    count = said_count(wanted, text) if len(groups) == 1 else None
+    if not groups and wanted.count == 1 and _DISTANCE.search(text):
         count = 2
     change: dict[str, Any] = {"count": min(count, 100)} if count else {}
     if known:

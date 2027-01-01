@@ -595,7 +595,8 @@ export class Session {
       .join(', ')
     this.#closeQuestions()
     this.#say({ kind: 'user', text })
-    await this.#ask({ ...item.request, answers: { ...item.request.answers, ...answers } })
+    // A yes to the cost was for the message before. This one is counted anew.
+    await this.#ask({ ...item.request, answers: { ...item.request.answers, ...answers }, cost_confirmed: false, confirmed_usd: null })
   }
 
   async confirmCost(itemId: number, yes: boolean): Promise<void> {
@@ -603,7 +604,10 @@ export class Session {
     if (item?.kind !== 'cost' || item.done) return
     this.#closeQuestions()
     if (yes) await this.#ask({ ...item.request, cost_confirmed: true, confirmed_usd: item.usage?.estimated_usd ?? null })
-    else this.#say({ kind: 'answer', text: 'Nothing was sent, and nothing was charged.' })
+    else {
+      const used = (item.usage?.input_tokens ?? 0) + (item.usage?.output_tokens ?? 0) > 0
+      this.#say({ kind: 'answer', text: used ? 'Nothing more was sent. What was used before this question may still be charged.' : 'Nothing was sent, and nothing was charged.' })
+    }
   }
 
   stopChat(): void {

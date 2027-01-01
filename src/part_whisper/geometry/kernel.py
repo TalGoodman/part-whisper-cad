@@ -391,8 +391,16 @@ class _Drawing:
                 size="outline",
                 code="bad_outline",
             )
-        if chord.cross(first).Length < 1e-6 * chord.Length and first.dot(via - to) < 0:
-            return self.line(name, to)
+        if chord.cross(first).Length < 1e-6 * chord.Length:
+            if first.dot(via - to) < 0:
+                return self.line(name, to)
+            raise PartError(
+                f"An arc in the outline of {_spoken(self.feature)} has its three points in one "
+                "line, with the middle one outside.",
+                feature=self.feature,
+                size="outline",
+                code="bad_outline",
+            )
         self.lines.append((name, cq.Edge.makeThreePointArc(self.last, via, to)))
         self.last = to
         return self

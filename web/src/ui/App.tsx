@@ -31,10 +31,10 @@ export function App() {
   const [dialog, setDialog] = useState<'settings' | 'feedback' | null>(null)
   const closeDialog = useCallback(() => setDialog(null), [])
 
-  // What the last answer changed stays marked until the next step.
+  // What the last answer changed stays marked until the next step, or until it is undone.
   const [changed, changedWishes] = useMemo(() => {
     const last = chat.at(-1)
-    return last?.kind === 'answer' && steps[at]?.slider === undefined ? [last.changed ?? NONE, last.changedWishes ?? NONE] : [NONE, NONE]
+    return last?.kind === 'answer' && at === steps.length - 1 && steps[at]?.slider === undefined ? [last.changed ?? NONE, last.changedWishes ?? NONE] : [NONE, NONE]
   }, [chat, steps, at])
 
   const point = useCallback((id: string | null, click = false) => {

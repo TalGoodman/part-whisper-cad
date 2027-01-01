@@ -90,7 +90,11 @@ def test_several_loads_lead_to_a_question() -> None:
     result = shelf("a hook that holds 5 kg, sometimes 20 kg", hold(5))
     assert result.kind == "questions"
     assert result.questions[0].id == "load"
-    assert [choice.label for choice in result.questions[0].choices] == ["5 kg", "20 kg"]
+    assert [choice.label for choice in result.questions[0].choices] == [
+        "5 kg",
+        "20 kg",
+        "25 kg in all",
+    ]
 
 
 def test_the_answer_about_the_load_counts() -> None:
@@ -195,7 +199,7 @@ def test_our_own_sentences_about_changes_are_always_shown() -> None:
         {"op": "set_load", "value": 9, "unit": "kg"},
         message="The inner corner is rounded.",
     )
-    assert sentence.startswith("The inner corner is rounded.")
+    assert sentence.startswith("The inner corner is rounded (added: “soft”). ")
     assert "9 kg" in sentence
     assert "from 5 to 7 mm" in sentence
     assert changed_requirements(recipe, new) == ["load"]

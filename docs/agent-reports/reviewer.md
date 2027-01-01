@@ -38,17 +38,69 @@ bends.
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| 1 | blocker | A held or loaded face grew over a neighbor in the same plane, so weak parts got "Looks OK" | geometry is working on it |
-| 2 | high | Step-shaped joints were judged at half to two thirds of their real stress | engineering-checks is working on it |
-| 3 | high | The buckling calculation stopped too early, on the unsafe side | engineering-checks is working on it |
-| 4 | high | "Make it lighter" made a rib smaller whose size the user had fixed | both are working on it |
-| 5 | medium | The verdict holds for one print direction, but the STL is saved as drawn | named at the download in `531b8a7`, the verdict follows |
-| 6 | medium | Holding the whole back face is kind to parts that hang on screws | a note beside the verdict follows, the method is a question for the owner |
-| 7 | medium | A very small fillet gives a worse result than a sharp corner | the advice will name a useful radius |
-| 8 | medium | Long slender parts can't be calculated | engineering-checks is working on it |
-| 9 | medium | A rib longer than its wall sticks out without a message | geometry is working on it |
-| 10 | medium | No strength test uses real parts from the geometry code | both are working on it |
-| 11, 12 | low | Rounding of a factor just below the limit, and tipping over is not named | engineering-checks is working on it |
+| 1 | blocker | A held or loaded face grew over a neighbor in the same plane, so weak parts got "Looks OK" | fixed in `4927d47`: areas that belong to different features stay apart |
+| 2 | high | Step-shaped joints were judged at half to two thirds of their real stress | fixed in `a91fa1e`, one rest, see the second review below |
+| 3 | high | The buckling calculation stopped too early, on the unsafe side | fixed in `a91fa1e` |
+| 4 | high | "Make it lighter" made a rib smaller whose size the user had fixed | fixed in `4927d47` and `a91fa1e` |
+| 5 | medium | The verdict holds for one print direction, but the STL is saved as drawn | fixed: the download, the verdict and the load row name the direction |
+| 6 | medium | Holding the whole back face is kind to parts that hang on screws | a note stands beside the verdict. The method is a question for the owner |
+| 7 | medium | A very small fillet gives a worse result than a sharp corner | the advice names a useful radius. Small fillets are still judged too strictly |
+| 8 | medium | Long slender parts can't be calculated | fixed in `a91fa1e`, with a side effect, see the second review below |
+| 9 | medium | A rib longer than its wall sticks out without a message | fixed in `4927d47` |
+| 10 | medium | No strength test uses real parts from the geometry code | fixed: `tests/checks/test_from_recipe.py` and `tests/geometry/test_areas.py` |
+| 11, 12 | low | Rounding of a factor just below the limit, and tipping over is not named | fixed in `a91fa1e` and `ba13c77` |
 
 Checked and found good: hand calculations for beams, pins and grooves, the verdict limits, the exported
 script in 72 random settings over all 12 examples, and "Make it lighter" on 8 examples.
+
+## 2027-01-01: strength, geometry and exports, second review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `2714db2`
+- **Result:** no blocker, no high finding. Of the 12 findings above, 9 are fixed and 3 partly (2, 6, 7).
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| 1 | medium | Some sound parts with very thin walls now get "Could not check" | engineering-checks is working on it |
+| 2 | medium | A load on a row of arms is shared by all arms, and nothing says so | engineering-checks is working on it |
+| 3 | medium | Small necks that are bent in two directions at once are rated 20 to 42 % too well | engineering-checks is working on it |
+| 4 | medium | A screw hole that is cut open at its side could count as "met" | fixed in `b3f6480` |
+| 5 | medium | Parts that are held only at their screws: the shelf support is rated too well | a question for the owner, with the numbers of both methods |
+| 6 | low | When the buckling calculation fails, the verdict is not marked as uncertain | engineering-checks is working on it |
+| 7 | low | Very small fillets on thin walls can't be calculated, and a shifted rib can stick out sideways by 1 mm | in `ROADMAP.md` |
+
+Checked and found good: 8 examples with 4 slider settings each, with 31 times "Looks OK" and once
+"Borderline", hand calculations for necks, slender parts and buckling, and no crash in any run.
+
+## 2027-01-01: the AI part and its evaluation, second and third review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commits:** `75efa15` (second review) and `1b6c327` (third review)
+- **Result of the second review:** no blocker, 6 high, 7 medium, 5 low. All six high ones happened with
+  the real local model. Each time the AI's answer was usable, and our own rules spoiled it.
+- **Result of the third review:** 14 of these 18 are fixed, 4 partly. The fixes brought 3 new high
+  findings, so this commit was not ready to merge.
+
+| # | Severity | Finding of the second review | State in the third review |
+| --- | --- | --- | --- |
+| 1 | high | "80 x 60 x 40 mm" gave a box that stands on its end | fixed |
+| 2 | high | A cap for a square tube was round, and the table said "met" | fixed |
+| 3 | high | "No screws" still gave screw holes | partly, see N1 |
+| 4 | high | "Two 1/4 inch bolts" became four M4 screws | partly, see N2 |
+| 5 | high | A new load in the chat silently pointed down | partly, see N3 |
+| 6 | high | Usual designs dropped wishes without a word | partly, see N2 |
+| 7 to 13 | medium | Lighter search at the wrong time, locked values, texts that don't fit the part, "You said so" without the words, load ranges, load per hook, an evaluation that let useless parts pass | fixed |
+| 14 to 18 | low | Small mistakes in texts and waiting times | fixed |
+
+| # | Severity | New finding of the third review | State |
+| --- | --- | --- | --- |
+| N1 | high | "Screwed to the wall, not glued" removed the screw holes | fixed in `62c2d61`, to be confirmed in the next review |
+| N2 | high | The first number before "screws" counted for all screws | fixed in `62c2d61`, to be confirmed in the next review |
+| N3 | high | "It must hold 3 kg more" lowered the load to 3 kg | fixed in `62c2d61`, to be confirmed in the next review |
+| N4 | medium | With two loads in one sentence, their sum was not offered | fixed in `62c2d61`, to be confirmed in the next review |
+| N5 | medium | After "don't send", the app said that nothing was charged, although an earlier try had cost something | fixed in `3e3ae65` |
+| N6 | medium | "Add two M5 screw holes" made M4 holes | fixed in `62c2d61`, to be confirmed in the next review |
+| N7 | low | One yes to the cost also covered the message after a question, and marks stayed after Undo | fixed in `3e3ae65` |
+| N8 | low | An overlooked load in a chat change, a needless question, and names that are cut | fixed in `62c2d61`, to be confirmed in the next review |
+
+Tests in the third review: 1,095 Python tests and 135 tests of the interface passed.

@@ -8,6 +8,7 @@ from datetime import date
 from html import escape
 
 from part_whisper import __version__
+from part_whisper.ai.wording import without_claims
 from part_whisper.checks.words import length_text, load_text, times
 from part_whisper.contracts import BuildResult, ChecksResult, RequirementRow
 from part_whisper.recipe.schema import Parameter, Recipe
@@ -131,6 +132,7 @@ def make_report(
     )
     rows = _rows([*build.rows, *(checks.rows if checks else _open_rows(recipe))])
     weight = f" Weight about {_weight(build.weight_g)}." if build.weight_g is not None else ""
+    summary = without_claims(recipe.summary)  # an opened file could promise anything here
     policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -138,7 +140,7 @@ def make_report(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(recipe.name)} - PartWhisper report</title><style>{STYLE}</style></head><body>
 <h1>{escape(recipe.name)}</h1>
-<p>{escape(recipe.summary)}{weight}</p>
+<p>{escape(summary)}{weight}</p>
 <p class="muted">PartWhisper {__version__}, {(today or date.today()).isoformat()}. This is a rough
 guide. It can't prove that the part is strong enough for real use.</p>
 <div class="views">{views}</div>

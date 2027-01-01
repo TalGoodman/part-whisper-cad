@@ -106,6 +106,15 @@ def test_extrude(plane: str, centre: Any) -> None:
     assert looks_to(part, "e.end")[pushed] == 1
 
 
+@pytest.mark.parametrize("via", [[20, 0], [-5, 0]])
+def test_an_arc_with_its_middle_outside_on_the_same_line_is_explained(via: list[float]) -> None:
+    arc = {"kind": "arc", "via": via, "to": [10, 0]}
+    outline = {"start": [0, 0], "segments": [arc, line(10, 10), line(0, 10)]}
+    with pytest.raises(BuildError) as error:
+        built({"id": "e", "type": "extrude", "plane": "xy", "outline": outline, "length": 5})
+    assert error.value.problem.code == "bad_outline"
+
+
 def test_extrude_with_an_arc() -> None:
     arc = {"kind": "arc", "via": [15, 5], "to": [10, 10]}
     outline = {"start": [0, 0], "segments": [line(10, 0), arc, line(0, 10)]}

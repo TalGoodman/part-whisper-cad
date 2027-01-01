@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from typing import Literal
 
 MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
@@ -362,9 +363,16 @@ def count_before(text: str, things: str) -> int | None:
             continue
         if _NO_COUNT.search(text, max(0, match.start() - _JUST_BEFORE), match.start()):
             continue
-        both = _EACH_SIDE.search(text[match.end() : match.end() + 60])
-        return int(value) * (2 if both else 1)
+        return int(value) * _sides(text, match.end())
     return None
+
+
+def _sides(text: str, start: int) -> int:
+    """2 for "two screws on each side". In "4 screws, two on each side" that is the 2."""
+    both = _EACH_SIDE.search(text[start : start + 60])
+    words = re.findall(r"\w+", both[0]) if both else []
+    counts = [word for word in words if (number_in(word) or 0) >= 1]
+    return 2 if both and len(counts) <= 1 else 1  # the first one is the number of screws
 
 
 _SCREW_SIZE = (
@@ -430,6 +438,76 @@ def _thickness(name: str) -> float | None:
     if lowered.startswith(("#", "no", "nr", "number")):
         return (0.060 + 0.013 * value) * MM_PER_INCH
     return value or None
+
+
+_SIDE = (
+    r"(?:top|bottom|left|right|front|back|upper|lower|long|short|oben|unten|links|rechts|vorne"
+    r"|hinten|למעלה|למטה|ימין|שמאל)"
+)
+_AGAIN = re.compile(
+    r"\b(?:same|also|again|another|both|pairs?|each|every|per|twice|double|ebenso|genauso|auch|noch"
+    r"|nochmals?|jeweils|je|jede[rmns]?|beide[nr]?|doppelt|zweimal)\b"
+    r"|(?<!\w)(?:גם|עוד|שוב|לכל|בכל|כל|כפול|פעמיים)(?!\w)"
+    rf"|\b{_SIDE}\b[^.;]{{0,20}}?(?:\b(?:and|und)\b|[ ,]ו)[^.;]{{0,20}}?{_SIDE}\b",
+    re.IGNORECASE,
+)
+
+
+def said_again(text: str) -> bool:
+    """Words with which one number can stand for several groups: "the same at the bottom"."""
+    return bool(_AGAIN.search(text))
+
+
+_PLACE = re.compile(
+    r"(?P<count>\d{1,3}|[^\W\d_]+)(?: more| others?| further| weitere\w*| of them| נוספים)?"
+    r" (?:M ?\d{1,2} )?(?:"
+    r"(?:at|on|in|below|above|near|under|an|am|auf|im) (?!(?:each|every|all|both|either"
+    r"|jede\w*|beiden"
+    r"|a row|one row|einer reihe|total|all)\b)(?:the |der |dem |den |die )?[^\W\d_]{3,}"
+    r"|(?:oben|unten|links|rechts|vorne|hinten)\b|(?:למעלה|למטה|בצד|מימין|משמאל|ב[^\W\d_]{3,}))",
+    re.IGNORECASE,
+)
+"""A second group of the same things: "and two at the bottom" """
+
+
+@dataclass(frozen=True, slots=True)
+class ScrewGroup:
+    """ "Two M4 screws" in the text. The size is None when the text names none there."""
+
+    count: int
+    diameter: float | None
+    again: bool = False
+    """More of the same can be meant: "two at the top and the same at the bottom" """
+
+
+@lru_cache(maxsize=32)
+def screw_groups(text: str) -> tuple[ScrewGroup, ...]:
+    """Every number of screws in the text with its own size: "two M4 screws and one M6 bolt"."""
+    counted: dict[int, int] = {}
+    pattern = (
+        rf"(?<![\w.,/#])(?=(\d{{1,3}}|[^\W\d_]+)(?:\s+|(?=[x×] ))(?:{SCREWS}|(?:[x×] )?M ?\d))"
+    )
+    for match in re.finditer(pattern, text, re.IGNORECASE):
+        value = number_in(match[1])
+        before = text[max(0, match.start() - _JUST_BEFORE) : match.start()]
+        whole = value and 1 <= value <= MOST_THINGS and value == int(value)
+        if value and whole and not _NO_COUNT.search(before):
+            counted[match.start()] = int(value) * _sides(text, match.end())
+    if not counted:
+        return ()
+    first = min(counted)
+    for match in _PLACE.finditer(text, first):
+        value = number_in(match["count"])
+        known = any(match.start() <= start < match.end() for start in counted)
+        if value and value == int(value) and not known:
+            counted[match.start()] = int(value)
+    starts = [*sorted(counted), len(text)]
+    groups: list[ScrewGroup] = []
+    for start, end in pairwise(starts):
+        sizes = screw_sizes(text[start:end])
+        again = said_again(text[max(0, start - 40) : start + 100])
+        groups.append(ScrewGroup(counted[start], sizes[0].diameter if sizes else None, again))
+    return tuple(groups)
 
 
 _EACH_SIDE = re.compile(
@@ -669,6 +747,30 @@ def carries(text: str) -> bool:
     return bool(_CARRIES.search(text))
 
 
+_ABOUT_A_LOAD = re.compile(
+    r"\b(?:weigh\w*|weights?|forces?|heavy|heavier|hang\w*|press\w*|pull\w*|push\w*|strong\w*"
+    r"|kraft|gewicht|wieg\w*|schwer\w*"
+    r"|häng\w*|zieh\w*|zug|drück\w*|stell\w*|stark)\b|משקל|כוח|לתלות|תלוי|לשים|למשוך|לוחץ|כבד|שוקל",
+    re.IGNORECASE,
+)
+
+
+_PUT_ON = re.compile(
+    r"\b(?:put|place|stand|rest|lean|sit|set)s?\b.{0,60}\b(?:on|onto|there)\b", re.IGNORECASE
+)
+_OTHER_USE = re.compile(
+    r"\b(?:labels?|stickers?|signs?|text|names?|logos?|holes?|room|space)\b", re.IGNORECASE
+)
+"""In "put a label for a 3 kg bag on it", the bag is no load."""
+
+
+def about_a_load(text: str) -> bool:
+    """A message about what the part carries, and not only one with a number of kilograms."""
+    if carries(text) or _ABOUT_A_LOAD.search(text):
+        return True
+    return bool(_PUT_ON.search(text)) and not _OTHER_USE.search(text)
+
+
 def for_each(weight: Weight, text: str) -> int | None:
     """How many times the weight hangs on the part: 4 for "4 hooks, 5 kg each". 1 when it is not
     for each of several things, and None when the text does not say how many there are."""
@@ -684,6 +786,90 @@ def for_each(weight: Weight, text: str) -> int | None:
         if count := count_before(text, rf"(?:[^\W\d_]+ )?[^\W\d_]{{0,3}}{stem}[^\W\d_]*"):
             return count
     return count_things(text)
+
+
+_CLAUSE = re.compile(
+    r"[,.;:!?]|\b(?:and|but|so|for|that|which|who|und|aber|für|damit|dass|sondern)\b"
+    r"|(?<!\w)(?:אבל|כדי)(?!\w)",
+    re.IGNORECASE,
+)
+_ABSOLUTE = re.compile(
+    r"(?:\b(?:to|auf|now|jetzt|is|ist"
+    r"|at least|at most|up to|than|als|mindestens|höchstens|bis(?: zu)?)"
+    r"|\b(?:heavier|lighter|higher|lower) [^\W\d_]+ of"  # "a heavier load of 8 kg"
+    r"|=|עכשיו|לפחות|עד|יותר מ-?|(?<!\w)ל-?)"
+    r"(?:\s+(?:about|around|approximately|roughly|etwa|ungefähr|circa|ca\.?|בערך))?\s*$",
+    re.IGNORECASE,
+)
+_BY = re.compile(r"\b(?:by|um)\s*(?:another |weitere )?$|(?<!\w)ב-?\s*$", re.IGNORECASE)
+_UP = re.compile(
+    r"\b(?:more|higher|heavier|increas\w*|rais\w*|add(?:ed|itional\w*)?|extra|another|plus|further|mehr"
+    r"|höher\w*|schwerer|erhöh\w*|steiger\w*|zusätzlich\w*|weitere\w*|dazu)\b"
+    r"|יותר|(?<!\w)עוד(?!\w)|נוס[פף]\w*|הוס[פף]\w*|תוסי[פף]\w*|הגד[יל]\w*|תגדיל\w*|להגדיל|להעלות|תעלה",
+    re.IGNORECASE,
+)
+_DOWN = re.compile(
+    r"\b(?:less|lower\w*|lighter|decreas\w*|reduc\w*|minus|fewer|weniger|niedriger\w*|leichter"
+    r"|verringer\w*|reduzier\w*|senk\w*)\b|פחות|הקט[ינן]\w*|תקטין\w*|להקטין|הורד\w*|להוריד|תוריד",
+    re.IGNORECASE,
+)
+
+
+_MORE_OF_IT = re.compile(
+    r"\s*(?:more|less|extra|additional|higher|lower|heavier|lighter|mehr|weniger|zusätzlich|יותר|פחות"
+    r"|נוספים)(?!\w)",
+    re.IGNORECASE,
+)
+_OR = re.compile(r"\s*(?:or|and|oder|und|או)(?!\w)", re.IGNORECASE)
+""" "8 kg or more" is no difference."""
+
+
+def steps(weight: Weight, text: str) -> tuple[int, ...]:
+    """Whether the weight is a difference: 1 for "3 kg more", -1 for "3 kg less", both when only
+    "by 3 kg" stands there, and nothing for "increase it to 8 kg"."""
+    before = text[max(0, weight.start - 60) : weight.start]
+    after = text[weight.end : weight.end + 40]
+    # "At least 3 kg more", but not "at least 3 kg, more is better"
+    if _ABSOLUTE.search(before) and not _MORE_OF_IT.match(after):
+        return ()
+    by = _BY.search(before)
+    near = before if by else _CLAUSE.split(before)[-1]
+    near = " ".join(near.split()[-5:]) + " | "
+    if not _OR.match(after):
+        near += " ".join(_CLAUSE.split(after)[0].split()[:3])
+    found = [sign for sign, words in ((1, _UP), (-1, _DOWN)) if words.search(near)]
+    return tuple(found) if len(found) == 1 else (1, -1) if by or found else ()
+
+
+_INSTEAD = re.compile(
+    r"(?:\b(?:instead of|rather than|not|no longer|statt|anstatt|anstelle von|nicht(?: mehr)?)"
+    r"|במקום|ולא)\s*$",
+    re.IGNORECASE,
+)
+_FROM = re.compile(r"(?:\b(?:from|von)|(?<!\w)מ-?)\s*$", re.IGNORECASE)
+_ALONE = re.compile(
+    r"(\d(?:[.,]\d+)?)\s*(?:instead of|rather than|statt|anstatt|במקום)\s*$", re.IGNORECASE
+)
+_TO_NEXT = re.compile(r"\s*(?:to|auf|ל-?)\s*", re.IGNORECASE)
+
+
+def without_old_weights(text: str) -> tuple[str, str]:
+    """ "8 kg instead of 5 kg" and "from 5 to 8 kg" name the new load and the old one. Returns the
+    text without the old one, and the old one."""
+    spots = [m for m in mentions(text) if m.measure in _NEWTONS]
+    for index, spot in enumerate(spots):
+        before = text[max(0, spot.start - 30) : spot.start]
+        following = spots[index + 1] if index + 1 < len(spots) else None
+        changes = following and _TO_NEXT.fullmatch(text, spot.end, following.start)
+        if _INSTEAD.search(before) or (changes and _FROM.search(before)):
+            cut, rest = text[spot.start : spot.end], text[spot.end :]
+            if _ALONE.search(before):  # "8 instead of 5 kg": the unit belongs to both.
+                rest = f"{spot.measure} {rest}"
+                number = _ALONE.search(text, 0, spot.start)
+                text = f"{text[: number.end(1)]} " if number else text
+                return f"{text}{rest}", f"{cut} {spot.measure}"
+            return f"{text[: spot.start]} {rest}", f"{cut} {spot.measure}"
+    return text, ""
 
 
 _RELATIVE = re.compile(
