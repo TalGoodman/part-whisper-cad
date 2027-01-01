@@ -1,0 +1,28 @@
+name: A problem
+description: Something does not work, looks wrong or is hard to understand.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This form is public.** Everyone can read what you write here, together with your account name.
+        Please leave out names, addresses, keys and other personal details, also in pictures.
+
+        Feedback is read with the help of an AI, and the first answer is a prepared text.
+  - type: textarea
+    id: message
+    attributes:
+      label: Your message
+      description: What did you do, what did you expect, and what happened instead? Steps that make the problem happen again help most. The first 2,000 characters are read.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: The app fills this in. Leave it empty if you don't know it.
+  - type: textarea
+    id: recipe
+    attributes:
+      label: Part recipe
+      description: Only if you want to share your part. It holds all sizes and your own description of the part.
+      render: json
