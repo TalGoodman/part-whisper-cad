@@ -1,0 +1,305 @@
+{
+ "info": {
+  "id": "drawer_handle",
+  "name": "Drawer handle",
+  "category": "Handles",
+  "description": "A drawer handle for two M4 screws, 96 mm apart.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Drawer handle",
+  "summary": "A straight bar on two posts. The screws come from inside the drawer.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "hole_spacing",
+    "label": "Screw distance",
+    "value": 96,
+    "unit": "mm",
+    "min": 64,
+    "max": 160,
+    "step": 1,
+    "group": "Screws",
+    "source": "user",
+    "measure": {
+     "kind": "spacing",
+     "feature": "screw_hole",
+     "first": 1,
+     "second": 2
+    }
+   },
+   {
+    "id": "handle_depth",
+    "label": "Distance from the drawer",
+    "value": 38,
+    "unit": "mm",
+    "min": 32,
+    "max": 55,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "y"
+    }
+   },
+   {
+    "id": "bar",
+    "label": "Bar thickness",
+    "value": 12,
+    "unit": "mm",
+    "min": 8,
+    "max": 18,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_3",
+      "body.edge_7"
+     ]
+    }
+   },
+   {
+    "id": "post",
+    "label": "Post width",
+    "value": 14,
+    "unit": "mm",
+    "min": 10,
+    "max": 20,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_2",
+      "body.edge_8"
+     ]
+    }
+   },
+   {
+    "id": "handle_height",
+    "label": "Handle height",
+    "value": 14,
+    "unit": "mm",
+    "min": 10,
+    "max": 25,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "z"
+    }
+   },
+   {
+    "id": "corner",
+    "label": "Corner rounding",
+    "value": 6,
+    "unit": "mm",
+    "min": 1,
+    "max": 9,
+    "step": 0.5,
+    "group": "Edges",
+    "source": "assumed",
+    "measure": {
+     "kind": "radius",
+     "feature": "corners"
+    }
+   },
+   {
+    "id": "bevel",
+    "label": "Edge bevel",
+    "value": 1.5,
+    "unit": "mm",
+    "min": 0.5,
+    "max": 2.5,
+    "step": 0.1,
+    "group": "Edges",
+    "source": "assumed",
+    "measure": {
+     "kind": "radius",
+     "feature": "bevels"
+    }
+   },
+   {
+    "id": "hole_diameter",
+    "label": "Screw hole",
+    "value": 3.5,
+    "unit": "mm",
+    "min": 3.2,
+    "max": 3.8,
+    "step": 0.1,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "diameter",
+     "feature": "screw_hole"
+    }
+   },
+   {
+    "id": "hole_depth",
+    "label": "Screw hole depth",
+    "value": 16,
+    "unit": "mm",
+    "min": 10,
+    "max": 22,
+    "step": 1,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "depth",
+     "feature": "screw_hole"
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "xy",
+    "length": "handle_height",
+    "outline": {
+     "start": [
+      "-hole_spacing / 2 - post / 2",
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        "post / 2 - hole_spacing / 2",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "post / 2 - hole_spacing / 2",
+        "bar - handle_depth"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "hole_spacing / 2 - post / 2",
+        "bar - handle_depth"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "hole_spacing / 2 - post / 2",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "hole_spacing / 2 + post / 2",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "hole_spacing / 2 + post / 2",
+        "-handle_depth"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-hole_spacing / 2 - post / 2",
+        "-handle_depth"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "corners",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_6",
+       "body.edge_7"
+      ]
+     },
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_7",
+       "body.edge_8"
+      ]
+     }
+    ],
+    "radius": "corner"
+   },
+   {
+    "id": "bevels",
+    "type": "chamfer",
+    "edges": [
+     {
+      "kind": "around",
+      "face": "body.start"
+     },
+     {
+      "kind": "around",
+      "face": "body.end"
+     }
+    ],
+    "size": "bevel"
+   },
+   {
+    "id": "screw_hole",
+    "type": "hole",
+    "on": "body.edge_1",
+    "diameter": "hole_diameter",
+    "depth": "hole_depth"
+   },
+   {
+    "id": "other_side",
+    "type": "mirror",
+    "of": [
+     "screw_hole"
+    ],
+    "plane": "yz"
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_1",
+    "body.edge_5"
+   ],
+   "load": [
+    "body.edge_3"
+   ]
+  },
+  "requirements": {
+   "load": {
+    "force_n": 50,
+    "direction": [
+     0,
+     -1,
+     0
+    ],
+    "area": "whole_face",
+    "constant": false,
+    "source": "assumed"
+   },
+   "no_supports": true,
+   "material": "PLA"
+  },
+  "assumptions": [
+   "You pull with up to 50 N.",
+   "The M4 screws cut their own thread into holes of 3.5 mm.",
+   "The material is PLA."
+  ]
+ }
+}

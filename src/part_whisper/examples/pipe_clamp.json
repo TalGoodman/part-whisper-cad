@@ -1,0 +1,274 @@
+{
+ "info": {
+  "id": "pipe_clamp",
+  "name": "Pipe clamp",
+  "category": "Holders",
+  "description": "A clamp that holds a 25 mm pipe on a wall with two M5 screws.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Pipe clamp",
+  "summary": "A round bridge over the pipe with a foot on each side.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "pipe",
+    "label": "Pipe diameter",
+    "value": 25,
+    "unit": "mm",
+    "min": 12,
+    "max": 50,
+    "step": 0.5,
+    "group": "Size",
+    "source": "user",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_9",
+      "body.edge_11"
+     ]
+    }
+   },
+   {
+    "id": "wall",
+    "label": "Wall thickness",
+    "value": 4,
+    "unit": "mm",
+    "min": 2.4,
+    "max": 8,
+    "step": 0.1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_5",
+      "body.edge_9"
+     ]
+    }
+   },
+   {
+    "id": "clamp_width",
+    "label": "Clamp width",
+    "value": 20,
+    "unit": "mm",
+    "min": 14,
+    "max": 40,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "y"
+    }
+   },
+   {
+    "id": "foot",
+    "label": "Foot length",
+    "value": 18,
+    "unit": "mm",
+    "min": 15,
+    "max": 30,
+    "step": 1,
+    "group": "Feet",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_5",
+      "body.edge_7"
+     ]
+    }
+   },
+   {
+    "id": "foot_thickness",
+    "label": "Foot thickness",
+    "value": 5,
+    "unit": "mm",
+    "min": 3,
+    "max": 5.5,
+    "step": 0.1,
+    "group": "Feet",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_6",
+      "body.edge_8"
+     ]
+    }
+   },
+   {
+    "id": "hole_diameter",
+    "label": "Screw hole",
+    "value": 5.5,
+    "unit": "mm",
+    "min": 5.3,
+    "max": 5.8,
+    "step": 0.1,
+    "group": "Screws",
+    "source": "standard",
+    "measure": {
+     "kind": "diameter",
+     "feature": "screw_hole"
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "xz",
+    "length": "clamp_width",
+    "offset": "-clamp_width / 2",
+    "outline": {
+     "start": [
+      "-pipe / 2 - wall - foot",
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        "-pipe / 2 - wall - foot",
+        "foot_thickness"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-pipe / 2 - wall",
+        "foot_thickness"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-pipe / 2 - wall",
+        "pipe / 2"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        0,
+        "pipe + wall"
+       ],
+       "to": [
+        "pipe / 2 + wall",
+        "pipe / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "pipe / 2 + wall",
+        "foot_thickness"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "pipe / 2 + wall + foot",
+        "foot_thickness"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "pipe / 2 + wall + foot",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "pipe / 2",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "pipe / 2",
+        "pipe / 2"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        0,
+        "pipe"
+       ],
+       "to": [
+        "-pipe / 2",
+        "pipe / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-pipe / 2",
+        0
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "screw_hole",
+    "type": "hole",
+    "on": "body.edge_6",
+    "diameter": "hole_diameter",
+    "for_screw": "M5"
+   },
+   {
+    "id": "other_side",
+    "type": "mirror",
+    "of": [
+     "screw_hole"
+    ],
+    "plane": "yz"
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_8",
+    "body.edge_12"
+   ],
+   "load": [
+    "body.edge_10"
+   ]
+  },
+  "requirements": {
+   "load": {
+    "force_n": 50,
+    "direction": [
+     0,
+     0,
+     1
+    ],
+    "area": "whole_face",
+    "constant": true,
+    "source": "assumed"
+   },
+   "screws": [
+    {
+     "said": "two M5 screws",
+     "size": "M5",
+     "count": 2,
+     "holes": [
+      "screw_hole"
+     ]
+    }
+   ],
+   "no_supports": true,
+   "material": "PETG"
+  },
+  "assumptions": [
+   "The pipe pulls away from the wall with up to 50 N.",
+   "The material is PETG."
+  ]
+ }
+}
