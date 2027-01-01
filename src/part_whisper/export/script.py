@@ -13,13 +13,12 @@ from __future__ import annotations
 
 import ast
 import json
-import unicodedata
 from functools import lru_cache
 from importlib.resources import files
 from typing import Any
 
 from part_whisper.built_part import BuiltPart
-from part_whisper.export.files import STL_ANGLE, STL_TOLERANCE, plain_name
+from part_whisper.export.files import STL_ANGLE, STL_TOLERANCE, one_line, plain_name
 from part_whisper.geometry.build import TrackedPart
 from part_whisper.geometry.calls import Call, calls_for, fill
 from part_whisper.recipe.formula import python_name, to_python
@@ -52,7 +51,7 @@ def script_text(recipe: Recipe, tidy: bool = True) -> str:
     imports, helpers = _helpers(frozenset(call.method for call in calls))
     name = plain_name(recipe.name).lower()
     blocks = [
-        f"{_START}\n#\n# {comment(recipe.name)}\n# {comment(recipe.summary)}",
+        f"{_START}\n#\n# {one_line(recipe.name)}\n# {one_line(recipe.summary)}",
         imports,
         "# ---- Sizes. Change them here.\n\n" + "\n".join(_sizes(recipe)),
         "# ---- The part, step by step\n\n\n" + _make_part(calls, tidy),
@@ -73,12 +72,6 @@ elif __name__ == "__main__":
     print("Saved {name}.step and {name}.stl")"""
 
 
-def comment(text: str) -> str:
-    """One line for a comment. Nothing in it can end the line or hide text."""
-    clean = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text)
-    return " ".join(clean.split())
-
-
 def _sizes(recipe: Recipe) -> list[str]:
     lines = []
     for parameter in recipe.parameters:
@@ -86,7 +79,7 @@ def _sizes(recipe: Recipe) -> list[str]:
         limits = f"{parameter.min:g} to {parameter.max:g}"
         lines.append(
             f"{python_name(parameter.id)} = {_number(parameter.value)}"
-            f"  # {comment(parameter.label)}, {unit}, from {limits}"
+            f"  # {one_line(parameter.label)}, {unit}, from {limits}"
         )
     return lines
 

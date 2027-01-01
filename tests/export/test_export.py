@@ -14,7 +14,8 @@ import pytest
 import trimesh
 
 from part_whisper.export import export_part
-from part_whisper.export.script import comment, script_text
+from part_whisper.export.files import one_line
+from part_whisper.export.script import script_text
 from part_whisper.geometry import build_part
 from part_whisper.geometry.measure import outer_box
 from part_whisper.recipe.schema import Recipe
@@ -186,7 +187,7 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE)
 def test_text_of_the_user_stays_in_comments(text: str) -> None:
-    line = comment(text)
+    line = one_line(text)
     assert len(line.splitlines()) <= 1
     assert line.isprintable()
     data = recipe(BLOCK, sliders=[slider("a", 1)])

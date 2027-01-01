@@ -31,6 +31,12 @@ STL_ANGLE = 0.1
 _TRIANGLE = np.dtype([("normal", "<f4", (3,)), ("corners", "<f4", (3, 3)), ("attribute", "<u2")])
 
 
+def one_line(text: str) -> str:
+    """Text of the user as one line. Nothing in it can end the line or hide text."""
+    clean = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in text)
+    return " ".join(clean.split())
+
+
 def plain_name(name: str) -> str:
     """The name of the part with letters that every CAD program can read."""
     text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")

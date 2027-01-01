@@ -11,7 +11,13 @@ from typing import Any
 import psutil
 import pytest
 
-from part_whisper.contracts import CheckSettings, ChecksResult
+from part_whisper.contracts import (
+    CheckSettings,
+    ChecksResult,
+    PrintDirection,
+    PrintResult,
+    recipe_hash,
+)
 from part_whisper.recipe.schema import Recipe
 from part_whisper.worker import Limits, WorkerError, Workers
 from tests.geometry.parts import BLOCK, example, recipe
@@ -85,6 +91,26 @@ def test_the_real_functions() -> None:
             assert (await workers.export(bracket, "step")).startswith(b"ISO-10303-21;")
             renamed = bracket.model_copy(update={"name": "Another name"})
             assert b"# Another name" in await workers.export(renamed, "script")
+            assert await failure(workers.export(bracket, "3mf")) == "no_print_direction"
+            printing = PrintResult(
+                recipe_hash=recipe_hash(bracket),
+                status="ok",
+                headline="Prints without supports",
+                chosen="z+",
+                directions=[
+                    PrintDirection(
+                        id="z+",
+                        up=(0, 0, 1),
+                        label="standing as drawn",
+                        overhang_mm2=0,
+                        bed_contact_mm2=1,
+                        height_mm=60,
+                        fits_printer=True,
+                        needs_supports=False,
+                    )
+                ],
+            )
+            assert (await workers.export(bracket, "3mf", printing)).startswith(b"PK")
 
             broken = named("x", size=5000)
             result = await workers.build(broken)

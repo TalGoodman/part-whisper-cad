@@ -106,7 +106,7 @@ def light_describe(part: Any) -> BuildResult:
     return BuildResult(recipe_hash=part.recipe_hash, ok=True, measurements=now)
 
 
-def light_export(part: Any, kind: str) -> bytes:
+def light_export(part: Any, kind: str, printing: PrintResult | None) -> bytes:
     return kind.encode()
 
 

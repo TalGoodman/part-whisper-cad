@@ -29,6 +29,7 @@ from part_whisper.contracts import (
     CheckSettings,
     ChecksResult,
     LighterResult,
+    PrintResult,
     Problem,
     recipe_hash,
 )
@@ -534,9 +535,19 @@ class Workers:
             self._results.popitem(last=False)
         return result
 
-    async def export(self, recipe: Recipe, kind: Literal["step", "stl", "script"]) -> bytes:
-        """The part as a file. Raises WorkerError when there is no part."""
+    async def export(
+        self,
+        recipe: Recipe,
+        kind: Literal["step", "stl", "3mf", "script"],
+        printing: PrintResult | None = None,
+    ) -> bytes:
+        """The part as a file. Raises WorkerError when there is no part.
+
+        3MF needs the finished print check of this part, because the part lies there as printed.
+        """
         request = {"recipe": recipe.model_dump_json(), "kind": kind}
+        if printing is not None:
+            request["printing"] = printing.model_dump_json(exclude={"overhang_triangles"})
         return await self._builder.do("export", request, self._limits.export)
 
     async def checks(
