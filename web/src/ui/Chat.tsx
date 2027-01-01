@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Question, Usage } from '../api/schema.ts'
-import { say, unmarked, t, type Key } from '../i18n/text.ts'
+import { direction, say, unmarked, t, type Key } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork } from '../state/library.ts'
 import type { ChatItem } from '../state/session.ts'
@@ -34,7 +34,7 @@ function Questions({ item, busy }: { item: Extract<ChatItem, { kind: 'questions'
           </legend>
           {question.choices.map((choice) => (
             <button key={choice.id} type="button" aria-pressed={answers[question.id] === choice.id} onClick={() => choose(question, choice.id)}>
-              {say(choice.label)}
+              <bdi dir={direction(say(choice.label))}>{say(choice.label)}</bdi>
             </button>
           ))}
         </fieldset>
@@ -46,13 +46,15 @@ function Questions({ item, busy }: { item: Extract<ChatItem, { kind: 'questions'
 function Message({ item, busy, onText }: { item: ChatItem; busy: boolean; onText: (text: string) => void }) {
   const session = useSession()
   const tag = 'recorded' in item && item.recorded ? <span className="recorded">{t('recorded')}</span> : null
-  if (item.kind === 'user')
+  if (item.kind === 'user') {
+    const written = item.labels ? item.labels.map((label) => say(label)).join(', ') : item.recorded ? say(item.text) : item.text
     return (
       <li className="message user">
         {tag}
-        <p dir="auto">{item.labels ? item.labels.map((label) => say(label)).join(', ') : item.recorded ? say(item.text) : item.text}</p>
+        <p dir={direction(written)}>{written}</p>
       </li>
     )
+  }
   if (item.kind === 'lighter') {
     const { found, before_g, after_g, tried, passed, explanation, changes } = item.result
     return (
@@ -86,7 +88,7 @@ function Message({ item, busy, onText }: { item: ChatItem; busy: boolean; onText
   return (
     <li className={`message${item.kind === 'answer' && item.problem ? ' problem' : ''}`}>
       {tag}
-      <p dir="auto">
+      <p dir={direction(say(item.text))}>
         {item.kind === 'answer' && item.problem && <Icon name="warning" size={15} />} <Explained text={say(item.text)} />
       </p>
       {item.kind === 'questions' && <Questions item={item} busy={busy} />}
@@ -164,7 +166,7 @@ export function Chat({ onSettings }: { onSettings: () => void }) {
             {saved && live ? (
               <>
                 <h2>{t('welcome.saved')}</h2>
-                <p dir="auto">
+                <p dir={direction(say(live.summary))}>
                   <Explained text={say(live.summary)} />
                 </p>
                 <p>{t('welcome.savedText')}</p>

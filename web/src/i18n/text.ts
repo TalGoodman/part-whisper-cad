@@ -111,6 +111,18 @@ function fill(text: string, values: Record<string, Value>, to: Language): string
   })
 }
 
+/**
+ * The direction of a text that stands on its own, when it is another one than that of the page: an
+ * English sentence of an AI on the Hebrew page, or a Hebrew name on an English page. "auto" of the
+ * browser looks at the first letter only, and Hebrew sentences often start with "PLA" or "M4".
+ */
+export function direction(text: string): 'ltr' | 'rtl' | undefined {
+  const first = /\p{L}/u.exec(text)?.[0]
+  if (!first) return undefined
+  if (language() === 'he') return HEBREW.test(text) ? undefined : 'ltr'
+  return HEBREW.test(first) ? 'rtl' : undefined
+}
+
 /** A text of the interface in the chosen language. */
 export const t = <K extends Key>(key: K, ...[values]: Rest<K, Value>): string => fill(CATALOGS[language()][key], values ?? {}, language())
 

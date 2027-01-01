@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { arrowStep, useLanguage } from '../i18n/language.ts'
-import { local, say, t, type PlainKey } from '../i18n/text.ts'
+import { direction as directionOf, local, say, t, type PlainKey } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
 import { lengthText, plain, sizeText, weightText } from '../units.ts'
@@ -183,7 +183,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
         <div className="part-facts">
           {measured && (
             <>
-              <strong dir="auto">{say(built.recipe.name)}</strong>
+              <strong dir={directionOf(say(built.recipe.name))}>{say(built.recipe.name)}</strong>
               <span>
                 {local(sizeText(measured.size, unit))}
                 {built.result.weight_g !== null && `, ${local(weightText(built.result.weight_g))}`}
@@ -326,7 +326,7 @@ function ModeStrip({ mode, checked, cut, setCut, larger, setLarger, canCompare, 
             ))}
           </select>
         </label>
-        <input type="range" className="plain-range" min={2} max={98} value={Math.round(cut.share * 100)} aria-label={t('cut.position')} onChange={(event) => setCut({ ...cut, share: Number(event.target.value) / 100 })} />
+        <input type="range" className="plain-range" min={2} max={98} value={Math.round(cut.share * 100)} dir="ltr" aria-label={t('cut.position')} onChange={(event) => setCut({ ...cut, share: Number(event.target.value) / 100 })} />
         <button type="button" className="on-stage" onClick={() => setCut({ ...cut, flip: !cut.flip })}>
           <Icon name="flip" size={16} /> {t('cut.flip')}
         </button>

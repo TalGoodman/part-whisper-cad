@@ -63,7 +63,7 @@ def _letters(text: str) -> str:
 
 def _together(text: str) -> str:
     """A number stays on one line with its unit. Apart, they are hard to read from right to left."""
-    return _GAP.sub("\u00a0", text)
+    return _GAP.sub("\u00a0", text).replace("-Fache", "\u2011Fache")
 
 
 def _line(text: str, language: Language, missing: list[str]) -> str:
@@ -303,6 +303,7 @@ def number(text: str, language: Language) -> str:
     if language == "de":
         swap = str.maketrans(",.", ".,")
         text = re.sub(NUMBER, lambda match: match[0].translate(swap), text)
+        text = re.sub(r"(?<=\d)%$", " %", text)
     after = ""
     unit = re.search(r" ?([a-z]+)$", text)
     if unit and unit[1] in _WORDS[language]:

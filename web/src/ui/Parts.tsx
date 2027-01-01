@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { pictureAddress } from '../api/client.ts'
 import type { SavedPartInfo } from '../api/schema.ts'
-import { local, say, t, unmarked } from '../i18n/text.ts'
+import { direction, local, say, t, unmarked } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork, isUnsaved, matches } from '../state/library.ts'
 import { dateText, sizeText } from '../units.ts'
@@ -98,7 +98,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
       {live && (
         <section className="parts-now" aria-labelledby="parts-now">
           <h3 id="parts-now">{t('parts.now')}</h3>
-          <p dir="auto">{say(live.name)}</p>
+          <p dir={direction(say(live.name))}>{say(live.name)}</p>
           <div className="parts-actions">
             <button
               type="button"
@@ -172,8 +172,8 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
                   <button type="button" id={`part-open-${part.id}`} className="part-open" aria-current={saved?.id === part.id} onClick={() => open('saved', part.id)}>
                     <PartPicture part={part} />
                     <span className="part-text">
-                      <strong dir="auto">{say(part.name)}</strong>
-                      <span className="one-line" dir="auto" title={say(part.description)}>
+                      <strong dir={direction(say(part.name))}>{say(part.name)}</strong>
+                      <span className="one-line" dir={direction(say(part.description))} title={say(part.description)}>
                         {say(part.description)}
                       </span>
                       <span className="part-facts-small">
@@ -332,7 +332,7 @@ export function SaveDialogs() {
           <>
             <ul>
               {leaving.names.map((name, i) => (
-                <li key={i} dir="auto">{say(name)}</li>
+                <li key={i} dir={direction(say(name))}>{say(name)}</li>
               ))}
             </ul>
             <p>{t('leave.warning')}</p>

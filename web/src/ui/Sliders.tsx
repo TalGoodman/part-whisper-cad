@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Parameter, Problem, Recipe } from '../api/schema.ts'
-import { local, say, t, unitWord, type Key } from '../i18n/text.ts'
+import { direction, local, say, t, unitWord, type Key } from '../i18n/text.ts'
 import { groups } from '../state/recipe.ts'
 import { useSession } from '../state/context.ts'
 import { allowedValue, fieldText, readNumber, shownNumber, typedValue, unitName, valueText, type DisplayUnit } from '../units.ts'
@@ -151,7 +151,7 @@ export function Sliders({ recipe, active, changed, problems, onPoint }: {
     <div className="sliders">
       {groups(recipe).map(([name, parameters]) => (
         <section key={name} aria-label={say(name)}>
-          <h3>{say(name)}</h3>
+          <h3><bdi dir={direction(say(name))}>{say(name)}</bdi></h3>
           {parameters.map((parameter) => (
             <Slider
               key={parameter.id}
@@ -171,7 +171,7 @@ export function Sliders({ recipe, active, changed, problems, onPoint }: {
           <p className="muted small">{t('assumptions.note')}</p>
           <ul>
             {recipe.assumptions.map((text) => (
-              <li key={text} dir="auto">
+              <li key={text} dir={direction(say(text))}>
                 <Explained text={say(text)} />
               </li>
             ))}

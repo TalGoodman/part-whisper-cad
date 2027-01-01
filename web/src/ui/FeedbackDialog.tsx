@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { anonymousAddress, githubAddress, MAX_MESSAGE, type Feedback, type FeedbackKind } from '../feedback.ts'
-import { t, type PlainKey } from '../i18n/text.ts'
+import { direction, t, type PlainKey } from '../i18n/text.ts'
 import { useSessionState } from '../state/context.ts'
 import { Dialog } from './dialog.tsx'
 import { Icon } from './icons.tsx'
@@ -102,7 +102,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <dt>{t('feedback.messageShort')}</dt>
-          <dd dir="auto">{feedback.message || <span className="muted">{t('feedback.empty')}</span>}</dd>
+          <dd dir={direction(feedback.message)}>{feedback.message || <span className="muted">{t('feedback.empty')}</span>}</dd>
         </div>
         <div>
           <dt>{t('feedback.version')}</dt>

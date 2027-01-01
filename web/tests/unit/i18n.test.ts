@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { learn, textsIn, translated } from '../../src/i18n/answers.ts'
 import { arrowStep, browserLanguage, isRightToLeft, LANGUAGES, language, setLanguage, type Language } from '../../src/i18n/language.ts'
-import { CATALOGS, FORMS, local, pickForm, said, say, t, tell, type Key } from '../../src/i18n/text.ts'
+import { CATALOGS, direction, FORMS, local, pickForm, said, say, t, tell, unmarked, type Key } from '../../src/i18n/text.ts'
 import { explainable, GLOSSARIES } from '../../src/glossary.ts'
 import { dateText, fieldText, readNumber, readPlain } from '../../src/units.ts'
 
@@ -74,15 +74,21 @@ describe('plural forms', () => {
 describe('sizes inside sentences', () => {
   it('follow the language', () => {
     expect(local('4.5 mm', 'en')).toBe('4.5 mm')
-    expect(local('4.5 mm', 'de')).toBe('4,5 mm')
-    expect(local('60 x 50.5 x 60 mm', 'de')).toBe('60 x 50,5 x 60 mm')
-    expect(local('under 0.01 mm', 'de')).toBe('unter 0,01 mm')
-    expect(local('0.5 in', 'de')).toBe('0,5 Zoll')
-    expect(local('25%', 'de')).toBe('25 %')
+    const german = (size: string) => unmarked(local(size, 'de'))
+    expect(german('4.5 mm')).toBe('4,5 mm')
+    expect(german('60 x 50.5 x 60 mm')).toBe('60 x 50,5 x 60 mm')
+    expect(german('under 0.01 mm')).toBe('unter 0,01 mm')
+    expect(german('0.5 in')).toBe('0,5 Zoll')
+    expect(german('25%')).toBe('25 %')
   })
 
   it.each(['-5 mm', '60 x 50 x 60 mm', '$0.06', '15%', '-4.4'])('keep %s from left to right in Hebrew', (size) => {
-    expect(local(size, 'he')).toBe(`\u2066${size}\u2069`)
+    expect(local(size, 'he')).toBe(`\u2066${size.replaceAll(' ', '\u00a0')}\u2069`)
+  })
+
+  it('stay on one line', () => {
+    for (const to of others) expect(local('60 x 50 x 60 mm', to)).not.toContain(' ')
+    expect(unmarked(local('4.5 mm', 'he'))).toBe('4.5 mm')
   })
 
   it('leave a plain number alone in Hebrew', () => expect(local('44', 'he')).toBe('44'))
@@ -90,7 +96,7 @@ describe('sizes inside sentences', () => {
   it('keep the words around it from moving into it', () => {
     setLanguage('he')
     const text = t('note.moved', { name: 'Width', before: { size: '60 mm' }, after: { size: '63 mm' } })
-    expect(text).toContain('\u206660 mm\u2069')
+    expect(text).toContain('\u206660\u00a0mm\u2069')
     expect(text).toContain('\u2068Width\u2069')
   })
 
@@ -101,11 +107,25 @@ describe('sizes inside sentences', () => {
   })
 })
 
+describe('the direction of a text that we did not write', () => {
+  it.each([
+    ['en', 'How is it fixed?', undefined],
+    ['en', 'מדף לספרים', 'rtl'],
+    ['de', 'How is it fixed?', undefined],
+    ['he', 'How is it fixed?', 'ltr'],
+    ['he', 'PLA נכנע לאט', undefined],
+    ['he', '5', undefined],
+  ] as const)('on a page in %s: %s', (to, text, side) => {
+    setLanguage(to)
+    expect(direction(text)).toBe(side)
+  })
+})
+
 describe('kept texts', () => {
   it('are written in the language of the moment', () => {
     const note = JSON.parse(JSON.stringify(said('note.moved', { name: { say: 'Width' }, before: { size: '4.5 mm' }, after: { size: '5 mm' } })))
     expect(tell(note)).toBe('Width: 4.5 mm to 5 mm')
-    expect(tell(note, 'de')).toContain('4,5 mm')
+    expect(tell(note, 'de')).toContain('4,5\u00a0mm')
   })
 
   it('translate an English text of the page without the server', () => {
