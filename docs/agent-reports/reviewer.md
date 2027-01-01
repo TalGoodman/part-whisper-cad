@@ -250,7 +250,7 @@ which load the strength check uses. The next review found cases in which it stay
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| N1 | high | "A hook that holds my headphones, use less than 40 g of plastic": the limit becomes the load, and the answer does not say so | fixed: whenever a text has a weight, the answer names the load of the check |
+| N1 | high | "A hook that holds my headphones, use less than 40 g of plastic": the limit becomes the load, and the answer does not say so | fixed: the answer names the load of the check, see also the next review |
 | N2 | medium | "3 M4 screws on the long side, one in the middle" gives four screws, and the row says "met" | fixed: a single later screw is added only when the AI has counted it too |
 | N3 | medium | "Three along the top edge and two along the bottom" gives three | fixed |
 | N4 | medium | For "15 kg, the bracket itself under 120 g", no choice of the question holds both | fixed |
@@ -266,9 +266,30 @@ limits were not taken for the load, and no limit was made up. In about 80 more s
 fell from 21 to 3. They are fixed with N1.
 
 The reviewer broke 24 rules on purpose, and the tests noticed 20. The other four have tests now. The
-collection has 457 sentences. Nine of them are not read right yet. They are marked in the collection, and
-the roadmap lists them.
+collection has 457 sentences. Five of the 46 new ones now also accept a question, and one accepts no limit
+for the weight, which makes the test a little easier. Nine are not read right yet. They are marked in the
+collection, and the roadmap lists them.
 
 The reviewer advised against more rules for single wordings: each round brought one or two new mistakes. So
 what is left is accepted for the first version, because the answer shows how PartWhisper has understood the
 text.
+
+## 2027-01-02: last confirming review before the merge
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `0471783`, compared with `71d41d9`
+- **Result:** ready to merge from the code side. No blocker and no high finding is open.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| P1 | medium | A load that the AI has guessed, such as 15 kg for "a shelf for books", is not named | fixed: every load is named, always |
+| P2 | medium | "The strength check uses 2 kg (10 kg)" for five hooks is unclear | fixed: "10 kg (2 kg for each)" |
+| P3 | medium | "Two and a half kg" becomes 0.5 kg | fixed: the number of the AI stays |
+| P4 | low | "Two above the arm and two below it" adds two screws | fixed |
+| P5 | low | After the answer "8 kg in all", a part of it is called "not done" | fixed |
+| P6 | low | "Shelf for 12 kg, each side carries at most 4 kg" brings a question with an odd first choice | open, the right choices follow |
+| P7 | low | "Hook for my bag. It isn't heavier than 2 kg" brings a needless question | open |
+
+Checked: all 64 choices of the load question do what they say, in a new part and in a change. 20 sentences
+with a limit and a load leave no load without a word. The reviewer broke 15 rules on purpose, and the tests
+noticed 11. Not checked: a real AI, strength results and the page.

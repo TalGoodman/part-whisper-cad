@@ -175,12 +175,28 @@ hostile characters. Not checked: a real AI or paid service, the page in a browse
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| W1 | low | Names of missing sizes, of pieces and of things to check yourself reach the user without the filter | fixed: all of them pass it, and the architecture page lists them |
+| W1 | low | Names of missing sizes, of pieces and of things to check yourself reach the user without the filter | fixed for the reported texts, see the next review |
 | W2 | low | In a change, a second weight is not mentioned when another one equals the load | fixed |
 
 Measured: one very long word takes 0.001 seconds, and no text of 4,000 characters stops the server for more
-than 0.3 seconds. In 40,000 random changes every changed load was named, and in about 70,000 random texts
+than about one second. In 40,000 random changes every changed load was named, and in about 70,000 random texts
 no load was lost.
 
 Not checked: a real AI or paid service, the page in a browser, macOS and Linux, and new security notices for
 dependencies.
+
+## 2027-01-02: last confirming review before the merge
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `0471783`, compared with `71d41d9`
+- **Result:** no blocker, high or medium finding is open. From the security side, nothing stands against
+  the merge.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| X1 | low | Two harmless words can promise something together, such as "tests passed" in a name | fixed: what is left is checked once more |
+| X2 | low | Names and labels can ask for a key, and two notes name pieces without the filter | fixed |
+
+Checked: four kinds of hidden texts in all text fields of the AI, 11 new text patterns, 45 hostile chats,
+25,000 random changes and about 40,000 random texts for new parts. No load was lost or changed without a
+word. Not checked: a real AI or paid service, the page in a browser, macOS and Linux.

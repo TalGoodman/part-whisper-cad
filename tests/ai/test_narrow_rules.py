@@ -541,11 +541,13 @@ def test_screws_in_two_places_are_added() -> None:
 def test_the_answer_says_which_load_counts() -> None:
     """Nobody reads every sentence right, so the user must always see which load the check uses."""
     load = example("wall_bracket").requirements.load
-    assert used_load("a bracket that holds 5 kg", load).endswith("5 kg.")
-    assert used_load("a bracket for my shelf", load) == ""
-    assert used_load("a bracket that holds 5 kg", None) == ""
-    assert used_load("the camera is 5 kg, the bracket under 50 g", load).endswith("5 kg.")
-    assert used_load("bracket, 5 kg", load).endswith("5 kg.")
+    assert load
+    assert used_load(load) == " The strength check uses 5 kg."
+    assert used_load(None) == ""
+    five_hooks = load.model_copy(update={"mass_kg": 10, "said": "2 kg on each hook"})
+    assert used_load(five_hooks) == " The strength check uses 10 kg (2 kg for each)."
+    pounds = load.model_copy(update={"mass_kg": 4.5359, "said": "10 lb"})
+    assert used_load(pounds) == " The strength check uses 10 lb (4.5359 kg)."
 
 
 def test_jaws_that_are_too_far_apart_come_closer() -> None:

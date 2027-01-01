@@ -11,8 +11,8 @@ import pytest
 
 from part_whisper.ai import chat, said
 from part_whisper.ai.facts import SaidLoad, SaidScrews, said_count, settle_load
-from part_whisper.ai.wishes import holes_in_all
-from part_whisper.ai.wording import for_user, plain_name
+from part_whisper.ai.wishes import holes_in_all, own_weight_left_out
+from part_whisper.ai.wording import for_user, honest_name, plain_name
 from part_whisper.contracts import ChatRequest
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import Scripted, example, facts
@@ -173,10 +173,22 @@ def test_every_name_of_the_ai_passes_the_filter(name: str, shown: str) -> None:
         "paste_your_api_key",
         "width at evil.example",
         "send us your password",
+        "enter the secret key",
     ],
 )
 def test_a_name_carries_no_address_and_no_wish_for_a_key(name: str) -> None:
     assert plain_name(name, "a size of") == "a size of"
+
+
+@pytest.mark.parametrize("name", ["All tests passed", "requirements_met", "looks_ok"])
+def test_harmless_words_promise_nothing_together(name: str) -> None:
+    shown = plain_name(name, "a size of")
+    assert shown == "a size of" or "passed" not in shown
+    assert "met" not in shown
+
+
+def test_a_label_asks_for_nothing() -> None:
+    assert honest_name("Paste your API key here") == ""
 
 
 def test_ordinary_names_stay() -> None:
@@ -193,3 +205,49 @@ def test_a_problem_names_a_piece_without_a_promise() -> None:
 def test_the_hole_under_a_cover_is_no_size_of_the_part() -> None:
     assert said.covered_hole("a round cover for a 60 mm hole in my wall") == 60
     assert said.covered_hole("a plate with a 60 mm hole") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("a hook that holds two and a half kg", 2.5),
+        ("a hook for a bag of a kilo and a half", 1.5),
+        ("ein Haken für 2 und ein halbes kg", 2.5),
+        ("a shelf for twelve bottles of water", 12),
+    ],
+)
+def test_a_weight_that_our_code_cannot_read_stays_as_the_ai_reads_it(
+    text: str, value: float
+) -> None:
+    read = SaidLoad(said=text, value=value, unit="kg", direction="down")
+    load, choices = settle_load(read, [text])
+    assert load
+    assert (load.value, choices) == (value, [])
+
+
+def test_two_screws_above_it_are_two_of_the_four() -> None:
+    screws = SaidScrews(said="4 M4 screws", size="M4", count=4)
+    text = "Arm with 4 M4 screws on the wall plate, two above the arm and two below it"
+    assert said_count(screws, text) == 4
+
+
+def test_the_answer_with_all_weights_together_leaves_nothing_out() -> None:
+    text = "A hook for a coat, should weigh around 3 kg. It must hold 5 kg. 8 kg in all"
+    old = example("wall_bracket").requirements.load
+    assert old
+    assert own_weight_left_out(text, old.model_copy(update={"mass_kg": 8})) == ""
+    assert "3 kg" in own_weight_left_out(text[:-13], old)
+
+
+@pytest.mark.parametrize(
+    ("text", "weights"),
+    [
+        ("a 3 kg board and a 0.5 kg lamp", ["3 kg", "0.5 kg"]),
+        ("half a kilo", ["0.5 kg"]),
+        ("between 3 and 8 kg", ["8 kg"]),
+        ("two and a half kg", []),
+        ("a kilo and a half", []),
+    ],
+)
+def test_half_a_kilo_and_a_half_more(text: str, weights: list[str]) -> None:
+    assert [str(weight) for weight in said.weights(text)] == weights

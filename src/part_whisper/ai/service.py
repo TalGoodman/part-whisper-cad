@@ -622,7 +622,7 @@ class _Service:
         else:
             note_at_end = ""
         sentence = edits.one_sentence(recipe.summary)
-        load = edits.used_load(text, recipe.requirements.load)
+        load = edits.used_load(recipe.requirements.load)
         return self.result(
             "recipe",
             f"{sentence}{note}{load}{about_rows(part.built, names)}{note_at_end}",

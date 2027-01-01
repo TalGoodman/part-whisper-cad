@@ -24,6 +24,7 @@ from part_whisper.ai.plan_prompt import plan_schema, plan_system, plan_task
 from part_whisper.ai.providers.base import Ask, CutOff, Turn
 from part_whisper.ai.sense import Gap, plan_problems, sensible
 from part_whisper.ai.standards import standards_in
+from part_whisper.ai.wording import plain_name
 from part_whisper.contracts import BuildResult
 from part_whisper.recipe.schema import Recipe
 from part_whisper.worker.workers import WorkerError
@@ -106,7 +107,7 @@ def all_there(made: Compiled, recipe: Recipe, built: BuildResult) -> list[Gap]:
     ids = {feature.id for feature in recipe.features}
     for feature in made.draft["features"]:
         if feature["id"] not in ids:
-            name = feature["id"].replace("_", " ")
+            name = plain_name(feature["id"], "a piece")
             gaps.append(
                 Gap(f"{feature['id']} could not be built. Give it another size or place", name)
             )
@@ -117,7 +118,7 @@ def all_there(made: Compiled, recipe: Recipe, built: BuildResult) -> list[Gap]:
         wanted = max(cut.count, len(cut.widths))
         found = sum(hole.feature.startswith(cut.id[:28]) for hole in built.measurements.holes)
         if found < wanted:
-            name = cut.id.replace("_", " ")
+            name = plain_name(cut.id, "holes")
             gaps.append(
                 Gap(f"{cut.id}: only {found} of {wanted} holes are in the finished part. Give them "
                     "more room", f"{wanted} {name} (there are {found})")
