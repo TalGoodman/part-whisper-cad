@@ -557,11 +557,16 @@ def wall_plate(plan: Plan, text: str) -> None:
         if cut.kind != "screw_hole" or not lies(host) or host.shape != "block":
             continue
         through = dims(host)[AXIS_OF[cut.side]]
-        alone = len(plan.pieces) == 1
+        # Tools hang through the holes of a shelf, so its screws need another plate.
+        held = any(
+            c.kind == "round_hole" and c.into == host.id and max(c.count, len(c.widths)) > 1
+            for c in plan.cuts
+        )
+        alone = len(plan.pieces) == 1 and not held
         lip = any(_LIP_NAME.search(p.id) for p in plan.pieces if p.on == host.id)
         # A plate with pegs that is planned lying on its back is right as it is.
         from_above = cut.side in {"top", "bottom"}
-        if (alone or not lip) if from_above else through < 25:
+        if (alone or not (lip or held)) if from_above else through < 25:
             continue
         upright = [p for p in plan.pieces if p.shape == "block" and p.depth < 0.4 * p.height
                    and p.place == "back_edge"]  # fmt: skip

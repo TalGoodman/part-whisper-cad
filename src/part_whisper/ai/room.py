@@ -243,7 +243,8 @@ class _Room:
         now = dims(piece)[axis]
         if now >= size - 1e-6:
             return
-        fixed = piece.thing_inside or piece.goes_into
+        inside = axis < 2 and piece.room[axis] is not None
+        fixed = inside or piece.thing_inside or piece.goes_into
         if self.named(now, by) or (fixed and axis != along_of(piece)) or size > MOST:
             raise DraftProblem(
                 [f"{piece.id}: {why} need {size:.0f} mm, but it is only {now:g} mm. "
@@ -369,6 +370,19 @@ class _Room:
         normal = AXIS_OF[piece.side]
         a = next(i for i in range(3) if i != normal)
         sizes = dims(piece)
+        if (
+            piece.arrange == "circle"
+            and parent.inside == "open_both"
+            and piece.side in {"top", "bottom"}
+        ):
+            # What stands on a ring needs a ring that is wider than itself.
+            across = dims(piece)[0]
+            if (parent.wall or 2.5) < across + 1 and not self.named(parent.wall or 2.5):
+                parent.wall = across + 2
+        if piece.spacing and piece.arrange == "circle":
+            between = piece.spacing * math.sin(math.pi / piece.count)
+            if between < dims(piece)[0] + 0.5 and not self.named(piece.spacing):
+                piece.spacing = None
         if piece.arrange == "circle" or parent.shape in {"round", "cone"}:
             if piece.spacing and piece.spacing > dims(parent)[a]:
                 piece.spacing = None

@@ -15,7 +15,7 @@ import pytest
 from pydantic import ValidationError
 
 from evals import fit
-from part_whisper.ai import by_pieces, chat, sense
+from part_whisper.ai import by_pieces, chat, inner, sense
 from part_whisper.ai.by_pieces import best_by_pieces, compiled
 from part_whisper.ai.describe import describe, part_name, refreshed
 from part_whisper.ai.draft import Draft, DraftProblem, chosen_material
@@ -32,6 +32,7 @@ from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import Scripted, example, facts
 from tests.ai.test_repair import ask, build
+from tests.ai.test_usual import size as said_size
 
 
 def build_part(recipe: Recipe) -> BuildResult:
@@ -387,6 +388,89 @@ def test_a_hanger_goes_around_the_door_and_its_hook_has_a_tip() -> None:
     assert fit.places(found, "bottom", 15, (40, 42)) == 1
     assert fit.hooks(found) == 1
     assert "Not done" not in result.message
+
+
+@pytest.mark.parametrize(
+    ("text", "sizes"),
+    [
+        ("a box, 92 x 64 mm inside", [92, 64]),
+        ("a channel 30 mm wide inside", [30]),
+        ("a tube with an inner diameter of 2 cm", [20]),
+        ("a box 92 x 64 mm", []),
+        ("put it inside a 40 mm pipe", []),
+    ],
+)
+def test_sizes_of_the_inside(text: str, sizes: list[float]) -> None:
+    assert inner.inner_sizes(text) == sizes
+
+
+def test_a_box_is_as_large_inside_as_the_user_says() -> None:
+    answer = plan(
+        piece("box", "block", (105, 78, 30), inside="open_top", wall=3),
+        cuts=(cut("notch", "box", "front", "slot", 20, open_at="bottom"),),
+    )
+    result = made("a tray, 92 x 64 mm inside, 30 mm deep, with a thumb notch", answer)
+    assert size_of(solid(result)) == [98, 70, 30]
+    assert "Not done" not in result.message
+    assert result.recipe is not None
+    assert {92, 64} <= {p.value for p in result.recipe.parameters}
+
+
+def test_a_channel_is_open_along_its_length() -> None:
+    answer = plan(
+        piece("back", "block", (150, 24, 2)),
+        piece("left", "block", (26, 20, 2), on="back", side="left"),
+        piece("right", "block", (26, 20, 2), on="back", side="right"),
+    )
+    sizes = [said_size("length", 150), said_size("width", 30), said_size("height", 20),
+             said_size("wall thickness", 2)]  # fmt: skip
+    text = "A U-shaped channel, 150 mm long, 30 mm wide inside, 20 mm high, 2 mm walls."
+    found = solid(made(text, answer, sizes=sizes))
+    assert size_of(found) == [150, 34, 20]
+    assert fit.places(found, "top", 5, (30, 30), out=True) == 1
+
+
+def test_an_adapter_plate_has_both_patterns_in_one_plate() -> None:
+    answer = plan(
+        piece("front", "block", (115, 115, 5)),
+        piece("back", "block", (90, 90, 5), on="front", side="back"),
+    )
+    found = solid(made("an adapter plate from VESA 75 to VESA 100, 5 mm thick", answer))
+    assert size_of(found) == [115, 115, 5]
+    assert len(widths(found)) == 8
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("a connector for two 20 x 20 mm slats at a right angle", 2),
+        ("a corner connector for three 12 mm rods", 3),
+    ],
+)
+def test_a_connector_has_a_socket_for_every_thing(text: str, count: int) -> None:
+    result = made(text, plan(piece("foot", "block", (18, 18, 4))))
+    assert f"{count} r" in result.message
+    assert "Not done" not in result.message
+    assert solid(result)
+
+
+def test_holes_are_round_when_nobody_speaks_of_slots() -> None:
+    slots = cut("s", "plate", "front", "slot", 8, count=8, arrange="row", open_at="front")
+    screw = cut("w", "plate", "back", "screw_hole", 4, count=2, arrange="two_sides")
+    answer = plan(piece("plate", "block", (200, 60, 5)), cuts=(slots, screw))
+    found = solid(made("a tool rack for the wall with eight holes of 8 mm and two screws", answer))
+    assert widths(found) == pytest.approx([4.5] * 2 + [8] * 8, abs=0.1)
+    assert size_of(found)[2] > 20
+
+
+def test_what_our_cuts_can_not_do_is_named() -> None:
+    answer = plan(
+        piece("foot", "block", (100, 60, 4)),
+        piece("wall", "block", (100, 6, 80), on="foot", side="top"),
+        cuts=(cut("n", "wall", "front", "slot", 25, open_at="top", for_thing=True),),
+    )
+    result = made("a stand with a V-shaped notch for a 25 mm pipe", answer)
+    assert "Not done as you asked: the V shape" in result.message
 
 
 def test_steps_on_top_of_each_other_become_stairs() -> None:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from part_whisper.ai.facts import Answer
 
@@ -61,6 +61,20 @@ class Piece(Answer):
     count: Annotated[int, Field(ge=1, le=MOST_COUNT)] = 1
     arrange: Arrange = "middle"
     spacing: Length | None = None
+    _room: tuple[float | None, float | None] | None = PrivateAttr(default=None)
+    """Width and depth of the inside, when the user has named the inside. Set by our own code"""
+    _walls: int = PrivateAttr(default=2)
+
+    def set_room(self, width: float | None, depth: float | None, walls: int = 2) -> None:
+        self._room, self._walls = (width, depth), walls
+
+    @property
+    def room(self) -> tuple[float | None, float | None]:
+        return self._room or (None, None)
+
+    @property
+    def walls_around(self) -> int:
+        return self._walls
 
 
 class Cut(Answer):

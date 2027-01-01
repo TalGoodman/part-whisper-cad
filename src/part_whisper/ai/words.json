@@ -14,7 +14,7 @@
   "wedge": "at the back|back|hinten|vorne|to stop|stops?|open|offen|halten|אחורה|מאחור",
   "foot": "rais\\w*|lifts?|lift|round|by|erhöh\\w*|anheb\\w*|מגביה|להגביה|protects?",
   "knob": "round|shaft|(?:the )?(?:shaft |hole |screw )?(?:does not|doesn't|must not|should not|not) go (?:all the way )?through|(?:from )?behind|back|pull|turn(?:ing)?|מאחור|מאחורה|ציר",
-  "handle": "apart|distance|spacing|lochabstand|abstand|abstands|entfernt|auseinander|מרחק|במרחק|pull|open",
+  "handle": "posts?|bars?|ends?|apart|distance|spacing|lochabstand|abstand|abstands|entfernt|auseinander|מרחק|במרחק|pull|open",
   "divider": "(?:it )?(?:should |can |must |to )?stands? (?:up )?(?:on its own|alone|by itself|freely)|freestanding|alleine?|selbst|frei|separate|splits?|לבד|בפני עצמ\\w*",
   "clip": "apart|snaps?|snap in|einrasten|einklick\\w*|נתפס",
   "stand": "leans?|lean|leaning|back|upright|aufrecht|hochkant|up to|bis|lip|front|watch\\w*|read\\w*|cook\\w*|charg\\w*|שעון|עומד|עומדת",

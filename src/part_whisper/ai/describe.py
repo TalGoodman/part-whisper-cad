@@ -191,9 +191,11 @@ _LONELY = re.compile(r"\b(?:out of|of|in|from) (?=(?:for|to|on|with|and|or)\b)",
 def part_name(task: str, fallback: str = "Part") -> str:
     """What the user wants to make, without praise and without a material."""
     task = re.sub(r"\b(NEMA|VESA|CR|AA|AAA) (?=\d)", "\\1\xad", task)  # no cut at this number
-    name = name_from(
-        re.split(r"\b(?:made|from|joining|that|consisting|featuring)\b", task, maxsplit=1)[0]
-    )
+    first = re.split(
+        r"\b(?:made|from|joining|that|consisting|featuring|converting)\b", task, maxsplit=1
+    )[0]
+    # A long task is cut at a word, so that the part still has a name.
+    name = name_from(first) or name_from(first[:58].rpartition(" ")[0])
     name = name.replace("\xad", " ")
     words = [w for w in name.split() if not mentions_material(w)]
     name = " ".join(words)

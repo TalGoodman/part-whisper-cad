@@ -708,6 +708,8 @@ def neutral(facts: Understanding, text: str) -> Shape:
     """The rules for a plain plate or block don't fit a part of several pieces. Those for a cap, a
     lid, a plug and an adapter do, when the words of the text name one."""
     named = kind_of(facts.model_copy(update={"shape": "outline"}), text)
+    if named == "adapter" and re.search(r"\b\w*(?:plates?|platten?)\b|פלטה", text, re.IGNORECASE):
+        return "outline"  # a plate between two hole patterns is no tube
     return named if named in {"cap", "lid", "plug", "adapter"} else "outline"
 
 

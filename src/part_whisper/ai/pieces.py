@@ -264,6 +264,16 @@ class _Maker:
             gap = self.slider(f"{prefix}gap", name_it("play in it"), play if play > 0 else PLAY)
             for axis in across:
                 found[axis] = hole - gap
+        for axis, inner in enumerate(piece.room):
+            if inner is None or found[axis] is not None:
+                continue
+            word = "diameter" if round_ else NAMES[axis]
+            clear = self.slider(f"{prefix}inner_{word}", name_it(f"{word} inside"), inner)
+            around = wall or self.thickness(piece.height, prefix, name_it("thickness"))
+            found[axis] = clear + around * piece.walls_around
+            room[axis] = clear if wall else None
+            if round_:
+                found[1], room[1] = found[0], room[0]
         if round_ and found[across[0]] is None:
             value = numbers[across[0]]
             size = self.like(parent, piece, across, value) if parent else None
@@ -284,17 +294,7 @@ class _Maker:
             if parent and axis != normal and parent.piece.count == 1:
                 size = self.same_as(parent, axis, value)
             if size is None and is_plate and axis == thin:
-                key = ("thickness", round(value, 3))
-                if key not in self.shared:
-                    used = sum(
-                        1
-                        for p in self.plan.pieces
-                        if value in (p.width, p.depth, p.height) and p.shape in {"block", "point"}
-                    )
-                    label = "Thickness" if used > 1 else name_it("thickness")
-                    name = "thickness" if used > 1 else f"{prefix}thickness"
-                    self.shared[key] = self.slider(name, label, value)
-                size = self.shared[key]
+                size = self.thickness(value, prefix, name_it("thickness"))
             if size is None:
                 word = "length" if round_ and axis == along and along != 2 else NAMES[axis]
                 size = self.slider(f"{prefix}{word}", name_it(word), value)
@@ -305,6 +305,18 @@ class _Maker:
                 if room[axis] is None and outer is not None:
                     room[axis] = outer - wall * 2
         return [lin(size or 0.0) for size in found], wall, room
+
+    def thickness(self, value: float, prefix: str, label: str) -> Lin:
+        """Plates of the same thickness share one slider."""
+        key = ("thickness", round(value, 3))
+        if key not in self.shared:
+            used = sum(
+                value in (p.width, p.depth, p.height) and p.shape in {"block", "point"}
+                for p in self.plan.pieces
+            )
+            name = "thickness" if used > 1 else f"{prefix}thickness"
+            self.shared[key] = self.slider(name, "Thickness" if used > 1 else label, value)
+        return self.shared[key]
 
     def same_as(self, parent: Solid, axis: int, value: float) -> Lin | None:
         """A piece that is as wide as the one below it stays so when the slider moves."""

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from part_whisper.ai import intent, said
+from part_whisper.ai import inner, intent, said
 from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.intent import letter_of
 from part_whisper.ai.plan import MOST_CUTS, MOST_PIECES, Cut, Piece, Plan
@@ -82,6 +82,14 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     if cannot_do(text):
         _without_writing(plan)
     _without_hole_of_thing(plan, text)
+    for one in plan.pieces:
+        inner.long_round(one, text)
+    inner.channel(plan, facts, text)
+    inner.inside_first(plan, text)
+    inner.notch_at_the_rim(plan, text)
+    inner.connector(plan, text)
+    _round_as_said(plan, text)
+    _one_plate_for_two(plan, known)
     _one_row(plan)
     _cuts_in_a_row(plan)
     _through_the_face(plan, text)
@@ -143,6 +151,49 @@ def hole_of_thing(text: str) -> float | None:
         if len(sizes) == 1:
             return sizes[0]
     return None
+
+
+_ROUND_ONES = re.compile(r"\bholes?\b|\blöcher\b|\bloch\b|\bbohrung(?:en)?\b|חורים?", re.I)
+_LONG_ONES = re.compile(
+    r"slot|slit|notch|groove|\bopen\b|cut-?out|comb|\brest\b|schlitz|nut\b|kerbe|חריץ|square|rectang|oval"
+    r"|\blong\b",
+    re.IGNORECASE,
+)
+
+
+def _round_as_said(plan: Plan, text: str) -> None:
+    """ "Eight holes of 8 mm" are round, when nothing in the text speaks of slots."""
+    if not _ROUND_ONES.search(text) or _LONG_ONES.search(text):
+        return
+    for cut in plan.cuts:
+        short = not cut.length or cut.length < 1.3 * cut.widths[0]
+        if cut.kind in {"slot", "rectangle"} and short and cut.widths[0] < 60:
+            cut.kind, cut.length = "round_hole", None
+            if cut.open_at != "none" and AXIS_OF[cut.open_at] != 2 and cut.open_at == cut.side:
+                cut.side = "top"
+            cut.open_at = "none"
+
+
+def _one_plate_for_two(plan: Plan, known: list[Standard]) -> None:
+    """An adapter from one hole pattern to another is one plate with both patterns."""
+    patterns = {t.spacing: t for t in known if t.spacing}
+    blocks = all(p.shape == "block" and p.inside == "solid" for p in plan.pieces)
+    if len(patterns) != 2 or not blocks or len(plan.pieces) < 2:
+        return
+    small, large = sorted(patterns.values(), key=lambda t: t.spacing)
+    if (large.spacing - small.spacing) * 0.7 < float(small.screw[1:]) + 4:
+        return
+    thick = min(min(dims(p)) for p in plan.pieces)
+    gone = {p.id for p in plan.pieces} | {c.id for c in plan.cuts}
+    plan.pieces = [intent.piece("plate", "block", [large.face, large.face, thick])]
+    plan.cuts = [
+        Cut.model_validate(
+            {"id": f"{name}_holes", "into": "plate", "side": "top", "kind": "screw_hole",
+             "widths": [float(t.screw[1:])], "count": 4, "arrange": "corners", "spacing": t.spacing}
+        )
+        for name, t in (("outer", large), ("inner", small))
+    ]  # fmt: skip
+    intent.rename_needs(plan, gone, "plate")
 
 
 def _without_hole_of_thing(plan: Plan, text: str) -> None:
@@ -396,7 +447,10 @@ def _standard_sizes(plan: Plan, facts: Understanding, text: str, known: list[Sta
 
     A size that the user names always wins over the standard.
     """
+    both = {c.spacing for c in plan.cuts} >= {t.spacing for t in known if t.spacing}
     for thing in known:
+        if thing.spacing and both and not thing.opening:
+            continue
         if thing.spacing:
             _pattern(plan, facts, text, thing)
         elif thing is CAMERA:
@@ -670,7 +724,17 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
     if size and not any(w == size for cut in plan.cuts for w in cut.widths):
         gaps += _fits_a_hole(plan, size, text)
     gaps += _places_for(plan, known)
+    pointed = any(c.kind in {"slot", "groove", "rectangle"} for c in plan.cuts)
+    if _V_SHAPE.search(text) and pointed:
+        # Nothing that the AI could do better: our cuts have straight sides.
+        gaps.append(Gap("", "the V shape of the notch (its sides are straight)"))
     gaps += _too_high(plan, text)
+    gaps += [
+        Gap(f"nothing takes the {size:g} mm {thing}. Plan an opening or a hollow piece for each of "
+            f"them, {size:g} mm wide, with for_thing or thing_inside",
+            f"a place for the {size:g} mm {thing}")
+        for size, thing in inner.things_to_take(text) if not inner.takes(plan, size)
+    ]  # fmt: skip
     if thick := intent.goes_around(plan, text):
         gaps.append(
             Gap(f"nothing leaves room for the {thick:g} mm. Plan a bridge that is "
@@ -689,6 +753,12 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
 _PIECE_WORD = re.compile(
     r"(?:^|_)(?:wall|plate|foot|base|arm|tip|lip|rim|post|rod|hook|peg|pegs|shelf|bar|spout|collar"
     r"|flange|hole|holes|slot|slots|notch|notches|groove|grooves|socket|sockets)$"
+)
+
+
+_V_SHAPE = re.compile(
+    r"\bv[- ]?(?:shaped?|form\w*|förmig\w*|notch\w*|grooves?|cuts?|slots?|nut|kerbe)\b",
+    re.IGNORECASE,
 )
 
 
@@ -758,7 +828,7 @@ def _numbers(plan: Plan) -> list[float]:
     for piece in plan.pieces:
         found += dims(piece)
         found += [v for v in (piece.top_width, piece.wall, piece.thing_inside, piece.goes_into,
-                              piece.spacing) if v]  # fmt: skip
+                              piece.spacing, *piece.room) if v]  # fmt: skip
         if piece.inside != "solid":
             wall = piece.wall or 2.5
             found += [size - 2 * wall for size in dims(piece)]
