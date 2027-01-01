@@ -72,7 +72,9 @@ def test_numbers_are_written_as_the_user_writes_them() -> None:
 
 
 def test_a_number_stays_on_one_line_with_its_unit() -> None:
-    assert "60\u00a0x\u00a050\u00a0x\u00a060\u00a0mm" in translate("Largest size 60 x 50 x 60 mm", "de")
+    assert "60\u00a0x\u00a050\u00a0x\u00a060\u00a0mm" in translate(
+        "Largest size 60 x 50 x 60 mm", "de"
+    )
     assert "\u00a0" not in translate("Largest size 60 x 50 x 60 mm", "en")
 
 

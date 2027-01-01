@@ -53,9 +53,13 @@ class _Words:
         self.language: Language = language
 
     def __call__(self, text: str) -> str:
-        done = escape(self.plain(text))
+        done = escape(self.plain(text), quote=False)
         # What a user or an AI wrote keeps its own direction inside Hebrew text.
-        return f"<bdi>{done}</bdi>" if self.language == "he" and done == escape(text) else done
+        return (
+            f"<bdi>{done}</bdi>"
+            if self.language == "he" and done == escape(text, quote=False)
+            else done
+        )
 
     def plain(self, text: str) -> str:
         return translate(text, self.language)

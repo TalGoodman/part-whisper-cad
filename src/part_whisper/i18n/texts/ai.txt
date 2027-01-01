@@ -875,11 +875,11 @@ he: באותו כיוון כמו קודם
 [clause]
 en: made of {parts:body+} and more
 de: bestehend aus: {parts} und mehr
-he: מורכב מ: {parts} ועוד
+he: ההרכב: {parts} ועוד
 
 en: made of {parts:body+}
 de: bestehend aus: {parts}
-he: מורכב מ: {parts}
+he: ההרכב: {parts}
 
 en: open from end to end
 de: durchgehend offen

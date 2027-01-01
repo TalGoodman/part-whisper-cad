@@ -409,7 +409,7 @@ def test_texts_come_in_the_language_of_the_browser(client: TestClient) -> None:
         "texts": texts
     }
     for wrong in ({"language": "fr", "texts": []}, {"language": "de", "texts": ["a"] * 2001}):
-        assert client.post("/api/texts", json=wrong).status_code == 422
+        assert client.post("/api/texts", json=wrong).status_code == 400
 
 
 def test_the_language_is_kept(client: TestClient) -> None:
@@ -418,7 +418,7 @@ def test_the_language_is_kept(client: TestClient) -> None:
     del settings["has_key"], settings["other_key_address"]
     client.put("/api/settings", json=settings | {"language": "he"})
     assert client.get("/api/settings").json()["language"] == "he"
-    assert client.put("/api/settings", json=settings | {"language": "fr"}).status_code == 422
+    assert client.put("/api/settings", json=settings | {"language": "fr"}).status_code == 400
 
 
 @pytest.mark.parametrize(

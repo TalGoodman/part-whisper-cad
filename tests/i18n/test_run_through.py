@@ -73,7 +73,9 @@ def test_our_own_designs(text: str, understood: dict[str, Any]) -> None:
 def test_an_overloaded_part_on_a_small_printer() -> None:
     recipe = EXAMPLES["wall_bracket"].recipe.model_copy(deep=True)
     assert recipe.requirements.load
-    recipe.requirements.load.force_n = 2000
+    recipe.requirements.load = recipe.requirements.load.model_copy(
+        update={"mass_kg": None, "force_n": 2000}
+    )
     settings = CheckSettings(printer=PrinterSettings(bed_mm=(50, 50, 50)))
     part = build(recipe)
     assert untranslated(describe(part), run_checks(part, settings, quiet)) == {}

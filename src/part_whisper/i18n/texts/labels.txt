@@ -2626,3 +2626,7 @@ he: לוח הרכבה
 en: Rounding
 de: Rundung
 he: עיגול
+
+en: Round coaster
+de: Runder Untersetzer
+he: תחתית עגולה לכוס

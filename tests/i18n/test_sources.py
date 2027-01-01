@@ -26,6 +26,7 @@ FOR_DEVELOPERS = {"debug", "info", "warning", "error", "exception", "compile", "
                   "finditer", "split"}  # fmt: skip
 WORDS = re.compile(r"[A-Za-z]{2,}[,;:]? [A-Za-z“]{2,}")
 REGEX = re.compile(r"\\[bwsd]|\(\?|\[\^|\.\*|\{\d|\w\|\w")
+CSS = re.compile(r"\{[a-z-]+:\S")
 UNIT = re.compile(r"^(?:°|%)?\s?(?:mm²|mm|kg|g|N|MPa|°C)?(?![A-Za-z])")
 
 
@@ -50,7 +51,7 @@ def _texts(tree: ast.Module) -> Iterator[tuple[int, str]]:
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
             continue
-        if id(node) not in skipped and not REGEX.search(node.value):
+        if id(node) not in skipped and not (REGEX.search(node.value) or CSS.search(node.value)):
             for piece in re.split(r"\{\}", node.value):
                 yield node.lineno, piece
 

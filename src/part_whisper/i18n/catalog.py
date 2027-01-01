@@ -42,7 +42,8 @@ PLURAL_FORMS: dict[Language, int] = {"en": 2, "de": 2, "he": 3}
 NUMBER = r"[-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:e[-+]?\d+)?"
 UNIT = (
     r"(?: ?(?:mm²|mm³|mm|cm|m|kg|g|lbs?|oz|MPa|kN|N|°C|°|%|newtons?|degrees)(?![\w²³])"
-    r"| in(?= (?:wide|high|radius|thick|long|instead|in |lies|apart|deep)|[.,;:)”]|$))"
+    r"| in(?= (?:wide|high|radius|thick|long|instead|in |lies|apart|deep|to |and |from |at )"
+    r"|[.,;:)”]|$))"
 )
 AMOUNT = rf"(?:under )?{NUMBER}(?: x {NUMBER})*{UNIT}?"
 _KINDS = {

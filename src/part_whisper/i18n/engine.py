@@ -25,7 +25,8 @@ _LTR, _AUTO, _END = "\u2066", "\u2068", "\u2069"
 _MARKS = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _RIGHT_TO_LEFT = re.compile(r"[\u0590-\u08ff]")
 _GAP = re.compile(
-    r"(?<=\d) (?=(?:[cm]?m|k?g|k?N|N?m|[MG]Pa|°C|%|\$|in|Zoll|אינץ׳)(?![^\W_]))|(?<=\d) (?=x \d)|(?<=\d x) (?=\d)"
+    r"(?<=\d) (?=(?:[cm]?m|k?g|k?N|N?m|[MG]Pa|°C|%|\$|in|Zoll|אינץ׳)(?![^\W_]))"
+    r"|(?<=\d) (?=x \d)|(?<=\d x) (?=\d)"
 )
 _BETWEEN = re.compile(r"(?<=[.!?”])[ ]+(?=[^a-z])")
 _UNDER = {"de": "unter ", "he": "פחות מ־"}

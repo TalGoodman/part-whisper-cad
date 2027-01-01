@@ -17,6 +17,9 @@ worker processes        build worker: fast, answers sliders
 - CadQuery, Netgen and the stress calculation run only in worker processes with a time limit and a
   memory limit. A crash or a hang ends the worker, not the app.
 - Every result carries the `recipe_hash` it belongs to. A result with another hash is outdated.
+- Everything inside is English: recipes, results and saved parts. The browser asks `POST /api/texts`
+  for the texts of an answer in German or Hebrew and shows them (`i18n/`, `web/src/i18n/`). See
+  docs/TRANSLATING.md.
 
 ## Who owns what
 
