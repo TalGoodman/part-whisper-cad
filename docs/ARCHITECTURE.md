@@ -39,7 +39,7 @@ Names and signatures are fixed.
 part_whisper.geometry.build_part(recipe: Recipe) -> BuiltPart        # raises BuildError
 part_whisper.geometry.describe(part: BuiltPart) -> BuildResult       # measure, mesh, dimension lines, rows
 part_whisper.geometry.triangulate(part: BuiltPart, tolerance: float = 0.1) -> Triangles
-part_whisper.export.export_part(part: BuiltPart, kind: Literal["step", "stl", "3mf", "script"], printing: PrintResult | None = None) -> bytes
+part_whisper.export.export_part(part: BuiltPart, kind: Literal["step", "stl", "3mf", "pdf", "script"], printing: PrintResult | None = None) -> bytes
 
 # engineering-checks, inside a worker process
 part_whisper.checks.run_checks(part: BuiltPart, settings: CheckSettings, progress: Progress) -> ChecksResult

@@ -73,6 +73,7 @@ FILE_TYPES: dict[str, tuple[str, str]] = {
     "step": ("model/step", ".step"),
     "stl": ("model/stl", ".stl"),
     "3mf": ("model/3mf", ".3mf"),
+    "pdf": ("application/pdf", ".pdf"),
     "script": ("text/x-python; charset=utf-8", ".py"),
 }
 

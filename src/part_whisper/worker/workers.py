@@ -538,7 +538,7 @@ class Workers:
     async def export(
         self,
         recipe: Recipe,
-        kind: Literal["step", "stl", "3mf", "script"],
+        kind: Literal["step", "stl", "3mf", "pdf", "script"],
         printing: PrintResult | None = None,
     ) -> bytes:
         """The part as a file. Raises WorkerError when there is no part.

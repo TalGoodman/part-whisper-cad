@@ -11,6 +11,7 @@ const EXPORTS: { kind: ExportKind; name: string; text: string }[] = [
   { kind: '3mf', name: '3MF', text: 'For 3D printing. The part already lies the right way.' },
   { kind: 'stl', name: 'STL', text: 'For 3D printing. Open it in your slicer.' },
   { kind: 'step', name: 'STEP', text: 'The exact shape, for CAD programs and workshops.' },
+  { kind: 'pdf', name: 'PDF drawing', text: 'One page to print, with three views and the sizes.' },
   { kind: 'script', name: 'CadQuery script', text: 'A Python file that builds the same part.' },
 ]
 

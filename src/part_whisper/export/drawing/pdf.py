@@ -15,7 +15,6 @@ import unicodedata
 import zlib
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Literal
 
 MM = 72 / 25.4
 """Points of a PDF file in one millimeter"""
@@ -25,7 +24,6 @@ BELOW = 0.21
 """How far letters such as g go below the line, as a share of the size of the font"""
 
 Point = tuple[float, float]
-Align = Literal["left", "middle", "right"]
 
 _WIDTHS = {
     False: """
@@ -184,7 +182,6 @@ class Page:
         size: float,
         *,
         bold: bool = False,
-        align: Align = "left",
         direction: Point = (1.0, 0.0),
         gray: float = 0.0,
     ) -> None:
@@ -192,13 +189,11 @@ class Page:
         if not text:
             return
         cos, sin = direction
-        share = {"left": 0.0, "middle": 0.5, "right": 1.0}[align]
-        back = text_width(text, size, bold) * share
         place = f"{_number(cos)} {_number(sin)} {_number(-sin)} {_number(cos)}"
         self._fill_with(gray)
         self._parts.append(
             f"BT /{'B' if bold else 'R'} {_number(size)} Tf {place} "
-            f"{_at((x - cos * back, y - sin * back))} Tm {_string(text)} Tj ET"
+            f"{_at((x, y))} Tm {_string(text)} Tj ET"
         )
 
     def file(self, title: str) -> bytes:

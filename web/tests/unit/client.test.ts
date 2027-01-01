@@ -34,6 +34,8 @@ it('takes the file name from the server', async () => {
   answer('data', { headers: { 'content-disposition': 'attachment; filename="wall-bracket.step"' } })
   expect((await api.exportPart('step', bracket())).name).toBe('wall-bracket.step')
   answer('data')
+  expect((await api.exportPart('pdf', bracket())).name).toBe('part.pdf')
+  answer('data')
   expect((await api.exportPart('script', bracket())).name).toBe('part.py')
   answer('data')
   expect((await api.exportPart('3mf', bracket())).name).toBe('part.3mf')

@@ -317,3 +317,83 @@ On Windows, with at most 2 test workers. The full suite was not run.
 - PrusaSlicer in its simple mode asks whether to switch to the advanced mode, because the file has a setting.
   With "Cancel" it loads nothing.
 - The app does not check whether the user really chose 100 % infill.
+
+## 2027-01-01: A dimensioned PDF drawing
+
+Model: Opus 5.6 (`claude-opus-5-6`), as it says itself.
+
+### Goal
+
+R8: one page that a person in a workshop can use, with three views and all slider sizes.
+
+### What was done
+
+- **The sheet.** Paper A4 with front, right side and top view, a small 3D view, a table of all sizes, notes
+  and a title block. Edges that can be seen are solid, hidden ones are dashed, and round holes have
+  centre lines. Everything is drawn from the finished solid.
+- **Measured sizes.** Every number comes from the finished part. A slider that could not be measured has a
+  star, and a note explains it. If the part differs from the slider, both values are shown, for example
+  "60 mm (set to 70 mm)". A hole that is missing says "Not found".
+- **Places for the numbers.** Every size has many possible places, and the cheapest free one is taken. A
+  number never stands on another text or on a line of the part. A size without a good place is only in
+  the table, and the table says so.
+- **Export menu.** "PDF drawing" is a new entry. It does not wait for the checks.
+- **No new package.** The PDF file is written by our own code with the standard fonts of PDF. The same part on
+  the same day gives the same bytes. The file says nothing about the computer or the user.
+
+![The wall bracket](screenshots/geometry-2027-01-01-2.png)
+![The flange](screenshots/geometry-2027-01-01-3.png)
+
+### Choices
+
+- **Third angle projection**, as usual in the US. Each view stands on the side from which one looks: the top
+  view above the front view, the right side view on its right. In first angle the same views would stand on
+  the opposite sides, which can confuse people who never learned it. The sheet names the arrangement in words,
+  shows its symbol, and every view has its name.
+- **Scale** from the usual list (1:1, 1:2, 1:5, 2:1 and so on). Letters and lines keep their size.
+- **Outer sizes without a slider** are added in brackets, because a workshop needs them.
+- **A wrong outline is never drawn.** Every view is compared with the measured outer size. If it does not fit,
+  the lines are searched in another way. If that fails too, there is a clear message and no file.
+- **Letters that the standard fonts lack**, such as Hebrew: the sheet never shows question marks or a part of
+  the name. It says "Name: see the notes", and the note explains that the title of the PDF file shows the
+  name. A size with such a name gets the short name of its slider.
+
+### Files changed
+
+- New: `export/drawing/` (`views.py`, `sizes.py`, `place.py`, `sheet.py`, `pdf.py`) and
+  `tests/export/test_drawing.py`.
+- `export/__init__.py`, `export/threemf.py` (its error can have another code), `geometry/describe.py` (two
+  functions are public now), `worker/workers.py`.
+- Server: one more kind of file in `server/app.py` and `server/backend.py`. One line in `docs/ARCHITECTURE.md`.
+- Interface: `web/src/ui/Header.tsx`, `web/src/api/client.ts`, `web/mock/server.ts`, `web/openapi.json`, their
+  tests, and the built files in `src/part_whisper/web_dist/`.
+
+### Tests and results
+
+On Windows, with at most 2 test workers. The full suite was not run.
+
+- 111 tests of the drawing and 286 tests of the other files, the workers, the server, the gallery and the
+  measuring pass.
+- 141 unit tests of the interface, the 19 browser tests of the main flow and the 11 picture comparisons pass.
+- Format, lint, types, licenses, private data, and lint, types and build of the front end pass.
+- The tests read every PDF file back with a small reader of their own. They compare each view with the outer
+  size, each row of the table with the measured value, and check that no texts overlap or leave the frame.
+- 204 parts with random slider settings of the 12 examples, all 27 feature examples, parts from 0.2 mm to 2,000 mm,
+  60 sliders with long names, hostile names and inches are covered.
+- Six mistakes were made on purpose (wrong scale, views in the wrong places, numbers on lines, values from the
+  recipe, no hidden edges, no star). The tests noticed each of them.
+- All 12 example sheets, 8 with random sizes and about 25 others were looked at as pictures.
+- An example takes 0.3 to 1.3 seconds, and the knob about 3. The real app gave three files over its own
+  address.
+
+### Open issues
+
+- **Hebrew and other alphabets** are not printed on the sheet. It needs a font inside the file.
+- **The sheet is not complete for every shape.** It shows all sliders, but a size that is a fixed number in the
+  recipe is only in the STEP file. The sheet says so. There are no tolerances and no cut views.
+- Some sliders can't be measured yet (for example the number of grips of the knob), so they are only in the
+  table, with a star.
+- A part with 200 holes takes about 17 seconds on this busy computer. About 11 of them are the measuring,
+  which every slider change of such a part needs too. This was so before and was not changed.
+- The new tests need about 5 minutes with 2 workers here. Most of it are the 204 random settings.
+- No paper was printed. The sheets were only looked at on a screen.

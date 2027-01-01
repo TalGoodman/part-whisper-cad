@@ -78,6 +78,11 @@ TOP = Way("top", "Top view", (0, 0, 1), (1, 0, 0))
 CORNER = Way("corner", "3D view", (1, -1, 1), (1, 1, 0))
 
 
+_T = np.linspace(0, 1, 11)[1:, None]
+_STEPS = np.hstack([(1 - _T) ** 3, 3 * (1 - _T) ** 2 * _T, 3 * (1 - _T) * _T**2, _T**3])
+"""How much each of the four points of a Bézier piece counts, at ten places along it"""
+
+
 @dataclass(slots=True)
 class Stroke:
     """One line of a view. A curved one is a chain of Bézier pieces."""
@@ -90,13 +95,28 @@ class Stroke:
         """Points on the line, close enough to find out what is near it."""
         if not self.curved:
             return self.points
-        pieces = [self.points[:1]]
-        t = np.linspace(0, 1, 5)[1:, None]
-        for start in range(0, len(self.points) - 1, 3):
-            a, b, c, d = self.points[start : start + 4]
-            s = 1 - t
-            pieces.append(s**3 * a + 3 * s**2 * t * b + 3 * s * t**2 * c + t**3 * d)
-        return np.vstack(pieces)
+        found = np.einsum("tk,pkc->ptc", _STEPS, self._pieces())
+        return np.vstack([self.points[:1], found.reshape(-1, 2)])
+
+    def _pieces(self) -> Array:
+        """The four points of every Bézier piece, n x 4 x 2"""
+        starts = np.arange(0, len(self.points) - 1, 3)
+        return self.points[starts[:, None] + np.arange(4)]
+
+    def ends(self) -> Array:
+        """Points with the exact smallest and largest values in both directions."""
+        if not self.curved:
+            return self.points
+        found = [self.points[::3]]
+        for a, b, c, d in self._pieces():
+            # A curve turns back where its speed in one direction is zero.
+            for bend, slope, speed in zip(d - 3 * c + 3 * b - a, a - 2 * b + c, b - a, strict=True):
+                for t in np.roots([bend, 2 * slope, speed]) if bend or slope else ():
+                    if abs(t.imag) < 1e-9 and 0 < (t := t.real) < 1:
+                        s = 1 - t
+                        place = s**3 * a + 3 * s**2 * t * b + 3 * s * t**2 * c + t**3 * d
+                        found.append(place[None])
+        return np.vstack(found)
 
 
 @dataclass(slots=True)
@@ -107,8 +127,8 @@ class Round:
     high: cq.Vector
     """The two ends of its axis"""
     radius: float
-    directions: list[cq.Vector]
-    """Where its round face is, seen from the axis. An open side is left out."""
+    directions: Array
+    """Where its round face is, seen from the axis, n x 3. An open side is left out."""
 
 
 @dataclass(slots=True)
@@ -137,7 +157,7 @@ class View:
     @cached_property
     def box(self) -> tuple[float, float, float, float]:
         """Left, bottom, right and top of everything that can be seen."""
-        strokes = [stroke.along() for stroke in (*self.visible, *self.smooth)]
+        strokes = [stroke.ends() for stroke in (*self.visible, *self.smooth)]
         points = np.vstack(strokes) if strokes else np.zeros((1, 2))
         (left, bottom), (right, top) = points.min(axis=0), points.max(axis=0)
         return float(left), float(bottom), float(right), float(top)
@@ -153,20 +173,28 @@ def look(meter: Meter, ways: Sequence[Way]) -> list[View]:
     """The views of a finished part. Raises ExportError when they can't be drawn."""
     solid, low, high = meter.solid, meter.low, meter.high
     size = (high - low).Length
+    triangles: list[cq.Shape] = []  # made only when they are needed
+
+    def exact(way: Way) -> View:
+        return _view(way, _exact(solid, way), size)
+
+    def close(way: Way) -> View:
+        if not triangles:
+            triangles.append(_with_triangles(solid, size * TRIANGLES))
+        return _view(way, _from_triangles(triangles[0], way), size)
+
     views = []
-    triangles: cq.Shape | None = None
     for way in ways:
-        view = None
-        if not _is_hard(meter, way):
-            view = _view(way, _exact(solid, way), size)
-            if way is not CORNER and not _fits(view, low, high):
-                view = None
-        if view is None:
-            triangles = triangles or _with_triangles(solid, size * TRIANGLES)
-            view = _view(way, _from_triangles(triangles, way), size)
-            if way is not CORNER and not _fits(view, low, high, 3 * TRIANGLES):
-                raise ExportError(NO_VIEWS, "no_drawing")  # better than a wrong outline
-        views.append(view)
+        tries = [(exact, 1e-4), (close, 3 * TRIANGLES)]
+        if _is_hard(meter, way):
+            tries.reverse()
+        for make, share in tries:
+            view = make(way)
+            if way is CORNER or _fits(view, low, high, share):
+                views.append(view)
+                break
+        else:
+            raise ExportError(NO_VIEWS, "no_drawing")  # better than a wrong outline
     return views
 
 
@@ -190,7 +218,7 @@ def _along(axis: cq.Vector, way: cq.Vector) -> bool:
     return axis.Length > 0.5 and axis.cross(way).Length < 1e-6
 
 
-def _fits(view: View, low: cq.Vector, high: cq.Vector, share: float = 1e-4) -> bool:
+def _fits(view: View, low: cq.Vector, high: cq.Vector, share: float) -> bool:
     """Does the view have the outer size of the part? If not, lines are missing."""
     near = max((high - low).Length * share, 1e-4)
     ends = [view.way.flat(low), view.way.flat(high)]
@@ -217,7 +245,7 @@ def _exact(solid: cq.Shape, way: Way) -> Shapes:
 
 def _with_triangles(solid: cq.Shape, tolerance: float) -> cq.Shape:
     copy = solid.copy()  # the triangles of the 3D view stay as they are
-    BRepMesh_IncrementalMesh(copy.wrapped, tolerance, False, 0.1, True)
+    BRepMesh_IncrementalMesh(copy.wrapped, tolerance, False, 0.25, True)
     return copy
 
 
@@ -536,8 +564,8 @@ def round_things(meter: Meter) -> list[Round]:
         if gap <= (_BINS / 3 if outward else _BINS / 2 + 1):
             ends = origin + axis * min(places), origin + axis * max(places)
             u, v = _beside(axis)
-            angles = [(place + 0.5) / _BINS * math.tau for place in filled]
-            ways = [u * math.cos(angle) + v * math.sin(angle) for angle in angles]
+            angles = (np.array(filled) + 0.5) / _BINS * math.tau
+            ways = np.outer(np.cos(angles), u.toTuple()) + np.outer(np.sin(angles), v.toTuple())
             found.append(Round(*ends, radius, ways))
     return found
 
@@ -553,6 +581,8 @@ def add_centres(view: View, things: list[Round], rings: list[list[cq.Vector]]) -
     """Centre lines of everything round, and the circles on which holes lie."""
     toward = cq.Vector(*view.way.toward).normalized()
     crosses: dict[tuple[int, int], Cross] = {}
+    across = np.array(view.way.right) / math.hypot(*view.way.right)
+    up = np.array(view.way.up)
     lines = _Lines(1e-3)
     for thing in things:
         along = (thing.high - thing.low).normalized()
@@ -560,10 +590,8 @@ def add_centres(view: View, things: list[Round], rings: list[list[cq.Vector]]) -
         if abs(along.dot(toward)) > 0.9999:
             key = round(low[0] * 100), round(low[1] * 100)
             if key not in crosses or crosses[key].radius < thing.radius:
-                flat = np.array([view.way.flat(way) for way in thing.directions])
-                right, above, left, below = (
-                    bool((flat @ way > 0.9).any()) for way in ((1, 0), (0, 1), (-1, 0), (0, -1))
-                )
+                x, y = thing.directions @ across, thing.directions @ up
+                right, above, left, below = (bool(way.max() > 0.9) for way in (x, y, -x, -y))
                 crosses[key] = Cross(low, thing.radius, (right, above, left, below))
         elif abs(along.dot(toward)) < 1e-4:
             lines._line(np.array(low), np.array(high))

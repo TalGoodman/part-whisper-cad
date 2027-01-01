@@ -91,6 +91,7 @@ def test_the_real_functions() -> None:
             assert (await workers.export(bracket, "step")).startswith(b"ISO-10303-21;")
             renamed = bracket.model_copy(update={"name": "Another name"})
             assert b"# Another name" in await workers.export(renamed, "script")
+            assert (await workers.export(renamed, "pdf")).startswith(b"%PDF-")
             assert await failure(workers.export(bracket, "3mf")) == "no_print_direction"
             printing = PrintResult(
                 recipe_hash=recipe_hash(bracket),

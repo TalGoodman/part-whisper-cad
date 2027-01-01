@@ -67,10 +67,10 @@ EDGE = 10.0
 """From the edge of the paper to the frame"""
 SCALES = tuple(
     value * ten
-    for ten in (1000, 100, 10, 1, 0.1, 0.01, 0.001, 0.0001)
+    for ten in (1000, 100, 10, 1, 0.1, 0.01, 0.001)
     for value in ((1,) if ten == 1000 else (5, 2, 1))
 )
-"""1000:1, 500:1, 200:1, 100:1 and so on down to 1:10000, the scales of ISO 5455"""
+"""1000:1, 500:1, 200:1, 100:1 and so on down to 1:1000, the scales of ISO 5455"""
 VISIBLE, THIN = 0.35, 0.18
 """Widths of thick and thin lines in mm, one of the line groups of ISO 128"""
 DASHED = (1.6, 0.8)
@@ -393,7 +393,6 @@ class _Text:
     size: float
     bold: bool = False
     gray: float = 0.0
-    align: str = "left"
 
 
 @dataclass(slots=True)
