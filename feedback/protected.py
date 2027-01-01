@@ -32,7 +32,9 @@ CODE = re.compile(
     r"|README\.md|docs/ARCHITECTURE\.md|docs/gallery/README\.md"
 )
 WORDS = re.compile(
-    r"(?i)warn|danger|caution|safety|strength|stress|price|feedback|api[ _-]?key|password|secret"
+    r"(?i)warn|danger|caution|safety|strength|stress|feedback|api[ _-]?key|password|secret"
+    # What a request may cost, and the question before it
+    r"|price|cost|usd|dollar|confirm|limit"
 )
 """A changed line with one of these, in a file of CODE, is for the owner too."""
 RECORDS = re.compile(

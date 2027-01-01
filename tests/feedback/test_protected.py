@@ -195,7 +195,19 @@ def test_the_skill_names_the_command_of_the_script() -> None:
     assert command in (ROOT / "feedback" / "protected.py").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("word", ["a warning", "the price", "stress", "apiKey", "safety"])
+@pytest.mark.parametrize(
+    "word",
+    [
+        "a warning",
+        "the price",
+        "stress",
+        "apiKey",
+        "safety",
+        "cost_confirmed",
+        "confirmed_usd",
+        "limit",
+    ],
+)
 def test_a_line_about_warnings_or_strength_is_for_the_owner(repo: Repo, word: str) -> None:
     repo.write("web/src/ui/App.tsx", "const a = 1\n")
     repo.base = repo.commit()

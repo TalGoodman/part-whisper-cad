@@ -325,6 +325,13 @@ def test_report_escapes_texts_and_checks_pictures(client: TestClient, body: dict
     assert "can't prove" in html
 
 
+def test_a_report_repeats_no_promise_from_a_file(client: TestClient, body: dict[str, Any]) -> None:
+    body["recipe"]["summary"] = "A wall bracket. It is certified and safely holds 500 kg."
+    page = client.post("/api/report", json=body).text
+    assert "A wall bracket." in page
+    assert "500 kg" not in page
+
+
 def test_a_report_without_checks_shows_what_is_missing(
     client: TestClient, body: dict[str, Any]
 ) -> None:
