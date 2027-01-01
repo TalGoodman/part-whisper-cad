@@ -130,9 +130,9 @@ The values are for the temper T6. The app says so, because softer tempers are mu
   reserved up to 8.7 GB. Under the limit of the app (6 GB reserved) it makes do with less, and the same check
   reaches the same result.
 - When SuperLU runs out of memory, it never gives back what it has, up to 4 GB in a test. Everything that the
-  same process calculates later then lacks this memory. So the free memory is looked up first. SuperLU asks for 720 bytes per
-  entry of the matrix (30 times its size) and halves this until it fits. In three thin parts it needed a
-  sixth to a quarter of it. It starts only when a quarter and 300 MB more are free, and is made to take less when
+  same process calculates later then lacks this memory. So the free memory is looked up first. SuperLU asks
+  for 720 bytes per entry of the matrix and halves this until it fits. In three thin parts it needed a sixth
+  to a quarter of it. It starts only when a quarter and 300 MB more are free, and is made to take less when
   almost nothing would be left beside it. **Own decisions**, from measurements with SciPy 1.18.
 - After 140 seconds no calculation goes on, and the app uses what is done by then. Without this, the limit of
   180 seconds for a whole check would end it without any result. The direct solution can't be stopped, so it
@@ -234,7 +234,7 @@ moment there. In two stepped joints with known moment, 20 to 30% were missing. S
 
 When a neck is bent in two directions at once, the highest stress is in its corner. No line lies there: the
 outermost one stands in the middle of its share of the edge, which can be a sixth of the edge length away from the
-end, and it is averaged with its neighbor. In a neck of 3 × 3 mm that alone lowers 112 MPa to less than 75. So
+end, and it is averaged with its neighbor. In a neck of 3 × 3 mm that alone lowers 112 MPa to about 75. So
 the second bending moment is taken from the whole cross-section, at 15 × 15 points, and the part of its stress
 that the outermost line does not show is added there. For a long neck, only the part next to the corner counts,
 up to five times as long as the neck is thick. This is done only when the smaller moment causes at least a
