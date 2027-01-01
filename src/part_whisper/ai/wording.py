@@ -7,6 +7,7 @@ check may say something about strength, so such claims are cut out here.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _PURPOSE = re.compile(
     r",?\s*(?:\band\s+)?(?:\b(?:is|are|was)\s+)?"
@@ -47,6 +48,44 @@ def without_claims(text: str) -> str:
             if not sentence.endswith((".", "!", "?")):
                 sentence += "."
         kept.append(sentence)
+    return " ".join(kept)
+
+
+ADDRESS = re.compile(
+    r"\b(?:https?|ftp)\b\S*|\bwww\.\S+|(?<!\S)[a-z][\w-]*(?:\.[\w-]+)*\.[a-z]{2,10}(?:[/?#]\S*)?(?!\S)"
+    r"|\S+@\S+|<[^<>]{0,60}>",
+    re.IGNORECASE,
+)
+CHECKED = re.compile(
+    r"\b(?:tested|approved|verified|certif\w*|checked|inspected|proven|proof|warrant\w*|guarantee\w*"
+    r"|unbreakable|indestructible|official\w*|licen[sc]ed|part[- ]?whisper\w*"
+    r"|geprüft\w*|getestet\w*|zertifizier\w*|zugelassen\w*|garantier\w*|unzerbrechlich\w*|bruchfest\w*"
+    r"|bruchsicher\w*|sicher\w*|stabil\w*|belastbar\w*|bestanden|tüv|tuev|tuv|ce|ul)\b"
+    r"|\b(?:checks? passed|pass(?:ed|es)? (?:all|every|the|its)|all checks|requirements? met"
+    r"|looks ok)\b"
+    r"|\b(?:din|iso|en|gs)[- ](?:mark\w*|listed|norm\w*|conform\w*|compliant|\d{3,})|^(?:din|iso)$"
+    r"|(?<!\w)ה?(?:בדוק|נבדק|מאושר|בטוח|חזק|מובטח|בלתי שביר)",
+    re.IGNORECASE,
+)
+_SECRET = re.compile(
+    r"\b(?:api|(?:access|secret|private|your) keys?|password|passwort|kennwort|token|credit card"
+    r"|account|log ?in|sign ?in|install\w*|download\w*|paste|email|e-mail|phone number|call us"
+    r"|visit)\b|סיסמ",
+    re.IGNORECASE,
+)
+
+
+def words_of_the_ai(text: str) -> str:
+    """The few words of an AI that the user reads, such as a question back. An AI can repeat what
+    somebody has hidden in a text. So sentences with an address, with a promise or with a wish for a
+    key or a password are left out."""
+    plain = unicodedata.normalize("NFKC", text)
+    plain = "".join(c for c in plain if unicodedata.category(c) not in {"Cf", "Cc", "Co", "Cs"})
+    kept = [
+        sentence
+        for sentence in re.split(r"(?<=[.!?])\s+", without_claims(plain))
+        if not any(pattern.search(sentence) for pattern in (ADDRESS, CHECKED, _SECRET))
+    ]
     return " ".join(kept)
 
 

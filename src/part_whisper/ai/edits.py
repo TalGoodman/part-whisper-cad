@@ -422,6 +422,12 @@ class _Editor:
                 sure = self.load_answer or said.about_a_load(self.text) or _is(old, replaced)
                 if not sure:
                     raise LoadUnclear([f"{_amount(new)} in all", f"{_amount(old)} in all"])
+                # "Target weight 200 g" for a part that holds 5 kg is rather about the part itself.
+                much_less = _newtons(new) * 10 < _newtons(old)
+                carries = said.carries(said.without_supports(self.text))
+                if much_less and not carries and not self.load_answer:
+                    own = f"It may weigh at most {_amount(new)} itself"
+                    raise LoadUnclear([f"{_amount(new)} in all", own])
         elif new.source != "user" and not said.carries(self.text):
             raise DraftProblem(["the user named no load. Leave set_load out"])
         self.data["requirements"]["load"] = new.model_dump()
@@ -592,10 +598,14 @@ def _amount(load: LoadRequirement) -> str:
     return f"{load.mass_kg:g} kg" if load.mass_kg else f"{load.force_n:g} N"
 
 
+def _newtons(load: LoadRequirement) -> float:
+    return load.force_n or (load.mass_kg or 0) * said.GRAVITY
+
+
 def _is(load: LoadRequirement, text: str) -> bool:
     """The only weight in the text is this load."""
     found = said.weights(text)
-    newtons = load.force_n or (load.mass_kg or 0) * said.GRAVITY
+    newtons = _newtons(load)
     return len(found) == 1 and abs(found[0].newtons - newtons) <= 0.03 * newtons
 
 

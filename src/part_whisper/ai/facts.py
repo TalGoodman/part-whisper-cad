@@ -221,13 +221,18 @@ def settle_load(
     text = next((text for text in texts if said.weights(text)), "")
     found = said.weights(text)
     if load and not found and any(said.own_weight(text) for text in texts):
-        return None, []  # the only weight is the one of the part itself
+        return None, []  # the only weight is the one of the part itself. The answer says so
     if load and not sure and len(found) == 1 and said.unclear_weight(text):
-        return load, [f"{found[0]} in all", f"It may weigh at most {found[0]} itself"]
+        return load, [f"{found[0]} in all", own_weight_choice(found[0])]
     if not found or (load is None and not sure and not said.carries(text)):
         return load, []
     if len(found) > 1:
         choices = [str(weight) for weight in found[:4]]
+        unclear = [w for w in found if said.who_weighs(text, w.start) == "open"]
+        if len(found) == 2 and len(unclear) == 1:
+            (own,), (other,) = unclear, [w for w in found if w is not unclear[0]]
+            both = f"{other}, and it may weigh at most {own} itself"
+            return load, [both, f"{_sum(found)} in all"]
         # "1,200 kg" is one number that can be read in two ways, and not two loads.
         apart = len({weight.start for weight in found}) == len(found)
         return load, [*choices, f"{_sum(found)} in all"] if apart else choices
@@ -240,6 +245,10 @@ def settle_load(
         both = (f"{weight.value * n:g} {weight.unit} in all" for n in (each, times))
         return load, list(both)
     return _as_said(weight, load, each), []
+
+
+def own_weight_choice(weight: said.Weight) -> str:
+    return f"It may weigh at most {weight} itself"
 
 
 def _sum(found: Sequence[said.Weight]) -> str:
@@ -452,20 +461,17 @@ def asks_no_supports(text: str) -> bool:
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
     groups = said.screw_groups(text)
-    times = 1
-    if not groups:
-        times = max(
-            (said.rows_before(text, m.start()) for m in _HOLES_FOR.finditer(text)), default=1
-        )
-    if times == 1 and len(groups) < 2:
-        times = _times(text)
+    rows = said.rows_of_screws(text)
+    if rows and (not groups or (len(groups) == 1 and groups[0].count in rows)):
+        return rows[1]
+    times = _times(text) if len(groups) < 2 else 1
     if times > 1:
         one = groups[0].count if groups else screws.count
         if said.said_plain(one, text):
             return one * times
         return one if one % times == 0 and said.said_plain(one // times, text) else None
     if groups:
-        return _count_of(screws, groups)
+        return _count_of(screws, groups, text)
     # The one of "a grip for one drawer" counts no screws.
     named = screws.count > 1 and said.said_plain(screws.count, text)
     return screws.count if named else None
@@ -473,7 +479,8 @@ def said_count(screws: SaidScrews, text: str) -> int | None:
 
 _PARTS_WITH_HOLES = re.compile(
     r"\b(two|three|four|zwei|drei|vier|[234]) (?:[\w-]+ ){0,2}?"
-    r"(?:legs|arms|flanges|wings|sides|schenkel|arme|flügel|seiten)\b",
+    r"(?:legs|arms|flanges|wings|sides|leaves|halves|tabs|ears|lugs|ends|feet|schenkel|arme|flügel"
+    r"|seiten|laschen)\b",
     re.IGNORECASE,
 )
 _HOLES_EACH = re.compile(
@@ -485,12 +492,6 @@ _HOLES_EACH = re.compile(
 _SPELLED = {"two": 2, "zwei": 2, "three": 3, "drei": 3, "four": 4, "vier": 4}
 
 
-_HOLES_FOR = re.compile(
-    r"\b(?:\d{1,2}|[^\W\d_]+) (?:holes for|löcher für) (?:[^\W\d_]+ )?M ?\d", re.IGNORECASE
-)
-""" "2 rows of 3 holes for M4" """
-
-
 def _times(text: str) -> int:
     """ "Two legs, each with two holes" wants four holes."""
     parts = _PARTS_WITH_HOLES.search(text)
@@ -500,7 +501,7 @@ def _times(text: str) -> int:
     return _SPELLED.get(word) or int(word)
 
 
-def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup]) -> int | None:
+def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup], text: str) -> int | None:
     """The count of the group with this size. When several groups can be meant, the count of the AI
     stays if the text supports it: one of the numbers, or all of them together."""
     size = float(screws.size[1:])
@@ -508,12 +509,22 @@ def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup]) -> int | No
         (group,) = groups
         # "One screw at each corner", "two at the top and the same at the bottom"
         several = group.again and screws.count > group.count and screws.count % group.count == 0
+        if not several and said.the_same_there(text):
+            return 2 * group.count
         return screws.count if several else group.count
     sized = [g for g in groups if g.diameter is not None]
     same = [g.count for g in sized if abs((g.diameter or 0) - size) < 0.9]
     open_ones = [g.count for g in groups if g.diameter is None]
     if len(same) == 1 and (len(sized) > 1 or not open_ones):
         return same[0]
+    if len(same) == 1 and groups[0].diameter is not None:
+        first, more = same[0], sum(open_ones)
+        if more == first and not any(g.joined for g in groups[1:2]):
+            return first  # "4 M5 screws, two into the wall and two into the shelf"
+        if groups[1].joined:
+            return first + more  # "two into the wall and one into the shelf"
+        # "3 M4 screws, one in the middle" are three. "Two at the top, two below" can be four
+        return first + more if more > 1 and screws.count == first + more else first
     counts = [*same, *open_ones]
     return screws.count if screws.count in {*counts, sum(counts)} else None
 

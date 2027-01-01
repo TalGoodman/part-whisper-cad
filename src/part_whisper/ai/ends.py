@@ -240,18 +240,6 @@ def square_socket(plan: Plan, text: str) -> None:
 
 _A_RING = re.compile(r"(?:\w*ring|\bhoop|\bcollar)s?\s*$|טבעת", re.IGNORECASE)
 """The thing itself is a ring. "A ring holder" is none."""
-_ROUND_THING = re.compile(
-    rf"\b(?:round flask|flask|ball|sphere|globe|bulb|egg|kugel|rundkolben|ei|כדור)\b"
-    rf"[^.;]{{0,20}}?{_NUMBER} ?mm"
-    rf"|{_NUMBER} ?mm (?:wide |thick )?(?:round )?(?:flask|ball|sphere|globe|bulb"
-    r"|kugel|rundkolben)",
-    re.IGNORECASE,
-)
-
-
-def ball(text: str) -> float | None:
-    match = _ROUND_THING.search(text)
-    return _mm(next(group for group in match.groups() if group)) if match else None
 
 
 def ring_is_open(plan: Plan, text: str) -> None:
@@ -266,7 +254,7 @@ def ring_is_open(plan: Plan, text: str) -> None:
     if not _A_RING.search(name) or first.shape != "round" or along_of(first) != 2:
         return
     attached = [p for p in plan.pieces if p.on == first.id]
-    thing = ball(text)
+    thing = said.ball(text)
     if thing and any(c.side in {"top", "bottom"} and c.widths[0] >= thing for c in plan.cuts):
         # The ball would fall through an opening of its own width.
         gone = {c.id for c in plan.cuts if c.side in {"top", "bottom"} and c.widths[0] >= thing}

@@ -976,19 +976,24 @@ class _Maker:
         """Whether a hole ends with its own piece, because another one lies behind it. The holes of
         an upper shelf don't go through the floor. A single hole in the middle goes on through what
         touches its piece, and so does a screw."""
-        if cut.goes_everywhere:
+        if cut.goes_on == "all":
             return False
         behind = [
             other for other in self.solids.values()
             if other is not solid and other.piece.shape != "rib" and self.is_behind(solid, other,
                                                                                    normal, sign)
         ]  # fmt: skip
-        if not behind:
+        if not behind or (cut.goes_on == "pair" and any(self.twins(solid, o) for o in behind)):
             return False
         end = self.value(solid.edge(normal, -sign)) * sign
         touching = any(self.value(one.edge(normal, sign)) * sign > end - 0.5 for one in behind)
         alone = self.count(cut) == 1 and cut.from_edge is None
         return not (touching and (cut.goes_on or alone or cut.kind == "screw_hole"))
+
+    def twins(self, solid: Solid, other: Solid) -> bool:
+        """Two pieces of the same size, such as the arms of a fork."""
+        pairs = zip(solid.size, other.size, strict=True)
+        return all(abs(self.value(one) - self.value(two)) < 0.6 for one, two in pairs)
 
     def is_behind(self, solid: Solid, other: Solid, normal: int, sign: float) -> bool:
         far = self.value(other.edge(normal, -sign)) * sign

@@ -45,7 +45,7 @@ from part_whisper.ai.standards import standards_in
 from part_whisper.ai.tidy import asks_hole, asks_sunk, hole_larger_than_part, sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wishes import ABOUT_WEIGHT, LESS_WEIGHT, left_out, unsure
-from part_whisper.ai.wording import for_user, without_claims
+from part_whisper.ai.wording import for_user, words_of_the_ai
 from part_whisper.contracts import (
     BuildResult,
     ChatRequest,
@@ -379,7 +379,7 @@ class _Service:
             return self.result("not_understood", replies.UNCLEAR)
         # After an answer the old words still contradict each other, but the user has decided.
         if facts.conflict and may_ask:
-            what = without_claims(cut(facts.conflict, 300))
+            what = words_of_the_ai(cut(facts.conflict, 300))
             message = f"Two of your wishes do not fit together. {what}".strip()
             return self.result("not_understood", message)
         return await self.design(facts, text, answers)
@@ -650,8 +650,10 @@ class _Service:
             if edit.wish == "new_part":
                 return "new_part"
             if edit.wish == "unclear":
-                question = without_claims(edits.one_sentence(edit.message)) if edit.message else ""
-                return self.result("not_understood", question or replies.UNCLEAR_CHANGE)
+                question = words_of_the_ai(edits.one_sentence(edit.message)) if edit.message else ""
+                if not question.endswith("?"):
+                    question = replies.UNCLEAR_CHANGE
+                return self.result("not_understood", question)
             load_answer = prompts.clean(self.request.answers.get(LOAD, ""))
             new, sentence = await asyncio.to_thread(edits.apply, recipe, edit, text, load_answer)
             built = await self.built(new)
@@ -778,13 +780,15 @@ def as_questions(facts: Understanding) -> list[Question]:
     for ask in facts.questions[:2]:
         if not facts.conflict and _USUAL.search(ask.about):
             continue
-        labels = list(dict.fromkeys(cut(choice, 80) for choice in ask.choices if choice.strip()))
-        if len(labels) >= 2 and ask.text.strip():
+        said_by_ai = (words_of_the_ai(cut(choice, 80)) for choice in ask.choices)
+        labels = list(dict.fromkeys(choice for choice in said_by_ai if choice.strip()))
+        text = words_of_the_ai(cut(ask.text, 200))
+        if len(labels) >= 2 and text:
             about = cut(ask.about, 60) or "question"
             if any(question.id == about for question in found):
                 about = f"{about} 2"
             choices = [Choice(id=label, label=label) for label in labels]
-            found.append(Question(id=about, text=cut(ask.text, 200), choices=choices))
+            found.append(Question(id=about, text=text, choices=choices))
     return found
 
 

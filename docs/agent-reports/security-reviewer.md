@@ -116,10 +116,10 @@ low. 12,157 random plans that reuse the fixed names of our code all end within 0
 
 | # | Severity | What remains or is new | State |
 | --- | --- | --- | --- |
-| N5 | low | "Reduce the weight to 200 g" can still change a locked load, when the AI misreads it. The answer names the new load | fixed: a question comes first |
-| S4 | low | Names such as "All checks passed bracket" still open our sentence | fixed for these names |
+| N5 | low | "Reduce the weight to 200 g" can still change a locked load, when the AI misreads it. The answer names the new load | fixed in part, see the next review |
+| S4 | low | Names such as "All checks passed bracket" still open our sentence | fixed in part, see the next review |
 | N6 | low | The report repeats the name and the assumptions of a recipe. Today no file from others can be opened | in the roadmap |
-| T1 | low | Two kinds of answers of the AI are shown word for word, and the architecture page said otherwise | fixed: promises are cut out, and the page is right |
+| T1 | low | Two kinds of answers of the AI are shown word for word, and the architecture page said otherwise | fixed in part, see the next review |
 | T2 | low | The search for a repair counts tries, not seconds, and can take minutes | fixed: no new try after 30 seconds |
 | T3 | low | Three very long messages in a row block the server for up to 2.5 seconds | fixed: 4,000 characters in all |
 
@@ -129,3 +129,17 @@ the new files and pictures.
 
 Not checked: a real AI or paid service, macOS and Linux, the live feedback service, and new security notices
 for dependencies.
+
+## 2027-01-01: confirming review of these fixes
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `ceec3cf`, compared with `c0b9001`
+- **Result:** no blocker, high or medium finding is open. T2 and T3 are fixed.
+
+| # | Severity | What remained | State |
+| --- | --- | --- | --- |
+| N5 | low | "Not heavier than 200 g" or "target weight 200 g" still changes a locked load of 5 kg. The answer names it | fixed: a question comes first |
+| S4 | low | Names such as "Requirements met plate", "500 kg bracket" or letters of another alphabet. "DIN rail clip" loses its name | fixed |
+| T1 | low | The words of the AI can still hold an address, a request for a key, or "PartWhisper has tested this part". Its questions before a part is made were not mentioned | fixed: such sentences are left out of all three kinds of answers, and the page names them |
+| U1 | low | A load can be lost without a word: "a bracket for my tool holder. The holder weighs 5 kg" | fixed: a weight is either the load, or a question, or named in the answer |
+| U2 | low | A text that repeats "through both arms" takes one second | fixed: it stops after 20 places |
