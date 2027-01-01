@@ -16,6 +16,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from part_whisper.ai.keys import KeyStoreError
+from part_whisper.ai.layout import lay_out
 from part_whisper.contracts import (
     BuildResult,
     ChatResult,
@@ -330,6 +331,18 @@ def test_a_report_repeats_no_promise_from_a_file(client: TestClient, body: dict[
     page = client.post("/api/report", json=body).text
     assert "A wall bracket." in page
     assert "500 kg" not in page
+
+
+def test_a_report_describes_the_part_with_its_newest_sizes(
+    client: TestClient, body: dict[str, Any]
+) -> None:
+    name = body["recipe"]["name"]
+    body["recipe"]["summary"] = f"{name}, 1 x 2 x 3 mm, with 9 holes for M8 screws."
+    page = client.post("/api/report", json={**body, "pictures": []}).text
+    width, depth, height = lay_out(Recipe.model_validate(body["recipe"])).size
+    assert f"{name}, {width:g} x {depth:g} x {height:g} mm" in page
+    assert "1 x 2 x 3 mm" not in page
+    assert "9 holes" not in page
 
 
 def test_a_report_without_checks_shows_what_is_missing(

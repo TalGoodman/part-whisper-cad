@@ -157,6 +157,16 @@ def size(
 
 
 @check
+def at_least(result: ChatResult, built: BuildResult | None, size: list[float]) -> Outcome:
+    """Width, depth and height are not smaller than this. An arm of 12 mm is no shelf bracket."""
+    found = list(_layout(result).size)
+    if built and built.measurements:
+        found = list(built.measurements.size)
+    ok = all(f >= least - 0.05 for f, least in zip(found, size, strict=True))
+    return verdict(ok, f"the part is {' x '.join(f'{f:.1f}' for f in found)}, smaller than {size}")
+
+
+@check
 def fits_into(result: ChatResult, built: BuildResult | None, size: list[float]) -> Outcome:
     found = sorted(_layout(result).size)
     if built and built.measurements:

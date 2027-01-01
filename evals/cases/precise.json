@@ -34,5 +34,18 @@
    {"check": "size", "size": [29.4, 29.4, null]},
    {"check": "opening", "size": [25, 25], "side": "bottom"}
   ]
+ },
+ {
+  "id": "milestone_bracket",
+  "message": "a wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports",
+  "tags": ["load", "screws", "print"],
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "load", "mass_kg": 5, "direction": [0, 0, -1]},
+   {"check": "holes", "count": 2, "diameter": [4.3, 4.8]},
+   {"check": "at_least", "size": [15, 45, 20]}
+  ]
  }
 ]
