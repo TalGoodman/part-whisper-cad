@@ -12,10 +12,20 @@ from evals.checks import run_check
 
 from evals import run
 from part_whisper.ai import prompts
-from part_whisper.contracts import BuildResult, ChatResult, Choice, MeasuredHole, Measurements
+from part_whisper.ai.draft import Draft, complete
+from part_whisper.ai.facts import Understanding
+from part_whisper.contracts import (
+    BuildResult,
+    ChatResult,
+    Choice,
+    MeasuredHole,
+    Measurements,
+    RequirementRow,
+)
 from part_whisper.contracts import Question as Asked
+from part_whisper.geometry import build_part, describe
 from part_whisper.recipe.schema import Recipe
-from tests.ai.helpers import example
+from tests.ai.helpers import DRAFTS, example
 
 BRACKET = example("wall_bracket")
 
@@ -256,3 +266,42 @@ def test_asking_back_can_be_a_good_answer() -> None:
     asked = ChatResult(kind="questions", message="How wide?")
     assert state({"check": "load", "mass_kg": 2, "if_recipe": True}, result=asked) == "passed"
     assert state({"check": "load", "mass_kg": 2}, result=asked) == "failed"
+
+
+def test_the_everyday_cases_are_checked_for_their_purpose() -> None:
+    files = ("everyday", "everyday_fair", "everyday_second")
+    cases = [case for name in files for case in run.load_cases(only=name)]
+    assert len(cases) >= 50
+    assert {"english", "german", "hebrew"} <= {tag for case in cases for tag in case.tags}
+    for case in cases:
+        names = [spec["check"] for spec in case.checks]
+        assert {"builds", "good_rows", "nothing_extra"} <= set(names), case.id
+        # The checks know these names. A typing error would raise here.
+        for spec in case.checks:
+            run_check(spec, answer(), measured())
+
+
+def test_a_closed_end_is_seen_in_the_built_part() -> None:
+    def built(name: str) -> BuildResult:
+        draft = Draft.model_validate(DRAFTS[name]["draft"])
+        facts = Understanding(wish="part", shape="outline", task="x")
+        return describe(build_part(complete(draft, facts, "x")[0]))
+
+    closed = {"check": "ends", "open": [0, 0], "hollow": True}
+    assert state(closed) == "not_checked"
+    assert state(closed, built("cap")) == "passed"
+    assert state(closed, built("ring")) == "failed"
+    assert state({"check": "ends", "open": [0.3, 1]}, built("ring")) == "passed"
+
+
+def test_unasked_decoration_and_bad_rows_fail() -> None:
+    assert state({"check": "nothing_extra"}) == "passed"
+    data = BRACKET.model_dump()
+    edge = [{"kind": "around", "face": "body.top"}]
+    data["features"].append({"type": "chamfer", "id": "bevel", "edges": edge, "size": 1})
+    beveled = answer(Recipe.model_validate(data))
+    assert state({"check": "nothing_extra"}, result=beveled) == "failed"
+    row = RequirementRow(id="screws_1", asked="Holes", got="1", status="not_met")
+    assert state({"check": "good_rows"}, measured()) == "passed"
+    bad = measured().model_copy(update={"rows": [row]})
+    assert state({"check": "good_rows"}, bad) == "failed"

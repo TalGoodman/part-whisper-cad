@@ -95,7 +95,10 @@ CASES: list[tuple[str, dict[str, Any]]] = [
             load={"said": "1 kg", "value": 1, "unit": "kg", "direction": "down"},
         ),
     ),
-    ("foot 60 mm wide and 30 mm high", facts(shape="foot", sizes=[size("width", 60), size("height", 30)])),
+    (
+        "foot 60 mm wide and 30 mm high",
+        facts(shape="foot", sizes=[size("width", 60), size("height", 30)]),
+    ),
     ("an egg cup", facts(shape="cup")),
     ("holder for 4 AA batteries", facts(shape="rack")),
 ]  # fmt: skip
