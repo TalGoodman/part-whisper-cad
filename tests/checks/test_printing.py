@@ -9,7 +9,16 @@ import numpy as np
 import pytest
 
 from part_whisper.checks import printing
-from part_whisper.checks.printing import DIRECTIONS, Overhang, explain, look_from, rank, read_model
+from part_whisper.checks.printing import (
+    DIRECTIONS,
+    Overhang,
+    Stand,
+    explain,
+    firmer,
+    look_from,
+    rank,
+    read_model,
+)
 from part_whisper.contracts import PrinterSettings, Verdict
 from tests.checks.parts import bracket, built, example_recipe, reference_solid, triangulate
 
@@ -146,13 +155,120 @@ def test_the_box_prints_standing() -> None:
     assert look(solid, "z-").needs_supports
 
 
+# ---------------------------------------------------------------------- falling over
+
+
+def rod(diameter: float, height: float) -> cq.Workplane:
+    return cq.Workplane("XY").circle(diameter / 2).extrude(height)
+
+
+def test_a_tall_thin_rod_could_fall_over() -> None:
+    """A rod of 10 x 150 mm. Its foot is 10 mm wide, 78.5 mm2."""
+    stand = look(rod(10, 150).val()).stand
+    assert stand.could_fall
+    assert stand.width == pytest.approx(10, rel=0.02)
+    assert stand.area == pytest.approx(np.pi * 25, rel=0.02)
+    # By hand: I = pi d^4 / 64, and the brim is H^2 d / I / 1920 * 300.
+    by_hand = 150**2 * 10 / (np.pi * 10**4 / 64) / 1920 * 300
+    assert stand.brim == pytest.approx(by_hand, rel=0.06)
+    assert stand.useful_brim == 18
+    assert not stand.leans
+
+
+def test_the_same_rod_is_fine_when_it_is_short() -> None:
+    """The limit for a rod of 10 mm is a height of about 40 mm."""
+    assert not look(rod(10, 36).val()).stand.could_fall
+    assert look(rod(10, 43).val()).stand.could_fall
+
+
+def test_a_thin_upright_wall_could_fall_over() -> None:
+    """Its foot is long, but only 2 mm wide. Lying flat it is fine."""
+    wall = box(100, 2, 80).val()
+    assert look(wall, "z+").stand.could_fall
+    assert look(wall, "z+").stand.width == pytest.approx(2)
+    assert not look(wall, "y+").stand.could_fall
+
+
+def test_a_turned_and_moved_wall_is_judged_like_a_straight_one() -> None:
+    straight = look(box(100, 3, 80).val()).stand
+    turned = box(100, 3, 80).rotate((0, 0, 0), (0, 0, 1), 33).translate((70, -40, 5))
+    turned = look(turned.val()).stand
+    assert turned.width == pytest.approx(3)
+    assert turned.brim == pytest.approx(straight.brim)
+
+
+def test_a_tall_part_with_a_wide_foot_stands_firmly() -> None:
+    pole = rod(10, 150)
+    assert look(pole.val()).stand.could_fall
+    assert not look(pole.union(rod(60, 4)).val()).stand.could_fall
+
+
+@pytest.mark.parametrize("size", [(100, 80, 3), (40, 40, 2), (10, 10, 1), (200, 15, 5)])
+def test_a_flat_plate_stands_firmly(size: tuple[float, float, float]) -> None:
+    stand = look(box(*size).val()).stand
+    assert not stand.could_fall
+    assert stand.brim < 1
+    assert stand.area == pytest.approx(size[0] * size[1])
+
+
+def test_small_feet_far_apart_stand_firmly() -> None:
+    """Four feet touch the bed with only 64 mm2. What counts is how far apart they are."""
+    table = box(60, 60, 50).translate((0, 0, 50))
+    for x in (-28, 28):
+        for y in (-28, 28):
+            table = table.union(box(4, 4, 51).translate((x, y, 0)))
+    stand = look(table.val()).stand
+    assert stand.area == pytest.approx(64)
+    assert stand.width == pytest.approx(60)
+    assert not stand.could_fall
+    # The same area in one place does not hold the same part.
+    assert look(box(60, 60, 50).translate((0, 0, 50)).union(box(8, 8, 51)).val()).stand.could_fall
+
+
+@pytest.mark.parametrize(("height", "warned"), [(39.9, False), (40, True), (40.1, True)])
+def test_a_part_exactly_at_the_limit(height: float, warned: bool) -> None:
+    """Foot 24 x 5 mm: I = 24 * 5^3 / 12 = 250, and 40^2 * 5 / 250 / 1920 * 300 = 5 mm of brim."""
+    stand = look(box(24, 5, height).val()).stand
+    assert stand.brim == pytest.approx(5 * (height / 40) ** 2)
+    assert stand.could_fall == warned
+
+
+@pytest.mark.parametrize(("out", "leans"), [(20, False), (70, True)])
+def test_a_part_that_leans_out_over_its_foot(out: float, leans: bool) -> None:
+    """A low part with an arm. Its center of mass is beside the foot when the arm is long."""
+    foot = box(20, 20, 20)
+    arm = box(out, 20, 20).translate((10 + out / 2, 0, 20))
+    stand = look(foot.union(box(20, 20, 20).translate((0, 0, 20))).union(arm).val()).stand
+    middle = (40 * 0 + out * (10 + out / 2)) / (40 + out)
+    assert stand.leans == leans
+    assert stand.lean == pytest.approx(max(middle - 10, 0), abs=1e-3)
+    assert stand.could_fall == leans
+    assert not stand.too_tall
+    assert stand.useful_brim == 5
+
+
+def test_a_round_rod_on_its_side_stands_on_a_narrow_strip() -> None:
+    """Nothing of it is flat, but the first layer makes a strip of 2 * sqrt(10 * 0.1) = 2 mm."""
+    lying = look(rod(10, 60).val(), "x+")
+    assert lying.contact == 0
+    assert lying.stand.width == pytest.approx(2, abs=0.8)
+    assert not lying.stand.could_fall
+    pencil = rod(10, 60).union(cq.Workplane("XY").sphere(5))
+    assert look(pencil.val()).stand.could_fall
+
+
 # ------------------------------------------------------------------------- choosing
 
 
 def view(
-    area: float = 0, contact: float = 1000, size: tuple[float, ...] = (50, 50, 50)
+    area: float = 0,
+    contact: float = 1000,
+    size: tuple[float, ...] = (50, 50, 50),
+    brim: float = 0,
 ) -> Overhang:
-    return Overhang(np.zeros(0, dtype=np.int64), area, contact, size[2], (size[0], size[1]), False)
+    nothing = np.zeros(0, dtype=np.int64)
+    stand = Stand(area=contact, width=min(size[:2]), brim=brim, lean=0)
+    return Overhang(nothing, area, contact, size[2], (size[0], size[1]), False, stand)
 
 
 def test_a_long_part_may_be_turned_on_the_print_bed() -> None:
@@ -182,6 +298,50 @@ def test_strength_and_supports_are_weighed_together() -> None:
     assert best(strong_with, border_without, no_supports=False) == 0
     # Equal otherwise: the stronger one wins, but not for a tiny difference.
     assert best(("looks_ok", 1.1, 0), ("looks_ok", 1.6, 0), no_supports=True) == 1
+
+
+def test_falling_over_decides_only_between_equal_directions() -> None:
+    printer = PrinterSettings()
+
+    def order(one: Overhang, other: Overhang, *spares: float | None) -> bool:
+        """Is the first one chosen?"""
+        ranks = [
+            rank(v, printer, "looks_ok" if s else None, s, no_supports=False)
+            for v, s in zip((one, other), spares, strict=True)
+        ]
+        return ranks[0] < ranks[1]
+
+    firm, falls = view(contact=100), view(contact=1000, brim=9)
+    # Equal in strength and supports: the firm one, although its foot is smaller.
+    assert order(firm, falls, None, None)
+    assert order(firm, falls, 1.2, 1.2)
+    # Never at the cost of strength or supports.
+    assert order(falls, firm, 1.6, 1.1)
+    assert order(falls, view(area=200), 1.2, 1.2)
+    assert order(falls, view(area=200), None, None)
+
+
+def test_another_direction_is_named_only_when_it_passes_too() -> None:
+    printer = PrinterSettings()
+    falls, firm = view(contact=50, brim=9), view(contact=300)
+
+    def found(other: Overhang, verdict: Verdict | None) -> int | None:
+        return firmer(0, [falls, other, falls], ["looks_ok", verdict, "looks_ok"], printer)
+
+    assert found(firm, "looks_ok") == 1
+    assert found(firm, None) == 1
+    assert found(firm, "borderline") is None
+    assert found(view(area=100), "looks_ok") is None
+    assert found(view(size=(50, 50, 400)), "looks_ok") is None
+    assert found(falls, "looks_ok") is None
+
+
+def test_the_reason_does_not_praise_a_part_that_could_fall_over() -> None:
+    views = [view(contact=78, brim=40), *[view(500)] * 5]
+    text = explain(0, views, [None] * 6, [None] * 6, PrinterSettings())
+    assert "lies well" not in text
+    assert "does not stand firmly" in text
+    assert text.count(".") == 1
 
 
 def test_the_reason_is_one_sentence() -> None:
