@@ -179,8 +179,7 @@ class Meter:
                     continue
                 step = surface.data[3] - original.data[3]
                 if not any(
-                    original.holds(point - original.normal * step)
-                    for point in surface.samples() or surface.samples(16)
+                    original.holds(point - original.normal * step) for point in surface.inner_points
                 ):
                     continue
                 distance = abs(step)
@@ -585,7 +584,7 @@ class Meter:
 
     def _good_place(self, one: _Surface, other: _Surface) -> cq.Vector:
         """A point on one face, opposite the other face, as far to the front right as possible."""
-        points = [vertex.Center() for vertex in one.face.Vertices()] + one.samples()
+        points = [vertex.Center() for vertex in one.face.Vertices()] + one.inner_points
         height = self._on(other)
         opposite = [
             point
@@ -672,7 +671,7 @@ class Meter:
             size = self._chamfer_size(surface) if chamfer else surface.radius
             if size <= 0:
                 continue
-            places = surface.samples(1) or surface.samples() or surface.samples(16)
+            places = surface.samples(1) or surface.inner_points
             if not places:
                 continue
             end = places[0]

@@ -282,22 +282,49 @@ class _Surface:
             self._samples[density] = [self.at(u, v)[0] for u, v in self.places(density)]
         return self._samples[density]
 
+    @cached_property
+    def rim(self) -> list[cq.Vector]:
+        """Points just inside the edges. They also find narrow faces that the grid misses."""
+        points = []
+        for edge in self.edges:
+            if BRep_Tool.Degenerated_s(edge.wrapped):
+                continue
+            curve = BRepAdaptor_Curve(edge.wrapped)
+            first, last = curve.FirstParameter(), curve.LastParameter()
+            for share in (0.17, 0.5, 0.83):
+                spot, along = gp_Pnt(), gp_Vec()
+                curve.D1(first + (last - first) * share, spot, along)
+                place = self._unrolled.ValueOfUV(spot, 1e-6)
+                normal = self.at(place.X(), place.Y())[1]
+                sideways = normal.cross(cq.Vector(along))
+                if sideways.Length > 1e-9:
+                    step = sideways.normalized() * SHORTEST
+                    points += [cq.Vector(spot) + step, cq.Vector(spot) - step]
+        return [point for point in points if self.holds(point)]
+
+    @property
+    def inner_points(self) -> list[cq.Vector]:
+        """Some points inside the face, never none"""
+        return self.samples() or self.rim or self.samples(16)
+
     def same_surface(self, other: _Surface) -> bool:
         if self.kind != other.kind:
             return False
         if self.data and other.data:
             return all(abs(a - b) < CLOSE for a, b in zip(self.data, other.data, strict=True))
-        return any(other.touches(point) for point in self.samples() or self.samples(16))
+        return any(other.touches(point) for point in self.inner_points)
 
     def overlaps(self, other: _Surface) -> bool:
         """Do two faces on the same surface share some area?"""
         if self.box.IsOut(other.box):
             return False
-        return any(
-            any(other.holds(point) for point in self.samples(density))
-            or any(self.holds(point) for point in other.samples(density))
-            for density in (1, 4, 16)
-        )
+        for density in (1, 4, 0, 16):  # from fast to thorough
+            mine, theirs = (
+                surface.samples(density) if density else surface.rim for surface in (self, other)
+            )
+            if any(other.holds(p) for p in mine) or any(self.holds(p) for p in theirs):
+                return True
+        return False
 
     def frame(self) -> tuple[cq.Vector, cq.Vector, cq.Vector]:
         """Centre, U and V of a flat face. U and V point in the positive direction of the axes."""
@@ -1410,7 +1437,7 @@ class Part:
         closed = [surface.face for surface in old if surface not in opened]
         outside = cq.Compound.makeCompound(closed)
         for surface in inner:
-            for point in surface.samples(2) or surface.samples(16):
+            for point in surface.samples(2) or surface.inner_points:
                 corner = cq.Vertex.makeVertex(*point.toTuple())
                 if corner.distance(outside) < wall - 1e-3 or not self._inside(point):
                     return []
