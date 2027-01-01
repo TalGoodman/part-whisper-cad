@@ -29,3 +29,10 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | security-reviewer | Opus 5.6 | Second review: AI part, and the fixes of the first review | 1 high, 4 medium, 7 low. Being fixed. 8 of the 12 earlier findings closed, 3 partly |
 | 2027-01-01 | feedback-builder | Opus 5.6 | Leftovers of the second security review | done, merged as 754f3e9: 438 tests pass |
 | 2027-01-01 | reviewer | Opus 5.6 | AI code, evaluation, and the fixes of the first review | 6 high, 7 medium, 5 low. Being fixed. 14 of the 16 earlier findings fixed |
+| 2027-01-01 | ai-designer | Opus 5.6 | Third round: 18 review and 8 security findings in the AI part | done, merged: old sets all pass, but the next review found 3 new high findings |
+| 2027-01-01 | reviewer | Opus 5.6 | Second review of strength, geometry and exports | no blocker, no high finding, 5 medium. 4 fixed, 1 question for the owner |
+| 2027-01-01 | part-inspector | Opus 5.6 | Ten parts that the local AI made from new descriptions | 1 of 10 matches. The AI gets a new way to describe unfamiliar parts |
+| 2027-01-01 | security-reviewer | Opus 5.6 | Third security review | no open blocker, high or medium finding, 6 low. All fixed, to be confirmed |
+| 2027-01-01 | reviewer | Opus 5.6 | Third review of the AI part | 14 of 18 earlier findings fixed, 3 new high, 3 medium. All fixed, to be confirmed |
+| 2027-01-01 | ai-designer | Opus 5.6 | Fourth round: the words of the user decide only where they are clear | done, merged as 84f930a: 911 tests pass |
+| 2027-01-01 | engineering-checks | Opus 5.6 | Thin parts, shared loads, necks bent in two directions, uncertain results | done, merged as 394c3a6: 154 strength tests pass, the 12 examples keep their verdicts |
