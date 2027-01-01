@@ -14,6 +14,7 @@ from part_whisper.contracts import (
     Measurements,
     Problem,
 )
+from part_whisper.geometry.areas import SeparatedPart
 from part_whisper.geometry.measure import Meter, NotFound, Reading, rounded, vec
 from part_whisper.geometry.mesh import surface_mesh
 from part_whisper.geometry.rows import make_rows, reading_text
@@ -25,6 +26,8 @@ DIFFERS = 0.01
 
 def describe(part: BuiltPart) -> BuildResult:
     """Everything the app shows about a part. All numbers come from the finished solid."""
+    if isinstance(part, SeparatedPart) and part.whole is not None:
+        part = part.whole
     mesh, watertight = surface_mesh(part)
     meter = Meter(part)
     readings, missing = _read_parameters(meter)

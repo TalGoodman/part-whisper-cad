@@ -64,6 +64,9 @@ marked `user` are locked. Only the user can change them, by slider or by saying 
 - The angle of a slot turns from U toward V.
 - The `offset` of a rib runs along the positive axis of the corner line, from the middle of the
   shorter of the two faces.
+- The two `legs` of a rib are its lengths along the first and the second face of `between`. A leg that
+  is longer than the part below it would stick out. It is reduced to where the part ends, and the
+  build says so, as with a rounding that is too large.
 
 ## Face names
 
@@ -88,6 +91,11 @@ Faces are always called `<feature id>.<face name>`, never by number.
 
 A name stands for every piece of its surface that is left in the finished part. When nothing is left
 of a face that is needed, the build reports it in plain words.
+
+When two features lie flush, their faces are one large face in the finished part, and both names stand
+for all of it. Held and loaded faces are different: the strength check holds and loads only the area
+that the named feature made itself, and the 3D view marks the same area. When this area is not clear,
+the strength shows "could not check".
 
 ## Details
 
@@ -115,6 +123,7 @@ A `measure` says how to find a size on the finished part. It is used for the dra
 | `to_face` | Distance from a position to a flat face |
 | `depth` | Depth of a pocket, slot or hole that does not go through |
 | `extent` | Full length or width of a slot, or of a pocket (length along U) |
+| `leg` | Length of a rib along the `first` or the `second` of its two faces (`along`) |
 | `count` | How often a feature is found |
 
 An angle can't be measured yet. A value without a clear measurement shows "could not check".
