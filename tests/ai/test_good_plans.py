@@ -172,6 +172,9 @@ def test_a_hole_for_the_board_becomes_the_clip(socket: dict[str, Any]) -> None:
     assert fit.places(found, "back", 5, (19, 20), out=True) == 1
     assert widths(found) == []
     assert 100 <= size_of(found)[2] <= 135
+    section = fit.extent_at(found, 0.8)
+    assert section
+    assert min(section) <= 12
 
 
 ROUNDED = "A key tag, 50 x 20 mm, 3 mm thick, with round ends and a 5 mm hole at one end."

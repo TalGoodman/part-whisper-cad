@@ -435,7 +435,9 @@ def on_board_edge(plan: Plan, text: str) -> None:
     if upright:
         # What stands up in the plan stands on the upper jaw.
         one = rest[0]
-        one.width, one.depth = min(one.width, one.depth), 39.0
+        thin = min(one.width, one.depth)
+        # "19 mm thick" is said about the board, and not about what stands on it.
+        one.width, one.depth = (4.0 if abs(thin - thick) < 0.6 else thin), 39.0
         one.on, one.side, one.place = upper, "top", "middle"
         plan.pieces = [*jaws, one]
     else:
