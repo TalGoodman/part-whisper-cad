@@ -240,7 +240,8 @@ _WEIGHS = re.compile(rf"\b(?:weighs|wiegt) (?={said.NUMBER})", re.IGNORECASE)
 """ "The bracket weighs 300 g" sets no limit"""
 _WITH = re.compile(
     r"\b(?:with|plus|including)\s+(?:an? |the |its |some |\d+ |two |three |four |five |six )?"
-    r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are)\b)"
+    r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are"
+    r"|an?|one|two|three|four|five|six)\b)"
     r"[a-z]+(?![a-z\d])[ -]?){1,4})",
     re.IGNORECASE,
 )

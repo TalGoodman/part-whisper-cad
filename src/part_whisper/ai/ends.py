@@ -79,10 +79,25 @@ ROUND_ENDS = re.compile(
 )
 
 
+_NAMED_ROUND = re.compile(
+    r"round(?:ed|ing)?_?(?:corner|end)|(?:end|corner)_?(?:round|radi|cap|arc)|fillet|radius|^arcs?$"
+)
+
+
 def round_ends(plan: Plan, text: str) -> None:
     """A strip with round ends: its two short sides are half circles."""
     if not ROUND_ENDS.search(text):
         return
+    # Small models plan the roundings as cuts or pieces of their own.
+    first = plan.pieces[0]
+    used = {p.on for p in plan.pieces} | {c.into for c in plan.cuts}
+    extra = {p.id for p in plan.pieces[1:] if _NAMED_ROUND.search(p.id) and p.id not in used}
+    extra |= {c.id for c in plan.cuts if _NAMED_ROUND.search(c.id) and "hole" not in c.id}
+    plan.pieces = [p for p in plan.pieces if p.id not in extra]
+    plan.cuts = [c for c in plan.cuts if c.id not in extra]
+    rename_needs(plan, extra, first.id)
+    if first.inside == "open_both" and min(dims(first)) <= 2 * (first.wall or 2):
+        first.inside, first.wall = "solid", None  # too thin for an inside
     for one in plan.pieces:
         low, middle, high = sorted(dims(one))
         # A hole as wide as the strip is meant as its round end.
@@ -352,10 +367,24 @@ def frame_around(plan: Plan, text: str) -> None:
 _A_BOARD = re.compile(r"(?:^|_)(?:shelf|board|desk|table|plank|panel|worktop|tabletop)(?:_|$)")
 
 
-def holds_board(plan: Plan, thick: float) -> bool:
+_LIES = re.compile(r"\bfront\b|shelf|desk|table|worktop|tisch|regal|brett", re.IGNORECASE)
+
+
+def _as_wide(cut: Cut, thick: float) -> bool:
+    return any(0 <= width - thick <= 2.5 for width in cut.widths)
+
+
+def holds_board(plan: Plan, thick: float, text: str) -> bool:
     """Whether the plan has a slot for a board of this thickness, or two jaws with room for it."""
-    if any(0 <= w - thick <= 2.5 and c.kind != "round_hole" for c in plan.cuts for w in c.widths):
-        return True
+    for cut in plan.cuts:
+        # A slot that comes from above or below is for a board that stands.
+        stands = cut.side in {"front", "back"} and cut.open_at in {"top", "bottom"}
+        if (
+            cut.kind != "round_hole"
+            and _as_wide(cut, thick)
+            and not (stands and _LIES.search(text))
+        ):
+            return True
     found = [box for name, box in boxes(plan).items() if name]
     for low in found:
         for high in found:
@@ -369,7 +398,7 @@ def on_board_edge(plan: Plan, text: str) -> None:
     """ "Pushed onto the front edge of a 19 mm thick shelf": a clip with two jaws, open to the back.
     Everything else of the plan stays and sits on the front of the clip."""
     thick = said.board_edge(text)
-    if thick is None or holds_board(plan, thick):
+    if thick is None or holds_board(plan, thick, text):
         return
     # Small models plan the board itself, too. It is no part of the part.
     board = {
@@ -380,6 +409,9 @@ def on_board_edge(plan: Plan, text: str) -> None:
     rest = [p for p in plan.pieces if p.id not in board]
     if len(rest) > 9:
         return
+    # A hole as wide as the board is thick was meant for the board. The clip has room for it.
+    meant = {c.id for c in plan.cuts if c.kind != "screw_hole" and _as_wide(c, thick)}
+    plan.cuts = [c for c in plan.cuts if c.id not in meant]
     for one in rest:
         if one.on in board or one is rest[0]:
             one.on = rest[0].id if one is not rest[0] else None
@@ -408,7 +440,7 @@ def on_board_edge(plan: Plan, text: str) -> None:
         plan.pieces = [*jaws, one]
     else:
         plan.pieces = [*rest, *jaws]
-    rename_needs(plan, board, clip)
+    rename_needs(plan, board | meant, clip)
 
 
 def _stands(one: Piece, thick: float) -> bool:

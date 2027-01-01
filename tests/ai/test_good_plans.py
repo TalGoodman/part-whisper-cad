@@ -152,6 +152,63 @@ def test_a_pen_holder_for_the_edge_of_a_desk_keeps_its_holes() -> None:
     assert fit.places(solid(result), "back", 5, (20, 21), out=True) == 1
 
 
+@pytest.mark.parametrize(
+    "socket",
+    [
+        cut("front_socket", "divider", "front", "round_hole", 19),
+        cut("shelf_socket", "divider", "front", "rectangle", 19, open_at="bottom"),
+    ],
+    ids=["hole", "slot from below"],
+)
+def test_a_hole_for_the_board_becomes_the_clip(socket: dict[str, Any]) -> None:
+    """Seen: a divider with a hole of 19.4 mm in its middle, and the clip beside it."""
+    answer = plan(piece("divider", "block", (25, 19, 100)), cuts=(socket,))
+    text = (
+        "A divider that is pushed onto the front edge of a 19 mm thick shelf board and stands up "
+        "100 mm."
+    )
+    result = made(text, answer, sizes=[said_size("thickness", 19)])
+    found = solid(result)
+    assert fit.places(found, "back", 5, (19, 20), out=True) == 1
+    assert widths(found) == []
+    assert 100 <= size_of(found)[2] <= 135
+
+
+ROUNDED = "A key tag, 50 x 20 mm, 3 mm thick, with round ends and a 5 mm hole at one end."
+KEY_HOLE = cut("key_hole", "tag", "front", "round_hole", 5)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        plan(
+            piece("tag", "block", (20, 50, 3), inside="open_both", wall=1.5),
+            cuts=(cut("rounded_corners", "tag", "front", "rectangle", 20, count=2,
+                      arrange="corners"), KEY_HOLE),
+        ),
+        plan(
+            piece("tag", "block", (50, 20, 3)),
+            cuts=(cut("end_radius_cuts", "tag", "top", "round_hole", 10, count=2,
+                      arrange="two_sides"), KEY_HOLE),
+        ),
+        plan(
+            piece("tag", "block", (20, 50, 3)),
+            piece("end_caps", "round", (14, 14, 3), on="tag", side="front", count=2,
+                  arrange="corners"),
+            cuts=(KEY_HOLE,),
+        ),
+    ],
+    ids=["corners", "holes", "pieces"],
+)  # fmt: skip
+def test_round_ends_are_no_holes_and_no_pieces(answer: dict[str, Any]) -> None:
+    result = made(ROUNDED, answer)
+    found = solid(result)
+    assert widths(found) == [5]
+    assert sorted(size_of(found)) == [3, 20, 50]
+    assert found.measurements
+    assert found.measurements.volume_mm3 < 50 * 20 * 3 - 200
+
+
 def test_a_clip_that_has_its_slot_stays() -> None:
     answer = plan(
         piece("body", "block", (40, 50, 40)),
@@ -824,7 +881,7 @@ def test_a_screw_goes_through_its_hole(words: str, depth: Any, width: float, not
     assert widths(found) == [width, width]
     assert all(row.status == "met" for row in found.rows), found.rows
     assert note in result.message
-    assert "yourself: M" not in result.message
+    assert "check yourself" not in result.message  # "M" and "two" are no wishes
 
 
 @pytest.mark.parametrize(

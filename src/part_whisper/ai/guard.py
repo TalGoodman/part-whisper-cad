@@ -218,6 +218,9 @@ class Guard:
         if said.board_edge(text):
             # The board is no part of the part, whatever a plan makes of it.
             self._words -= {"shelf", "board", "desk", "table", "plank", "panel", "worktop"}
+        # "With round ends" names a shape, and no pieces. "An end stop" is another matter.
+        if re.search(r"\bround(?:ed)? ends?\b", text, re.IGNORECASE):
+            self._words -= {"end", "ends", "rounded"}
 
     def __call__(self, rule: Callable[..., Any], *more: Any, drops: bool = False) -> Any:
         """`drops`: taking away a cut is what this rule is for, so a size may go with its cut."""

@@ -105,7 +105,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     rule(inside.open_to_the_front, text)
     rule(forms.both_sides, text)
     rule(forms.thick_as_said, text)
-    rule(ends.on_board_edge, text)
+    rule(ends.on_board_edge, text, drops=True)
     rule(ends.pointed_strip, facts, text)
     rule(ends.ring_is_open, text, drops=True)
     rule(ends.cross_handle, text)
@@ -794,7 +794,7 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
         gaps += _fits_a_hole(plan, size, text)
     gaps += _places_for(plan, known)
     board = said.board_edge(text)
-    if board and not ends.holds_board(plan, board):
+    if board and not ends.holds_board(plan, board, text):
         gaps.append(
             Gap(
                 f"nothing holds on to the board. Cut a slot into a block from its side, {board:g} "
