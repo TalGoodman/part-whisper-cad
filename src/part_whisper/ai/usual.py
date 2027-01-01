@@ -475,6 +475,7 @@ def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     return design
 
 
+_NEWTONS = {"N": 1.0, "kg": 9.81, "g": 0.00981, "lb": 4.448}
 _HOOKS = r"(?:\w+ )?(?:hooks?\b|haken\b|ווים|קולבים)"
 
 
@@ -482,7 +483,7 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     count = count_before(text, _HOOKS) or 1
     screws = said_count(facts.screws[0], text) if facts.screws else None
     design = _Design("coat_hook")
-    newtons = facts.load.value * {"N": 1, "kg": 9.81}.get(facts.load.unit, 1e3) if facts.load else 0
+    newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 0
     # An arm of 40 x 8 mm bends with about 10 MPa at this width.
     wide = _round_up(max(18.0, 0.35 * newtons), 2)
     if count == 1:

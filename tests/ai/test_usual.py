@@ -276,3 +276,11 @@ def test_a_knob_stays_within_the_space() -> None:
     assert part.measurements.size == pytest.approx([25, 25, 15])
     assert {p.value for p in recipe.parameters if p.locked} == {6}
     assert not [row for row in part.rows if row.status != "met"]
+
+
+@pytest.mark.parametrize(("value", "unit", "width"), [(300, "g", 18), (1, "kg", 18), (9, "kg", 32)])
+def test_a_hook_is_as_wide_as_its_load_needs(value: float, unit: str, width: float) -> None:
+    load = {"said": f"{value} {unit}", "value": value, "unit": unit, "direction": "down"}
+    recipe = ask(f"a hook for {value} {unit}", facts(shape="hook", load=load)).recipe
+    assert recipe
+    assert recipe.parameter("width").value == width
