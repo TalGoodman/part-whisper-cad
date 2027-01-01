@@ -28,6 +28,7 @@ from part_whisper.recipe.schema import (
     MeasureDepth,
     MeasureDiameter,
     MeasureDistance,
+    MeasureExtent,
     MeasureRadius,
     MeasureSize,
     MeasureSpacing,
@@ -123,6 +124,12 @@ def _by_field(recipe: Recipe, feature: Any, path: str, layout: Layout) -> Measur
             return MeasureDiameter(feature=own)
         case Hole(), "head_diameter":
             return MeasureDiameter(feature=own, part="head")
+        case Boss(), "hole_diameter":
+            return MeasureDiameter(feature=own, part="hole")
+        case (Slot(), "length") | (Pocket(), "size.0"):
+            return MeasureExtent(feature=own, direction="length")
+        case (Slot(), "width") | (Pocket(), "size.1"):
+            return MeasureExtent(feature=own, direction="width")
         case ((Hole() | Slot() | Pocket()), "depth"):
             return MeasureDepth(feature=own)
         case (Fillet(), "radius") | (Chamfer(), "size"):

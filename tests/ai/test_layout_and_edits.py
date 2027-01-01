@@ -14,8 +14,9 @@ from part_whisper.ai.facts import Understanding
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.prompts import EDIT_EXAMPLES, EXAMPLES_FOR, FEATURES, design_system
 from part_whisper.ai.schemas import slim, strict
+from part_whisper.geometry import build_part, describe
 from part_whisper.recipe.schema import Recipe
-from tests.ai.helpers import DRAFTS, ROOT, example
+from tests.ai.helpers import DRAFTS, ROOT, example, plate
 
 EXAMPLES = sorted(file.stem for file in (ROOT / "examples").glob("*.json"))
 REFERENCE = Path(__file__).resolve().parents[1] / "reference"
@@ -61,6 +62,53 @@ def test_the_outer_size_is_that_of_the_reference_part(name: str) -> None:
 def test_problems_are_found_and_named(index: int, changes: dict[str, Any], words: str) -> None:
     problems = lay_out(with_feature(example("wall_bracket"), index, **changes)).problems
     assert any(words in problem for problem in problems), problems
+
+
+def test_slots_pockets_and_boss_holes_are_measured_in_the_built_part() -> None:
+    data = plate(
+        summary="A plate with openings.",
+        parameters=[{"id": "post_hole", "label": "Hole in the post", "value": 3}],
+        features=[
+            {"type": "block", "id": "body", "size": [80, 50, 12], "at": [0, 0, 0]},
+            {
+                "type": "slot",
+                "id": "slot",
+                "on": "body.top",
+                "at": [[-25, 0]],
+                "length": 20,
+                "width": 6,
+                "depth": "through",
+                "angle": 90,
+            },
+            {
+                "type": "pocket",
+                "id": "recess",
+                "on": "body.top",
+                "at": [[0, 0]],
+                "size": [18, 14],
+                "depth": 4,
+            },
+            {
+                "type": "boss",
+                "id": "post",
+                "on": "body.top",
+                "at": [[28, 0]],
+                "diameter": 9,
+                "height": 7,
+                "hole_diameter": "post_hole",
+                "hole_depth": 5,
+            },
+        ],
+        fixed_faces=["body.bottom"],
+        load_faces=[],
+    )
+    facts = Understanding.model_validate({"wish": "part", "shape": "plate", "task": "A plate."})
+    recipe, _ = complete(Draft.model_validate(data), facts, "a plate")
+    found = describe(build_part(recipe)).measurements
+    assert found is not None
+    for name in ("slot_length", "slot_width", "recess_width", "recess_height", "post_hole"):
+        parameter = next(p for p in recipe.parameters if p.id.startswith(name))
+        assert found.parameters[parameter.id] == pytest.approx(parameter.value)
 
 
 def test_copies_on_top_of_each_other_are_one_hole() -> None:

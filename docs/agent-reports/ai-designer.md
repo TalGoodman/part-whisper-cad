@@ -48,34 +48,40 @@ chats without an AI, and an evaluation that code can check.
 - Small slips of such answers are repaired ("inches", a screw as a parameter, undeclared height).
 
 ### Trials on the laptop (short, not the full evaluation)
-These are the 26 own cases (20 descriptions, 6 changes), checked on the recipe and not on a built part.
-I improved the instructions and the code with the same cases, so the numbers are likely better than
-for new descriptions. The 10 descriptions of the main session are the fair test.
+These are the 26 own cases (20 descriptions, 6 changes). I improved the instructions and the code with
+the same cases, so the numbers are likely better than for new descriptions. The 10 descriptions of
+the main session are the fair test. Results differ from run to run.
 
-| Model | Passed | Median time | Code |
-| --- | --- | --- | --- |
-| qwen3.5:9b, first full trial | 18 of 26 | 14.2 s | early |
-| qwen3.5:9b, last full trial | 24 of 26 | 15.9 s | before the last three fixes |
-| granite4.2:8b, only full trial | 19 of 26 | 24.2 s | older than the last qwen trial |
+| Model | Passed | Median time | Checked on | Code |
+| --- | --- | --- | --- | --- |
+| qwen3.5:9b, first | 18 of 26 | 14.2 s | recipe | early |
+| qwen3.5:9b, second | 21 of 26 | 12.8 s | recipe | early |
+| qwen3.5:9b, third | 22 of 26 | 16.0 s | recipe | later |
+| qwen3.5:9b, fourth | 23 of 26 | 15.9 s | recipe | later |
+| qwen3.5:9b, last full one | 24 of 26 | 12.7 s | built part | before the last two fixes |
+| granite4.2:8b, only one | 19 of 26 | 24.2 s | recipe | older than the fourth |
 
-- The two failures of the last qwen trial were `hebrew_shelf` (used a height that it never declared)
-  and `special_use_swing` (labelled "medical"). After fixes I repeated these two once.
-  `hebrew_shelf` passed. `special_use_swing` got the right label and failed on a new point: four
-  holes and a ring over the same four places were counted as 16. The counting is fixed and the saved
-  recipe now counts 4, but I did not ask the model again. There is no full trial with the final code.
-- Results differ from run to run.
-- I built the 18 recipes of the last full trial and the 2 repeated ones with a copy of the geometry
-  branch. Each became one solid. The only failed check was the "medical" label. In `german_hook` one
-  size can't be measured.
-- Granite failed a fillet change, `bracket_8kg`, `very_short_washer`, `hebrew_plate`,
-  `impossible_gear` (fixed since, not repeated), `special_use_swing` and `knob_in_space`.
+- **Two checks of mine were too weak**, and I found that only by reading the recipes. The table holds
+  the corrected numbers.
+  - The third and fourth trial first showed 23 and 24. In both, "round the corner between the wall
+    and the shelf" rounded another edge. The check now names the edge, and the AI gets a list of the
+    inner corners. After that, three wordings for this corner gave the right edge.
+  - The last trial first showed 25. `hebrew_shelf` was a plain block, and its text promised "two screw
+    holes and rounded corners". The case now needs holes. The code now compares the summary with the
+    features, sends a difference back to the AI, and never shows a summary that names missing holes,
+    ribs, roundings or bevels.
+- The other failure of the last trial was `special_use_swing` (no complete answer in three tries).
+- After the fixes, `hebrew_shelf`, `special_use_swing` and `german_hook` passed twice each with built
+  parts. There is no full trial with the very last code.
+- Granite failed a rounding, `bracket_8kg`, `very_short_washer`, `hebrew_plate`, `impossible_gear`
+  (fixed since, not repeated), `special_use_swing` and `knob_in_space`.
 - Recommended default: qwen3.5:9b.
 
 ### Files
 `src/part_whisper/ai/`, `evals/`, `tests/ai/`, `tests/evals/`, this report.
 
 ### Tests
-- `pytest -m "not ollama"` for the whole repo: 293 passed.
+- `pytest -m "not ollama"` for the whole repo: 685 passed, CAD tests of milestone-1 included.
 - The one test with the mark `ollama`: passed with the local model.
 - format, lint, types, private and licenses pass. Pyright on `evals/` has 0 errors.
 - All tests use prepared answers. The tests import `httpx2`, which comes with `anthropic`.
@@ -84,10 +90,9 @@ for new descriptions. The 10 descriptions of the main session are the fair test.
 - Anthropic and OpenAI-compatible services are tested only against prepared answers, because no paid
   API may be called. The limit for the complexity of a schema is not published. When a schema is
   refused, the code sends it as text instead.
-- The `--build` option of the evaluation is tested only with stand-in workers, because
-  `part_whisper.worker` does not exist on this branch.
-- `recipe/formula.py` is still a stub on this branch. `tests/ai/conftest.py` holds a stand-in that
-  switches itself off when the real one is there. Then it can be deleted.
+- The checks of the evaluation can miss a wrong part that still has the right sizes, as above. Look at
+  the pictures of the parts too.
+- Messages of the AI can hold internal names, such as "the bend between edge_5 and edge_6".
 - Curved outlines (clips, clamps) are likely the hardest shapes for local models. No case tests them.
 - The word lists know only English, German and Hebrew.
 - Texts for the user are in English, also after a German or Hebrew description.
