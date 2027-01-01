@@ -322,3 +322,74 @@ at 2.31, 2.60 and 3.15, in 37 to 41 seconds. The bracket takes 6 seconds in the 
   did not agree well". There are now three reasons. Please show the warnings that start with "Uncertain:" instead.
 - **Gallery:** `docs/gallery/parts.json` still has 28.2 for the drawer handle. It is 26.4 now (rounded down).
 - **Worker:** it would help to start a worker again when it holds much more memory after a job than before.
+
+## 2027-01-01: parts that could fall over (R1), and a page about the stress check (R4)
+
+**Model:** Opus 5.6 (`claude-opus-5-6`), as it says itself. Same as in the agent file.
+
+**Goal:** warn about a tall, thin part that could be knocked over while it is printed, and explain the stress check
+on one page for people without engineering knowledge.
+
+### What was done
+
+1. **The rule.** For each print direction, the height, the foot and the center of mass are read from the finished
+   solid. The foot is the cross-section in the middle of the first layer. No source gives a ratio of height to
+   width. So the limit is the published brim rule of Bambu Studio and OrcaSlicer: a warning comes when they
+   would add a brim of 5 mm or more because of the height, at 300 mm/s. A part whose center of mass is not above its
+   foot gets the warning too.
+2. **The choice of the print direction.** A direction without the warning is preferred only when strength and
+   supports are equal. It comes before the contact with the bed.
+3. **The text.** Headline "Could fall over", then the height, the width and area of the foot, a brim with its width,
+   and another print direction when that one passes too. If the part also needs supports or has thin walls, that
+   headline stays and the sentence is added.
+4. **App and report.** The sentence is in the field `reason`, which both already show. No file in `web/` or `server/` was
+   changed. Checked in the real app with the spacer at 70 mm, and in its downloaded report:
+   [screenshot](screenshots/engineering-checks-2027-01-01-1.png).
+5. **The page** is docs/HOW_THE_STRESS_CHECK_WORKS.md. Its comparison with textbook formulas was measured again.
+
+**Found on the way:** docs/ENGINEERING.md gave 15.1 MPa for the stress in the beam test. The code gives 14.5, also
+without the changes of today. The value was out of date and is corrected. The formula gives 15, and the test allows
+10%.
+
+### Files changed
+
+`printing.py`, `run.py` and `words.py` in `src/part_whisper/checks/`, `tests/checks/`, docs/ENGINEERING.md, the new
+page, one screenshot and this report.
+
+### Results
+
+| Part | Warning |
+| --- | --- |
+| Rod, 10 mm | from a height of about 40 mm on |
+| Rod, 20 mm | from about 112 mm on |
+| Wall, 100 × 2 mm | from about 33 mm on |
+| Rod of 10 × 150 mm on a foot of 60 mm | no |
+| Flat plates, four small feet far apart | no |
+| Spacer of the examples, 10 mm long | no, but from about 33 mm on |
+
+**The 12 examples:** the complete check ran with the old and the new code. Print direction, verdict, safety factor,
+headlines, sentences and rows are all the same. The 11 printed ones stay below 1 mm, and the limit is 5 mm. The flange is
+metal. The search for a lighter version was compared for pegboard hook, pipe clamp and hook, and is the same too.
+
+### Tests
+
+- Checks and server: 237 passed in 127 seconds with 2 processes. The whole suite was not run, as agreed.
+- Each rule was broken once in a copy of the code, 16 times in all. At least one test failed every time.
+- Ruff, Pyright and the check for private data passed.
+
+### Open issues
+
+- **For small feet, PrusaSlicer is stricter** (rods below about 16 mm). Its values would warn about the spacer from
+  13.5 mm on. The less strict rule was chosen so that the warning is not ignored. This is an own decision.
+- **The rule was not tested with real prints.**
+- **Not covered:** a thin pole on a wide foot that sways or breaks off, and a part that leans out only halfway through
+  the print.
+- **"Make it lighter" does not look at this warning.** A lighter version could get it. The app shows it after the change.
+
+### Needed from others
+
+- **README:** add **Could fall over** to the results under "Printing", and a link to
+  docs/HOW_THE_STRESS_CHECK_WORKS.md under "Strength".
+- **Main session, `server/report.py`:** the report does not print `printing.problems`. The app does. So the advice on how to
+  avoid supports is only in the row of the table, and a thin wall is missing in the report when the part also needs
+  supports.

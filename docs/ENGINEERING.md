@@ -501,8 +501,8 @@ small base" [52]. A guide for a Bambu Lab printer also names the swaying of a ta
 
 **The rule.** The part gets a warning when the first formula gives **5 mm or more**, which is when Bambu Studio
 and OrcaSlicer would add a brim because of the height. `v` is 300 mm/s, the fastest speed in the standard
-profile of Bambu Lab for one nozzle [58]. Most printers are slower and need a brim later. At 400 mm/s, as with a
-high-flow nozzle, the limits in the table below would be 13% lower.
+profile of Bambu Lab for one nozzle [58]. A slower printer needs a brim later. At 400 mm/s, as with a high-flow
+nozzle, the limits in the table below would be 13% lower.
 
 - **The foot** is the cross-section of the finished solid 0.1 mm above the bed, in the middle of a first layer of
   0.2 mm [51]. So a round part on its side stands on a narrow strip, and not on nothing. All feet count
@@ -535,8 +535,8 @@ firmly in another direction that needs no supports and has a strength that looks
 **It is a warning only.** It changes neither the strength result nor the row "without supports". For the choice of the
 direction, see below. In their print direction, all 11 printed examples stay below 1 mm in the formula.
 
-Not covered: a thin pole on a wide foot that sways or breaks off, parts that lean out only halfway through the print, a dirty or
-badly leveled bed, warping, and supports, which can hold a part as well.
+Not covered: a thin pole on a wide foot that sways or breaks off, parts that lean out only halfway through the
+print, a dirty or badly leveled bed, warping, and supports, which can hold a part as well.
 
 ### Example
 
