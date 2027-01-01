@@ -20,6 +20,7 @@ from part_whisper.checks import printing, words
 from part_whisper.checks.fem import Array, CalculationError
 from part_whisper.checks.materials import MATERIALS
 from part_whisper.checks.printing import DIRECTIONS, Overhang, PrintModel
+from part_whisper.checks.shared import shares_of_load
 from part_whisper.checks.solid import (
     Inside,
     Surface,
@@ -336,6 +337,9 @@ def _stress_result(
         ),
     )
     reason = _verdict_reason(verdict, factor, case.required, _printed(case, chosen))
+    shares = shares_of_load(part, case)
+    if shares and needs.load is not None:
+        reason = " ".join(filter(None, (reason, words.shared_load_text(needs.load, shares))))
     if _held_with_holes(part, case):
         reason = " ".join(filter(None, (reason, words.HELD_WITH_HOLES)))
     return StressResult(

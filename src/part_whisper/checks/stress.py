@@ -135,6 +135,12 @@ def load_share(
     return lambda points: (measure(points) >= limit).astype(float)
 
 
+def load_pieces(case: StressCase, face: int) -> tuple[Array, Array]:
+    """Small pieces of a loaded face: where they are, and the area that is pulled."""
+    centres, areas = _small_pieces(case.surface.corners[case.surface.face == face])
+    return centres, areas * case.share(centres)
+
+
 def _small_pieces(corners: Array) -> tuple[Array, Array]:
     """Centres and areas of the triangles, cut up until they are small against the face."""
     goal = np.linalg.norm(np.ptp(corners.reshape(-1, 3), axis=0)) / 60
