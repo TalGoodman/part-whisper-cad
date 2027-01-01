@@ -16,22 +16,26 @@ import copy
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Literal
 
 import cadquery as cq
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepIntCurveSurface import BRepIntCurveSurface_Inter
+from OCP.gp import gp_Lin
 
 from part_whisper.built_part import BuiltPart
 from part_whisper.contracts import MeasuredHole, Vec3
 from part_whisper.geometry.build import TrackedPart, build_part
-from part_whisper.geometry.kernel import Part, PartError, _Surface, _Tool
+from part_whisper.geometry.kernel import Part, PartError, _dir, _pnt, _Surface, _Tool
 from part_whisper.recipe.schema import (
     Hole,
     MeasureCount,
     MeasureDepth,
     MeasureDiameter,
     MeasureDistance,
+    MeasureExtent,
     MeasureRadius,
     MeasureSize,
     MeasureSpacing,
@@ -62,6 +66,10 @@ class Reading:
 
 class NotFound(Exception):
     """A size can't be measured. The message is written for the user."""
+
+
+class Unclear(NotFound):
+    """The feature is there, but its shape does not say how large the size is."""
 
 
 @dataclass(slots=True)
@@ -129,6 +137,39 @@ class _Drill:
         return max(ends) > -SAME_LINE and min(ends) < self.deepest - SAME_LINE
 
 
+@dataclass(slots=True)
+class _Frame:
+    """Directions of a slot or pocket: its length, its width, and into the part."""
+
+    origin: cq.Vector
+    length: cq.Vector
+    width: cq.Vector
+    axis: cq.Vector
+
+    def box(self, surfaces: Iterable[_Surface]) -> tuple[tuple[float, ...], tuple[float, ...]]:
+        """Lowest and highest position of some faces in these directions."""
+        plane = cq.Plane(origin=self.origin, xDir=self.length, normal=self.axis)
+        faces = cq.Compound.makeCompound([surface.face for surface in surfaces])
+        low, high = outer_box(faces.transformShape(plane.fG))
+        return low.toTuple(), high.toTuple()
+
+
+End = Literal["wall", "new", "blocked", "open", "other"]
+"""What ends the free space in a slot: its own wall, a face that the recipe did not make, another
+feature that stands in the way, nothing at all, or something behind the place of the wall"""
+
+
+@dataclass(slots=True)
+class _Gap:
+    """Free space between two faces, on a straight line through a slot or pocket."""
+
+    low: float
+    high: float
+    aside: float
+    """Where the line lies, across its direction"""
+    ends: set[End]
+
+
 class Meter:
     def __init__(self, part: BuiltPart) -> None:
         tracked = part if isinstance(part, TrackedPart) else build_part(part.recipe)
@@ -137,7 +178,9 @@ class Meter:
         self.recipe = part.recipe
         self.solid: cq.Shape = part.solid
         self.plan: Part = tracked.plan
-        if self.plan.shape is None or not self.plan.shape.isSame(self.solid):
+        self.changed = self.plan.shape is None or not self.plan.shape.isSame(self.solid)
+        """True when the solid is not the one that the recipe gave, as in tests"""
+        if self.changed:
             self.plan = copy.copy(tracked.plan)
             self.plan._set(self.solid)
         self.low, self.high = outer_box(self.solid)
@@ -510,7 +553,7 @@ class Meter:
         middle = (low + high) * 0.5
         return middle + tool.axis * (tool.origin - middle).dot(tool.axis)
 
-    # ---- the eight kinds of measuring
+    # ---- the nine kinds of measuring
 
     def measure(self, measure: object, expected: float | None = None) -> Reading:
         """Measure one size. When copies differ, the one farthest from `expected` counts."""
@@ -529,6 +572,8 @@ class Meter:
                 found = [self._to_face(measure.feature, measure.position, measure.face)]
             case MeasureDepth():
                 found = self._depth(measure.feature)
+            case MeasureExtent():
+                found = self._extents(measure.feature, measure.direction)
             case MeasureCount():
                 return self._count(measure.feature)
             case _:
@@ -626,9 +671,10 @@ class Meter:
         if kind == "hole":
             readings = []
             for spot in self.holes.get(feature, {}).values():
-                radius = spot.pieces[0].radius if part == "main" else (spot.head_diameter or 0) / 2
+                head = part == "head"
+                radius = (spot.head_diameter or 0) / 2 if head else spot.pieces[0].radius
                 if radius:
-                    face = f"{feature}.{'wall' if part == 'main' else 'head'}"
+                    face = f"{feature}.{'head' if head else 'wall'}"
                     readings.append(self._across(spot.centre, spot.axis * -1, radius, face))
             if readings:
                 return readings
@@ -636,6 +682,15 @@ class Meter:
             raise NotFound(f"There is no {what} where “{words}” should be.")
         if part == "head":
             raise NotFound(f"“{words}” has no screw head.")
+        if part == "hole":
+            holes = self.holes.get(feature, {}) if kind == "boss" else {}
+            if not holes:
+                raise NotFound(f"There is no hole in the centre of “{words}”.")
+            self._all_there(feature, len(holes), f"holes in “{words}”")
+            return [
+                self._across(spot.centre, spot.axis * -1, spot.pieces[0].radius, f"{feature}.hole")
+                for spot in holes.values()
+            ]
         names = [name for name in self.plan.made if name.startswith(f"{feature}.")]
         main = {"boss": "side", "cylinder": "side", "slot": "wall"}.get(kind)
         pieces = [
@@ -809,6 +864,186 @@ class Meter:
             start = spot.centre + spot.axis * (low - spot.centre.dot(spot.axis))
             found[number] = (start, start + spot.axis * (high - low))
         return found
+
+    def _extents(self, feature: str, direction: Literal["length", "width"]) -> list[Reading]:
+        """Full length or width of every copy of a slot or pocket."""
+        feature = self.real(feature)
+        words = feature.replace("_", " ")
+        if self.recipe.feature(feature).type not in {"slot", "pocket"}:
+            raise NotFound(f"“{words}” is not a slot or a pocket.")
+        name = f"{feature}.wall"
+        walls = self._pieces(name)
+        found = len({number for number, _ in walls})
+        if not found:
+            raise NotFound(f"“{words}” is not in the finished part.")
+        self._all_there(feature, found, f"“{words}”")
+        readings = []
+        for tool in {tool.copy: tool for tool in self.plan.tools.get(feature, ())}.values():
+            own = [surface for number, surface in walls if number == tool.copy]
+            frame = _Frame(tool.origin, tool.side, tool.axis.cross(tool.side), tool.axis)
+            made = [surface for surface in self.plan.made[name] if surface.copy == tool.copy]
+            for number, layer in enumerate(self._layers(own, tool.axis)):
+                gaps = self._gaps(frame, layer, made, direction)
+                if not gaps and number == 0:
+                    raise Unclear(
+                        f"The {direction} of “{words}” can't be measured, because it runs into "
+                        "another opening."
+                    )
+                along, across = frame.length, frame.width
+                if direction == "width":
+                    along, across = across, along
+                start = max(frame.box(layer)[0][2], frame.box(made)[0][2])
+                top = frame.origin + frame.axis * start
+                for gap in gaps:
+                    start = top + along * gap.low + across * gap.aside
+                    readings.append(
+                        Reading(
+                            gap.high - gap.low,
+                            start,
+                            start + along * (gap.high - gap.low),
+                            frame.axis * -1,
+                            "linear",
+                            [name],
+                        )
+                    )
+        return readings
+
+    def _all_there(self, feature: str, found: int, words: str) -> None:
+        """A size is not right when one of the copies is gone."""
+        wanted = self.wanted(feature)
+        if found < wanted:
+            raise NotFound(f"The finished part has only {found} of {wanted} {words}.")
+
+    @staticmethod
+    def _layers(walls: list[_Surface], axis: cq.Vector) -> list[list[_Surface]]:
+        """A slot through a hollow part has walls in every layer that it goes through."""
+        layers: list[list[_Surface]] = []
+        end = -math.inf
+        for low, high, number in sorted(
+            (*_extent([wall], axis), number) for number, wall in enumerate(walls)
+        ):
+            if low > end - 1e-3:
+                layers.append([])
+            layers[-1].append(walls[number])
+            end = max(end, high)
+        return layers
+
+    def _gaps(
+        self,
+        frame: _Frame,
+        own: list[_Surface],
+        made: list[_Surface],
+        direction: Literal["length", "width"],
+    ) -> list[_Gap]:
+        """The free space from wall to wall, like a caliper would measure it.
+
+        The best reading comes first. The others end at faces that the recipe did not make, so they
+        show what was changed. The list is empty when the walls are open toward another feature.
+        """
+        along, across, main, other = frame.length, frame.width, 0, 1
+        if direction == "width":
+            along, across, main, other = across, along, 1, 0
+        made_low, made_high = frame.box(made)
+        ends = []
+        for left, right, first, last in zip(*frame.box(own), made_low, made_high, strict=True):
+            # A wall can go on beside the slot, when it lies in one plane with another face.
+            inner = max(left, first), min(right, last)
+            ends.append(inner if inner[1] - inner[0] > SAME_LINE else (left, right))
+        low, high = zip(*ends, strict=True)
+        middle, half = (low[other] + high[other]) / 2, (high[other] - low[other]) / 2
+        gaps: list[_Gap] = []
+        closed: list[_Gap] = []
+        for level in (0.49, 0.2, 0.8):
+            height = frame.axis * (low[2] + (high[2] - low[2]) * level)
+            for share in (0.0, 0.4, -0.4, 0.7, -0.7):
+                gap = self._gap(
+                    frame.origin + height,
+                    along,
+                    across,
+                    middle + half * share,
+                    (low[main], high[main]),
+                    (made_low[main], made_high[main]),
+                    own,
+                )
+                if gap is not None:
+                    gaps.append(gap)
+                    if gap.ends == {"wall"} and not self.changed:
+                        return [gap]  # other lines could only show what was changed later
+            closed = [gap for gap in gaps if gap.ends <= {"wall", "new", "blocked"}]
+            if closed:
+                break
+        if not closed:  # open at the edge of the part: as far as the walls go
+            closed = [gap for gap in gaps if "other" not in gap.ends]
+
+        def quality(gap: _Gap) -> tuple[bool, bool, float]:
+            return "blocked" not in gap.ends, gap.ends == {"wall"}, round(gap.high - gap.low, 4)
+
+        closed.sort(key=quality, reverse=True)
+        changed = [gap for gap in closed[1:] if "new" in gap.ends and "blocked" not in gap.ends]
+        return closed[:1] + changed
+
+    def _gap(
+        self,
+        base: cq.Vector,
+        along: cq.Vector,
+        across: cq.Vector,
+        aside: float,
+        walls: tuple[float, float],
+        made: tuple[float, float],
+        own: list[_Surface],
+    ) -> _Gap | None:
+        """The longest free piece of one line, between `walls`, the ends of what is left."""
+        line = base + across * aside
+        hits = self._hits(line, along)
+        places = [-math.inf, *(place for place, _ in hits), math.inf]
+        free: list[tuple[float, int]] = []
+        for number, (low, high) in enumerate(pairwise(places)):
+            shared = min(high, walls[1]) - max(low, walls[0])
+            middle = (low + high) / 2
+            outside = not math.isfinite(middle)  # before the first face, or behind the last one
+            if shared > SAME_LINE and (outside or not self._inside(line + along * middle)):
+                free.append((shared, number))
+        if not free:
+            return None
+        _, number = max(free)
+        gap = _Gap(*walls, aside, set())
+        for index, way in ((number - 1, -1), (number, 1)):
+            if not 0 <= index < len(hits):
+                gap.ends.add("open")
+                continue
+            place, surface = hits[index]
+            own_wall = any(surface is wall for wall in own)
+            if own_wall or (self.changed and id(surface) not in self.names):
+                gap.ends.add("wall" if own_wall else "new")
+                if surface.round and not surface.outward and self._upright(surface, along, across):
+                    # The line may meet a round end beside its farthest point.
+                    centre = surface.origin - base
+                    place = centre.dot(along) + surface.radius * way
+                    gap.aside = centre.dot(across)
+            else:
+                behind = (place - made[way > 0]) * way > SAME_LINE
+                gap.ends.add("other" if behind else "blocked")
+            if way < 0:
+                gap.low = place
+            else:
+                gap.high = place
+        return gap
+
+    @staticmethod
+    def _upright(surface: _Surface, along: cq.Vector, across: cq.Vector) -> bool:
+        return max(abs(surface.axis.dot(along)), abs(surface.axis.dot(across))) < 1e-6
+
+    def _hits(self, start: cq.Vector, direction: cq.Vector) -> list[tuple[float, _Surface]]:
+        """Every face that a straight line goes through, in the order of the line."""
+        search = BRepIntCurveSurface_Inter()
+        search.Init(self.solid.wrapped, gp_Lin(_pnt(start), _dir(direction)), 1e-7)
+        hits = []
+        while search.More():
+            face = search.Face()
+            surface = next(s for s in self.surfaces if s.face.wrapped.IsSame(face))
+            hits.append((search.W(), surface))
+            search.Next()
+        return sorted(hits, key=lambda hit: hit[0])
 
     def slots(self, feature: str) -> tuple[dict[int, float], dict[int, float]]:
         """Width and depth of every copy of a slot."""

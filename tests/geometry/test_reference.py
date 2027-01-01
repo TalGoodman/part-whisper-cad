@@ -13,6 +13,12 @@ FOLDER = Path(__file__).parents[1] / "reference"
 NAMES = sorted(path.name.split(".")[0] for path in FOLDER.glob("*.expected.json"))
 
 
+def reference(name: str) -> cq.Solid:
+    shape = cq.importers.importStep(str(FOLDER / f"{name}.step")).solids().vals()[0]
+    assert isinstance(shape, cq.Solid)
+    return shape
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_the_example_is_the_reference_part(name: str) -> None:
     expected = json.loads((FOLDER / f"{name}.expected.json").read_text(encoding="utf-8"))
@@ -37,14 +43,26 @@ def test_the_example_is_the_reference_part(name: str) -> None:
         for hole in expected["holes"]
     }
     assert found == wanted
-    assert now.parameters == pytest.approx(expected["parameters"], abs=1e-3)
+    given = {name: now.parameters.get(name) for name in expected["parameters"]}
+    assert given == pytest.approx(expected["parameters"], abs=1e-3)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_reference_part_has_the_size_of_every_slider(name: str) -> None:
+    """Our measuring on a solid that our code did not make. Also for sizes that were added later."""
+    recipe = example(name)
+    part = build_part(recipe)
+    part.solid = reference(name)
+    now = describe(part).measurements
+    assert now is not None
+    wanted = {slider.id: slider.value for slider in recipe.parameters if slider.measure is not None}
+    assert now.parameters == pytest.approx(wanted, abs=1e-3)
 
 
 @pytest.mark.parametrize("name", NAMES)
 def test_no_material_lies_outside_the_reference_part(name: str) -> None:
     """Two parts can have the same volume and still differ. Their difference must be empty."""
-    shape = cq.importers.importStep(str(FOLDER / f"{name}.step")).solids().vals()[0]
-    assert isinstance(shape, cq.Shape)
+    shape = reference(name)
     ours = build_part(example(name)).solid
     for one, other in ((ours, shape), (shape, ours)):
         assert abs(one.cut(other).Volume()) < 1e-3
