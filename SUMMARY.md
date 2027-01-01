@@ -12,6 +12,8 @@
 - The AI part is connected. It works with a free AI on the computer. Paid AI services are only tested
   with prepared answers.
 - First evaluation of the free AI: 34 of 36 tasks passed the automatic checks.
+- The free AI got better at everyday parts such as lids, hooks and trays. Of 16 completely new
+  descriptions, 13 gave a good part at the first try, in about 7 seconds each.
 - The README and the other documents are written. The start guide was followed in a fresh folder on
   Windows.
 - The gallery page shows all 12 example parts in 3D. It goes online after the merge.
@@ -25,7 +27,7 @@
 
 - Milestone 1, on the branch `milestone-1`. The code review found cases where the strength check says
   "Looks OK" for a part that is too weak. Two agents fix them. Nothing is merged into `main` before.
-- One agent improves the weak spots of the AI.
+- The newest AI changes are being reviewed.
 
 ## Next
 
@@ -35,6 +37,6 @@
 
 ## Known limits
 
-- The free local AI gets some new parts wrong, for example a jar lid without a closed top.
+- The free local AI still gets some unusual parts wrong.
 - Only Windows is tested so far.
 - The GitHub check has not run yet. It runs with the first pull request.

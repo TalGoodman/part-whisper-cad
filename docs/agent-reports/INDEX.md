@@ -23,3 +23,4 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | reviewer | Opus 5.6 | Code review: geometry, checks, exports, workers | 1 blocker, 3 high, 6 medium. Being fixed |
 | 2027-01-01 | main session | Opus 5.6 | Fixes in the interface, the server and the key store | done: 130 unit and 41 browser tests pass, quick undo tried in the real app |
 | 2027-01-01 | feedback-builder | Opus 5.6 | Fixes from both reviews, better check for private data | done, merged: 307 tests pass |
+| 2027-01-01 | ai-designer | Opus 5.6 | Second round: own designs for usual things, repairs in code, no cloud models | done, merged: 13 of 16 completely new descriptions gave a good part at the first try, in about 7 seconds |

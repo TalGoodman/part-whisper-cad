@@ -149,8 +149,8 @@ On the test laptop, with an 8 GB graphics card, a new part took about half a min
 An AI makes mistakes. It can misread your wish or add something you did not ask for. Always read the
 table and the assumptions.
 
-Pick a model that runs on your computer. Ollama also offers "cloud" models that run on other
-computers. With those, your descriptions leave your computer.
+PartWhisper uses only models that run on your computer. Ollama also offers "cloud" models that run on
+other computers. PartWhisper leaves those out, so that your descriptions stay with you.
 
 ### Your own API key (paid)
 
