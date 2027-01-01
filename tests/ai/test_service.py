@@ -180,6 +180,12 @@ def test_a_conflict_is_named() -> None:
     assert "60 mm" in result.message
 
 
+def test_an_answer_settles_a_conflict() -> None:
+    ai = Scripted(facts(conflict="The hole is wider than the plate."), plate())
+    result = send(ai, "plate 40 mm, hole 60 mm", answers={"hole": "Make the hole 20 mm"})
+    assert result.kind == "recipe"
+
+
 # --------------------------------------------------------------------------- questions
 
 ASK = {"about": "object", "text": "What should it hold?", "choices": ["A phone", "A cable"]}

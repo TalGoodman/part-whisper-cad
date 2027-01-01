@@ -264,7 +264,8 @@ class _Service:
             )
         if facts.wish == "unclear":
             return self.result("not_understood", replies.UNCLEAR)
-        if facts.conflict:
+        # After an answer the old words still contradict each other, but the user has decided.
+        if facts.conflict and may_ask:
             message = f"Two of your wishes do not fit together. {cut(facts.conflict, 300)}"
             return self.result("not_understood", message)
         return await self.design(facts, text, answers)
