@@ -1,7 +1,7 @@
 import type { RequirementRow } from '../api/schema.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type State } from '../state/session.ts'
-import { amountText, lengthText, plain, weightText } from '../units.ts'
+import { amountText, factorText, lengthText, plain, weightText } from '../units.ts'
 import type { ViewMode } from '../view3d/viewer.ts'
 import { Explained } from './explain.tsx'
 import { Icon } from './icons.tsx'
@@ -198,7 +198,7 @@ export function Results({ onMode }: { onMode: (mode: ViewMode) => void }) {
             items={[
               ['Load', stress.load_n === null ? null : `${plain(stress.load_n, 1)} N`],
               ['Bends', stress.max_bending_mm === null ? null : lengthText(stress.max_bending_mm, unit)],
-              ['Safety factor', stress.safety_factor === null ? null : `${plain(stress.safety_factor, 1)}, wanted ${plain(stress.required_factor ?? 0, 1)}`],
+              ['Safety factor', stress.safety_factor === null ? null : `${factorText(stress.safety_factor)}, wanted ${plain(stress.required_factor ?? 0)}`],
               ['Stress', stress.judged_stress === null ? null : amountText(stress.judged_stress, 1, 'MPa')],
               ['Strength', stress.strength === null ? null : `${plain(stress.strength, 1)} MPa, ${MATERIALS[stress.material] ?? stress.material}`],
               ['Single highest value', stress.peak_stress === null ? null : amountText(stress.peak_stress, 1, 'MPa')],

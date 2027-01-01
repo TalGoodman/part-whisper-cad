@@ -78,6 +78,8 @@ class StandIn:
                 verdict="looks_ok",
                 headline="Looks OK",
                 material="PLA",
+                safety_factor=2.97,
+                required_factor=3,
                 not_checked=["Wall screws"],
             ),
             printing=PrintResult(recipe_hash=mark, status="ok", headline="No supports needed"),
@@ -318,6 +320,7 @@ def test_report_escapes_texts_and_checks_pictures(client: TestClient, body: dict
     assert "<b>two" not in html
     assert html.count("<img") == 1
     assert "Looks OK" in html
+    assert "Safety factor 2.9, wanted at least 3." in html
     assert "Wall screws" in html
     assert "can't prove" in html
 

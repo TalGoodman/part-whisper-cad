@@ -12,7 +12,7 @@
       "facts": [
         "Holes for 2 M4 screws: 2 holes of 4.5 mm",
         "Room for the heads of the M4 screws and a screwdriver: Enough room",
-        "Holding 5 kg: Looks OK: 4.4 times the strength it needs, bends 0.63 mm",
+        "Holds 5 kg: Looks OK: 4.4 times the strength it needs when it is printed lying on its left side, bends 0.63 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -39,7 +39,7 @@
       "weight_g": 34.0,
       "facts": [
         "Screw distance: 96 mm: 96 mm",
-        "Holds 50 newtons: Looks OK: 40.4 times the strength it needs, bends 0.05 mm",
+        "Holds 50 newtons: Looks OK: 28.2 times the strength it needs when it is printed standing as drawn, bends 0.05 mm",
         "3D-printable without supports: No supports needed, printed standing as drawn"
       ]
     },
@@ -69,7 +69,7 @@
         "Bolt circle: 60 mm: 60 mm",
         "Holes for 4 M6 screws: 4 holes of 6.6 mm",
         "Room for the heads of the M6 screws and a screwdriver: Enough room",
-        "Holds 500 newtons: Looks OK: 79.9 times the strength it needs, bends under 0.01 mm"
+        "Holds 500 newtons: Looks OK: 79.8 times the strength it needs, bends under 0.01 mm"
       ]
     },
     {
@@ -82,7 +82,7 @@
       "facts": [
         "Holes for 2 M4 screws: 2 holes of 4.5 mm",
         "Room for the heads of the M4 screws and a screwdriver: Enough room",
-        "Holding 3 kg: Looks OK: 60.4 times the strength it needs, bends 0.01 mm",
+        "Holds 3 kg: Looks OK: 60.4 times the strength it needs when it is printed lying on its left side, bends 0.01 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -109,7 +109,7 @@
         "Hole spacing: 25.4 mm: 25.4 mm",
         "Peg fits the hole (side): at most 3.6 mm: 3.4 mm",
         "Peg fits the hole (width): at most 4.2 mm: 4 mm",
-        "Holding 1 kg: Looks OK: 5.2 times the strength it needs, bends 0.42 mm",
+        "Holds 1 kg: Looks OK: 5.1 times the strength it needs when it is printed lying on its left side, bends 0.42 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },
@@ -122,7 +122,7 @@
       "weight_g": 121.4,
       "facts": [
         "Room for the plug under the phone: at least 25 mm: 32 mm",
-        "Holds 5 newtons: Looks OK: 17.0 times the strength it needs, bends 0.43 mm",
+        "Holds 5 newtons: Looks OK: 16.2 times the strength it needs when it is printed standing as drawn, bends 0.44 mm",
         "3D-printable without supports: No supports needed, printed standing as drawn"
       ]
     },
@@ -137,7 +137,7 @@
         "Pipe diameter: at least 25 mm: 25.4 mm",
         "Holes for 2 M5 screws: 2 holes of 5.5 mm",
         "Room for the heads of the M5 screws and a screwdriver: Enough room",
-        "Holds 50 newtons: Looks OK: 36.5 times the strength it needs, bends 0.02 mm",
+        "Holds 50 newtons: Looks OK: 36.4 times the strength it needs when it is printed lying on its front, bends 0.02 mm",
         "3D-printable without supports: No supports needed, printed lying on its front"
       ]
     },
@@ -151,7 +151,7 @@
       "facts": [
         "Holes for 2 M5 screws: 2 holes of 5.5 mm",
         "Room for the heads of the M5 screws and a screwdriver: Enough room",
-        "Holding 10 kg: Looks OK: 6.7 times the strength it needs, bends 2.7 mm",
+        "Holds 10 kg: Looks OK: 6.7 times the strength it needs when it is printed lying on its left side, bends 2.7 mm",
         "3D-printable without supports: No supports needed, printed lying on its left side"
       ]
     },

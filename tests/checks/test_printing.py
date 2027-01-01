@@ -103,6 +103,24 @@ def test_a_ledge_of_two_printed_lines_needs_no_supports(depth: float, needed: bo
     assert look(solid).needs_supports == needed
 
 
+@pytest.mark.parametrize(("above", "needed"), [(0, False), (0.01, False), (0.2, True), (1, True)])
+def test_a_step_far_below_one_layer_is_no_overhang(above: float, needed: bool) -> None:
+    """An arm beside a foot, a little above the print bed. 0.01 mm disappears in the print."""
+    solid = box(30, 30, 20).union(box(90, 20, 6).translate((60, 0, above))).val()
+    assert look(solid).needs_supports == needed
+    assert look(solid).contact == pytest.approx(900 if needed else 900 + 1800, rel=1e-3)
+
+
+@pytest.mark.parametrize(("width", "needed"), [(8, False), (14, True)])
+@pytest.mark.parametrize("step", [0, 0.01])
+def test_a_tiny_step_does_not_divide_a_bridge(width: float, needed: bool, step: float) -> None:
+    """A tunnel whose ceiling has a step in the middle. Only its full width counts."""
+    left = box(width / 2, 50, 10).translate((-width / 4, 0, 0))
+    right = box(width / 2, 50, 10 + step).translate((width / 4, 0, 0))
+    solid = box(40, 40, 20).cut(left).cut(right).val()
+    assert look(solid).needs_supports == needed
+
+
 def test_the_round_ends_of_a_slot_do_not_count_as_a_bridge() -> None:
     """The flat roof of a 12 x 5 mm slot is only 7 mm wide."""
     wall = box(40, 3, 30)

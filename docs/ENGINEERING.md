@@ -115,8 +115,18 @@ The values are for the temper T6. The app says so, because softer tempers are mu
   law) [18]: `σ = E / (1 + ν) · (ε + ν / (1 − 2ν) · tr(ε) · I)`.
 - Netgen makes the mesh, scikit-fem supplies the element functions, pyamg the multigrid method. The
   equations are solved with conjugate gradients to a relative error of 1e-5.
+- Long slender parts and thin webs need hundreds of steps for this, or never get there. When more than half
+  of the error is left after 20 steps, or after 80 steps at the latest, the equations are solved directly
+  with SuperLU [48]. This is done for up to 150,000 unknowns, because it takes much memory. A larger part
+  gets "could not check". **Own decisions**, from measurements with the example parts: compact parts need 10
+  to 45 steps.
+- SuperLU reserves much more memory than it uses. For a shelf support with a thin web it used 1.8 GB and
+  reserved up to 8.7 GB. Under the limit of the app (6 GB reserved) it makes do with less, and the same check
+  reaches the same result. If the memory is not enough, the result is "could not check".
 - Every node on a held face is fixed in all directions. **The whole marked face is held**, not only the
-  screws. In reality a wall bracket is held at its screws, so the stress around them is not shown.
+  screws. In reality a wall bracket is held at its screws, so the stress around them is not shown. When a
+  held face has a hole in it, the app says this right below the verdict. See "Held only at the screws" below.
+- When two features lie flush, only the area that the named feature made is held or loaded.
 - Printed plastic is calculated as if it were equally stiff in all directions. Only its strength depends on
   the direction. The lowest stiffness of the sources is used, so the part bends less in reality.
 - Elements are at most 0.7 times as large as the wall is thick there, and as small as the left-out zone
@@ -131,6 +141,24 @@ favorable one is shown. The limit of 10% comes from the build prompt.
 
 A mesh may have at most 60,000 elements, and the first one a third of that. A part with too many small
 details for this gets "could not check", or "uncertain" when only one calculation was possible.
+
+### Held only at the screws
+
+The examples with screws were also calculated with only the walls of their screw holes held. Nothing else
+was changed. This is the other extreme: a real wall also pushes back where the part is pressed against it, so
+the truth lies somewhere between the two. It takes about the same time as the normal check.
+
+| Example | Whole face held (shown in the app) | Only the screw holes held |
+| --- | --- | --- |
+| Wall bracket, 5 kg | 4.4 | 1.1 |
+| Hook, 3 kg | 60 | 1.9 |
+| Shelf support, 10 kg | 6.7 | 1.8 |
+| Pipe clamp, 50 N | 36 | 11 |
+| Drawer handle, 50 N | 28 | 21 |
+| Flange, 500 N | 80 | 46 |
+
+The numbers are safety factors. Three of these six would fall from "Looks OK" to "Likely too weak". The
+verdict of the app uses the whole face.
 
 ## 5. Sharp edges
 
@@ -166,7 +194,53 @@ The rule uses only the shape of the part and what is held. It never looks at the
 The third step is what keeps a real weak spot visible. A wall that is too thin right next to where it is held
 has a high force and moment in its section, no matter what is left out around its edge.
 
-Details, all **own decisions**: the lines start 0.2 t beside the edge, because the calculated stress exactly
+### Narrow necks
+
+Two sharp inner corners can lie closer to each other than the walls around them are thick. The joint of two
+plates that overlap like a stair step is an example. No line that runs straight into a face shows how narrow
+it is. So for every sharp inner corner, two more ways are looked up:
+
+- **to the nearest point of every other sharp inner edge**, straight through the material,
+- **to the nearest point of every other face**, for example of a hole beside the corner.
+
+They count when they are at least 5% shorter than the lines behind both faces of the edge, and run across the
+edge at 60 degrees or more. They must also lead at least 20 degrees away from both faces of the edge, because
+no force goes through a line along a free surface. `t` in step 2 is then the length of this way, and `a` is not larger than it, so
+the two zones leave at least half of the neck free.
+
+Between two sharp edges the stress has a peak at both ends, and the elements miss a part of the force and the
+moment there. In two stepped joints with known moment, 20 to 30% were missing. So for such a neck
+
+- small elements are used along the whole edge, a quarter as large as the neck is wide,
+- only the stress that acts on the cross-section of the neck counts, as in a calculation by hand,
+- this stress is multiplied by 1.25.
+
+A neck needs at least two elements across. If that is not possible, and the load through the neck matters (its
+stress, taken three times, would be too high), the result is "could not check" and no number is shown. All
+of this is an **own decision**.
+
+| Stepped joint | By hand | App, before | App, now |
+| --- | --- | --- | --- |
+| PLA, 8 mm plates, 2 mm overlap in height, 10 N | 1.56 | 3.07, looks OK | 1.13, likely too weak |
+| PLA, 2 × 2 mm overlap (diagonal), 18 N | 1.79 | 4.35, looks OK | 1.81, likely too weak |
+| PLA, 3 × 3 mm overlap (diagonal), 40 N | 1.84 | 2.89, borderline | 1.97, likely too weak |
+| PLA, 4 × 2 mm overlap (diagonal), 14 N | 5.9 | 8.1, looks OK | 7.1, looks OK |
+| S235, 10 mm plates, 1 mm overlap, 10 N | 1.50 | 2.96, looks OK | 1.30, likely too weak |
+
+By hand: `σ = 6 F l / (b n²)` with the width `b` and the neck `n` [41]. The app can be up to about 30% too
+strict here, and in the fourth case it is 20% less strict than the simple formula.
+
+The second kind of way finds a small hole beside a corner that no line meets. With a hole of 2 mm that runs
+1.2 mm beside the corner of a step, the stress was 138 MPa without it, because the hole was left out together
+with the corner. It is 233 MPa with it, and 236 MPa in a calculation with elements 0.3 times as large.
+
+Narrow places at **holes** without a corner beside them need none of this, because there is no sharp edge, and the stress on the surface
+counts. A hole of 10 mm with 1 mm of material beside it, and two holes of 6 mm with 1 mm between them, came
+out within 2% of a calculation with elements a quarter as large.
+
+### Other details
+
+All **own decisions**: the lines start 0.2 t beside the edge, because the calculated stress exactly
 at the edge depends on the mesh. A line counts when it ends on a surface that faces away from its start,
 within 35 degrees. Neighboring lines are averaged, which evens out single elements.
 
@@ -181,10 +255,46 @@ The tests were also tried with a broken rule. With zones about seven times as la
 parts were rated too well, and every test failed. With step 3 switched on again, five of the six passed in spite
 of the far too large zones.
 
+### Fillets
+
+A rounded corner has no endless peak, so its full stress counts. A small fillet therefore gets a worse result
+than the sharp corner, of which a zone is left out. This is not hidden and not corrected. It means that a
+very small fillet does not help, and that the sharp corner is judged by the force in the wall, not by its peak.
+
+To find a radius that is worth it, an L profile of PETG (40 mm wide, 50 × 50 mm) was calculated. The
+numbers are safety factors, and the radius is given as a multiple of the wall thickness:
+
+| Wall | sharp | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 2 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 mm | 5.2 | 3.0 | 4.0 | 4.6 | 4.9 | 5.1 | 5.4 | 5.8 | 5.9 |
+| 5 mm | 5.1 | 3.2 | 4.2 | 4.6 | 5.5 | 6.2 | 6.5 | 6.7 | 6.5 |
+| 8 mm | 5.5 | 3.1 | 4.3 | 5.1 | 5.7 | 6.1 | 6.9 | 7.1 | 5.8 |
+| 12 mm | 5.3 | - | - | - | - | 6.5 | 7.4 | 8.2 | 6.0 |
+
+The advice in the app names **one and a half times the wall thickness**, rounded up to 0.5 mm. In all four
+cases this is clearly better than the sharp corner. A fillet that is smaller than the wall is thick, next to
+the weakest spot, gets the advice to make it larger. **Own decision.** The app does not check whether such a
+fillet fits. In a thick part it often does not: for the drawer handle the advice is 21 mm. A fillet that is
+too large is made smaller when the part is built, and the app says so.
+
+### What the method still can't see
+
+- Lines start at points along the sharp edges, about every 3 mm and at most 40 per edge. A narrow place that is
+  much shorter than this can be missed on a long edge.
+- A neck counts only when it is narrower than the walls at its corner. When a thin lip starts at **both**
+  corners, a neck between them that is thicker than the lips is not looked at on its own.
+- A way from the border of a held face to an inner corner is not looked at.
+- Necks that run at less than 60 degrees to the edge are not looked at.
+- A hole of less than about 2.4 mm that lies flat under a face, right beside a sharp corner, can be left out
+  together with the corner.
+- Two features that only touch along a line have no neck at all. The geometry code refuses such a part before
+  anything is calculated.
+
 ### What the user sees
 
 The highest value is never hidden. When it is more than 20% above the judged stress, a warning names it, says
-why it does not count, and suggests a fillet. The left-out places are marked in the stress picture.
+why it does not count, and suggests a fillet with its radius. The left-out places are marked in the stress
+picture.
 
 ## 6. Verdict
 
@@ -215,6 +325,9 @@ source was found for shear between layers.** One search extract gives 18 MPa for
 | Borderline | 2 to 3 | 1.33 to 2 |
 | Likely too weak | below 2 | below 1.33 |
 
+Shown factors are rounded down, so that 2.97 does not read as 3.0. For printed plastic the verdict holds for
+one print direction only, and its text and the row of the load name this direction.
+
 The factors 3 and 2 and the limit at two thirds are decisions of the project owner. No binding source for
 safety factors of printed parts was found. The user can change both factors.
 
@@ -235,11 +348,33 @@ alone still gave a factor of 3.3.
 - Linear buckling: the smallest `λ` with `(K + λ K_σ) v = 0`. `K` is the stiffness, and `K_σ` is the change of
   the stiffness by the stress of the load [25].
 - The smallest `λ` is found with the method LOBPCG [26], on the first mesh.
+- **When it stops.** Such a method comes closer to the real value from above, which is the wrong side. So it
+  must not stop because the value changes slowly. An earlier version did, and gave 3.3 instead of 2.3 for a
+  shelf support with a thin web. A test with a wall of 1.5 mm between two plates gives 1.66 when the search
+  stops early, and 1.435 at the end and with the direct solution. Now only the residual of the equation counts: it has to be smaller than 0.5%
+  of the value. **Own decision.**
+- A part that is surely far above every other limit is not calculated to the end. The app then uses a value
+  that lies below the real one.
+- If the residual is not reached in 40 steps, or if the stress had to be solved directly, the value is found
+  with the Lanczos method of ARPACK [49] and the direct solution. If that fails too, buckling is added to the
+  list of what was not checked.
+- A test proves the value for the thin web without any search. Just below it the part still resists every
+  movement, just above it no longer. This is counted from the signs in the factorized matrix [50].
 - It is compared with the same factors as the strength. Real parts are never perfectly straight, so a linear
   calculation gives a buckling load that is too high [27] [28]. The factor of 3 or 2 has to cover this. No
   source was found for how large this error is for printed parts.
 - It was tested with Euler's formula for a column held at one end, `F = π² E I / (2 L)²` [29].
-- If this calculation fails, buckling is added to the list of what was not checked.
+
+| Shelf support | Earlier version | Direct solution | Now |
+| --- | --- | --- | --- |
+| Web 1.2 mm, 1 kg | 3.32 | 2.31 | 2.31 |
+| Web 1.2 mm, plate 6 mm, 1 kg | 4.69 | 2.60 | 2.60 |
+| Web 1.5 mm, plate 6 mm, 200 mm high, 210 mm deep, 1 kg | 15.4 | 3.15 | 3.15 |
+| Web 2 mm, plate 5 mm, 1 kg | 25.9 | 9.10 | 9.10 |
+| Example as it is, 10 kg | - | 10.0 | 10.0 |
+
+A whole check of the three thinnest ones takes 31 to 49 seconds on the computer it was developed on with
+little other load, and 76 to 82 seconds while a search for a lighter part runs beside it. The limit is 180.
 
 ## 8. Bending and creep
 
@@ -277,6 +412,11 @@ Six directions are tried: each of the six sides of the part once at the bottom.
 - **Overhang**: the area of all surfaces that lean over by more than the limit. 1.5 degrees are added, because
   a round surface at exactly 45 degrees is made of flat triangles that lean a little more. Less than 0.5 mm² is
   ignored as rounding. **Own decisions.**
+- **Steps of less than 0.05 mm** do not count, because no printer can make them. A surface that lies less than
+  this above the bed lies on the bed, and two hanging surfaces with such a step between them are one surface.
+  Prusa advises against layers below 0.10 mm [51], and this is half of it. **Own decision.** Without this rule,
+  an arm 0.01 mm above the bed needed supports, another print direction was chosen, and the safety factor of
+  the same part fell from 1.8 to 0.7.
 - **Left out of the overhang**: surfaces on the print bed, the walls of small round holes, narrow ledges, and
   flat roofs that plastic can bridge. A roof is a bridge when straight lines can cross it in one direction, each
   one ends on a wall on both sides, and none is longer than the limit.
@@ -340,7 +480,11 @@ The app shows this list with every strength result:
 - print quality, or for metal the quality of the material and the work,
 - slow bending of plastic under a constant load,
 - the weight of the part itself,
+- tipping over or sliding away, for a part that is held only at its underside and has no hole there,
 - buckling, if its calculation failed.
+
+When a held face has a hole in it, one more sentence stands next to the verdict: the whole face counts as
+fixed, and loose screws or a wall that gives way are not covered.
 
 Also not covered: infill below 100%, aging, sunlight, moisture, chemicals, screws that are tightened too much,
 and several parts that touch each other.
@@ -354,7 +498,14 @@ The search is plain trial and error, without any AI. It tries:
 3. recesses in large flat faces, and openings through ribs, up to six tries.
 
 A slider is only changed when its value was an assumption. What the user asked for, and the sizes of screws,
-stay. A version counts only when it passes every check, needs supports only if the original does, and still
+stay. This also holds for sizes that use such a slider in a formula:
+
+- A rib is not made smaller when the length of one of its legs uses a fixed slider.
+- A wall gets no recess, from any side, when its thickness is a fixed slider. An opening through a rib is
+  allowed, because it does not change the thickness of the rib.
+- When a leg of a rib is a slider of its own that may change, the slider moves too and shows the new size.
+
+ A version counts only when it passes every check, needs supports only if the original does, and still
 meets every requirement that was met before. The best version goes through the complete check again, with two
 mesh sizes. If nothing lighter passes, the app says so.
 
@@ -373,12 +524,15 @@ Limits of the search:
 No source was found for these. They were chosen and then tested with the example parts:
 
 - the third at one end when the load face is equally far away everywhere (section 3),
-- element sizes (section 4),
+- element sizes, and when the equations are solved directly (section 4),
 - `0.25 a`, the start and the end of the lines through the wall, and averaging neighbors (section 5),
+- everything about narrow necks, among it the factor 1.25 (section 5),
+- the fillet radius of one and a half times the wall thickness (section 5),
 - shear between layers with the factor 3 (section 6),
-- using the normal safety factors for buckling (section 7),
+- using the normal safety factors for buckling, and the limit of 0.5% for its residual (section 7),
 - the advice on other materials for a constant load (section 8),
-- 1.5 degrees and 0.5 mm² of room for overhangs, and the order of the print directions (section 9),
+- 1.5 degrees and 0.5 mm² of room for overhangs, 0.05 mm as the smallest step, and the order of the print
+  directions (section 9),
 - the limits of the search for a lighter version (section 12).
 
 ## 14. Screws
@@ -523,3 +677,9 @@ Read in December 2026 and January 2027.
     https://westfieldfasteners.co.uk/Standards/ThreadForming-PhilPan30.html
 47. MatterHackers, product page of Bambu Lab PETG HF.
     https://www.matterhackers.com/store/l/bambu-lab-petg-hf-filament-175mm-1kg/sk/MJ4HMHGD
+48. SciPy manual, splu, which uses the library SuperLU.
+    https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.splu.html
+49. SciPy manual, eigsh, which uses the library ARPACK.
+    https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.eigsh.html
+50. MathWorld, Sylvester's inertia law *(extract)*. https://mathworld.wolfram.com/SylvestersInertiaLaw.html
+51. Prusa, layers and perimeters. https://help.prusa3d.com/article/layers-and-perimeters_1748

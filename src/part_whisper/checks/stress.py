@@ -19,6 +19,7 @@ from part_whisper.checks.solid import (
     Sections,
     Surface,
     Zone,
+    along_edge,
     distance_to_triangles,
     find_zones,
     wall_thickness,
@@ -33,6 +34,15 @@ MORE_ELEMENTS = 1.4
 MAX_ELEMENTS = 60_000
 BORDERLINE_SHARE = 2 / 3
 LINE_POINTS = 15
+NECK_ALLOWANCE = 1.25
+"""Between two sharp edges the calculated stress misses 20 to 30 % of the real force and moment at
+this element size, because both ends are peaks. Measured against equilibrium in a stepped joint."""
+MOST_ALONG_NECK = 200
+"""Elements along the edge of a neck. More would make the calculation too slow."""
+ROUGH_SHARE = 0.5
+"""A neck needs at least two elements across"""
+ROUGH_ERROR = 3.0
+"""With fewer elements, the real stress in the neck may be this many times higher"""
 
 Step = Callable[[float, str], None]
 
@@ -148,6 +158,8 @@ class Calculated:
     """Surface triangles (numbers of nodes), four per outer side of an element"""
     left_out: Any
     """Per node of the mesh: lies in a left-out zone"""
+    rough_neck: float
+    """Highest share of the strength in a neck that is too narrow for the elements"""
 
 
 @dataclass(slots=True)
@@ -209,11 +221,19 @@ class StressCase:
         before, after = (self.worst(result, up)[0] for result in self.results[-2:])
         return abs(after - before) / max(after, 1e-12)
 
+    @property
+    def neck_too_narrow(self) -> bool:
+        """A narrow neck that carries load, but is not wide enough for the smallest elements."""
+        return self.results[-1].rough_neck * ROUGH_ERROR * self.required > 1
+
     def calculate_buckling(self) -> None:
         """Uses the equations of the last calculation, and frees their memory."""
         solution = self.results[-1].solution
+        ups = np.eye(3) if self.material.printed else (None,)
+        # A value that is surely higher than the strength in every direction never decides.
+        enough = 2 * max(self.required, *(self.strength_factor(up) for up in ups))
         try:
-            self.buckling, self.buckling_spot = fem.buckling(solution, self.required)
+            self.buckling, self.buckling_spot = fem.buckling(solution, enough)
         finally:
             solution.system = None
 
@@ -254,13 +274,14 @@ class StressCase:
         inner[outline.ravel()] = False
         left_out = in_zones(self.zones, solution.nodes)
         inner &= ~left_out
-        line_points, line_stress = section_stress(solution, self.zones)
+        line_points, line_stress, rough = section_stress(solution, self.zones)
         return Calculated(
             solution,
             np.concatenate([points[keep], solution.nodes[inner], line_points]),
             np.concatenate([stress[keep], solution.node_stress[inner], line_stress]),
             outline,
             left_out,
+            float(self.used(line_stress[rough], None).max()) if rough.any() else 0.0,
         )
 
 
@@ -332,25 +353,31 @@ def _fill(ends: list[Array], spacing: float) -> Array:
     return np.concatenate(rows)
 
 
-def section_stress(solution: Solution, zones: Sequence[Zone]) -> tuple[Array, Array]:
+def section_stress(solution: Solution, zones: Sequence[Zone]) -> tuple[Array, Array, Any]:
     """The stress that force and bending moment cause in the wall at every sharp edge.
 
     The calculated stress along a line through the wall is replaced by the straight line with the
     same force and the same moment ("stress linearization"). It has no artificial peak, and it
     shows a wall that is really too thin even when its surface lies in a left-out zone.
+
+    Returns places, stress, and which of them lie in a neck that the elements are too large for.
     """
     rows = [section for zone in zones for section in zone.sections]
     if not rows:
-        return np.empty((0, 3)), np.empty((0, 6))
+        return np.empty((0, 3)), np.empty((0, 6)), np.empty(0, dtype=bool)
     starts = np.concatenate([row.starts for row in rows])
     directions = np.concatenate([row.directions for row in rows])
     lengths = np.concatenate([row.lengths for row in rows])
-    place = (np.arange(LINE_POINTS) + 0.5) / LINE_POINTS
-    points = starts[:, None] + directions[:, None] * (place[None, :] * lengths[:, None])[..., None]
-    stress = solution.stress_at(points.reshape(-1, 3)).reshape(len(starts), LINE_POINTS, 6)
-    mean = stress.mean(axis=1)
-    lever = (1 - 2 * place) * 3 / (1 - 1 / LINE_POINTS**2)
-    bending = (stress * lever[None, :, None]).mean(axis=1)
+    place, share = (np.concatenate(item) for item in zip(*map(_line_points, rows), strict=True))
+    points = starts[:, None] + directions[:, None] * (place * lengths[:, None])[..., None]
+    stress, size = solution.stress_at(points.reshape(-1, 3))
+    stress = stress.reshape(len(starts), LINE_POINTS, 6)
+    rough = np.median(size.reshape(len(starts), LINE_POINTS), axis=1) > ROUGH_SHARE * lengths
+    rough &= np.concatenate([np.full(len(row.starts), row.neck is not None) for row in rows])
+    mean = (stress * share[..., None]).sum(axis=1)
+    lever = 1 - 2 * place
+    lever /= (share * lever**2).sum(axis=1, keepdims=True)
+    bending = (stress * (share * lever)[..., None]).sum(axis=1)
     # Only the components inside the plane of the wall take part in bending.
     full = np.empty((len(starts), 3, 3))
     for k, (i, j) in enumerate(fem.VOIGT):
@@ -362,11 +389,49 @@ def section_stress(solution: Solution, zones: Sequence[Zone]) -> tuple[Array, Ar
     begin = 0
     for row in rows:
         part = slice(begin, begin + len(row.starts))
+        if row.neck is not None:
+            mean[part] = NECK_ALLOWANCE * _carried(mean[part], row.neck)
+            bending[part] = NECK_ALLOWANCE * _carried(bending[part], row.neck)
         weights = _neighbours(row)
         mean[part], bending[part] = weights @ mean[part], weights @ bending[part]
         begin = part.stop
     ends = starts + directions * lengths[:, None]
-    return np.concatenate([starts, ends]), np.concatenate([mean + bending, mean - bending])
+    return (
+        np.concatenate([starts, ends]),
+        np.concatenate([mean + bending, mean - bending]),
+        np.concatenate([rough, rough]),
+    )
+
+
+def _carried(stress: Array, plane: Array) -> Array:
+    """Only the stress that acts on a cross-section, which is the part that carries the load there.
+
+    The same as in a calculation by hand. The rest belongs to the peaks at the two edges.
+    """
+    full = np.empty((len(stress), 3, 3))
+    for k, (i, j) in enumerate(fem.VOIGT):
+        full[:, i, j] = full[:, j, i] = stress[:, k]
+    pull = np.einsum("nij,nj->ni", full, plane)
+    straight = (pull * plane).sum(-1)[:, None]
+    along = pull - straight * plane
+    both = plane[:, :, None] * (straight * plane + 2 * along)[:, None, :]
+    both = (both + both.swapaxes(1, 2)) / 2
+    return np.stack([both[:, i, j] for i, j in fem.VOIGT], axis=1)
+
+
+def _line_points(row: Sections) -> tuple[Array, Array]:
+    """Where a line is read, from 0 to 1, and how much each point counts.
+
+    The points of a line that starts at a sharp edge are closer together at its ends, because the
+    stress rises steeply there.
+    """
+    place = (np.arange(LINE_POINTS) + 0.5) / LINE_POINTS
+    share = np.full(LINE_POINTS, 1 / LINE_POINTS)
+    if not row.shifted:
+        share = 6 * place * (1 - place) / LINE_POINTS
+        place = place**2 * (3 - 2 * place)
+    shape = (len(row.starts), LINE_POINTS)
+    return np.broadcast_to(place, shape), np.broadcast_to(share / share.sum(), shape)
 
 
 def _neighbours(row: Sections) -> Array:
@@ -424,4 +489,11 @@ def _size_rule(size: Array, places: Array, thickness: Array, zones: Sequence[Zon
     for zone in zones:
         points.append(zone.points)
         sizes.append(np.clip(zone.radius, smallest, largest))
+        if zone.tight:
+            # The moment in a neck is right only with small elements along the whole edge.
+            length = float(np.linalg.norm(zone.points[-1] - zone.points[0]))
+            small = min(max(float(zone.radius.min()), length / MOST_ALONG_NECK), largest)
+            row = along_edge(zone, small)
+            points.append(row)
+            sizes.append(np.full(len(row), small))
     return fem.SizeRule(largest, np.concatenate(points), np.concatenate(sizes))

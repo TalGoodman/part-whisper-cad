@@ -107,3 +107,110 @@ Phone stand and flange were searched only with an older version, before buckling
   Please compare the pan heads of M3 and M5 with the standard.
 - After the merge, `words.names_in` and `words.length_text` can be replaced by the same functions of the geometry
   code.
+
+## 2027-01-01: parts that were judged too well, after the code review
+
+**Model:** Opus 5.6 (`claude-opus-5-6`), as it says itself. Same as in the agent file.
+
+**Goal:** fix the cases in which the app said "Looks OK" although the part is too weak, and say next to the
+verdict what it does not cover.
+
+### What was done
+
+1. **Narrow necks** between two sharp inner corners are judged by the stress on their own cross-section. Ways
+   through the material to other sharp edges and to faces beside a corner are looked up, and the left-out zones
+   get smaller with them. A neck that is too narrow for the elements gives "could not check".
+2. **Buckling** stops only when the residual of the equation is small. Otherwise the direct solution is used.
+   If that fails too, buckling is on the list of what was not checked.
+3. **Make it lighter** leaves a rib alone when a leg uses a slider that the user or a standard set. A wall with a
+   fixed thickness gets no recess. When a leg is a free slider of its own, the slider now moves with the rib.
+4. **Print direction:** the verdict and the row of the load name it, for printed plastic.
+5. **Held face with holes:** one sentence next to the verdict. The calculation is unchanged.
+6. **Fillet:** the advice names a radius of one and a half times the wall thickness, if there is room for it.
+7. **Long slender parts** are solved directly when the iteration does not get there.
+8. **Tests from the recipe to the verdict:** `tests/checks/test_from_recipe.py`, with the values by hand.
+9. **Factors are rounded down**, and tipping over is on the list for parts that only stand.
+10. **Steps below 0.05 mm** do not count as an overhang. This was the cause of the other print direction for
+    an arm that lies 0.01 mm higher.
+
+Also found and fixed: two direct solutions could be in memory at once. And a first version of the neck rule
+also looked along the free surface beside a corner, where no force goes through. A test of the geometry agent
+showed it (40 MPa instead of 28.6).
+
+### Files changed
+
+`fem.py`, `lighter.py`, `printing.py`, `run.py`, `solid.py`, `stress.py` and `words.py` in
+`src/part_whisper/checks/`, `tests/checks/`, `docs/ENGINEERING.md` and this report.
+
+### Results
+
+Safety factors of the cases from the review:
+
+| Case | By hand or reference | Before | Now |
+| --- | --- | --- | --- |
+| PLA plates, 2 mm overlap in height | 1.6 | 3.07, looks OK | 1.13, likely too weak, uncertain |
+| PLA plates, 2 × 2 mm | 1.8 | 4.35, looks OK | 1.81, likely too weak |
+| PLA plates, 3 × 3 mm | 1.8 | 2.89, borderline | 1.97, likely too weak |
+| S235 plates, 1 mm overlap | 1.5 | 2.96, looks OK | 1.30, likely too weak |
+| Shelf support, web 1.2 | 2.31 | 3.32, looks OK | 2.31, borderline |
+| Shelf support, web 1.2, plate 6 | 2.60 | 4.69, looks OK | 2.60, borderline |
+| Shelf support, web 1.5, 200 mm high | 3.15 | 15.4, looks OK | 3.15, looks OK |
+
+The 12 examples: every verdict, print direction and status of a row is the same as before.
+
+| Example | Before | Now | Why |
+| --- | --- | --- | --- |
+| Drawer handle | 40.4 | 28.2 | The corners of the handle face each other, so the neck rule counts |
+| Phone stand | 17.0 | 16.3 | Mostly the smaller loaded area from the geometry agent |
+| Flange, hook, pipe clamp, shelf support, pegboard hook, wall bracket | 79.9, 60.4, 36.5, 6.7, 5.2, 4.4 | the same | |
+| Cable clip, electronics box, knob, spacer | could not check | the same | No load |
+
+New in the texts: the print direction (7 examples), the sentence about the held face (6), a fillet radius in the
+advice, and tipping over (phone stand, electronics box). Flange, pipe clamp and pegboard hook read 0.1 lower
+because factors are rounded down. The search for a lighter version gives the same weights as before for all six parts that were searched.
+
+**Only the screw holes held**, for the decision of the owner. It takes about as long as the normal check:
+
+| Example | Whole face | Only screw holes | Verdict then | Time |
+| --- | --- | --- | --- | --- |
+| Wall bracket | 4.4 | 1.1 | likely too weak | 12 s |
+| Shelf support | 6.7 | 1.8 | likely too weak | 27 s |
+| Hook | 60 | 1.9 | likely too weak | 11 s |
+| Pipe clamp | 36 | 11 | looks OK | 5 s |
+| Drawer handle | 28 | 21 | looks OK | 32 s |
+| Flange | 80 | 46 | looks OK | 11 s |
+
+The pegboard hook and the phone stand have no screws. Both ways are extremes: a real wall also pushes back.
+
+**Time and memory in the real worker:** the thin-web shelf supports take 31, 41 and 49 seconds with about 3 of 20
+processor threads used by other programs, and 76 to 82 seconds beside a search for a lighter part. The limit is
+180. They reserve up to 6.2 GB of the 6.4 GB that the limit allows, and use less than 2 GB of it.
+
+### Tests
+
+- The whole suite: 1,501 passed in 535 seconds with 3 processes. It ran twice. The first run had one failure, the
+  false neck described above, and the code was changed after it.
+- The beam test, the plate with a hole, the bracket in under 30 seconds and all limits are unchanged.
+- Each fix was taken away once in a copy of the code, 16 times in all. The test that belongs to it failed every
+  time. Two tests did not fail at first and were replaced by better ones: a hole beside a corner, and a buckling
+  search that stops too early.
+- `scripts/check.py --only` passed for format, lint, types, private data and licenses.
+
+### Open issues
+
+- **Screws:** the owner has to decide if a held face with holes should be calculated differently.
+- **Narrow necks are judged up to about 30% too strictly.** One case far from the limit came out 20% too
+  favorable (7.1 instead of 5.9). The factor of 1.25 is an own decision from measurements.
+- **What the neck rule can't see** is listed in section 5 of docs/ENGINEERING.md. Examples: a neck between two
+  corners that both start with a thinner lip, and a neck next to the border of a held face.
+- **The direct solution comes close to the memory limit.** It reserves less when there is less, and the result
+  stays the same. On a computer with little memory the answer can be "could not check".
+- **The advised fillet may not fit.** Then it is made smaller when the part is built, and the app says so.
+- **A hole in a held face counts as a screw hole**, whatever it is for.
+
+### Needed from others
+
+- **Interface, `Results.tsx`, and server, `report.py`:** both still round the safety factor to the nearest tenth,
+  so 2.97 reads as 3.0 there. Please round down, as `words.times` does.
+- **Main session, `contracts.py`:** the comment of `StressResult.reason` says "Why it could not be checked or was
+  not rated". Now it also says what the verdict holds for.
