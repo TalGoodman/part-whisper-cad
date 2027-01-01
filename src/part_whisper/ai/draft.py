@@ -556,6 +556,26 @@ def untrue_words(summary: str, features: list[Any]) -> list[str]:
     return [n for n, w in words.items() if re.search(w, summary, re.IGNORECASE) and not made[n]]
 
 
+_CLEAR = re.compile(r"inner|inside|clear|between|innen|lichte|פנימי", re.IGNORECASE)
+
+
+def _gaps(layout: Layout) -> set[float]:
+    """The room between two bodies that stand beside each other, such as two walls on a floor."""
+    boxes = [box for group in layout.boxes.values() for box in group][:60]
+    found = set()
+    for low in boxes:
+        for high in boxes:
+            for axis in range(3):
+                beside = all(
+                    min(low[1][i], high[1][i]) - max(low[0][i], high[0][i]) > 1
+                    for i in range(3)
+                    if i != axis
+                )
+                if beside and high[0][axis] - low[1][axis] > 0.5:
+                    found.add(round(high[0][axis] - low[1][axis], 2))
+    return found
+
+
 def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
     """What the user asked for and the draft does not contain."""
     missing: list[Missing] = []
@@ -580,6 +600,8 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
             said.board_edge(text),
         }
         room = 1.0 if inside else 0.0
+        if _CLEAR.search(size.of) and any(abs(gap - size.mm) < 1.1 for gap in _gaps(layout)):
+            continue
         if said.is_frame_width(size.mm, text, lengths):
             continue
         if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):

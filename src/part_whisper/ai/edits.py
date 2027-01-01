@@ -399,6 +399,10 @@ class _Editor:
             new = load_requirement(load, " . ".join(texts))
         if choices:
             raise LoadUnclear(choices)
+        if new is None and said.own_weight(self.load_answer or text):
+            raise DraftProblem(
+                ["the weight is the one of the part itself, and no load. Leave set_load out"]
+            )
         if new is None:
             raise DraftProblem(["the load is outside the limits of PartWhisper"])
         if old:

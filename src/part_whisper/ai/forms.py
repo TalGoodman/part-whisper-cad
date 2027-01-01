@@ -9,6 +9,7 @@ import re
 
 from part_whisper.ai import said
 from part_whisper.ai.facts import Understanding, checked_sizes, said_count
+from part_whisper.ai.guard import extent, free_name, many, wanted_parts
 from part_whisper.ai.inner import NAMES_OF_SIZES
 from part_whisper.ai.intent import piece, rename_needs
 from part_whisper.ai.plan import Cut, Plan
@@ -83,15 +84,18 @@ def groove_around(plan: Plan, text: str) -> None:
         deep = deep if 0.5 <= deep <= disc.width / 5 else round(min(wide, disc.width / 8), 1)
         size = disc.width
         disc.height = rim
-        middle = piece("groove_core", "round", [size - 2 * deep] * 2 + [wide],
+        middle = piece(free_name(plan, "groove_core"), "round", [size - 2 * deep] * 2 + [wide],
                        on=disc.id, side="top")  # fmt: skip
-        upper = piece("upper_disc", "round", [size, size, rim], on=middle.id, side="top")
+        upper = piece(
+            free_name(plan, "upper_disc"), "round", [size, size, rim], on=middle.id, side="top"
+        )
         plan.pieces += [middle, upper]
         plan.cuts.remove(cut)
         for other in plan.cuts:
             if other.into == disc.id and "hole" in other.kind:
                 # From the top through all three discs.
                 other.into, other.side, other.depth = upper.id, "top", None
+                other.go_on()
         rename_needs(plan, {cut.id}, middle.id)
         return
 
@@ -130,6 +134,8 @@ def spacer(plan: Plan, facts: Understanding, text: str) -> None:
     holes = all("hole" in cut.kind for cut in plan.cuts)
     if not _SPACER.search(text) or len(plan.pieces) != 1 or not holes:
         return
+    if any(number > 1 and "hole" in thing for number, thing in wanted_parts(text)):
+        return
     one, sizes = plan.pieces[0], checked_sizes(facts, text)
     outer = next((s.mm for s in sizes if _OUTER.search(s.of)), None)
     clear = next((s.mm for s in sizes if _INNER.search(s.of) and s.mm != outer), None)
@@ -167,7 +173,13 @@ def spacer(plan: Plan, facts: Understanding, text: str) -> None:
 
 def _middle_hole(into: str, kind: str, size: float) -> Cut:
     return Cut.model_validate(
-        {"id": "hole", "into": into, "side": "top", "kind": kind, "widths": [size]}
+        {
+            "id": "hole" if into != "hole" else "bore",
+            "into": into,
+            "side": "top",
+            "kind": kind,
+            "widths": [size],
+        }
     )
 
 
@@ -228,6 +240,11 @@ def angle(plan: Plan, facts: Understanding, text: str) -> None:
     holes = [c for c in plan.cuts if "hole" in c.kind]
     if len(holes) != len(plan.cuts) or not (clear or (len(thin) == 1 and len(plan.pieces) < 3)):
         return
+    if len(thin) == 2 and len(plan.pieces) == 2 and 2 in thin:
+        whole: dict[str, float] = dict(zip(["width", "deep", "high"], extent(plan), strict=True))
+        whole["wall"] = min(min(dims(p)) for p in plan.pieces)
+        if all(abs(whole[key] - size) < 0.6 for key, size in named.items() if key in whole):
+            return  # one leg lies, one stands, and every size is right
     sizes = sorted(dims(plan.pieces[0]))
     thick = named.get("wall", sizes[0])
     wide = named.get("width", sizes[1])
@@ -236,6 +253,7 @@ def angle(plan: Plan, facts: Understanding, text: str) -> None:
     if thick > 0.4 * min(wide, high, deep):
         return
     gone = {p.id for p in plan.pieces} | {c.id for c in holes}
+    own = [sum(many(c) for c in holes if c.into == p.id) for p in plan.pieces]
     plan.pieces = [
         piece("floor_leg", "block", [wide, deep, thick]),
         piece("wall_leg", "block", [wide, thick, high - thick],
@@ -246,7 +264,8 @@ def angle(plan: Plan, facts: Understanding, text: str) -> None:
         first = holes[0]
         each = max(first.count, len(first.widths))
         each = each if len(holes) > 1 or _EACH.search(text) else max(1, each // 2)
-        for name, side in (("floor_leg", "top"), ("wall_leg", "front")):
+        counts = own if len(own) == 2 and all(own) else [each, each]
+        for name, side, each in (("floor_leg", "top", counts[0]), ("wall_leg", "front", counts[1])):
             cut = {"id": f"{name}_holes", "into": name, "side": side, "kind": first.kind,
                    "widths": first.widths[:1], "count": each,
                    "arrange": "row" if each > 1 else "middle"}  # fmt: skip
@@ -285,7 +304,14 @@ def wall_bracket(plan: Plan, text: str) -> None:
         piece("arm", "block", [60, 60, thick], on="wall_plate", side="front", place="bottom_edge"),
         piece("rib", "rib", [thick, 30, 30], on="arm", side="top"),
     ]
-    for cut in screws:
+    if len({cut.widths[0] for cut in screws}) == 1:
+        # Screws that are named one by one stand in one row, and not on each other.
+        first = screws[0]
+        first.count, first.widths = sum(many(cut) for cut in screws), first.widths[:1]
+        first.arrange = "row" if first.count > 1 else first.arrange
+        plan.cuts = [first]
+        rename_needs(plan, {cut.id for cut in screws[1:]}, first.id)
+    for cut in plan.cuts:
         cut.into, cut.side, cut.depth = "wall_plate", "front", None
         cut.spacing = cut.from_edge = None
     rename_needs(plan, gone, "arm")

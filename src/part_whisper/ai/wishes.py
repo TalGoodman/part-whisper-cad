@@ -220,9 +220,11 @@ def left_out(
     if facts.shape == "hook" and _CEILING.search(text):
         missing.append(Missing("", "made for the ceiling (please check how it is fixed)"))
     missing += _too_few(recipe, facts, text)
+    missing += _too_many(text, built)
     for name in too_thick(text):
         missing.append(Missing("", f"holes for {name} screws (the largest size is M10)"))
-    if limit := said.own_weight(text):
+    limit = said.own_weight(text)
+    if limit and not _WEIGHS.search(text):
         missing.append(Missing("", f"the weight limit of {limit} (the table shows the weight)"))
     weight = next(iter(said.weights(text)), None)
     if weight and recipe.requirements.load is None:
@@ -230,6 +232,8 @@ def left_out(
     return missing
 
 
+_WEIGHS = re.compile(rf"\b(?:weighs|wiegt) (?={said.NUMBER})", re.IGNORECASE)
+""" "The bracket weighs 300 g" sets no limit"""
 _WITH = re.compile(
     r"\b(?:with|plus|including)\s+(?:an? |the |its |some |\d+ |two |three |four |five |six )?"
     r"((?:(?!(?:for|of|in|on|at|that|which|so|to|and|or|from|with|as|is|are)\b)[a-z]+[ -]?){1,4})",
@@ -297,6 +301,33 @@ def _too_few(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
             hint = f"the user wants {count} hooks, the part has {most}. Use a linear_pattern"
             return [Missing(hint, f"{count} hooks (there {'is' if most == 1 else 'are'} {most})")]
     return []
+
+
+_SIZED_HOLES = re.compile(
+    rf"\b(?P<count>\d{{1,2}}|[^\W\d_]+) (?P<size>{said.NUMBER}) ?mm[ -]"
+    r"(?:[a-z]+ ){0,2}?(?:holes|löcher)\b"
+    rf"|\b(?P<count2>\d{{1,2}}|[^\W\d_]+) (?:[a-z]+ ){{0,2}}?(?:holes|löcher) (?:of|with|von|mit) "
+    rf"(?P<size2>{said.NUMBER}) ?mm",
+    re.IGNORECASE,
+)
+_SEVERAL_WALLS = re.compile(r"\bboth\b|\beach\b|\bevery\b|\ball\b|\bje\b|\bbeide", re.IGNORECASE)
+
+
+def _too_many(text: str, built: BuildResult | None) -> list[Missing]:
+    """ "Six 17 mm holes in the upper shelf" and twelve in the part: they go through the floor, too.
+    The count comes from the finished solid."""
+    if built is None or built.measurements is None or _SEVERAL_WALLS.search(text):
+        return []
+    found = []
+    for match in _SIZED_HOLES.finditer(text):
+        count = said.number_in(match["count"] or match["count2"]) or 0
+        size = float((match["size"] or match["size2"]).replace(",", "."))
+        there = sum(0 <= hole.diameter - size < 0.6 for hole in built.measurements.holes)
+        if 1 < count < there:
+            hint = (f"the user wants {count:g} holes of {size:g} mm, the part has {there}. Let "
+                    "them end with the piece that they belong to")  # fmt: skip
+            found.append(Missing(hint, f"{count:g} holes of {size:g} mm (there are {there})"))
+    return found
 
 
 HOOKS = r"(?:[^\W\d_]+ )?(?:hooks?\b|haken\b|ווים|קולבים)"

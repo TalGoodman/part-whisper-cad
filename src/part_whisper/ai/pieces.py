@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from part_whisper.ai import said
 from part_whisper.ai.draft import DraftProblem
 from part_whisper.ai.finish import CLEARANCE
+from part_whisper.ai.guard import well_formed
 from part_whisper.ai.linear import Lin, Sliders, lin
 from part_whisper.ai.plan import Cut, Piece, Plan
 from part_whisper.ai.room import (
@@ -35,6 +37,8 @@ from part_whisper.ai.room import (
 )
 
 NAMES = ("width", "depth", "height")
+MOST_BODIES = 12
+"""More open slots than this become one slot and a pattern"""
 ENDS = {0: ("left", "right"), 1: ("front", "back"), 2: ("bottom", "top")}
 _TAKEN = re.compile(r"(?:^|_)(?:holes?|bore|cutout|recess|opening|notch|slot)(?=_|$|\d)")
 """Names that only something cut out may have, see `_solid_holes` in draft.py"""
@@ -80,8 +84,22 @@ def compile_plan(plan: Plan, text: str, *, load: bool = False) -> Compiled:
     """Raises DraftProblem when the pieces do not go together. The messages are for the AI."""
     plan = plan.model_copy(deep=True)
     _rename(plan)
+    if not well_formed(plan):
+        # Every walk from a piece down to the first one would be endless.
+        raise DraftProblem(["each name may be used once, and a piece sits on an earlier piece"])
     make_room(plan, text)
-    return _Maker(plan, text).run(load)
+    made = _Maker(plan, text).run(load)
+    for what, number in (("sizes", "parameters"), ("pieces and cuts", "features")):
+        if len(made.draft[number]) > MOST_LINES:
+            raise DraftProblem(
+                [f"the part has {len(made.draft[number])} {what}, and {MOST_LINES} is the "
+                 "limit. Use one cut with a count for holes and slots that are alike"]
+            )  # fmt: skip
+    return made
+
+
+MOST_LINES = 40
+"""As many parameters and features as a recipe may have"""
 
 
 def _rename(plan: Plan) -> None:
@@ -136,8 +154,8 @@ class _Maker:
     def family(self, solid: Solid) -> list[Solid]:
         """The piece and everything it sits on, because a pattern repeats them together."""
         found = [solid]
-        while found[-1].piece.on:
-            found.append(self.solids[found[-1].piece.on])
+        while (on := found[-1].piece.on) and len(found) <= len(self.solids):
+            found.append(self.solids[on])
         return found
 
     def children(self, piece: Piece) -> list[Piece]:
@@ -184,7 +202,9 @@ class _Maker:
 
     def stands_inside(self, piece: Piece) -> bool:
         """Inside a hollow piece, or on something that stands there."""
-        while piece.on:
+        for _ in self.pieces:
+            if not piece.on:
+                return False
             if piece.side == "inside":
                 return True
             piece = self.pieces[piece.on]
@@ -288,9 +308,14 @@ class _Maker:
                 found[axis] = size
         if piece.shape == "hexagon" and (flats := found[across[0]]):
             found[across[1]] = flats * (2 / math.sqrt(3))
+        if parent and piece.side == "inside" and piece.shape == "block":
+            self.fill_inside(piece, parent, found, prefix, name_it)
         thin = min(range(3), key=lambda i: numbers[i])
         others = [numbers[i] for i in range(3) if i != thin]
-        is_plate = piece.shape in {"block", "point"} and numbers[thin] <= 0.4 * min(others)
+        solid = piece.inside == "solid"
+        is_plate = (
+            solid and piece.shape in {"block", "point"} and numbers[thin] <= 0.4 * min(others)
+        )
         for axis in range(3):
             if found[axis] is not None:
                 continue
@@ -310,6 +335,30 @@ class _Maker:
                 if room[axis] is None and outer is not None:
                     room[axis] = outer - wall * 2
         return [lin(size or 0.0) for size in found], wall, room
+
+    def fill_inside(
+        self, piece: Piece, parent: Solid, found: list[Lin | None], prefix: str,
+        name_it: Callable[[str], str],
+    ) -> None:  # fmt: skip
+        """A wall in a box reaches from wall to wall and up to the rim, also when a slider of the
+        box moves. A lower one stays lower by the same size, unless the user names its height."""
+        sizes = [piece.width, piece.depth]
+        across = 0 if sizes[0] > sizes[1] else 1
+        clear = parent.room[across]
+        if clear is not None and parent.piece.shape == "block":
+            outer = self.value(parent.size[across])
+            if self.value(clear) - 1.5 <= sizes[across] <= outer + 0.01:
+                found[across] = clear
+        floor = parent.wall if parent.wall and parent.piece.inside == "open_top" else Lin()
+        high = parent.size[2] - floor
+        lower = round(self.value(high) - piece.height, 2)
+        if parent.piece.inside == "solid" or lower > 0.8 * self.value(high):
+            return
+        if lower <= 0.5:
+            found[2] = high
+        elif not said.said_length(piece.height, self.text):
+            less = self.slider(f"{prefix}lower", name_it("lower than the rim by"), lower)
+            found[2] = high - less
 
     def thickness(self, value: float, prefix: str, label: str) -> Lin:
         """Plates of the same thickness share one slider."""
@@ -370,8 +419,18 @@ class _Maker:
             self.repeat(solid, parent, normal)
 
     def start_in(self, parent: Solid, child: Solid, normal: int) -> Lin:
-        """How deep a piece reaches into a round side. Hollow pieces are cut free afterwards."""
-        return parent.size[normal] * 0.5
+        """How deep a piece reaches into a round side. Hollow pieces are cut free afterwards, but
+        not from the copies of a pattern. So these reach in only as deep as they have to."""
+        piece = child.piece
+        if piece.count == 1 or piece.arrange != "circle":
+            return parent.size[normal] * 0.5
+        radius = 0.5 * self.value(parent.size[normal])
+        half = 0.5 * self.value(child.size[3 - normal - along_of(parent.piece)])
+        gap = radius - math.sqrt(max(radius**2 - half**2, 0.0))
+        least = min(1.0, gap / radius + 0.1)
+        if parent.wall is not None and self.value(parent.wall) >= gap:
+            return parent.wall
+        return parent.size[normal] * (0.5 * max(least, 0.35))
 
     def flush(self, solid: Solid, parent: Solid, normal: int) -> None:
         """Move the piece to the edge that the plan names."""
@@ -446,6 +505,11 @@ class _Maker:
 
     def around(self, solid: Solid, parent: Solid, normal: int) -> None:
         piece = solid.piece
+        if not is_flat(parent.piece, piece.side) and parent.piece.shape != "wedge":
+            # On the side of a round hub: each one is in its place already, and the copies turn
+            # around the axis of the hub.
+            solid.step = self.turned(f"{piece.id}_circle", parent, piece.count)
+            return
         a, b = [i for i in range(3) if i != normal]
         if piece.spacing:
             across = self.slider(
@@ -460,14 +524,20 @@ class _Maker:
             across = outer - solid.size[a]
         solid.middle[a] = parent.middle[a] + across * 0.5
         solid.middle[b] = lin(parent.middle[b])
-        centre = [lin(m).formula() for m in parent.middle]
-        solid.step = {
+        solid.step = self.turned(f"{piece.id}_circle", parent, piece.count, normal)
+
+    def turned(
+        self, name: str, around: Solid, count: int, axis: int | None = None
+    ) -> dict[str, Any]:
+        """A pattern that turns around a piece, around its own long axis if no other is given."""
+        axis = along_of(around.piece) if axis is None else axis
+        return {
             "type": "circular_pattern",
-            "id": f"{piece.id}_circle",
+            "id": name,
             "of": [],
-            "axis": "xyz"[normal],
-            "center": centre,
-            "count": piece.count,
+            "axis": "xyz"[axis],
+            "center": [lin(m).formula() for m in around.middle],
+            "count": count,
         }
 
     # ------------------------------------------------------------------ bodies
@@ -621,7 +691,9 @@ class _Maker:
     def rib(self, piece: Piece) -> None:
         """A triangle in the corner between the piece below it and the piece before it."""
         solid = self.solids[piece.id]
-        one = self.solids[piece.on or ""]
+        if not piece.on:
+            raise DraftProblem([f"{piece.id}: a rib needs two other pieces before it"])
+        one = self.solids[piece.on]
         names = list(self.solids)
         others = [
             self.solids[n]
@@ -818,10 +890,22 @@ class _Maker:
         to_edge = cut.kind == "groove" or cut.open_at != "none"
         long_axis = slot_axis(piece, cut) if long_hole else a
         length = self.length(cut, solid, long_axis, sizes[0]) if long_hole else None
+        if cut.arrange == "circle" and self.count(cut) > 2 and not flat and piece.shape != "wedge":
+            self.around_the_side(cut, solid, sizes[0], depth, long_axis, length)
+            return
         spots = self.spots(cut, solid, sizes, a, b, long_axis, length)
         owners = self.family(solid)
         if (to_edge and long_hole) or not flat or cut.kind == "groove":
             # A body that is taken away, because the opening reaches over the edge of its face.
+            row: dict[str, Any] | None = None
+            if len(spots) > MOST_BODIES and cut.arrange == "row" and len(set(sizes)) == 1:
+                # One slot and a pattern, because a recipe has no room for so many features.
+                moves = [spots[1][i] - spots[0][i] for i in (0, 1)]
+                axis, step = (a, moves[0]) if abs(self.value(moves[0])) > 1e-6 else (b, moves[1])
+                row = {"type": "linear_pattern", "id": f"{cut.id[:28]}_row", "of": [cut.id],
+                       "axis": "xyz"[axis], "count": len(spots),
+                       "spacing": step.formula()}  # fmt: skip
+                spots, sizes = spots[:1], sizes[:1]
             for index, ((u, v), width) in enumerate(zip(spots, sizes, strict=True)):
                 size = [Lin(), Lin(), Lin()]
                 size[normal] = depth or solid.size[normal]
@@ -833,6 +917,8 @@ class _Maker:
                 size[3 - normal - long_axis] = width
                 name = cut.id if len(spots) == 1 else f"{cut.id[:28]}_{index + 1}"
                 self.cutter(name, not long_hole, size, middle, normal, owners)
+            if row:
+                self.add(row, *owners)
             return
         if cut.hexagonal:
             for index, ((u, v), width) in enumerate(zip(spots, sizes, strict=True)):
@@ -846,6 +932,8 @@ class _Maker:
                 self.drawn(name, body, normal, _hexagon(body, normal), owners, "cut")
             return
         on = f"{piece.id}.{self.face_name(piece, cut.side)}"
+        if depth is None and self.ends_here(cut, solid, normal, sign):
+            depth = solid.size[normal]
         deep = "through" if depth is None else depth.formula()
         groups: dict[str, tuple[Lin, list[list[float | str]]]] = {}
         for (u, v), width in zip(spots, sizes, strict=True):
@@ -866,6 +954,53 @@ class _Maker:
                 if screw:
                     feature["for_screw"] = screw
             self.add(feature, *owners)
+
+    def around_the_side(
+        self, cut: Cut, solid: Solid, width: Lin, depth: Lin | None, long_axis: int,
+        length: Lin | None,
+    ) -> None:  # fmt: skip
+        """Holes all around a tube or a disc: one in its side, and copies around its axis."""
+        normal, sign = AXIS_OF[cut.side], sign_of(cut.side)
+        size = [width, width, width]
+        if length is not None:
+            size[long_axis] = length
+        size[normal] = depth or solid.size[normal] * 0.5
+        middle = list(solid.middle)
+        middle[normal] = solid.edge(normal, sign) - size[normal] * (0.5 * sign)
+        owners = self.family(solid)
+        self.cutter(cut.id, length is None, size, middle, normal, owners)
+        step = self.turned(f"{cut.id[:28]}_circle", solid, self.count(cut))
+        self.add(step | {"of": [cut.id]}, *owners)
+
+    def ends_here(self, cut: Cut, solid: Solid, normal: int, sign: float) -> bool:
+        """Whether a hole ends with its own piece, because another one lies behind it. The holes of
+        an upper shelf don't go through the floor. A single hole in the middle goes on through what
+        touches its piece, and so does a screw."""
+        behind = [
+            other for other in self.solids.values()
+            if other is not solid and other.piece.shape != "rib" and self.is_behind(solid, other,
+                                                                                   normal, sign)
+        ]  # fmt: skip
+        if not behind:
+            return False
+        end = self.value(solid.edge(normal, -sign)) * sign
+        touching = any(self.value(one.edge(normal, sign)) * sign > end - 0.5 for one in behind)
+        alone = self.count(cut) == 1 and cut.from_edge is None
+        return not (touching and (cut.goes_on or alone or cut.kind == "screw_hole"))
+
+    def is_behind(self, solid: Solid, other: Solid, normal: int, sign: float) -> bool:
+        far = self.value(other.edge(normal, -sign)) * sign
+        if far > self.value(solid.edge(normal, -sign)) * sign - 0.01:
+            return False
+        for axis in (i for i in range(3) if i != normal):
+            one = other
+            if other.step is not None and other.piece.on:
+                one = self.solids[other.piece.on]  # its copies can be anywhere on the piece below
+            low = max(self.value(s.edge(axis, -1)) for s in (solid, one))
+            high = min(self.value(s.edge(axis, 1)) for s in (solid, one))
+            if high - low < 0.5:
+                return False
+        return True
 
     def length(self, cut: Cut, solid: Solid, axis: int, width: Lin) -> Lin:
         """How long a slot is, along the given axis."""
@@ -944,7 +1079,7 @@ class _Maker:
                 return self.grid(cut, solid, sizes, a, b, face_round)
             return found[:number]
         if arrange == "circle":
-            return self.circle(cut, solid, sizes, a, b)
+            return self.circle(cut, solid, sizes, a, b, square=cut.arrange == "corners")
         if arrange == "two_sides" and number == 2:
             axis = two_sides_axis(self.plan, piece, cut)
             if cut.kind in {"slot", "rectangle"} and axis == long_axis and cut.open_at == "none":
@@ -1006,12 +1141,17 @@ class _Maker:
         return solid.size[axis] * 0.5 - self.edge(cut, solid, width, axis)
 
     def circle(
-        self, cut: Cut, solid: Solid, sizes: list[Lin], a: int, b: int
+        self, cut: Cut, solid: Solid, sizes: list[Lin], a: int, b: int, *, square: bool = False
     ) -> list[tuple[Lin, Lin]]:
+        """`square`: the spacing is the side of a square, and its corners lie on the circle."""
+        number = len(sizes)
+        if square and cut.spacing and number == 4:
+            label = f"Distance between the {words_of(cut.id).lower()}"
+            side = self.slider(f"{cut.id}_spacing", label, cut.spacing)
+            return [(side * (0.5 * i), side * (0.5 * j)) for j in (-1, 1) for i in (-1, 1)]
         label = f"Circle of the {words_of(cut.id).lower()}"
         value = cut.spacing or self.free.circle(self, cut, solid, self.value(sizes[0]), a, b)
         across = self.slider(f"{cut.id}_circle", label, round(value, 2))
-        number = len(sizes)
         turn = math.pi / 4 if number == 4 else math.pi / 2
         found = []
         for index in range(number):

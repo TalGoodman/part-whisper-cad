@@ -131,6 +131,16 @@ class Cut(Answer):
     def at_end(self) -> str | None:
         return self._at_end
 
+    _goes_on: bool = PrivateAttr(default=False)
+    """A hole that goes on through what touches its piece. Set by our own code"""
+
+    def go_on(self) -> None:
+        self._goes_on = True
+
+    @property
+    def goes_on(self) -> bool:
+        return self._goes_on
+
     def make_hexagonal(self) -> None:
         self._hexagonal = True
 

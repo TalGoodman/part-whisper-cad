@@ -59,7 +59,8 @@ from part_whisper.server.models import AppSettings, ProviderStatus
 TRIES = 3
 """The first answer, and at most two corrections"""
 PATIENCE = 20.0
-"""Seconds after which the last way to a part gets only one try"""
+"""Seconds after which the last way to a part gets only one try. Only for a model that has planned
+by pieces before. A large model may think longer about its first answer, and is corrected."""
 
 EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
 """Tokens of a usual answer, thinking included"""
@@ -526,7 +527,8 @@ class _Service:
         """The AI writes the features itself."""
         ask = self.design_ask(facts, text, answers)
         # The user should not wait a second time as long as for the plans before this.
-        tries = 1 if time.perf_counter() - self.talk.started > PATIENCE else TRIES
+        waited = not self.strong and time.perf_counter() - self.talk.started > PATIENCE
+        tries = 1 if waited else TRIES
         best: list[tuple[int, Made]] = []
         sent_back = False
 

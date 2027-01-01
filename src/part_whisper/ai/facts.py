@@ -216,12 +216,21 @@ def settle_load(
     they can mean several loads, these come back as choices for a question. `sure` is True when the
     first text answers such a question.
     """
+    if sure and said.own_weight(texts[0]):
+        return None, []  # the answer says that the weight is the one of the part itself
     text = next((text for text in texts if said.weights(text)), "")
     found = said.weights(text)
+    if load and not found and any(said.own_weight(text) for text in texts):
+        return None, []  # the only weight is the one of the part itself
+    if load and not sure and len(found) == 1 and said.unclear_weight(text):
+        return load, [f"{found[0]} in all", f"It may weigh at most {found[0]} itself"]
     if not found or (load is None and not sure and not said.carries(text)):
         return load, []
     if len(found) > 1:
-        return load, [*(str(weight) for weight in found[:4]), f"{_sum(found)} in all"]
+        choices = [str(weight) for weight in found[:4]]
+        # "1,200 kg" is one number that can be read in two ways, and not two loads.
+        apart = len({weight.start for weight in found}) == len(found)
+        return load, [*choices, f"{_sum(found)} in all"] if apart else choices
     weight = next(iter(found))
     each = said.for_each(weight, text) or 1
     times = round(newtons(load) / weight.newtons) if load else 1
@@ -470,8 +479,19 @@ _HOLES_EACH = re.compile(
 _SPELLED = {"two": 2, "zwei": 2, "three": 3, "drei": 3, "four": 4, "vier": 4}
 
 
+_ROWS = re.compile(
+    r"\b(two|three|four|zwei|drei|vier|[2-9]) (?:\w+ )?"
+    r"(?:rows?|columns?|lines|pairs|reihen|spalten|paare?)"
+    r"(?: (?:of|with|zu|von|mit|à|je|jeweils)){1,2} ",
+    re.IGNORECASE,
+)
+
+
 def _times(text: str) -> int:
-    """ "Two legs, each with two holes" wants four holes."""
+    """ "Two legs, each with two holes" wants four holes, and "2 rows of 3 screws" wants six."""
+    if rows := _ROWS.search(text):
+        word = rows[1].lower()
+        return _SPELLED.get(word) or int(word)
     parts = _PARTS_WITH_HOLES.search(text)
     if not parts or not _HOLES_EACH.search(text):
         return 1
