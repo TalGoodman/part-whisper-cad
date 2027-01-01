@@ -39,6 +39,9 @@ ABOUT_WEIGHT = frozenset(_TEXTS["about_weight"].split())
 """A wish with only these words is about weight and nothing else"""
 LESS_WEIGHT = _regex("less_weight")
 
+NO_RIM, NO_HOLES = _regex("no_rim"), _regex("no_holes")
+WITH_HANDLE, WITH_FEET = _regex("handle"), _regex("feet")
+
 # --------------------------------------------------------------------------- square things
 
 _SQUARE = _regex("square")
@@ -146,6 +149,8 @@ def _numbers_left(facts: Understanding, text: str) -> list[str]:
         known.add(float(said.count_things(text) or 1))
     if facts.shape == "bracket":
         known |= {2.0, 90.0}
+    if facts.shape == "box" and WITH_FEET.search(text):
+        known.add(4.0)
     if facts.max_size:
         known |= {facts.max_size.x, facts.max_size.y, facts.max_size.z}
     return [
@@ -182,7 +187,7 @@ def left_out(
     names += " " + " ".join(p.label for p in recipe.parameters)
     names = names.lower().replace("_", " ").replace("linear pattern", "")
     missing: list[Missing] = []
-    own = {"handle": "a handle", "foot": "feet"}.get(facts.shape)
+    own = {"handle": "a handle", "knob": "a handle", "foot": "feet"}.get(facts.shape)
     for name, words, done in _WISHES:
         if name == own or not _asks(words, text):
             continue
@@ -192,6 +197,10 @@ def left_out(
     if _NO_BOTTOM.search(text) and built is not None and _closed(built):
         hint = "the user wants no bottom: the part must be open from end to end"
         missing.append(Missing(hint, "open at the bottom"))
+    bodies = [f.type for f in recipe.features if getattr(f, "operation", "") == "add"]
+    if _wants_square(facts, text) and "cylinder" in bodies and "block" not in bodies:
+        hint = "the user wants four corners, the part is round. Use a block and a hollow or pocket"
+        missing.append(Missing(hint, "a square shape (the part is round)"))
     if facts.shape == "hook" and _CEILING.search(text):
         missing.append(Missing("", "made for the ceiling (please check how it is fixed)"))
     missing += _too_few(recipe, facts, text)
@@ -213,10 +222,15 @@ _WITH = re.compile(
 _PLAIN_ENGLISH = re.compile(r"[\x00-\x7f°²³½¼¾”“’″×±–-]*")
 _OTHER_WORDS = re.compile(r"\b(?:mit|ein|eine|einen|für|und|der|die|das)\b", re.IGNORECASE)
 _SAID_ELSEWHERE = re.compile(
-    r"screw|bolt|hole|thread|width|height|depth|length|diameter|radius|thick|size|side|wall|room"
+    r"screw|bolt|hole|thread|dimension|measure"
+    r"|width|height|depth|length|diameter|radius|thick|size|side|wall|room"
     r"|edge|corner|shape|space|load|weight|support|material|plastic|metal|steel|alumin",
     re.IGNORECASE,
 )
+
+
+def _wants_square(facts: Understanding, text: str) -> bool:
+    return is_square(text) and facts.shape in {"cap", "lid", "plug", "cup", "box", "block", "plate"}
 
 
 def unsure(recipe: Recipe, facts: Understanding, text: str) -> list[str]:

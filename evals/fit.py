@@ -37,6 +37,16 @@ def opening(built: BuildResult, side: Literal["top", "bottom"]) -> tuple[float, 
     return found[0], found[1]
 
 
+def has_corners(built: BuildResult) -> bool | None:
+    """Whether there is material close to all four corners, seen from above."""
+    if built.mesh is None:
+        return None
+    scan = Scan.of(built.mesh)
+    middle, half = (scan.low + scan.high)[:2] / 2, (scan.high - scan.low)[:2] / 2
+    spots = middle + np.array([(i, j) for i in (-1, 1) for j in (-1, 1)]) * (half * 0.93)
+    return all(scan.material(2, spots))
+
+
 def _between(material: Gaps) -> Gaps:
     return [(one[1], two[0]) for one, two in pairwise(material)]
 

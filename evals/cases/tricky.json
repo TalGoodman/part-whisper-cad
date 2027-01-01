@@ -21,7 +21,8 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "opening", "size": [30, 30], "side": "bottom"},
-   {"check": "ends", "open": [0, 0], "hollow": true}
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "corners"}
   ]
  },
  {
@@ -95,7 +96,8 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "size", "size": [70, 70, 90], "upright": true},
-   {"check": "ends", "open": [0, 0], "hollow": true}
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "corners"}
   ]
  },
  {
@@ -108,7 +110,8 @@
    {"check": "good_rows"},
    {"check": "has_value", "value": 50},
    {"check": "has_value", "value": 25},
-   {"check": "ends", "open": [0, 0]}
+   {"check": "ends", "open": [0, 0]},
+   {"check": "corners"}
   ]
  },
  {

@@ -28,7 +28,15 @@ from part_whisper.ai.said import (
 )
 from part_whisper.ai.things import about_thing, known_thing
 from part_whisper.ai.tidy import asks_hole, asks_rounding, asks_sunk
-from part_whisper.ai.wishes import HOOKS, has_equal_sides, is_square, words_left
+from part_whisper.ai.wishes import (
+    HOOKS,
+    NO_RIM,
+    WITH_FEET,
+    WITH_HANDLE,
+    has_equal_sides,
+    is_square,
+    words_left,
+)
 
 # --------------------------------------------------------------------------- the kind of part
 
@@ -61,7 +69,7 @@ _KINDS: list[tuple[Shape, str]] = [
     ("rack", rf"(?:{_STANDS_IN}).{{0,40}}(?:{_HOLDS})|(?:{_HOLDS}).{{0,40}}(?:{_STANDS_IN})"),
     ("clip", rf"(?:{_PIPE}).{{0,25}}(?:{_HOLDS}|clip|clamp|schelle|תפס|חבק)"
              rf"|(?:{_HOLDS}|clip|clamp|schelle|תפס|חבק).{{0,25}}(?:{_PIPE})"),
-    ("cup", r"\bcup\b|\bpot\b|becher|topf|כוס|עציץ|coaster|untersetzer|תחתית ל"),
+    ("cup", r"\bcup\b|\bmug\b|\bpot\b|becher|\btasse\b|topf|כוס|עציץ|coaster|untersetzer|תחתית ל"),
     ("box", r"\btrays?\b|\bdish\b|\btub\b|tablett|schale\b|ablage|מגש|סבוניה|קערית"),
     ("bracket", r"bracket|winkel\b|konsole|זוויתן|זווית ל"),
 ]  # fmt: skip
@@ -69,10 +77,12 @@ _KINDS: list[tuple[Shape, str]] = [
 
 def kind_of(facts: Understanding, text: str) -> Shape:
     """The kind that the words name. Small models miss it in other languages than English."""
-    for source in (text, facts.task):
+    for words in (text, facts.task):
+        # "A mug with a handle" is no handle, and "with four feet" is no foot.
+        source = WITH_FEET.sub(" ", WITH_HANDLE.sub(" ", words))
         found: dict[Shape, int] = {}
-        for kind, words in _KINDS:
-            match = re.search(words, source, re.IGNORECASE | re.DOTALL)
+        for kind, names in _KINDS:
+            match = re.search(names, source, re.IGNORECASE | re.DOTALL)
             if match:
                 found[kind] = match.start()
         if "knob" in found:
@@ -430,10 +440,10 @@ def _rack(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     thing = sizes.take(r"thick|diam|wid|across|shaft", first=True)
     long = sizes.take(r"length|long|height|high|tall")
     count = count_things(text) or 1
-    if thing is None or count > 24:
+    if thing is None or count > 60:
         return None
     wall = bool(facts.screws) or bool(re.search(r"\bwall|\bwand|קיר", text, re.IGNORECASE))
-    pitch = _round_up(thing + 10)
+    pitch = _round_up(thing + (10 if count <= 12 else 6))
     if wall:
         screws = facts.screws[0] if facts.screws else None
         if count > 10 or (screws and (said_count(screws, text) or 2) != 2):
@@ -450,8 +460,8 @@ def _rack(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
         design.data["summary"] = "A wall plate with a floor that has a hole for each thing."
     else:
         design = _Design("rack")
-        rows = 2 if count > 5 and count % 2 == 0 else 1
-        columns = count // rows
+        rows = 1 if count <= 5 else 2 if count <= 12 else round((count * 0.6) ** 0.5)
+        columns = -(-count // rows)
         design.put("marker", thing, thing, "Width of each thing")
         design.put("gap", None, 0.6, "Room around each thing")
         hole = _round_up(min(max((long or 50) * 0.6, 12), 50))
@@ -468,10 +478,10 @@ def _rack(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
         if rows == 1:
             design.put("depth", None, _round_up(max(thing + 14, hole * 0.7)))
         else:
-            body["size"][1] = "2 * spacing"
+            body["size"][1] = f"{rows} * spacing"
             design.data["parameters"] = [p for p in design.data["parameters"] if p["id"] != "depth"]
         body["size"][0] = f"{columns} * spacing"
-        design.feature("marker_holes")["at"] = _rows(columns, rows)
+        design.feature("marker_holes")["at"] = _rows(columns, rows)[:count]
         name = "a hole" if count == 1 else f"{count} holes"
         design.data["summary"] = f"A block with {name}, open on top."
     design.put("spacing", None, pitch, "Distance between the holes")
@@ -511,9 +521,10 @@ def _open_box(wide: float, deep: float, height: float | None, usual: float) -> _
 def _cup(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     flat = re.search(r"coaster|untersetzer|תחתית", f"{text} {facts.task}", re.IGNORECASE)
     if _angular(text):
-        height = sizes.take(_OWN_HEIGHT)
         sides = _sides(sizes, text)
-        if sides is None:
+        height = sizes.take(_OWN_HEIGHT)
+        # Our cup with four sides has a rim and no handle.
+        if sides is None or WITH_HANDLE.search(text) or NO_RIM.search(text):
             return None
         design = _open_box(*sides, height, 8 if flat else 90)
         if flat:
@@ -526,14 +537,45 @@ def _cup(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
         design.put("width", None, _round_up(thing + 7))
         design.put("height", None, _round_up(min(max(thing * 0.85, 20), 90)))
         return design
-    design.put("height", sizes.take(_OWN_HEIGHT), 8 if flat else 90)
+    plain = bool(flat and NO_RIM.search(text))
+    low = sizes.take(_OWN_HEIGHT + r"|thick") if flat else sizes.take(_OWN_HEIGHT)
+    height = design.put("height", low, 5 if plain else 8 if flat else 90)
     wide = sizes.take(_ACROSS, first=True)
     if wide is None and not flat:
         return None
     design.put("width", wide, 90)
     if flat:
         design.data["summary"] = "A round coaster with a raised rim."
+    if plain:
+        design.drop("inside")
+        design.data["summary"] = "A flat round coaster."
+    if WITH_HANDLE.search(text):
+        if flat or height < 40:
+            return None
+        _add_handle(design, height)
     return design
+
+
+def _add_handle(design: _Design, height: float) -> None:
+    """Two bars and a grip at the right side of a round cup. The inside is cut out after them."""
+    design.add("handle_reach", "Room for the fingers", 25)
+    design.add("handle_width", "Width of the handle", 12)
+    design.add("handle_bar", "Thickness of the handle", 7)
+    design.add("handle_height", "Height of the handle", _round_up(min(height * 0.7, 75)))
+    start = "width / 2 - wall / 2"
+    bar = ["handle_reach + wall / 2 + handle_bar", "handle_width", "handle_bar"]
+    x = f"{start} + (handle_reach + wall / 2 + handle_bar) / 2"
+    low = "(height - handle_height) / 2"
+    grip = ["handle_bar", "handle_width", "handle_height"]
+    parts = [
+        {"type": "block", "id": "handle_low", "size": bar, "at": [x, 0, low]},
+        {"type": "block", "id": "handle_top", "size": bar,
+         "at": [x, 0, f"{low} + handle_height - handle_bar"]},
+        {"type": "block", "id": "handle_grip", "size": grip,
+         "at": ["width / 2 + handle_reach + handle_bar / 2", 0, low]},
+    ]  # fmt: skip
+    design.data["features"][1:1] = parts
+    design.data["summary"] = "A round cup with a handle, closed at the bottom and open on top."
 
 
 def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
@@ -563,6 +605,16 @@ def _box(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
             drain | {"at": [*spots, [0, 0]], "diameter": "drain_diameter"}
         )
         design.data["summary"] = "An open tray with holes in the bottom."
+    if WITH_FEET.search(text):
+        design.add("foot_diameter", "Width of each foot", 8)
+        design.add("foot_height", "Height of the feet", 4)
+        across, deep = (f"({side} / 2 - foot_diameter)" for side in ("width", "depth"))
+        spots = [[f"{i}{across}", f"{j}{deep}"] for i in ("-", "") for j in ("-", "")]
+        feet = {"type": "boss", "id": "feet", "on": "body.bottom", "at": spots}
+        design.data["features"].append(
+            feet | {"diameter": "foot_diameter", "height": "foot_height"}
+        )
+        design.data["summary"] = design.data["summary"].rstrip(".") + ", on four feet."
     return design
 
 

@@ -14,6 +14,7 @@ from typing import Any, Literal
 from part_whisper.ai.facts import Understanding
 from part_whisper.ai.scan import look_along
 from part_whisper.ai.tidy import CLOSED, WALL, asks_hole
+from part_whisper.ai.wishes import NO_RIM
 from part_whisper.contracts import BuildResult
 from part_whisper.recipe.schema import Block, Cylinder, Hole, Hollow, Parameter, Recipe
 
@@ -70,6 +71,8 @@ class Purpose:
 
 def purpose_of(facts: Understanding, name: str, text: str) -> Purpose:
     holes = asks_hole(text) or bool(facts.screws)
+    if facts.shape in CLOSED and NO_RIM.search(text):
+        return Purpose(closed=True, holes_allowed=holes)
     if facts.shape in CLOSED:
         side: Side = "top" if CLOSED[facts.shape] == "top" else "bottom"
         return Purpose(side, closed=True, holes_allowed=holes)

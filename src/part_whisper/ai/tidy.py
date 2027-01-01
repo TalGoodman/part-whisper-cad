@@ -75,9 +75,15 @@ _SCREW_HOLES = re.compile(
 )
 
 
+_NO_HOLES = re.compile(
+    r"\b(?:no|without(?: any)?|ohne) (?:holes?|löcher)\b|(?:בלי|ללא) חורים", re.IGNORECASE
+)
+
+
 def asks_hole(text: str) -> bool:
     """A hole in the part itself. "A plug for a hole" does not ask for one, and screws are named."""
-    return bool(_WITH_HOLE.search(_SCREW_HOLES.sub("screws", text)))
+    rest = _NO_HOLES.sub(" ", _SCREW_HOLES.sub("screws", text))
+    return bool(_WITH_HOLE.search(rest))
 
 
 def without_decoration(

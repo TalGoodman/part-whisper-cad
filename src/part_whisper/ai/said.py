@@ -106,6 +106,13 @@ class Mention:
     """What it measures when it is no length: a key of `_MEASURES`"""
 
 
+_FEET_BELOW = re.compile(r"(?:with|and|on|mit|auf|und) \w+ (?:feet|fuß)$", re.IGNORECASE)
+"""The feet of a thing, not a length: "with four feet" """
+_LONG = re.compile(
+    r"\s*(?:long|wide|high|tall|deep|apart|lang|breit|hoch|tief|of\b|(?:in )?(?:len|hei|wid))", re.I
+)
+
+
 @lru_cache(maxsize=32)
 def mentions(text: str) -> tuple[Mention, ...]:
     """Every number in the text. A number without a unit takes the next one: "80 x 60 mm"."""
@@ -134,6 +141,8 @@ def mentions(text: str) -> tuple[Mention, ...]:
             )
             continue
         own = _UNIT.match(text, _gap_end(text, end))
+        if own and own.lastgroup == "ft" and not _LONG.match(text, own.end()):
+            own = None if _FEET_BELOW.search(text[max(0, start - 6) : own.end()]) else own
         named = None if own else _MEASURE.match(text, end)
         before = max(0, start - _JUST_BEFORE)
         ends = end

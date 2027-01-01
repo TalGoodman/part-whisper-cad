@@ -269,6 +269,13 @@ def opening(
 
 
 @check
+def corners(result: ChatResult, built: BuildResult | None, four: bool = True) -> Outcome:
+    """A square thing seen from above fills its corners, a round one does not."""
+    found = fit.has_corners(built) if built and built.ok else None
+    return verdict(found is four, f"four corners: {found}")
+
+
+@check
 def hooks(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
     """So many arms with a raised tip, where something can hang."""
     found = fit.hooks(built) if built and built.ok else 0

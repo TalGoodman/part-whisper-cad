@@ -61,11 +61,18 @@ class Scan:
             found.append([(low, high) for low, high in pairs if high - low > 1e-4])
         return found
 
-    def middle(self, axis: int, share: float = 0.6) -> list[list[tuple[float, float]]]:
-        """Lines through the middle of the part, spread over this share of its width."""
+    def middle(
+        self, axis: int, share: float = 0.6, *, origin: bool = False
+    ) -> list[list[tuple[float, float]]]:
+        """Lines through the middle of the part, spread over this share of its width.
+
+        With `origin`, the middle is the zero point, where the main body stands. A handle at one
+        side moves the middle of the whole part, but not this one.
+        """
         across = [i for i in range(3) if i != axis]
-        centre = (self.low + self.high)[across] / 2
-        half = (self.high - self.low)[across] / 2 * share
+        low, high = self.low[across], self.high[across]
+        centre = np.zeros(2) if origin else (low + high) / 2
+        half = (np.minimum(-low, high) if origin else (high - low) / 2) * share
         steps = np.linspace(-1, 1, GRID)
         spots = [(u, v) for u in steps for v in steps if u * u + v * v <= 1]
         return self.material(axis, centre + np.array(spots) * half)
@@ -90,6 +97,10 @@ def look_along(built: BuildResult, axis: int) -> Ends | None:
         return None
     scan = Scan.of(built.mesh)
     lines = scan.middle(axis)
+    across = [i for i in range(3) if i != axis]
+    if all(scan.low[across] < 0) and all(scan.high[across] > 0):
+        body = scan.middle(axis, origin=True)
+        lines = min(lines, body, key=lambda found: sum(not line for line in found))
     height = scan.high[axis] - scan.low[axis]
     filled = [sum(high - low for low, high in line) for line in lines]
     return Ends(

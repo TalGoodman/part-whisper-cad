@@ -19,6 +19,7 @@ from part_whisper.ai.tidy import sharper_facts
 from part_whisper.ai.usual import kind_of, usual_design
 from part_whisper.ai.wishes import words_left
 from part_whisper.contracts import ChatRequest, ChatResult
+from part_whisper.geometry import build_part, describe
 from part_whisper.recipe.schema import Hole, Recipe
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import DRAFTS, Scripted, example, facts
@@ -288,8 +289,10 @@ def left(text: str, **changes: Any) -> list[str]:
 @pytest.mark.parametrize(
     "text",
     [
-        "a cup with a handle",
-        "a tray with feet",
+        "a cup with two handles",
+        "a cup with a loop",
+        "a tray with three feet",
+        "a cup with feet",
         "a tray with a handle on each side",
         "a towel hook with a loop",
         "a cup without a bottom",
@@ -303,11 +306,11 @@ def left(text: str, **changes: Any) -> list[str]:
         "a hook with a shelf on top",
         "a lid for a jar with a hole for a straw",
         "a phone stand and a pen cup",
-        "Becher mit Henkel",
+        "Becher mit zwei Henkeln",
         "Klapphaken für die Wand",
         "Deckenhaken",
         "Becher ohne Boden",
-        "כוס עם ידית",
+        "כוס עם לולאה",
         "וו לתקרה",
         "כוס בלי תחתית",
     ],
@@ -320,6 +323,10 @@ def test_wishes_that_our_designs_do_not_know(text: str) -> None:
     "text",
     [
         "a lid for a jam jar, 64 mm",
+        "a cup with a handle",
+        "a tray with feet",
+        "Becher mit Henkel",
+        "כוס עם ידית",
         "door wedge, 9 cm long",
         "hook for a bath towel, holds 2 kg, two M4 screws",
         "coat hook with two M4 screw holes, glued on",
@@ -342,7 +349,7 @@ def test_usual_words_are_understood(text: str) -> None:
     [
         ("rail with 30 hooks", "hook"),
         ("rail with 5000 hooks", "hook"),
-        ("holder for 60 pens, each 9 mm thick", "rack"),
+        ("holder for 61 pens, each 9 mm thick", "rack"),
         ("holder for 5000 pens, each 9 mm thick", "rack"),
     ],
 )
@@ -356,13 +363,13 @@ def cup() -> dict[str, Any]:
     return DRAFTS["cup"]["draft"]
 
 
-def test_a_handle_is_sent_back_once_and_then_named() -> None:
+def test_a_loop_is_sent_back_once_and_then_named() -> None:
     understood = facts(shape="cup", sizes=[size("width", 6, "cm")])
     ai = Scripted(understood, cup(), cup(), cup())
-    request = ChatRequest(message="a cup 6 cm wide with a handle")
+    request = ChatRequest(message="a cup 6 cm wide with a loop")
     result = asyncio.run(chat(request, AppSettings(), provider=ai, try_build=build))
-    assert "handle" in ai.asked[2].turns[-1].text
-    assert "Not done as you asked: a handle" in result.message
+    assert "loop" in ai.asked[2].turns[-1].text
+    assert "Not done as you asked: a loop" in result.message
     assert len(ai.asked) == 3
 
 
@@ -414,3 +421,76 @@ def test_a_known_extra_needs_no_look() -> None:
     understood = facts(shape="cup", sizes=[size("width", 6, "cm")])
     result = ask("a cup 6 cm wide with a wall of 2.5 mm", understood, cup(), cup(), cup())
     assert "check yourself" not in result.message
+
+
+@pytest.mark.parametrize(
+    ("text", "shape", "sizes", "outside", "feature"),
+    [
+        ("mug with a handle, 8 cm wide and 9 cm high", "cup",
+         [size("width", 8, "cm"), size("height", 9, "cm")], (None, 80, 90), "handle_grip"),
+        ("a coaster without a rim, 10 cm, 5 mm thick", "round",
+         [size("width", 10, "cm"), size("thickness", 5)], (100, 100, 5), "body"),
+        ("soap dish 11 x 7 cm, with four feet and no holes", "box",
+         [size("width", 11, "cm"), size("depth", 7, "cm")], (110, 70, None), "feet"),
+        ("square cup for pens, 7 x 7 cm, height 9 cm", "cup",
+         [size("width", 7, "cm"), size("depth", 7, "cm"), size("height", 9, "cm")],
+         (70, 70, 90), "inside"),
+    ],
+)  # fmt: skip
+def test_our_own_designs_with_an_extra(
+    text: str, shape: str, sizes: list[Any], outside: tuple[Any, ...], feature: str
+) -> None:
+    result = ask(text, facts(shape=shape, sizes=sizes))
+    assert result.recipe
+    assert feature in {f.id for f in result.recipe.features}
+    assert "Not done" not in result.message
+    built = describe(build_part(result.recipe))
+    assert built.ok
+    assert built.measurements
+    for real, wanted in zip(built.measurements.size, outside, strict=True):
+        assert wanted is None or real == pytest.approx(wanted)
+
+
+def test_a_flat_coaster_is_solid() -> None:
+    sizes = [size("width", 10, "cm"), size("thickness", 5)]
+    result = ask("a coaster without a rim, 10 cm, 5 mm thick", facts(shape="round", sizes=sizes))
+    assert result.recipe
+    assert [f.type for f in result.recipe.features] == ["cylinder"]
+
+
+@pytest.mark.parametrize("count", [40, 37, 60])
+def test_a_rack_for_many_things_has_a_hole_for_each(count: int) -> None:
+    result = ask(f"holder for {count} pencils", facts(shape="rack"))
+    assert result.recipe
+    assert len(describe(build_part(result.recipe)).measurements.holes) == count  # type: ignore[union-attr]
+
+
+def test_a_round_handle_from_behind_is_a_knob() -> None:
+    understood = facts(
+        shape="round",
+        task="A round drawer handle with a diameter of 25 mm and one M4 screw hole at the back.",
+        sizes=[size("diameter", 25)],
+        screws=[{"said": "בורג M4 אחד", "size": "M4", "count": 1}],
+    )
+    result = ask('ידית עגולה למגירה, קוטר 25 מ"מ, עם בורג M4 אחד מאחור', understood)
+    assert result.recipe
+
+
+def test_a_round_part_for_a_square_wish_is_named() -> None:
+    understood = facts(shape="cup", sizes=[size("width", 6, "cm")])
+    text = "a square cup 6 cm wide with a slot for a spoon"
+    result = ask(text, understood, cup(), cup(), cup())
+    assert "a square shape (the part is round)" in result.message
+
+
+@pytest.mark.parametrize(
+    ("text", "units"),
+    [
+        ("a dish with 4 feet", [None]),
+        ("a dish on two feet", [None]),
+        ("a shelf 4 feet wide", ["ft"]),
+        ("a pole with 4 feet length", ["ft"]),
+    ],
+)
+def test_the_feet_of_a_thing_are_no_length(text: str, units: list[str | None]) -> None:
+    assert [mention.unit for mention in said.mentions(text)] == units
