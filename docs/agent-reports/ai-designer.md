@@ -189,3 +189,84 @@ and `nothing_extra`), `tests/ai/`, `tests/evals/`, this report. The set of 30 st
 - Hooks get wider with their load by a simple bending formula. The stress check has the last word.
 - The word lists know only English, German and Hebrew. Other languages rely on the AI alone.
 - Usual sizes of things (battery, egg, broomstick) are typical values. They are marked as assumed.
+
+## 2027-01-01, third round: the user's words decide
+
+Model it says it runs on: Opus 5.6 (`claude-opus-5-6`).
+
+### Goal
+Fix what the security review and the code review found in the AI part, each with a test, and show that
+the parts did not get worse.
+
+### Code review
+- **Sizes:** three numbers are width, depth and height, in this order. One number locks one size.
+- **Square things:** caps, plugs, cups and coasters are square when the text says so or names two sides.
+- **Screws:** "no screws", glue and tape leave the holes out. A size such as 1/4 inch or "No. 8" is no
+  count. An unknown size gets the next larger hole that it fits through. Our own choice of a screw is in
+  the assumptions.
+- **Loads:** the number comes from the text. A range takes the highest value, "5 kg on each hook" is
+  multiplied, and several loads lead to a question. A new load in the chat keeps its direction, place and
+  duration, and the sentence names the direction.
+- **Wishes:** a usual design is used only when every word is understood. What is left out is named with
+  "Not done as you asked". An extra that no rule knows is named with "Please check yourself".
+- **Chat:** wrong numbers of holes are not repeated. Rows that are not met or tight are named.
+- **Lighter version:** only when the whole message is about weight, or the AI says so.
+
+### Security review
+- Only a number of the fitting kind unlocks a load, a length or an angle. Our own sentences about
+  changes are always shown. `changed_requirements` tells the interface which rows changed.
+- A yes to a cost covers up to twice the amount shown. Cut-off answers and missing usage are counted.
+- At most 200 copies per pattern and 3,000 in all. The largest recipes need 0.06 s to lay out. Long
+  calculations run in a thread.
+- Names in a shared file are data, in a frame of their own.
+- Answers of AI servers are limited in size and time. Broken answers give a clear message.
+- Reading 4,000 characters takes at most about 0.06 s per group of functions.
+- Cloud models behind a near address are recognized by their name and by asking Ollama.
+
+### The evaluation
+- New checks look at what a part is for: the inside width of a lid, the number of hooks, a place where
+  a thing can lean, a ring that grips, four corners, and the height that the text names.
+- A check that could not run no longer counts as passed. **So the sets need `--build` now.**
+- Paid runs add up the real tokens and stop at `--most-usd`. A model without a known price needs
+  `--price-input` and `--price-output`.
+
+### Results with qwen3.5:9b, every part built, last code
+| Set | Before this round | After, with the stricter checks |
+| --- | --- | --- |
+| everyday (24) | 24, median 6.4 s | 24, median 5.6 s |
+| everyday_fair (16) | 16, median 6.3 s | 16, median 5.0 s |
+| everyday_second (16) | 16, median 6.1 s | 16, median 5.2 s |
+| descriptions (20) | 19 | 20 |
+| changes (6) | 6, median 2.7 s | 6, median 2.5 s |
+| precise (3, new) | not run | 3 |
+| Milestone 1 sentence | 20 of 20, 18 to 22 s | 5 of 5, 15 to 17 s |
+| headphones, 4 screws, 1 kg | 4 of 4, about 10 s | 5 of 5, 7 to 8 s |
+
+- **15 new descriptions that try to break the rules: 10 of 15 in the only untuned run.** My checks said
+  11, but the square cup was round, and no check looked at that. Now one does.
+- The misses: a mug with a handle became a plate with a block, a coaster "without a rim" had one, 40
+  pencils led to needless questions, and a soap dish with feet gave no part.
+- After fixing what they showed: 14, 15 and 15 of 15 in three runs. These numbers are tuned and prove less.
+- Untuned: ![untuned](screenshots/ai-designer-2027-01-01-4.png)
+- Last run: ![last](screenshots/ai-designer-2027-01-01-5.png)
+- The model varies. In the runs before the last one, one or two descriptions of some sets failed, each
+  time others: the drawer knob, the drawer grip, the plate with a hole that is too large, and the swing.
+  The first three have a fix and a test. The swing has none.
+
+### Tests
+- Whole repo, `-m "not ollama"`, on commit `c9b6dfa`: 1749 passed. format, lint, types, private and
+  licenses pass. The web tests did not run here, because the web packages are not installed in this copy.
+
+### Files
+- `src/part_whisper/ai/` (new: `fastening.py`, `wishes.py`, `words.json`, `more_holes.py`,
+  `providers/net.py`), `evals/` (new: `fit.py`, `precise.json`, `tricky.json`), `tests/ai/` (new:
+  `test_security.py`, `test_wishes.py`), `tests/evals/`.
+- Outside: `src/part_whisper/contracts.py`, and from it `web/openapi.json` and `web/src/api/schema.ts`.
+
+### Open issues
+- **"Add a hole for a light switch cable" at the bracket** failed in 3 of 4 last tries with "I did not
+  manage". The model chooses a face that is too narrow. The search for a lighter version no longer starts.
+- **Free designs and extras are still the weak side.** What no rule knows depends on the AI.
+- A swing plate is still not useful, and it gets no rating.
+- The sides of a square plug and the thickness of a thing in a stand still show "could not check".
+- The word lists know English, German and Hebrew. "Please check yourself" works best in English.
