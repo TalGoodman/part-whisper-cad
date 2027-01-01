@@ -32,6 +32,9 @@ OUT_OF_SCOPE: dict[str, tuple[str, str]] = {
         "Describe the part with its main sizes, and I will build it new with sliders.",
     ),
 }
+FIRST = ("One thing first.", "Two things first.")
+"""Above one question, and above two"""
+
 NOT_A_PART = (
     "I did not find a part in this text. Describe one object, for example: a wall hook for 3 kg "
     "with two M4 screws."

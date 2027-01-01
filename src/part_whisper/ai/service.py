@@ -223,23 +223,28 @@ class _Service:
 
     # ------------------------------------------------------------------ a new part
 
+    def was_asked(self) -> bool:
+        """True when this message answers a question about the same part."""
+        last = next((m.text for m in reversed(self.request.history) if m.role == "assistant"), "")
+        return bool(self.request.answers) or last.startswith(replies.FIRST) or last.endswith("?")
+
     def description(self) -> str:
-        """Everything the user has said about this part so far."""
-        said = [m.text for m in self.request.history if m.role == "user"]
-        if self.request.recipe is not None:
-            said = []
+        """What the user has said about this part so far. An earlier, other part does not count."""
+        said = []
+        if self.request.recipe is None and self.was_asked():
+            said = [m.text for m in self.request.history if m.role == "user"]
         if self.request.message not in said:
             said.append(self.request.message)
-        return prompts.clean(" . ".join(said[-4:]))
+        return prompts.clean(" . ".join(said[-3:]))
 
     async def new_part(self) -> ChatResult:
         answers = dict(list(self.request.answers.items())[:4])
         description = self.description()
         # Numbers in an answer count as said by the user.
         text = " . ".join([description, *(prompts.clean(a) for a in answers.values())])
-        may_ask = not answers and not any(m.role == "assistant" for m in self.request.history)
+        may_ask = not self.was_asked()
 
-        ask = self.understand_ask(text, may_ask or self.request.recipe is not None)
+        ask = self.understand_ask(text, may_ask)
         self.talk.check_cost(ask, self.design_ask(_TYPICAL, text, answers))
 
         async def keep(facts: Understanding) -> Understanding:
@@ -254,7 +259,7 @@ class _Service:
         if questions:
             return self.result(
                 "questions",
-                "One thing first." if len(questions) == 1 else "Two things first.",
+                replies.FIRST[len(questions) - 1],
                 questions=questions,
             )
         if facts.wish == "unclear":

@@ -178,6 +178,26 @@ def test_answers_lead_to_a_part_and_not_to_more_questions() -> None:
     assert "A phone" in ai.asked[1].turns[0].text
 
 
+def test_an_answer_in_words_belongs_to_the_question() -> None:
+    ai = Scripted(facts(), plate())
+    history = [
+        ChatMessage(role="user", text="a holder"),
+        ChatMessage(role="assistant", text="One thing first."),
+    ]
+    send(ai, "for my phone", history=history)
+    assert "a holder . for my phone" in ai.asked[0].turns[0].text
+
+
+def test_an_earlier_part_is_not_mixed_into_a_new_one() -> None:
+    ai = Scripted(facts(), plate())
+    history = [
+        ChatMessage(role="user", text="a gear with 20 teeth"),
+        ChatMessage(role="assistant", text="PartWhisper can't make gear teeth."),
+    ]
+    send(ai, "a plate", history=history)
+    assert "gear" not in ai.asked[0].turns[0].text
+
+
 # --------------------------------------------------------------------------- changes
 
 
