@@ -356,7 +356,9 @@ def test_a_key_from_the_environment(
 def test_a_key_is_only_given_out_for_its_address(
     store: dict[tuple[str, str], str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    assert keys.stored_for() is None
     keys.save("openai_compatible", KEY, "https://AI.example.com/v1")
+    assert keys.stored_for() == "https://ai.example.com:443"
     for same in (REMOTE, "https://ai.example.com:443/v2", " https://ai.example.com "):
         assert keys.get("openai_compatible", same) == KEY
     for other in (

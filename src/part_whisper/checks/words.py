@@ -102,12 +102,18 @@ CREEP_PLA = (
 
 
 def load_text(load: LoadRequirement) -> str:
-    """What the user asked for, in the same words as the interface uses."""
-    if load.said:
-        return load.said[:1].upper() + load.said[1:]
+    """The load that is calculated with, in the same words as the interface uses.
+
+    Never the words of the user: `said` can name another number than the one that was checked.
+    """
     if load.mass_kg is not None:
-        return f"Holds {load.mass_kg:g} kg"
-    return f"Holds {load.force_n:g} newtons"
+        return f"Holds {_amount(load.mass_kg)} kg"
+    return f"Holds {_amount(load.force_n or 0)} newtons"
+
+
+def _amount(value: float) -> str:
+    """Two decimals at most, but a very small load never reads as 0."""
+    return f"{value:.2g}" if value < 0.01 else f"{round(value, 2):.10g}"
 
 
 def length_text(value: float, recipe: Recipe) -> str:

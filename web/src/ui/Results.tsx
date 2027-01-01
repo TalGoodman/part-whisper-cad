@@ -25,11 +25,13 @@ export function tableRows(state: State): RequirementRow[] {
   const status: RequirementRow['status'] = impossible || state.checksError ? 'could_not_check' : 'checking'
   const got = impossible ? NOT_BUILT : (state.checksError ?? 'Not checked yet for the changed part')
   const add = (id: string, asked: string) => rows.push({ id, asked, got, status, detail: null, target: null, measured: null })
-  if (load) add('load', load.said ? load.said.charAt(0).toUpperCase() + load.said.slice(1) : (load.mass_kg ? `Holds ${plain(load.mass_kg)} kg` : `Holds ${plain(load.force_n ?? 0)} newtons`))
+  // The number that is calculated with, never the words of the user, which may name another one.
+  if (load) add('load', load.mass_kg ? `Holds ${amount(load.mass_kg)} kg` : `Holds ${amount(load.force_n ?? 0)} newtons`)
   if (no_supports) add('no_supports', '3D-printable without supports')
   return rows
 }
 
+const amount = (value: number) => (value < 0.01 ? String(Number(value.toPrecision(2))) : plain(value))
 const NOT_BUILT = 'Nothing to check, because this part can’t be built with these sizes'
 const unmeasured = (row: RequirementRow): RequirementRow => ({ ...row, got: NOT_BUILT, detail: null, status: 'could_not_check' })
 const waiting = (row: RequirementRow): RequirementRow => ({ ...row, got: 'Measuring the changed part', detail: null, status: 'checking' })

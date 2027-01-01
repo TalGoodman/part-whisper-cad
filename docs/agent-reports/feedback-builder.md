@@ -203,3 +203,46 @@ Two things already had a message: a missing token of the service, and allow rule
 - Fixes that come only from anonymous messages have no issue. `collect` can't list them, so the skill
   looks for them in the log.
 - The full test suite was not run.
+
+## 2027-01-01: Leftovers of the second security review
+
+- Model it says it is running on: Opus 5.6 (`claude-opus-5-6`)
+- Started from: `cbac53a`
+
+### What changed
+
+- **Files that a fix may change**: `feedback/protected.py` now names the few open places and stops for
+  everything else, also for every new file in the main folder. Open are the shape code without the load
+  areas and the result rows, the example parts, most of the interface, new tests, README, ARCHITECTURE,
+  CHANGELOG, ROADMAP, the log, reports and built files.
+- In open code and documents, a changed line about warnings, strength, safety, prices, keys or feedback
+  is for the owner too.
+- The script runs only when Python ignores the folder and all installed packages. The skill has the
+  exact command.
+- Built files need a change in `web/src/`. The skill says that `scripts/check.py` has to confirm them.
+- Changed comparison pictures of the interface do not stop a fix, because almost every fix there changes
+  them. The script lists them, and a reviewer compares them.
+- **Private-data check**: it also reads tags, names of files, branches and authors, zip, 3MF, gz, bz2 and
+  xz files, and refuses `.dev.vars`. Archives are opened only in memory, up to 100 MB and three levels.
+  One that can't be opened is refused.
+- Passwords with 8 to 19 characters are found in quotes, with a letter and a digit. There was no false
+  alarm in the repo and its history.
+- **Texts of agents** are searched in every form on their way through the cleaning.
+- `scripts/check.py --help` prints the help and runs nothing.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `uv run pytest tests/feedback -q -n 2` | 438 passed |
+| 12 of the fixes taken out one at a time | a test failed each time |
+| format, lint, types, private | passed |
+| `check_private.py --history`, and all branches with their whole history | nothing found |
+
+### Not proven, and limits
+
+- Tags are checked only on this computer, before a push. GitHub checks the commits of a pull request.
+- Short passwords without quotes or without a digit are not found.
+- Text inside PDF files and fonts is not unpacked.
+- The word list is a help for reviewers, not a proof. A line can change a warning without naming it.
+- The full test suite was not run.

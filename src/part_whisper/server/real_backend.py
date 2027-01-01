@@ -70,3 +70,6 @@ class RealBackend:
 
     def has_key(self, provider: KeyProvider, address: str) -> bool:
         return bool(self._keys.exists(provider, address))
+
+    def key_address(self) -> str | None:
+        return self._keys.stored_for()

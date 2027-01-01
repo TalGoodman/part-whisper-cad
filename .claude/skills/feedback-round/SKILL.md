@@ -119,15 +119,22 @@ can't list those.
    `fix-planned`, so that the next round does not try again.
 2. Give the test to the specialist who owns the code. Then both reviews, the pull request and the
    merge follow, with all conditions of section 10 in CLAUDE.md.
-3. Commit the fix, and let a script compare it with the list of protected files, before you open the
-   pull request and again right before the merge, each time with the newest commit of the fix:
+3. Commit the fix, and let a script look at what it changes, before you open the pull request and
+   again right before the merge, each time with the newest commit of the fix:
 
    ```
    git fetch origin main
-   git show origin/main:feedback/protected.py | uv run python - <commit>
+   git show origin/main:feedback/protected.py | uv run --no-project --no-config python -I -S - <commit>
    ```
 
-   If it stops, do not open or merge the pull request. Ask the owner.
+   Use exactly this command. It allows only the few places where ordinary problems are fixed: shapes,
+   parts of the interface, examples, new tests, some documents and built files. If it stops, do not
+   open or merge the pull request. Ask the owner.
+
+   - If built files changed, run `uv run python scripts/check.py` on exactly this commit, with nothing
+     uncommitted. `web-check-build` and `tests` have to pass, because only they confirm that the built
+     files match the source. Nobody can see that by reading them.
+   - If it names pictures, a reviewer compares each with the version before.
 4. Name the issues in the pull request with `Fixes #<number>`.
 
 Stop and ask the owner if the fix needs a new dependency or changed behavior, or touches strength
@@ -136,11 +143,12 @@ code.
 
 ### 7. Report
 
-Commit `docs/feedback/` and `ROADMAP.md` with the other changes of the round, in one pull request.
-Before the push, run `uv run python scripts/check.py --only private`, because the automatic check before a push
-works only in a copy where somebody turned it on. Then tell the owner in a few lines: how many
-messages, how many were marked as spam with the links, what is being fixed, which questions wait for
-the label `approved`, and what went wrong.
+Commit `docs/feedback/` and `ROADMAP.md` with the other changes of the round, in one pull request. Only
+if `docs/feedback/questions.json` changed, give these files a pull request of their own, because a fix
+may not change that file. Before the push, run `uv run python scripts/check.py --only private`, because
+the automatic check before a push works only in a copy where somebody turned it on. Then tell the owner
+in a few lines: how many messages, how many were marked as spam with the links, what is being fixed,
+which questions wait for the label `approved`, and what went wrong.
 
 ## If something was marked as spam by mistake
 

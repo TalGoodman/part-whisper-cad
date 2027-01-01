@@ -4062,6 +4062,17 @@
       "title": "Model",
       "type": "string"
      },
+     "other_key_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Other Key Address"
+     },
      "price_input_usd": {
       "anyOf": [
        {
@@ -4746,7 +4757,7 @@
   },
   "/api/chat": {
    "post": {
-    "description": "Ask the AI. When the browser stops waiting, the AI stops too, because it can cost money.",
+    "description": "Ask the AI. It stops when the browser stops waiting, because it can cost money.",
     "operationId": "chat_api_chat_post",
     "requestBody": {
      "content": {

@@ -591,6 +591,27 @@ def test_a_hole_that_breaks_through_the_side_is_reported() -> None:
     assert "open_hole" in codes(describe(part))
 
 
+RING = {"id": "body", "type": "cylinder", "diameter": 24, "length": 20}
+ROD_HOLE = {"id": "rod_hole", "type": "hole", "on": "body.top", "diameter": 16}
+MOUTH = {"id": "mouth", "type": "block", "operation": "cut", "size": [12, 16, 20]}
+
+
+def test_the_mouth_of_a_clip_is_not_reported() -> None:
+    assert "open_hole" not in codes(describe(built(RING, ROD_HOLE, {**MOUTH, "at": [0, -12, 0]})))
+
+
+def test_an_opening_on_another_side_than_the_mouth_is_reported() -> None:
+    hole = {**ROD_HOLE, "diameter": 8, "at": [[17, 0]]}
+    mouth = {**MOUTH, "size": [10, 4, 20], "at": [10, 0, 0]}
+    assert "open_hole" in codes(describe(built(BLOCK, hole, mouth)))
+
+
+def test_a_cut_through_the_side_of_a_screw_hole_is_reported() -> None:
+    screw = {**ROD_HOLE, "diameter": 9, "for_screw": "M8"}
+    mouth = {**MOUTH, "size": [6, 16, 20], "at": [0, -12, 0]}
+    assert "open_hole" in codes(describe(built(RING, screw, mouth)))
+
+
 # ------------------------------------------------------------------- the rest
 
 

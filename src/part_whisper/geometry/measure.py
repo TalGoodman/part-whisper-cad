@@ -22,8 +22,10 @@ from typing import Literal
 import cadquery as cq
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepIntCurveSurface import BRepIntCurveSurface_Inter
 from OCP.gp import gp_Lin
+from OCP.TopAbs import TopAbs_State
 
 from part_whisper.built_part import BuiltPart
 from part_whisper.contracts import MeasuredHole, Vec3
@@ -118,7 +120,8 @@ class HoleAt(Spot):
     """True when the recess is for a countersunk head"""
     through: bool = False
     open_side: bool = False
-    """True when the hole breaks through the side of the part"""
+    """True when the hole breaks through the side of the part. An opening that another feature cuts
+    into it on purpose does not count, such as the mouth of a clip."""
 
 
 @dataclass(slots=True)
@@ -392,6 +395,7 @@ class Meter:
         middle = (first.low + first.high) / 2
         gaps = set(range(24)) - self._wall_angles(first, middle)
         outside = self._ring(first, middle, first.radius + 0.02)
+        openings = [outside[gap] for gap in gaps if not self._inside(outside[gap])]
         return HoleAt(
             copy=drill.tool.copy,
             centre=base + along * start,
@@ -402,8 +406,30 @@ class Meter:
             recess=wall - start,
             cone=cone,
             through=self.is_through(base + along * start, along, end - start),
-            open_side=any(not self._inside(outside[gap]) for gap in gaps),
+            open_side=bool(openings) and not self._cut_open(drill.feature, openings),
         )
+
+    def _cut_open(self, hole: str, openings: list[cq.Vector]) -> bool:
+        """Did another feature cut all of these places away? A screw hole always needs its wall."""
+        feature = self.recipe.feature(hole)
+        if not isinstance(feature, Hole) or feature.for_screw:
+            return False
+        cuts = [
+            BRepClass3d_SolidClassifier(tool.body(self.solid).solid.wrapped)
+            for name, tools in self.plan.tools.items()
+            if name != hole
+            for tool in tools
+            if not tool.add
+        ]
+
+        def cut(point: cq.Vector) -> bool:
+            for solid in cuts:
+                solid.Perform(_pnt(point), 1e-7)
+                if solid.State() == TopAbs_State.TopAbs_IN:
+                    return True
+            return False
+
+        return all(cut(point) for point in openings)
 
     def _head(
         self, feature: str, base: cq.Vector, along: cq.Vector, radius: float, start: float

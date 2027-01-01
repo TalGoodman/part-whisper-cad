@@ -5,19 +5,25 @@
     python scripts/check_private.py --ci       on GitHub: also the commits of the pull request
 
 It never prints what it found, only where. Files that were deleted in a later commit count too,
-because they stay in the history. If something harmless is found, --fingerprints prints a code for
+because they stay in the history. Archives are opened in memory. Tags are only checked with
+--history, before they leave this computer. If something harmless is found, --fingerprints prints a code for
 it, which goes into ALLOWED with a reason.
 """
 
 from __future__ import annotations
 
+import bz2
 import functools
 import hashlib
+import io
+import lzma
 import os
 import re
 import struct
 import subprocess
 import sys
+import zipfile
+import zlib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -119,6 +125,13 @@ RULES = {
         r"\\?(?P<quote>[\"'`]?)" + VALUE + r"(?![\w(\[])",
         "secret", "token", "passw", "credential", "key",
         accept=is_secret,
+    ),
+    # Only in quotes, and with a letter and a digit. Other short words are names far too often.
+    "short password": rule(
+        r"(?i)(?:passw(?:or)?d|passphrase|pwd|secret|token)[\w-]{0,30}\\?[\"'`]?\s{0,5}[:=]>?\s{0,5}"
+        r"\\?[\"'`](?![$<{%])(?=[^\"'`\s\\]{0,19}[0-9])(?=[^\"'`\s\\]{0,19}[a-z])"
+        r"[^\"'`\s\\]{8,19}\\?[\"'`]",
+        "passw", "passphrase", "pwd", "secret", "token",
     ),
     "password in an address": rule(
         r"://[^\s/:@\"'<>`]{0,100}:(?![<$%{]|\.\.\.)[^\s/@\"'<>`]{3,200}@[\w.\[-]+", "://",
@@ -224,14 +237,104 @@ def readable(data: bytes) -> str:
     return b"\n".join(runs).decode("ascii")
 
 
+MAX_UNPACKED = 100_000_000
+"""For one archive with everything in it. More than that is refused, not skipped."""
+MAX_DEPTH = 3
+
+
+class ArchiveError(RuntimeError):
+    """This archive can't be checked."""
+
+
+class Budget:
+    """How much may still be unpacked, for an archive and everything inside it"""
+
+    def __init__(self) -> None:
+        self.room = MAX_UNPACKED
+
+    def take(self, content: bytes) -> bytes:
+        self.room -= len(content)
+        if self.room < 0:
+            raise ArchiveError
+        return content
+
+
+def unpack(data: bytes, budget: Budget) -> list[tuple[str, bytes]] | None:
+    """The names and contents in a zip, 3MF, gz, bz2 or xz file. None for any other file."""
+    packed = {b"\x1f\x8b": "gz", b"BZh": "bz2", b"\xfd7zXZ\0": "xz"}
+    kind = next((kind for start, kind in packed.items() if data.startswith(start)), None)
+    if data.startswith((b"7z\xbc\xaf\x27\x1c", b"Rar!\x1a\x07", b"\x28\xb5\x2f\xfd")):
+        raise ArchiveError
+    try:
+        if kind:
+            whole, rest = b"", data
+            while rest.strip(b"\0"):
+                tool = {
+                    "gz": lambda: zlib.decompressobj(31),
+                    "bz2": bz2.BZ2Decompressor,
+                    "xz": lzma.LZMADecompressor,
+                }[kind]()
+                whole += budget.take(tool.decompress(rest, budget.room + 1))
+                if not tool.eof:
+                    raise ArchiveError
+                rest = tool.unused_data
+            return [("", whole)]
+        if b"PK\x05\x06" not in data or not zipfile.is_zipfile(io.BytesIO(data)):
+            return None
+        found = []
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for entry in archive.infolist():
+                with archive.open(entry) as file:
+                    content = budget.take(file.read(budget.room + 1))
+                found.append((entry.filename, content))
+        return found
+    except (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, zlib.error,
+            lzma.LZMAError, zipfile.BadZipFile):  # fmt: skip
+        raise ArchiveError from None
+
+
+def hidden(name: str, terms: Iterable[str]) -> str:
+    """A file name for the output, without what may be private in it."""
+    for _, _, value in find(name, terms):
+        name = re.sub(re.escape(value), "(hidden)", name, flags=re.IGNORECASE)
+    return name
+
+
+def check_name(what: str, name: str, terms: Iterable[str], show: bool = False) -> list[str]:
+    """For names of files, branches, tags and authors"""
+    return [
+        f"{what} {hidden(name, terms)}: {kind} in the name{f' [{code_of(value)}]' if show else ''}"
+        for kind, _, value in find(name, terms)
+    ]
+
+
 def check_file(
-    name: str, data: bytes, terms: Iterable[str], show: bool = False, where: str | None = None
+    name: str,
+    data: bytes,
+    terms: Iterable[str],
+    show: bool = False,
+    where: str | None = None,
+    depth: int = 0,
+    budget: Budget | None = None,
 ) -> list[str]:
-    where = where or name
-    found = []
-    file = name.rsplit("/", 1)[-1]
-    if file.startswith(".env") and file != ".env.example":
+    where = where or hidden(name, terms)
+    found = check_name("file in an archive" if depth else "file", name, terms, show)
+    file = name.rsplit("/", 1)[-1].lower()
+    if file.startswith((".env", ".dev.vars")) and not file.endswith(".example"):
         found.append(f"{where}: this file must not be published")
+    try:
+        budget = budget or Budget()
+        inside = unpack(data, budget)
+        if inside and depth >= MAX_DEPTH:
+            raise ArchiveError
+    except ArchiveError:
+        inside = None
+        found.append(
+            f"{where}: an archive that can't be checked. It is damaged, locked or too large"
+        )
+    for inner, content in inside or []:
+        place = f"{where} > {hidden(inner, terms) or 'content'}"
+        found += check_file(inner, content, terms, show, place, depth + 1, budget)
     binary = True
     if data.startswith(b"\x89PNG"):
         text, extra = picture_parts(data)
@@ -259,7 +362,7 @@ def check_file(
 def new_commits(ci: bool) -> list[str]:
     """Arguments for "git rev-list" that name the commits to check."""
     if not ci:
-        return ["HEAD", "--branches", "--not", "--remotes"]
+        return ["HEAD", "--branches", "--tags", "--not", "--remotes"]
     if git("rev-parse", "--is-shallow-repository").strip() == "true":
         raise SystemExit("The history is not complete here, so it can't be checked.")
     # GitHub checks out a merge commit. Its first parent is the branch that the work goes into.
@@ -272,12 +375,15 @@ def check_history(
 ) -> list[str]:
     """Messages, authors and every version of every file, also of files that are gone later."""
     found = []
-    fields = git("log", "--format=%H%x00%P%x00%ae%x00%ce%x00%B%x00", *wanted).split("\0")[:-1]
+    fields = git("log", "--format=%H%x00%P%x00%ae%x00%ce%x00%an%n%cn%x00%B%x00", *wanted)
     head = git("rev-parse", "HEAD").strip()
-    for commit, parents, author, committer, message in zip(*[iter(fields)] * 5, strict=True):
+    rows = zip(*[iter(fields.split("\0")[:-1])] * 6, strict=True)
+    for commit, parents, author, committer, people, message in rows:
         commit = commit.strip()
         where = f"commit {commit[:8]}"
         found += check_file("", message.encode(), terms, show, where)
+        for person in people.split("\n"):
+            found += check_name(f"{where}, author", person, terms, show)
         # GitHub makes this commit itself, only for the checks.
         merged_by_github = ci and commit == head and " " in parents
         if not merged_by_github and not (NOREPLY.match(author) and NOREPLY.match(committer)):
@@ -294,8 +400,27 @@ def check_history(
         name, kind, size = data[at:end].decode().split()
         at = end + 1 + int(size) + 1
         if kind == "blob":
-            where = f"{names[name]} in an earlier commit ({name[:8]})"
+            where = f"{hidden(names[name], terms)} in an earlier commit ({name[:8]})"
             found += check_file(names[name], data[end + 1 : at - 1], terms, show, where)
+    return found
+
+
+def check_names_in_git(terms: Iterable[str], show: bool) -> list[str]:
+    """Names of branches and tags, and the messages and authors that only a tag holds"""
+    found = []
+    for name in git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines():
+        found += check_name("branch", name, terms, show)
+    fields = "%(objecttype)%00%(refname:short)%00%(taggername)%00%(taggeremail)%00%(contents)%00"
+    rows = git("for-each-ref", f"--format={fields}", "refs/tags").split("\0")[:-1]
+    for kind, name, person, address, message in zip(*[iter(rows)] * 5, strict=True):
+        found += check_name("tag", name, terms, show)
+        if kind.strip() != "tag":
+            continue
+        where = f"tag {hidden(name, terms)}"
+        found += check_name(f"{where}, author", person, terms, show)
+        found += check_file("", message.encode(), terms, show, where)
+        if not NOREPLY.match(address.strip("<>")):
+            found.append(f"{where}: author address is not a noreply address")
     return found
 
 
@@ -318,6 +443,8 @@ def main(arguments: list[str] | None = None) -> int:
             )
     if ci or "--history" in arguments:
         found += check_history(new_commits(ci), terms, known, show, ci)
+    if "--history" in arguments:
+        found += check_names_in_git(terms, show)
 
     for line in sorted(set(found)):
         print(line)

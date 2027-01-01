@@ -201,7 +201,7 @@ export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
       warnings: printed && load.constant ? [`${material} bends slowly under a constant load. Expect more bending after weeks or months.`] : [],
       mesh_elements: [6120, 9874], mesh_difference: 0.04, field: stressField(part, judged * 1.1, bending, sideways), seconds: 6.3,
     }
-    rows.push({ id: 'load', asked: load.said ?? `${round(force)} N`, got: `${headline}: safety factor ${round(factor, 1)}, wanted ${required}`, status: verdict === 'looks_ok' ? 'met' : verdict === 'borderline' ? 'warning' : 'not_met', detail: `Bends ${round(bending, 2)} mm at the outer end.`, target: required, measured: round(factor, 1) })
+    rows.push({ id: 'load', asked: load.mass_kg ? `Holds ${load.mass_kg} kg` : `Holds ${round(force)} newtons`, got: `${headline}: safety factor ${round(factor, 1)}, wanted ${required}`, status: verdict === 'looks_ok' ? 'met' : verdict === 'borderline' ? 'warning' : 'not_met', detail: `Bends ${round(bending, 2)} mm at the outer end.`, target: required, measured: round(factor, 1) })
 
 
   }
