@@ -29,7 +29,7 @@ worker processes        build worker: fast, answers sliders
 | `recipe/formula.py`, `geometry/`, `worker/`, `export/` | geometry |
 | `checks/`, `docs/ENGINEERING.md` | engineering-checks |
 | `ai/`, `evals/` | ai-designer |
-| `web/`, `src/part_whisper/web_dist/`, `docs/gallery/`, `docs/visual/` | web-ui |
+| `web/`, `src/part_whisper/web_dist/`, `src/part_whisper/i18n/`, `docs/gallery/`, `docs/visual/` | web-ui |
 | `feedback/`, `.github/ISSUE_TEMPLATE/`, `.github/feedback-replies/`, `.claude/skills/feedback-round/` | feedback-builder |
 | README and the other documents | docs-writer |
 

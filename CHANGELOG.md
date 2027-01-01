@@ -22,5 +22,6 @@ All notable changes to this project are listed here. The format follows
   report.
 - A library of saved parts on this computer.
 - A warning for parts that could fall over while printing.
+- The interface and the report in German and Hebrew. Hebrew runs from right to left.
 - A "Send feedback" button that opens a prefilled form on GitHub.
 - An evaluation set for AI models, in `evals/`.
