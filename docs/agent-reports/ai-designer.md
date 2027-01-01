@@ -113,3 +113,79 @@ the main session are the fair test. Results differ from run to run.
 6. `pyproject.toml`: add `evals` to the folders that pyright checks. It passes today.
 7. Web: send the answers as `{question.id: choice.id}` with the original message. The ids are readable
    texts, because the server keeps no questions.
+
+## 2027-01-01, second round: parts that do what they are for
+
+- Model I run on: Claude Opus 5.6 (`claude-opus-5-6`), effort high, as in my file.
+- Goal: everyday requests give a useful part, and the Milestone 1 sentence meets every row.
+
+### What I did
+- **Our own designs for usual things** (`usual.py`, `things.py`). The AI says what the thing is and how
+  large. For caps, lids, plugs, adapters, rings, wedges, feet, knobs, handles, dividers, clips, stands,
+  racks, cups, trays, hooks and plain angles, our code then fills in a design that people have looked
+  at. This takes one request instead of two. Any wish outside the design (a slot, a rounding, a
+  size without a place) goes to the AI as before. A design is used only if the built part meets every row.
+- **Clear words decide the kind of part**, in English, German and Hebrew. The wrong kind was the cause
+  of most bad parts.
+- **Purpose check on the built part** (`purpose.py`, `scan.py`): lids, caps, cups and trays must be
+  closed at one end and hollow. If not, our code closes them.
+- **Repairs in code** (`repair.py`): holes that do not fit, are too few, lopsided, or run along a thin
+  wall get a new place with room for heads, screwdriver, edges and ribs. Each repair is built, and
+  kept only if the part got better. What is left goes back to the AI at most once.
+- **Nothing unasked**: no roundings, bevels, sunk heads or holes, unless the text asks for them. The
+  inner corner of a part with a load may stay round, and the assumptions say so.
+- **Sizes**: lists such as 30x8.4x3, pairs such as "3 by 2 inches", fractions, overlooked sizes, and
+  limits that are no sizes. Things that must fit get a goal with the name of their slider.
+- **Locked values**: "make the width 80 mm" can no longer end in 50.
+- **Ollama cloud models** are left out of the list, and refused with a clear message when typed in.
+
+### Results with qwen3.5:9b, every part built
+My own judgment of the pictures, one by one: would the person be satisfied?
+
+| Descriptions | Before | After |
+| --- | --- | --- |
+| 24 everyday ones that I worked with | about 4, median 19.8 s | 24, median 6.6 s |
+| 16 more, first run, not used for tuning before | about 4, median 28.7 s | 11, median 8.1 s |
+| the same 16, after fixing what they showed | | 16, median 6.4 s |
+| 16 new ones, only one run before any fix | not run | 13, median 6.8 s |
+| the same 16, after fixing what they showed | | 16, median 6.7 s |
+
+- **The fair number is 13 of 16.** The sets with 24 of 24 and 16 of 16 were used for the fixes.
+- Before: ![before](screenshots/ai-designer-2027-01-01-1.png)
+- After: ![after](screenshots/ai-designer-2027-01-01-2.png)
+- The 16 new ones in their only untuned run: ![new](screenshots/ai-designer-2027-01-01-3.png)
+- The everyday "before" set counts two descriptions that I replaced later. Both new ones gave no part
+  with the old code.
+- **The Milestone 1 sentence** met every row with plain holes in all 20 tries of this round's last
+  versions, 18 to 22 s each. Five of them ran with the last commit. Before, 2 of 5 met every row.
+- "A holder for my headphones at the side of the desk, 4 screws, should hold 1 kg": a hook with four
+  screws and every row met, in about 10 s (4 of 4). Before: no part after 66 s.
+- My 20 older descriptions: 19, 19 and 19 of 20 in three trials, each time another one missed. Two
+  causes are fixed (sizes in inches with mixed-up names). The last miss is `special_use_swing`. Chat
+  changes: 6 of 6. I did not open or run `held_back.json`.
+- A repair once removed the screw holes of an angle, and the text still promised four. Repairs can no
+  longer drop screw holes, and the wishes are checked again after every repair. A test covers it.
+
+### Files
+`src/part_whisper/ai/` (new: `place.py`, `purpose.py`, `repair.py`, `scan.py`, `things.py`, `tidy.py`,
+`usual.py`), `evals/` (new: three case files with 56 descriptions, and the checks `ends`, `good_rows`
+and `nothing_extra`), `tests/ai/`, `tests/evals/`, this report. The set of 30 stays as it was.
+
+### Tests
+- Whole repo, `-m "not ollama"`: 1279 passed. After one more small change, the 345 tests of `tests/ai`
+  passed again. The test with the local model passed.
+- format, lint, types, private and licenses pass.
+
+### Open issues
+- **An eye plate for a swing is not useful.** In three trials it passed its checks as a plate without a
+  real eye, and in one the AI gave no complete answer. It also carries people, so the app shows no rating.
+- **Free designs are still the weak side.** Parts outside the usual kinds depend on the AI. They take 13
+  to 33 s, and our rules can't know every purpose.
+- The thickness of a phone, tablet or book in a stand shows "could not check", because the gap lies
+  between two slopes. The length of a battery in a holder shows the same.
+- The user sees "rod hole breaks through the side of the part" for a clip. That is its mouth, and it is
+  wanted. The CAD core can't know that, so a field "open on purpose" in the recipe would help.
+- "A lid for a jar" without a size asks for the size. I think that is right.
+- Hooks get wider with their load by a simple bending formula. The stress check has the last word.
+- The word lists know only English, German and Hebrew. Other languages rely on the AI alone.
+- Usual sizes of things (battery, egg, broomstick) are typical values. They are marked as assumed.

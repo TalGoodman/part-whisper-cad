@@ -30,7 +30,29 @@ Wish = Literal[
     "not_a_part",
     "unclear",
 ]
-Shape = Literal["plate", "bracket", "box", "round", "channel", "hook", "outline", "block"]
+Shape = Literal[
+    "plate",
+    "bracket",
+    "box",
+    "cup",
+    "cap",
+    "lid",
+    "plug",
+    "round",
+    "adapter",
+    "knob",
+    "foot",
+    "handle",
+    "channel",
+    "hook",
+    "clip",
+    "stand",
+    "rack",
+    "divider",
+    "wedge",
+    "outline",
+    "block",
+]
 ScrewSize = Literal["M2", "M2.5", "M3", "M4", "M5", "M6", "M8", "M10"]
 Direction = Literal["down", "up", "left", "right", "front", "back"]
 
@@ -161,7 +183,9 @@ def load_requirement(load: SaidLoad | None, text: str) -> LoadRequirement | None
 
 def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
-    return screws.count if said.said_number(screws.count, text) else None
+    if said.said_number(screws.count, text):
+        return screws.count
+    return said.count_before(text, said.SCREWS)  # "one screw on each side"
 
 
 def screw_requirement(

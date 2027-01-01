@@ -39,6 +39,18 @@ def transport(answer: Answer, seen: list[Any]) -> httpx.MockTransport:
     return httpx.MockTransport(handle)
 
 
+def ollama(answer: Answer, seen: list[Any], show: Any = None) -> httpx.MockTransport:
+    """An Ollama that first tells where the model runs. `seen` holds only the chat requests."""
+    chat = transport(answer, seen)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/show":
+            return httpx.Response(200, json=show or {"capabilities": ["completion"]})
+        return chat.handler(request)  # type: ignore[return-value]
+
+    return httpx.MockTransport(handle)
+
+
 def no_connection(request: httpx.Request) -> httpx.Response:
     raise httpx.ConnectError("refused", request=request)
 
@@ -54,7 +66,7 @@ def test_ollama_gets_the_schema_and_returns_tokens() -> None:
         "prompt_eval_count": 12,
         "eval_count": 3,
     }
-    provider = Ollama("m", transport(lambda _: (200, body), seen))
+    provider = Ollama("m", ollama(lambda _: (200, body), seen))
     assert asyncio.run(provider.ask(ASK)) == Reply('{"a": 1}', 12, 3)
     sent = json.loads(seen[0].content)
     assert seen[0].url == "http://127.0.0.1:11434/api/chat"
@@ -72,7 +84,7 @@ def test_ollama_gets_the_schema_and_returns_tokens() -> None:
     ],
 )
 def test_ollama_errors_in_plain_words(status: int, body: Any, words: str) -> None:
-    provider = Ollama("m", transport(lambda _: (status, body), []))
+    provider = Ollama("m", ollama(lambda _: (status, body), []))
     with pytest.raises(AiError, match=words) as caught:
         asyncio.run(provider.ask(ASK))
     assert "secret detail" not in str(caught.value)
@@ -86,13 +98,47 @@ def test_a_model_whose_keys_get_sorted_is_asked_for_plain_json() -> None:
     def formats(model: str, text: str) -> list[Any]:
         seen: list[httpx.Request] = []
         body = {"message": {"content": text}, "done_reason": "stop"}
-        provider = Ollama(model, transport(lambda _: (200, body), seen))
+        provider = Ollama(model, ollama(lambda _: (200, body), seen))
         for _ in range(2):
             asyncio.run(provider.ask(ask))
         return [json.loads(request.content)["format"] for request in seen]
 
     assert formats("sorting", '{"shape": 1, "sizes": 2, "wish": 3}') == [schema, "json"]
     assert formats("normal", '{"wish": 3, "shape": 1, "sizes": 2}') == [schema, schema]
+
+
+REMOTE_FIELDS = {"remote_model": "big:120b", "remote_host": "https://ollama.com:443"}
+
+
+@pytest.mark.parametrize("name", ["big:cloud", "big:120b-cloud", "me/big:120B-Cloud", "big-cloud"])
+def test_a_cloud_model_typed_by_hand_is_refused(name: str) -> None:
+    provider = Ollama(name, httpx.MockTransport(lambda _: pytest.fail("nothing may be sent")))
+    with pytest.raises(AiError, match="not on this computer"):
+        asyncio.run(provider.ask(ASK))
+
+
+def test_a_cloud_model_with_another_name_never_gets_the_description() -> None:
+    seen: list[httpx.Request] = []
+    provider = Ollama("my-copy", ollama(lambda _: (200, {}), seen, show=REMOTE_FIELDS))
+    with pytest.raises(AiError, match="not on this computer"):
+        asyncio.run(provider.ask(ASK))
+    assert seen == []
+
+
+def test_cloud_models_are_left_out_of_the_list() -> None:
+    names = ["qwen3.5:9b", "big:cloud", "big:120b-cloud", "cloudy:7b"]
+    found = [{"name": name} for name in names] + [{"name": "my-copy"} | REMOTE_FIELDS]
+    provider = Ollama("", transport(lambda _: (200, {"models": found}), []))
+    assert asyncio.run(provider.models()) == ["cloudy:7b", "qwen3.5:9b"]
+
+
+def test_the_status_explains_a_cloud_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = Ollama("big:cloud", transport(lambda _: (200, {"models": []}), []))
+    monkeypatch.setattr("part_whisper.ai.service.connect", lambda _: provider)
+    settings = AppSettings(provider="ollama", model="big:cloud")
+    status = asyncio.run(provider_status(settings))
+    assert not status.reachable
+    assert "not on this computer" in status.message
 
 
 def test_ollama_that_does_not_run() -> None:

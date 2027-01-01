@@ -11,6 +11,8 @@ from part_whisper.ai.draft import as_draft
 from part_whisper.ai.facts import Shape, Understanding, checked_sizes, said_count
 from part_whisper.ai.finish import is_planar_use
 from part_whisper.ai.layout import face_names
+from part_whisper.ai.things import about_thing
+from part_whisper.ai.tidy import asks_rounding
 from part_whisper.recipe.schema import Profile, Recipe
 
 DATA_RULE = (
@@ -31,11 +33,16 @@ gear teeth. "organic_shape" for figures, faces, animals or free shapes. "sheet_m
 sheet with a flat pattern. "cad_import" to change an existing file. "not_a_part" if no object is \
 wanted. "unclear" if you can't tell which object is meant at all. Holes for screws are fine and \
 make a normal "part".
-shape: the closest base shape. plate = flat. bracket = L shape: wall bracket, any shelf, corner. \
-box = hollow, open at the top. round = disc, ring, spacer, flange, knob, pipe, cup. channel = U \
-shape. hook = something that sticks out of a wall: hook, peg, hanger, arm. outline = a bent side \
-view pushed sideways: clip, clamp, stand, holder. block = solid \
-or anything else.
+shape: the kind of part that fits best. plate = flat: cover, sign, panel. bracket = L shape: wall \
+bracket, shelf, corner. box = with corners, open at the top: tray, dish, box. cup = round, closed \
+at the bottom, open at the top: cup, pot, round tray, coaster with a rim. cap = goes over the end \
+of something round: cap, lid of a jar. lid = lid of a box with corners. plug = closes a hole. \
+round = disc, ring, washer, spacer, sleeve, flange. adapter = connects two pipes or hoses. knob. \
+foot = round foot under furniture. handle = to pull a door or drawer. channel = U shape. hook = \
+sticks out of a wall and carries something: hook, peg, hanger. clip = grips a pipe, rod or cable. \
+stand = something leans or sits in it on a table: phone, tablet, book. rack = things stand in \
+holes: pens, brushes, batteries, tools. divider = upright wall. wedge. outline = any other bent \
+side view pushed sideways. block = solid or anything else.
 task: the wish in one English sentence, with every number.
 sizes: every length or angle of the part that the text names, each with the exact words in "said", \
 the number as written and its unit. A number without a unit is mm. How deep a box is means its \
@@ -181,13 +188,37 @@ FEATURES: dict[Shape, list[str]] = {
     "plate": ["block", "cylinder", *COMMON],
     "bracket": ["profile", "block", *COMMON],
     "box": ["block", "cylinder", "hollow", *COMMON],
-    "round": ["cylinder", "block", "revolve", "hollow", *COMMON],
+    "cup": ["cylinder", "hollow", *COMMON],
+    "cap": ["cylinder", "hole", "slot", "circular_pattern"],
+    "lid": ["block", "hollow", *COMMON],
+    "plug": ["cylinder", "boss", "hole", "slot"],
+    "round": ["cylinder", "block", "revolve", *COMMON],
+    "adapter": ["cylinder", "hole", "slot"],
+    "knob": ["cylinder", "hole", "slot", "circular_pattern"],
+    "foot": ["cylinder", "block", *COMMON],
+    "handle": ["block", "hole", "mirror"],
     "channel": ["profile", "block", *COMMON],
     "hook": ["block", "cylinder", *COMMON],
+    "clip": ["block", "cylinder", "hole", "slot"],
+    "stand": ["extrude", "hole", "slot", "pocket"],
+    "rack": ["block", "profile", *COMMON],
+    "divider": ["profile", "block", *COMMON],
+    "wedge": ["extrude", "hole", "slot"],
     "outline": ["extrude", "block", "cylinder", *COMMON],
     "block": ["block", "cylinder", "profile", "hollow", *COMMON],
 }
 ALL_FEATURES = [*BODY_TEXT, *OTHER_TEXT]
+
+
+def features_for(shape: Shape, text: str) -> list[str]:
+    """What the AI may use. Roundings only where someone asks, or where they carry a load."""
+    found = list(FEATURES[shape])
+    edges = {"fillet", "chamfer"}
+    if asks_rounding(text):
+        return [*found, *(name for name in ("fillet", "chamfer") if name not in found)]
+    if shape in {"bracket", "hook", "outline"}:
+        edges = {"chamfer"}
+    return [name for name in found if name not in edges]
 
 
 def shape_rules(features: list[str]) -> str:
@@ -259,9 +290,22 @@ EXAMPLES_FOR: dict[Shape, list[str]] = {
     "plate": ["plate", "flange"],
     "bracket": ["wall_bracket", "plate"],
     "box": ["tray", "electronics_box"],
-    "round": ["spacer", "flange"],
+    "cup": ["cup"],
+    "cap": ["cap"],
+    "lid": ["lid"],
+    "plug": ["plug"],
+    "round": ["ring", "flange"],
+    "adapter": ["adapter_over", "adapter_into"],
+    "knob": ["knob"],
+    "foot": ["foot"],
+    "handle": ["handle"],
     "channel": ["channel", "plate"],
     "hook": ["coat_hook", "plate"],
+    "clip": ["clip"],
+    "stand": ["stand"],
+    "rack": ["rack", "wall_rack"],
+    "divider": ["divider"],
+    "wedge": ["wedge"],
     "outline": ["coat_hook", "cable_clip"],
     "block": ["bearing_block", "plate"],
 }
@@ -290,11 +334,29 @@ NOTES: dict[Shape, str] = {
         "Two screw holes sit one above the other, with u = 0.\n"
     ),
     "round": "- A screw or shaft goes through the centre, with one hole at [[0,0]].\n",
+    "box": "- It is closed at the bottom and open at the top.\n",
+    "cup": "- It is closed at the bottom and open at the top.\n",
+    "cap": (
+        "- It is closed on top and open below. The named width is the width of the thing that goes "
+        "inside, so the cap is wider.\n"
+    ),
+    "lid": (
+        "- It is closed on top and open below. The named sizes are those of the box, so the lid is "
+        "larger.\n"
+    ),
+    "plug": "- It is closed. The named width is the hole that it closes.\n",
+    "rack": (
+        "- One hole for each thing, in one or more rows on top. On a wall, build it like the wall "
+        "rack.\n"
+    ),
 }
 
 
-def design_system(facts: Understanding) -> str:
-    parts = [DESIGN.format(rules=shape_rules(FEATURES[facts.shape])), NOTES.get(facts.shape, "")]
+def design_system(facts: Understanding, text: str = "") -> str:
+    parts = [
+        DESIGN.format(rules=shape_rules(features_for(facts.shape, text))),
+        NOTES.get(facts.shape, ""),
+    ]
     if facts.no_supports:
         parts.append(NO_SUPPORTS)
     for name in EXAMPLES_FOR[facts.shape]:
@@ -311,7 +373,11 @@ def design_task(facts: Understanding, text: str, answers: dict[str, str]) -> str
         lines.append(f"- {size.of}: {size.mm:g} {unit} (exact)")
     for screws in facts.screws:
         count = said_count(screws, text)
-        usual = "one hole in the centre" if facts.shape == "round" else "a usual number of holes"
+        usual = (
+            "one hole in the centre"
+            if facts.shape in {"round", "foot", "knob"}
+            else "a usual number of holes"
+        )
         number = f"{count} holes" if count else usual
         lines.append(f"- {number} for {screws.size} screws")
     if facts.load:
@@ -320,9 +386,10 @@ def design_task(facts: Understanding, text: str, answers: dict[str, str]) -> str
     if facts.max_size:
         box = facts.max_size
         lines.append(f"- must fit into {box.x:g} x {box.y:g} x {box.z:g} {box.unit}")
+    hints = [] if facts.sizes else [hint for hint in [about_thing(text)] if hint]
     for about, answer in answers.items():
         lines.append(f"- {clean(about)}: {clean(answer)}")
-    return "\n".join([*lines, "Design this part."])
+    return "\n".join([*lines, *hints, "Design this part."])
 
 
 # --------------------------------------------------------------------------- changes

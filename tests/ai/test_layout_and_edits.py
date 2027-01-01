@@ -143,12 +143,15 @@ def test_edges_that_do_not_exist_come_with_a_hint() -> None:
 @pytest.mark.parametrize("name", sorted(DRAFTS))
 def test_the_examples_for_the_ai_are_valid(name: str) -> None:
     item = DRAFTS[name]
-    facts = Understanding(wish="part", shape="block", task="x")
+    facts = Understanding(wish="part", shape="outline", task="x")
     recipe, missing = complete(Draft.model_validate(item["draft"]), facts, item["description"])
     assert not missing
     assert all(p.min <= p.value <= p.max for p in recipe.parameters)
-    unused = [p.id for p in recipe.parameters if p.measure is None and p.unit == "mm"]
-    assert len(unused) <= 1
+    # A size of the user can be checked: on the part itself, or as a hole in which the thing fits.
+    fits = {wanted.label for wanted in recipe.requirements.dimensions}
+    unchecked = [p.id for p in recipe.parameters if p.locked and not p.measure]
+    unchecked = [n for n in unchecked if recipe.parameter(n).label not in fits]
+    assert unchecked == (["book"] if name == "stand" else [])
 
 
 def test_the_examples_for_changes_are_valid() -> None:
