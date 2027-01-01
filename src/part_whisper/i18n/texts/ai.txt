@@ -726,6 +726,10 @@ en: {count} holes of {size} (there are {found})
 de: {count} Löcher von {size} (es gibt {found})
 he: {count} חורים של {size} (יש {found})
 
+en: a size of {size} mm
+de: ein Maß von {size} mm
+he: מידה של {size} מ"מ
+
 en: the weight limit of {limit} (the table shows the weight)
 de: die Gewichtsgrenze von {limit} (die Tabelle zeigt das Gewicht)
 he: מגבלת המשקל של {limit} (המשקל מופיע בטבלה)

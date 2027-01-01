@@ -120,10 +120,6 @@ def test_a_new_part_understands_the_load_in_all() -> None:
     assert together.requirements.load.mass_kg == 8
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="facts.settle_load drops the load when the answer names it and the own weight, too",
-)
 def test_a_new_part_keeps_the_load_beside_its_own_weight() -> None:
     both = new_part(BOTH).recipe
     assert both
