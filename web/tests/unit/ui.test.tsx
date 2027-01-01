@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
+import { setLanguage } from '../../src/i18n/language.ts'
+import { NumberInput } from '../../src/ui/number.tsx'
 import type { ChecksResult, SavedPartInfo, SettingsView } from '../../src/api/schema.ts'
 import { SessionContext } from '../../src/state/context.ts'
 import { partKey, withParameter } from '../../src/state/recipe.ts'
@@ -23,6 +25,7 @@ const SETTINGS: SettingsView = {
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
   other_key_address: null,
+  language: null,
 }
 
 const shown = example('wall_bracket')
@@ -51,7 +54,10 @@ beforeEach(() => {
     this.open = true
   }
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  setLanguage('en')
+})
 
 const sliders = (recipe = shown.recipe) => <Sliders recipe={recipe} active={null} changed={[]} problems={[]} onPoint={() => undefined} />
 
@@ -429,4 +435,72 @@ it('saves under the name that was typed', () => {
   fireEvent.change(field, { target: { value: ' Shelf ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(save).toHaveBeenCalledWith({ name: 'Shelf', asNew: true })
+})
+
+describe('in other languages', () => {
+  it('the page has the language and the direction', () => {
+    setLanguage('he')
+    expect([document.documentElement.lang, document.documentElement.dir]).toEqual(['he', 'rtl'])
+    setLanguage('de')
+    expect([document.documentElement.lang, document.documentElement.dir]).toEqual(['de', 'ltr'])
+  })
+
+  it('every language is offered in its own words, and a choice counts at once', () => {
+    const chooseLanguage = vi.fn(async () => undefined)
+    setLanguage('de')
+    const state = ready()
+    const session = { getState: () => state, subscribe: () => () => undefined, chooseLanguage } as unknown as Session
+    render(
+      <SessionContext value={session}>
+        <SettingsDialog onClose={() => undefined} />
+      </SessionContext>,
+    )
+    expect(screen.getByLabelText<HTMLInputElement>('Deutsch').checked).toBe(true)
+    fireEvent.click(screen.getByLabelText('עברית'))
+    expect(chooseLanguage).toHaveBeenCalledWith('he')
+    expect(screen.getByText('English').lang).toBe('en')
+  })
+
+  it('a slider takes 4,5 and shows it that way in German', () => {
+    setLanguage('de')
+    const { container, setParameter } = show(sliders())
+    const field = container.querySelector<HTMLInputElement>('#slider-thickness input[type=text]')!
+    fireEvent.change(field, { target: { value: '4,5' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.blur(field)
+    expect(setParameter).toHaveBeenCalledWith('thickness', 4.5, true)
+  })
+
+  it('a slider asks back instead of changing a value silently', () => {
+    const { container, setParameter } = show(sliders())
+    const field = container.querySelector<HTMLInputElement>('#slider-width input[type=text]')!
+    fireEvent.change(field, { target: { value: '1,250' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.blur(field)
+    expect(setParameter).not.toHaveBeenCalled()
+    expect(container.querySelector('#slider-width')?.textContent).toMatch(/1\.25\b.*1250/)
+  })
+
+  describe('a number in a form', () => {
+    const field = (onValue: (value: number | null) => void, value: number | null = 2.5) =>
+      render(<NumberInput value={value} min={0} max={2000} onValue={onValue} />).container.querySelector('input')!
+
+    it('is shown and read with a comma in German', () => {
+      setLanguage('de')
+      const onValue = vi.fn()
+      const input = field(onValue)
+      expect(input.value).toBe('2,5')
+      fireEvent.change(input, { target: { value: '3,75' } })
+      fireEvent.change(input, { target: { value: '3.75' } })
+      expect(onValue.mock.calls).toEqual([[3.75], [3.75]])
+    })
+
+    it.each(['1,250', 'wide', '-3', '9999', ''])('does not let the form be sent with "%s"', (typed) => {
+      const onValue = vi.fn()
+      const input = field(onValue)
+      fireEvent.change(input, { target: { value: typed } })
+      expect(input.checkValidity()).toBe(false)
+      expect(onValue.mock.calls[0]![0] || NaN).toBeNaN()
+    })
+  })
 })

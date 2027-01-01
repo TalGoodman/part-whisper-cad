@@ -33,6 +33,7 @@ from part_whisper.contracts import (
     LighterResult,
     recipe_hash,
 )
+from part_whisper.i18n import translate
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.backend import Backend, ExportKind
 from part_whisper.server.jobs import JobStore, Progress
@@ -53,6 +54,8 @@ from part_whisper.server.models import (
     SavedParts,
     SavePartRequest,
     SettingsView,
+    Texts,
+    TextsRequest,
 )
 from part_whisper.server.parts import PartsError, PartStore
 from part_whisper.server.report import make_report
@@ -355,10 +358,17 @@ def create_app(
             reason = built.problems[0].message if built.problems else "The part can't be built."
             raise HTTPException(400, reason)
         checks = known_checks.get(checks_key(request.recipe, store.load()))
-        html = make_report(request.recipe, built, checks, request.pictures)
+        html = make_report(
+            request.recipe, built, checks, request.pictures, language=request.language
+        )
         name = file_name(request.recipe, "-report.html")
         headers = {"Content-Disposition": f'attachment; filename="{name}"'}
         return Response(html, media_type="text/html; charset=utf-8", headers=headers)
+
+    @app.post("/api/texts")
+    def texts(request: TextsRequest) -> Texts:
+        """Everything inside is English. The browser asks here for the language of its user."""
+        return Texts(texts=[translate(text, request.language) for text in request.texts])
 
     @app.get("/api/settings")
     async def settings() -> SettingsView:

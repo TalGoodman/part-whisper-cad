@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { arrowStep, useLanguage } from '../i18n/language.ts'
+import { say, t, tell } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork, isUnsaved } from '../state/library.ts'
 import { partIsCurrent } from '../state/session.ts'
@@ -7,6 +9,7 @@ import { Chat } from './Chat.tsx'
 import { FeedbackDialog } from './FeedbackDialog.tsx'
 import { Header } from './Header.tsx'
 import { Icon } from './icons.tsx'
+import { Rich } from './rich.tsx'
 import { NameDialog, SaveDialogs, type Naming } from './Parts.tsx'
 import { Results, SummaryStrip } from './Results.tsx'
 import { SettingsDialog } from './SettingsDialog.tsx'
@@ -15,15 +18,13 @@ import { Stage } from './Stage.tsx'
 
 type Panel = 'chat' | 'adjust' | 'results'
 
-const PANELS: { id: Panel; label: string }[] = [
-  { id: 'chat', label: 'Chat' },
-  { id: 'adjust', label: 'Adjust' },
-  { id: 'results', label: 'Results' },
-]
+const PANELS: readonly Panel[] = ['chat', 'adjust', 'results']
 
 const NONE: readonly string[] = []
 
 export function App() {
+  // The whole page is below this component, so a new language draws all of it again.
+  useLanguage()
   const session = useSession()
   const state = useSessionState()
   const { live, server, notice, chat, buildProblems, steps, at } = state
@@ -94,16 +95,16 @@ export function App() {
           <Icon name={server === 'lost' ? 'warning' : 'wait'} size={16} />
           {server === 'lost' ? (
             <span>
-              <strong>PartWhisper is not answering.</strong> Start it again with <code>uv run --no-dev part-whisper</code>. Your part is kept as long as this page is open.
+              <strong>{t('server.lost')}</strong> <Rich text="server.startAgain" values={{ command: <code dir="ltr">uv run --no-dev part-whisper</code> }} />
             </span>
           ) : (
-            <span>PartWhisper is starting. This can take a minute the first time.</span>
+            <span>{t('server.starting')}</span>
           )}
         </p>
       )}
       <Stage mode={mode} onMode={setMode} active={active} changed={changed} onPoint={point} />
-      <div className="tabs" role="tablist" aria-label="Panel">
-        {PANELS.map(({ id, label }, i) => (
+      <div className="tabs" role="tablist" aria-label={t('panel')}>
+        {PANELS.map((id, i) => (
           <button
             key={id}
             id={`tab-${id}`}
@@ -115,14 +116,14 @@ export function App() {
             tabIndex={panel === id ? 0 : -1}
             onClick={() => setPanel(id)}
             onKeyDown={(event) => {
-              const step = { ArrowRight: 1, ArrowLeft: PANELS.length - 1 }[event.key]
+              const step = arrowStep(event.key)
               if (!step) return
-              const next = PANELS[(i + step) % PANELS.length]!.id
+              const next = PANELS.at((i + step) % PANELS.length)!
               setPanel(next)
               document.getElementById(`tab-${next}`)?.focus()
             }}
           >
-            {label}
+            {t(`panel.${id}`)}
           </button>
         ))}
       </div>
@@ -134,10 +135,10 @@ export function App() {
         <div className="panel-adjust" id="panel-adjust" role="tabpanel" aria-labelledby="tab-adjust">
           {general.map((problem) => (
             <p key={problem.code + problem.message} className="banner warn">
-              <Icon name="warning" size={16} /> <span>{problem.message}</span>
+              <Icon name="warning" size={16} /> <span>{say(problem.message)}</span>
             </p>
           ))}
-          {live ? <Sliders recipe={live} active={active} changed={changed} problems={partIsCurrent(state) ? [] : buildProblems} onPoint={point} /> : <p className="muted">The sliders appear with the first part.</p>}
+          {live ? <Sliders recipe={live} active={active} changed={changed} problems={partIsCurrent(state) ? [] : buildProblems} onPoint={point} /> : <p className="muted">{t('sliders.none')}</p>}
         </div>
         <div className="panel-results" id="panel-results" role="tabpanel" aria-labelledby="tab-results">
           <Results onMode={showMode} changed={changedWishes} />
@@ -145,7 +146,7 @@ export function App() {
       </div>
       {notice && (
         <p className="toast" role="status">
-          {notice}
+          {tell(notice)}
         </p>
       )}
       {dialog === 'settings' && <SettingsDialog onClose={closeDialog} />}

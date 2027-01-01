@@ -3,6 +3,8 @@ import { build, chat, checks, hash, lighter } from '../../mock/answers.ts'
 import { MadeUpParts, Refused } from '../../mock/parts-store.ts'
 import { ApiError, type Api } from '../../src/api/client.ts'
 import type { ChatRequest, ChatResult, Job, Recipe, SettingsView } from '../../src/api/schema.ts'
+import { language, setLanguage } from '../../src/i18n/language.ts'
+import { say, tell } from '../../src/i18n/text.ts'
 import { currentWork, isUnsaved, matches } from '../../src/state/library.ts'
 import { sameFeatures, withParameter } from '../../src/state/recipe.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, Session } from '../../src/state/session.ts'
@@ -13,6 +15,7 @@ const SETTINGS: SettingsView = {
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
   other_key_address: null,
+  language: 'en',
 }
 const TIMES = { checksAfter: 1, poll: 1, health: 1, sameMove: 1000 }
 
@@ -52,6 +55,7 @@ function fake(change: Partial<Api> = {}, parts = new MadeUpParts()) {
   const api: Api = {
     health: async () => ({ version: '0.1.0', ready: true }),
     examples: async () => examples.map(({ info }) => info),
+    texts: async (_, texts) => texts,
     example: async (id) => structuredClone(examples.find(({ info }) => info.id === id)!),
     ...partsApi(parts),
     build: async (recipe) => {
@@ -271,7 +275,7 @@ describe('undo and redo', () => {
     const { session, state } = await started()
     for (const value of [61, 62, 63]) session.setParameter('width', value, true)
     expect(state().steps).toHaveLength(2)
-    expect(state().steps[1]?.note).toBe('Width: 60 mm to 63 mm')
+    expect(tell(state().steps[1]!.note)).toBe('Width: 60 mm to 63 mm')
   })
 
   it('shows the right shape after an undo while the changed part is still being built', async () => {
@@ -785,7 +789,7 @@ describe('saved parts', () => {
     session.setParameter('width', 85, true)
     expect(await session.save()).toBe(true)
     expect(names()).toEqual(['Wall bracket'])
-    expect(state().notice).toContain('was deleted before')
+    expect(tell(state().notice!)).toContain('was deleted before')
   })
 
   it('remembers after a reload where the part is saved', async () => {
@@ -814,5 +818,47 @@ describe('saved parts', () => {
     const part = { name: 'Étagère hook', description: 'Holds a coat, 5 kg' }
     for (const typed of ['', ' ', 'hoo', 'ETAG', 'coat hook', '5 kg']) expect(matches(part, typed), typed).toBe(true)
     for (const typed of ['hoax', 'coat shelf']) expect(matches(part, typed), typed).toBe(false)
+  })
+})
+
+describe('the language', () => {
+  afterEach(() => setLanguage('en'))
+  const german = (settings = {}) =>
+    fake({
+      texts: vi.fn(async (to: string, texts: string[]) => texts.map((text) => `${to}: ${text}`)),
+      settings: async () => ({ ...SETTINGS, ...settings }),
+    })
+
+  it('of the settings is used from the first moment', async () => {
+    const { session, state } = await started(german({ language: 'de' }))
+    await settled(session)
+    expect(language()).toBe('de')
+    // Inside, everything stays English. Only the page shows the translation.
+    expect(state().live?.name).toBe('Wall bracket')
+    expect(say(state().live!.name)).toBe('de: Wall bracket')
+  })
+
+  it('changes at once for everything that is on the page, and is kept in the settings', async () => {
+    const saveSettings = vi.fn(async (settings) => ({ ...settings, has_key: SETTINGS.has_key, other_key_address: null }))
+    const server = german()
+    server.api.saveSettings = saveSettings
+    const { session, state } = await started(server)
+    await settled(session)
+    expect(server.api.texts).not.toHaveBeenCalled()
+    await session.chooseLanguage('he')
+    expect(language()).toBe('he')
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ language: 'he' }))
+    expect(saveSettings.mock.calls[0]![0]).not.toHaveProperty('has_key')
+    expect(state().settings?.language).toBe('he')
+    expect(say(state().checks!.result.stress.headline)).toBe(`he: ${state().checks!.result.stress.headline}`)
+  })
+
+  it('does not change what is sent to be built', async () => {
+    const { session, state, server } = await started(german({ language: 'he' }))
+    await settled(session)
+    session.setParameter('width', 75, true)
+    await settled(session)
+    expect(server.builds.at(-1)?.parameters.map(({ label }) => label)).toEqual(examples[0]!.recipe.parameters.map(({ label }) => label))
+    expect(tell(state().steps.at(-1)!.note, 'en')).toBe('Width: 60 mm to 75 mm')
   })
 })

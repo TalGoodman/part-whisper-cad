@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { t } from '../i18n/text.ts'
 import { Icon } from './icons.tsx'
 
 /**
@@ -28,7 +29,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="quiet icon-only" onClick={onClose} aria-label="Close">
+          <button type="button" className="quiet icon-only" onClick={onClose} aria-label={t('close')}>
             <Icon name="close" />
           </button>
         </header>

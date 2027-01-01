@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Parameter, Problem, Recipe } from '../api/schema.ts'
+import { direction, local, say, t, unitWord, type Key } from '../i18n/text.ts'
 import { groups } from '../state/recipe.ts'
 import { useSession } from '../state/context.ts'
-import { allowedValue, readNumber, shownNumber, typedValue, unitName, valueText, type DisplayUnit } from '../units.ts'
+import { allowedValue, fieldText, readNumber, shownNumber, typedValue, unitName, valueText, type DisplayUnit } from '../units.ts'
 import { Explained, Hint } from './explain.tsx'
 import { Icon } from './icons.tsx'
 
-const SOURCES: Record<Parameter['source'], { word: string; text: string }> = {
-  user: { word: 'You said so', text: 'You chose this value. The chat will not change it. Press to let the chat change it again.' },
-  standard: { word: 'Standard', text: 'This value comes from a standard, such as the usual hole size for a screw.' },
-  assumed: { word: 'Assumed', text: 'PartWhisper chose this value. Change it if it doesn’t fit. Press to lock it, so that the chat leaves it alone.' },
-}
+const SOURCES = {
+  user: { word: 'source.user', text: 'source.userText' },
+  standard: { word: 'source.standard', text: 'source.standardText' },
+  assumed: { word: 'source.assumed', text: 'source.assumedText' },
+} as const satisfies Record<Parameter['source'], { word: Key; text: Key }>
 
 /** Distance of the long lines on the tape: about ten, at round values. Five short ones lie between. */
 function tickShare({ min, max }: Parameter): number {
@@ -19,6 +20,11 @@ function tickShare({ min, max }: Parameter): number {
   const power = 10 ** Math.floor(Math.log10(rough))
   const step = [1, 2, 5, 10].map((k) => k * power).find((size) => size >= rough) ?? rough
   return (step / range) * 100
+}
+
+function problemAt(problems: Problem[], id: string): string | null {
+  const found = problems.find((problem) => problem.parameter === id)
+  return found ? say(found.message) : null
 }
 
 interface RowProps {
@@ -32,7 +38,8 @@ interface RowProps {
 
 function Slider({ parameter, unit, active, changed, problem, onPoint }: RowProps) {
   const session = useSession()
-  const { id, label, value, min, max, step, source } = parameter
+  const { id, value, min, max, step, source } = parameter
+  const label = say(parameter.label)
   const [typed, setTyped] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const row = useRef<HTMLDivElement>(null)
@@ -53,11 +60,15 @@ function Slider({ parameter, unit, active, changed, problem, onPoint }: RowProps
     const number = readNumber(typed, parameter, unit)
     setTyped(null)
     if (number === null) {
-      setNote('Please type a number.')
+      setNote(t('slider.noNumber'))
+      return
+    }
+    if (typeof number !== 'number') {
+      setNote(t('slider.unclear', { ...number }))
       return
     }
     const allowed = typedValue(number, parameter)
-    setNote(number < min - 1e-9 || number > max + 1e-9 ? `Possible from ${valueText(min, parameter, unit)} to ${valueText(max, parameter, unit)}.` : null)
+    setNote(number < min - 1e-9 || number > max + 1e-9 ? t('slider.range', { min: { size: valueText(min, parameter, unit) }, max: { size: valueText(max, parameter, unit) } }) : null)
     session.setParameter(id, allowed, true)
   }
 
@@ -76,21 +87,21 @@ function Slider({ parameter, unit, active, changed, problem, onPoint }: RowProps
           <Explained text={label} />
         </span>
         {source === 'standard' ? (
-          <Hint className="source" text={SOURCES.standard.text}>
-            {SOURCES.standard.word}
+          <Hint className="source" text={t(SOURCES.standard.text)}>
+            {t(SOURCES.standard.word)}
           </Hint>
         ) : (
-          <Hint className={`source ${source}`} text={SOURCES[source].text} onPress={() => session.setLocked(id, source !== 'user')}>
+          <Hint className={`source ${source}`} text={t(SOURCES[source].text)} onPress={() => session.setLocked(id, source !== 'user')}>
             {source === 'user' && <Icon name="lock" size={12} />}
-            {SOURCES[source].word}
+            {t(SOURCES[source].word)}
           </Hint>
         )}
-        <span className="value">
+        <span className="value" dir="ltr">
           <input
             type="text"
             inputMode="decimal"
-            aria-label={`${label}, type a value`}
-            value={typed ?? shownNumber(value, parameter, unit)}
+            aria-label={t('slider.type', { name: label })}
+            value={typed ?? fieldText(shownNumber(value, parameter, unit))}
             onChange={(event) => setTyped(event.target.value)}
             onFocus={(event) => event.target.select()}
             onBlur={typedIn}
@@ -99,7 +110,7 @@ function Slider({ parameter, unit, active, changed, problem, onPoint }: RowProps
               if (event.key === 'Escape') setTyped(null)
             }}
           />
-          <span className="unit">{unitName(parameter, unit)}</span>
+          <span className="unit">{unitWord(unitName(parameter, unit))}</span>
         </span>
       </div>
       <div className="tape" style={{ '--share': share / 100, '--tick': `${tickShare(parameter)}%` } as React.CSSProperties}>
@@ -113,7 +124,7 @@ function Slider({ parameter, unit, active, changed, problem, onPoint }: RowProps
           step={step}
           value={value}
           aria-label={label}
-          aria-valuetext={valueText(value, parameter, unit)}
+          aria-valuetext={local(valueText(value, parameter, unit))}
           onChange={(event) => {
             setNote(null)
             session.setParameter(id, allowedValue(Number(event.target.value), parameter), false)
@@ -139,8 +150,8 @@ export function Sliders({ recipe, active, changed, problems, onPoint }: {
   return (
     <div className="sliders">
       {groups(recipe).map(([name, parameters]) => (
-        <section key={name} aria-label={name}>
-          <h3>{name}</h3>
+        <section key={name} aria-label={say(name)}>
+          <h3><bdi dir={direction(say(name))}>{say(name)}</bdi></h3>
           {parameters.map((parameter) => (
             <Slider
               key={parameter.id}
@@ -148,20 +159,20 @@ export function Sliders({ recipe, active, changed, problems, onPoint }: {
               unit={recipe.display_unit}
               active={active === parameter.id}
               changed={changed.includes(parameter.id)}
-              problem={problems.find((problem) => problem.parameter === parameter.id)?.message ?? null}
+              problem={problemAt(problems, parameter.id)}
               onPoint={onPoint}
             />
           ))}
         </section>
       ))}
       {recipe.assumptions.length > 0 && (
-        <section className="assumptions" aria-label="Assumptions">
-          <h3>What PartWhisper assumed</h3>
-          <p className="muted small">Written when the part was made. If you have changed a size since then, the slider is right.</p>
+        <section className="assumptions" aria-label={t('assumptions')}>
+          <h3>{t('assumptions.title')}</h3>
+          <p className="muted small">{t('assumptions.note')}</p>
           <ul>
             {recipe.assumptions.map((text) => (
-              <li key={text}>
-                <Explained text={text} />
+              <li key={text} dir={direction(say(text))}>
+                <Explained text={say(text)} />
               </li>
             ))}
           </ul>

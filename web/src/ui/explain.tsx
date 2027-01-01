@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { explainable } from '../glossary.ts'
+import { direction } from '../i18n/text.ts'
 
 /** A word or a sign with an explanation. It opens by pointing, by keyboard focus and by tapping. */
 export function Hint({ children, text, className = 'term', onPress }: { children: ReactNode; text: string; className?: string; onPress?: () => void }) {
@@ -65,17 +66,15 @@ export function Hint({ children, text, className = 'term', onPress }: { children
 /** A text in which technical words can be pointed at. */
 export function Explained({ text }: { text: string }) {
   const pieces = useMemo(() => explainable(text), [text])
-  return (
-    <>
-      {pieces.map((piece, i) =>
-        typeof piece === 'string' ? (
-          piece
-        ) : (
-          <Hint key={i} text={piece.meaning}>
-            {piece.word}
-          </Hint>
-        ),
-      )}
-    </>
+  const shown = pieces.map((piece, i) =>
+    typeof piece === 'string' ? (
+      piece
+    ) : (
+      <Hint key={i} text={piece.meaning}>
+        {piece.word}
+      </Hint>
+    ),
   )
+  const own = direction(text)
+  return own ? <bdi dir={own}>{shown}</bdi> : shown
 }
