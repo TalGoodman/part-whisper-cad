@@ -653,9 +653,13 @@ class _Builder:
         moves = list(self.moves(f))
         for name in f.of:
             target = self.by_id[name]
-            self.layout.copies[name] = self.layout.copies.get(name, 1) * (len(moves) + 1)
             spots = self.layout.positions.get(name, [])
             copies = [move(spot) for move in moves for spot in spots]
+            if spots and not getattr(target, "angle", 0):
+                copies = _new_spots(spots, copies)
+                self.layout.copies[name] = len(spots) + len(copies)
+            else:
+                self.layout.copies[name] = self.layout.copies.get(name, 1) * (len(moves) + 1)
             face = self.layout.faces.get(getattr(target, "on", ""))
             if face and not isinstance(f, Mirror) and not getattr(target, "angle", 0):
                 half = self.half_size(target)
@@ -785,6 +789,15 @@ def _turned(p: Vec, center: list[float], axis: int, angle: float) -> Vec:
     q[one] = center[one] + a * math.cos(angle) - b * math.sin(angle)
     q[two] = center[two] + a * math.sin(angle) + b * math.cos(angle)
     return q[0], q[1], q[2]
+
+
+def _new_spots(spots: list[Vec], copies: list[Vec]) -> list[Vec]:
+    """The copies that do not lie on top of another one, because those are the same hole."""
+    found = list(spots)
+    for spot in copies:
+        if all(max(abs(a - b) for a, b in zip(spot, old, strict=True)) > TOUCH for old in found):
+            found.append(spot)
+    return found[len(spots) :]
 
 
 def _moved(box: Box, move: Any) -> Box:

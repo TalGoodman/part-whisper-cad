@@ -63,6 +63,15 @@ def test_problems_are_found_and_named(index: int, changes: dict[str, Any], words
     assert any(words in problem for problem in problems), problems
 
 
+def test_copies_on_top_of_each_other_are_one_hole() -> None:
+    data = example("flange").model_dump()
+    ring = next(f for f in data["features"] if f["type"] == "circular_pattern")
+    (name,) = ring["of"]
+    count = lay_out(Recipe.model_validate(data)).copies[name]
+    data["features"].append(ring | {"id": "again"})
+    assert lay_out(Recipe.model_validate(data)).copies[name] == count > 1
+
+
 def test_a_body_that_adds_nothing_is_noticed() -> None:
     data = example("electronics_box").model_dump()
     data["features"].insert(1, {"type": "block", "id": "tip", "size": [5, 5, 5], "at": [0, 0, 2]})
