@@ -94,13 +94,13 @@ Checked and found good: 8 examples with 4 slider settings each, with 31 times "L
 
 | # | Severity | New finding of the third review | State |
 | --- | --- | --- | --- |
-| N1 | high | "Screwed to the wall, not glued" removed the screw holes | the AI designer is working on it |
-| N2 | high | The first number before "screws" counted for all screws | the AI designer is working on it |
-| N3 | high | "It must hold 3 kg more" lowered the load to 3 kg | the AI designer is working on it |
-| N4 | medium | With two loads in one sentence, their sum was not offered | the AI designer is working on it |
+| N1 | high | "Screwed to the wall, not glued" removed the screw holes | fixed in `62c2d61`, to be confirmed in the next review |
+| N2 | high | The first number before "screws" counted for all screws | fixed in `62c2d61`, to be confirmed in the next review |
+| N3 | high | "It must hold 3 kg more" lowered the load to 3 kg | fixed in `62c2d61`, to be confirmed in the next review |
+| N4 | medium | With two loads in one sentence, their sum was not offered | fixed in `62c2d61`, to be confirmed in the next review |
 | N5 | medium | After "don't send", the app said that nothing was charged, although an earlier try had cost something | fixed in `3e3ae65` |
-| N6 | medium | "Add two M5 screw holes" made M4 holes | the AI designer is working on it |
+| N6 | medium | "Add two M5 screw holes" made M4 holes | fixed in `62c2d61`, to be confirmed in the next review |
 | N7 | low | One yes to the cost also covered the message after a question, and marks stayed after Undo | fixed in `3e3ae65` |
-| N8 | low | An overlooked load in a chat change, a needless question, and names that are cut | the AI designer is working on it |
+| N8 | low | An overlooked load in a chat change, a needless question, and names that are cut | fixed in `62c2d61`, to be confirmed in the next review |
 
 Tests in the third review: 1,095 Python tests and 135 tests of the interface passed.

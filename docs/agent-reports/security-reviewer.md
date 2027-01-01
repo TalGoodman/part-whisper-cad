@@ -66,11 +66,11 @@ Not checked: a feedback round with real agents, the live anonymous service, macO
 
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
-| N1 | low | A request to Anthropic that runs out of time is repeated, and each try may cost the allowed amount | the AI designer is working on it |
-| N2 | low | One text rule is slow for a very long message of one repeated word | the AI designer is working on it |
+| N1 | low | A request to Anthropic that runs out of time is repeated, and each try may cost the allowed amount | fixed in `62c2d61`, to be confirmed in the next review |
+| N2 | low | One text rule is slow for a very long message of one repeated word | fixed in `62c2d61`, to be confirmed in the next review |
 | N3 | low | A feedback fix could have changed the question about costs without the owner | fixed in `1bbc5d7` |
-| N4 | low | The sentence about a changed shape comes from the AI and can leave something out | the AI designer is working on it |
-| N5 | low | A locked load can change when a message names another weight. The message and the table show it | the AI designer is working on it |
+| N4 | low | The sentence about a changed shape comes from the AI and can leave something out | fixed in `62c2d61`, to be confirmed in the next review |
+| N5 | low | A locked load can change when a message names another weight. The message and the table show it | fixed in `62c2d61`, to be confirmed in the next review |
 | N6 | low | The report repeated promises from the summary of an opened file | fixed in `1bbc5d7` |
 
 Checked and found good: keys go only to their own address, an answer stops when the browser leaves,
