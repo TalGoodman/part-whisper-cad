@@ -89,10 +89,10 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
         </button>
       </div>
       <div className="end">
-        <button type="button" className="quiet" onClick={onFeedback} aria-label="Send feedback">
+        <button type="button" className="quiet" onClick={onFeedback} aria-label="Send feedback" title="Send feedback">
           <Icon name="feedback" /> <span className="wide-only">Send feedback</span>
         </button>
-        <button type="button" className="quiet" onClick={onSettings} aria-label="Settings">
+        <button type="button" className="quiet" onClick={onSettings} aria-label="Settings" title="Settings">
           <Icon name="settings" /> <span className="wide-only">Settings</span>
         </button>
         <button type="button" className="quiet" disabled={!ready} aria-label="Save a report" title="One page with views, table, checks and assumptions" onClick={() => void run(async () => api.report(live!, await reportPictures(built!.result, live!)))}>

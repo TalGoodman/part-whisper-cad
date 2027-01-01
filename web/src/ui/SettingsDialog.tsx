@@ -125,7 +125,6 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
       await store()
       const found = await api.provider()
       setStatus(found)
-      if (!draft.model && found.models[0]) setDraft({ ...draft, model: found.models[0] })
     })
 
   return (
