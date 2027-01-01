@@ -38,7 +38,7 @@ from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.purpose import Purpose, purpose_of
 from part_whisper.ai.repair import Repair, TryBuild, along_an_edge, bad_rows, lopsided
-from part_whisper.ai.said import lengths_mm, weights
+from part_whisper.ai.said import lengths_mm, own_weight, weights
 from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.sense import Gap, cannot_do
 from part_whisper.ai.standards import standards_in
@@ -366,7 +366,7 @@ class _Service:
             may_ask = False
             facts = facts.model_copy(update={"wish": "part"})
         questions = as_questions(facts) if may_ask and needs_questions(facts, text) else []
-        if loads:
+        if len(loads) > 1:
             others = [question for question in questions if question.id != LOAD]
             questions = [load_question(loads), *others[:1]]
         if questions:
@@ -379,7 +379,7 @@ class _Service:
             return self.result("not_understood", replies.UNCLEAR)
         # After an answer the old words still contradict each other, but the user has decided.
         if facts.conflict and may_ask:
-            what = words_of_the_ai(cut(facts.conflict, 300))
+            what = cut(words_of_the_ai(facts.conflict), 300)
             message = f"Two of your wishes do not fit together. {what}".strip()
             return self.result("not_understood", message)
         return await self.design(facts, text, answers)
@@ -622,9 +622,10 @@ class _Service:
         else:
             note_at_end = ""
         sentence = edits.one_sentence(recipe.summary)
+        load = edits.used_load(text, recipe.requirements.load)
         return self.result(
             "recipe",
-            f"{sentence}{note}{about_rows(part.built, names)}{note_at_end}",
+            f"{sentence}{note}{load}{about_rows(part.built, names)}{note_at_end}",
             recipe=recipe,
             changed_parameters=[parameter.id for parameter in recipe.parameters],
         )
@@ -684,6 +685,8 @@ class _Service:
         try:
             answer = await self.talk.correct(ask, edits.Edit, use)
         except edits.LoadUnclear as unclear:
+            if len(unclear.choices) < 2:
+                return self.result("not_understood", replies.WHICH_LOAD)
             questions = [load_question(unclear.choices)]
             return self.result("questions", replies.FIRST[0], questions=questions)
         except edits.LockedValue as problem:
@@ -693,6 +696,8 @@ class _Service:
                 f"{reason}, because you asked for it. Say a new value if it should change.",
             )
         except DraftProblem as problem:
+            if own_weight(self.request.answers.get(LOAD, "")):
+                return self.result("not_understood", replies.OWN_WEIGHT)
             return self.result("not_understood", gave_up(problem))
         return await self.new_part() if answer == "new_part" else answer
 
@@ -780,9 +785,9 @@ def as_questions(facts: Understanding) -> list[Question]:
     for ask in facts.questions[:2]:
         if not facts.conflict and _USUAL.search(ask.about):
             continue
-        said_by_ai = (words_of_the_ai(cut(choice, 80)) for choice in ask.choices)
+        said_by_ai = (cut(words_of_the_ai(choice), 80) for choice in ask.choices)
         labels = list(dict.fromkeys(choice for choice in said_by_ai if choice.strip()))
-        text = words_of_the_ai(cut(ask.text, 200))
+        text = cut(words_of_the_ai(ask.text), 200)
         if len(labels) >= 2 and text:
             about = cut(ask.about, 60) or "question"
             if any(question.id == about for question in found):

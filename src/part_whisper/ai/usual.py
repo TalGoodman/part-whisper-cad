@@ -39,6 +39,7 @@ from part_whisper.ai.wishes import (
     is_square,
     words_left,
 )
+from part_whisper.ai.wording import honest_name
 
 # --------------------------------------------------------------------------- the kind of part
 
@@ -786,7 +787,7 @@ def usual_design(facts: Understanding, text: str) -> dict[str, Any] | None:
         design.data["assumptions"].append(about_thing(text))
     elif _number_left(design.data, facts, text):
         return None
-    design.data["name"] = name_from(facts.task) or design.data["name"]
+    design.data["name"] = honest_name(name_from(facts.task)) or design.data["name"]
     return design.data
 
 

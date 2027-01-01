@@ -52,3 +52,6 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-01 | security-reviewer | Opus 5.6 | Confirming review, at `ceec3cf` | no blocker, high or medium finding open. 5 low ones, all fixed afterwards |
 | 2027-01-01 | reviewer | Opus 5.6 | Confirming review, at `ceec3cf` | not ready: the wider text rules misread other sentences. 5 high and 8 medium findings |
 | 2027-01-01 | main session | Opus 5.6 | The rules for weights, rows, plain holes and pairs are written anew. 349 sentences of the reviewer with their meaning are a permanent test | done, 1,800 related tests pass. All 20 parts of Sonnet and Opus stay the same |
+| 2027-01-01 | reviewer | Opus 5.6 | Second confirming review, at `026db1e` | not ready: new sentences about weights were misread. 4 high and 8 medium findings |
+| 2027-01-01 | security-reviewer | Opus 5.6 | Second confirming review, at `026db1e` | no blocker or high finding open. 1 medium and 5 low ones, all fixed afterwards |
+| 2027-01-01 | main session | Opus 5.6 | Fixes for both reviews. The test now has 411 sentences and checks more. The answer says which load is used when a text has several weights | done, 2,160 related tests pass. All 20 parts of Sonnet and Opus stay the same |

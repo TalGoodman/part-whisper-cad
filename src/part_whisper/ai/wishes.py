@@ -233,23 +233,23 @@ def left_out(
 def weights_left_out(text: str, load: LoadRequirement | None) -> list[Missing]:
     """Each weight of the text is the load of the check, or stands in the answer. So a weight that
     PartWhisper reads in another way than the user never goes lost without a word."""
-    found = []
-    limit = said.own_weight(text)
-    if limit:
-        found.append(Missing("", f"the weight limit of {limit} (the table shows the weight)"))
+    found = [Missing("", own)] if (own := own_weight_left_out(text, load)) else []
     weights = said.weights(text)
-    checked = (load.force_n or (load.mass_kg or 0) * said.GRAVITY) if load else 0.0
-    for weight in weights:
-        if said.who_weighs(text, weight.start) == "open" and abs(weight.newtons - checked) > 0.05:
-            what = f"the weight of {weight} (taken for the part itself, so no load is checked)"
-            if load:
-                what = f"the weight of {weight} (taken for the part itself)"
-            if not limit:
-                found.append(Missing("", what))
-            return found
-    if weights and load is None:
+    if weights and load is None and not own:
         found.append(Missing("", f"a check with {weights[0]} (PartWhisper found no load in it)"))
     return found
+
+
+def own_weight_left_out(text: str, load: LoadRequirement | None) -> str:
+    """What the part itself may weigh. PartWhisper shows the weight and checks no limit."""
+    if limit := said.own_weight(text):
+        return f"the weight limit of {limit} (the table shows the weight)"
+    checked = (load.force_n or (load.mass_kg or 0) * said.GRAVITY) if load else 0.0
+    for weight in said.weights(text):
+        if said.who_weighs(text, weight.start) == "open" and abs(weight.newtons - checked) > 0.05:
+            rest = "" if load else ", so no load is checked"
+            return f"the weight of {weight} (taken for the part itself{rest})"
+    return ""
 
 
 _WITH = re.compile(
@@ -340,6 +340,7 @@ def holes_in_all(text: str) -> dict[float, float]:
         count = said.number_in(match["count"] or match["count2"]) or 0
         size = float((match["size"] or match["size2"]).replace(",", "."))
         count *= said.rows_before(text, match.start())
+        count *= said.on_sides(text, match.end(), match.start())
         more = said.more_of_them(text, int(count), match.end())
         # "Two 5 mm holes at the top and two 5 mm holes at the bottom" names both with their size.
         if count:

@@ -383,11 +383,33 @@ def holds_board(plan: Plan, thick: float, text: str) -> bool:
     return False
 
 
+def _jaws_fitted(plan: Plan, thick: float) -> bool:
+    """Two jaws with one piece between them, only too far apart or too close: that piece gets the
+    height of the board."""
+    where = {name: box for name, box in boxes(plan).items() if name}
+    for low in where.values():
+        for high in where.values():
+            gap = high[2][0] - low[2][1]
+            over = [min(low[i][1], high[i][1]) - max(low[i][0], high[i][0]) for i in (0, 1)]
+            if min(over) < 5 or not 5 < gap < 4 * thick:
+                continue
+            between = [
+                p for p in plan.pieces
+                if p.shape == "block" and p.id in where and where[p.id] not in (low, high)
+                and abs(where[p.id][2][0] - low[2][1]) < 0.1
+                and abs(where[p.id][2][1] - high[2][0]) < 0.1
+            ]  # fmt: skip
+            if len(between) == 1:
+                between[0].height = round(thick + 0.5, 2)
+                return True
+    return False
+
+
 def on_board_edge(plan: Plan, text: str) -> None:
     """ "Pushed onto the front edge of a 19 mm thick shelf": a clip with two jaws, open to the back.
     Everything else of the plan stays and sits on the front of the clip."""
     thick = said.board_edge(text)
-    if thick is None or holds_board(plan, thick, text):
+    if thick is None or holds_board(plan, thick, text) or _jaws_fitted(plan, thick):
         return
     # Small models plan the board itself, too. It is no part of the part.
     board = {

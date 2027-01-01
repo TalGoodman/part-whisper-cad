@@ -10,7 +10,7 @@ import re
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import pairwise
+from itertools import groupby, pairwise
 from typing import Literal
 
 MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
@@ -376,17 +376,20 @@ def count_before(text: str, things: str) -> int | None:
             continue
         if _NO_COUNT.search(text, max(0, match.start() - _JUST_BEFORE), match.start()):
             continue
-        return int(value) * _sides(text, match.end())
+        return int(value) * on_sides(text, match.end(), match.start())
     return None
 
 
-def _sides(text: str, start: int) -> int:
-    """2 for "two screws on each side". In "4 screws, two on each side" that is the 2."""
+def on_sides(text: str, start: int, place: int = 0) -> int:
+    """2 for "two screws on each side" and for "pro Seite zwei Schrauben". In "4 screws, two on each
+    side" that is the 2."""
     both = _EACH_SIDE.search(text[start : start + 60])
     words = re.findall(r"\w+", both[0]) if both else []
     counts = [word for word in words if (number_in(word) or 0) >= 1]
     if re.match(r"[^.;,]{0,30}?\b(?:in|at|on) (?:each|every) corner\b", text[start : start + 60]):
         return 4  # "two screws in each corner"
+    if re.search(r"\b(?:pro|je) (?:seite|ende|schenkel|arm) $", text[:place][-20:], re.I):
+        return 2  # "pro Seite zwei Löcher"
     return 2 if both and len(counts) <= 1 else 1  # the first one is the number of screws
 
 
@@ -496,8 +499,16 @@ class ScrewGroup:
     """More of the same can be meant: "two at the top and the same at the bottom" """
     joined: bool = False
     """An "and" stands before it: "two into the wall and one into the shelf" """
+    placed: bool = False
+    """It has a place of its own: "two M4 screws at the top" """
 
 
+_AT_A_PLACE = re.compile(
+    rf"^[^.;,]{{0,40}}?(?:{_SCREW}|holes?|löcher\w*|bohrungen|M ?\d+)"
+    r" (?:at|in|into|on|above|below|an|am|ins|oben|unten|links|rechts)"
+    r" ?(?!(?:each|every|all|both|a row)\b)",
+    re.IGNORECASE,
+)
 _AND_BEFORE = re.compile(r"\b(?:and|plus|und|sowie)\s+(?:another |noch )?$", re.IGNORECASE)
 
 
@@ -507,14 +518,15 @@ def screw_groups(text: str) -> tuple[ScrewGroup, ...]:
     counted: dict[int, int] = {}
     pattern = (
         rf"(?<![\w.,/#])(?=(\d{{1,3}}|[^\W\d_]+)(?:\s+|(?=[x×] ))(?:{SCREWS}|(?:[x×] )?M ?\d"
-        r"|(?:holes?|[^\W\d_]*löcher\w*|bohrungen) (?:for|für) (?:[^\W\d_]+ )?M ?\d))"
+        r"|(?:holes?|[^\W\d_]*löcher\w*|bohrungen) (?:for|für) (?:[^\W\d_]+ )?M ?\d"
+        r"|חורים (?:של |עבור |ל-?)M ?\d))"
     )
     for match in re.finditer(pattern, text, re.IGNORECASE):
         value = number_in(match[1])
         before = text[max(0, match.start() - _JUST_BEFORE) : match.start()]
         whole = value and 1 <= value <= MOST_THINGS and value == int(value)
         if value and whole and not _NO_COUNT.search(before):
-            counted[match.start()] = int(value) * _sides(text, match.end())
+            counted[match.start()] = int(value) * on_sides(text, match.end(), match.start())
     if not counted:
         return ()
     first = min(counted)
@@ -530,7 +542,8 @@ def screw_groups(text: str) -> tuple[ScrewGroup, ...]:
         again = said_again(text[max(0, start - 40) : start + 100])
         joined = bool(_AND_BEFORE.search(text[max(0, start - 20) : start])) or text[start] == "ו"
         size = sizes[0].diameter if sizes else None
-        groups.append(ScrewGroup(counted[start], size, again, joined))
+        placed = bool(_AT_A_PLACE.search(text[start : start + 60]))
+        groups.append(ScrewGroup(counted[start], size, again, joined, placed))
     return tuple(groups)
 
 
@@ -597,6 +610,20 @@ _IN_EACH_ROW = re.compile(
 _PAIRS_OF_SCREWS = re.compile(
     rf"(?<![\w.,])(?P<n>{_N}) (?:pairs?|paare?) (?:of |von )?(?:{_A_SCREW_HOLE})", re.IGNORECASE
 )
+_IN_THE_CORNERS = re.compile(
+    rf"(?:{_SCREW}|\bholes?|löcher\w*|bohrungen|חורים) (?:in|at|on|near|an|ב)[- ]?"
+    r"(?:(?:the|all|all four|every|each|den|allen|jeder|כל) ?)?"
+    r"(?:corners?|ecken?|ה?פינות|פינה)\b"
+    rf"|\bcorner (?:holes|{_SCREW})",
+    re.IGNORECASE,
+)
+
+
+def in_the_corners(text: str) -> bool:
+    """ "Holes in the corners for M5" are four, although no number stands there."""
+    return bool(_IN_THE_CORNERS.search(text))
+
+
 _GRID_OF_SCREWS = re.compile(
     rf"(?<![\w.,x×])(\d{{1,2}}) ?[x×] ?(\d{{1,2}}) (?:{_A_SCREW_HOLE})", re.IGNORECASE
 )
@@ -647,7 +674,7 @@ def more_of_them(text: str, count: int, end: int) -> int:
 
 
 _EACH_SIDE = re.compile(
-    r"^[^.;,]*\b(?:(?:each|both|either) (?:sides?|ends?)|(?:jeder|beiden) seiten?)"
+    r"^[^.;,]*\b(?:(?:each|both|either) (?:sides?|ends?)|(?:jeder|beiden) (?:seiten?|enden?))"
     r"|^[^.;,]*(?:בכל|משני) צד",
     re.IGNORECASE,
 )
@@ -741,6 +768,25 @@ def _other_units(text: str) -> set[str]:
     return {m.unit for m in mentions(text) if m.unit} - {"mm", "m"}
 
 
+_THE_HOLE = re.compile(
+    rf"\s?-?(?:{_UNIT.pattern})[ -]?"
+    r"(?:(?:wide|round|through|large|big|small|deep|vertical|horizontal|runde[sn]?"
+    r"|große[sn]?) ?){0,2}"
+    r"(?:holes?|bores?|loch|löchern?|bohrung(?:en)?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_hole_size(value_mm: float, text: str) -> bool:
+    """ "A 1/4 inch hole for a rod": the hole itself has this width, and not only the rod."""
+    return any(
+        mention.unit
+        and _close(mention.value * MM_PER[mention.unit], value_mm)
+        and _THE_HOLE.match(text, mention.end)
+        for mention in mentions(text)
+    )
+
+
 def said_length(value_mm: float, text: str) -> bool:
     return any(_close(value_mm, length) for length in lengths_mm(text))
 
@@ -828,12 +874,15 @@ _LESS = (
 _WEIGHS = re.compile(
     r"(?:(?P<verb>\bweigh(?:s|ed|ing)?|\bwieg(?:t|en|e|end))"
     rf"(?:\s+(?:(?P<limit>{_LESS})|(?P<more>more than|over|mehr als|über)))?"
-    r"|(?P<than>\b(?:lighter than|leichter als|(?:no|not|nicht) (?:heavier than|schwerer als))))"
+    rf"|\b(?:be|stays?|remains?|keep) (?:(?P<limit2>{_LESS})|(?P<more2>more than|over))"
+    r"|(?P<than>\b(?:lighter than|leichter als))|(?P<more3>\b(?:heavier than|schwerer als)))"
     r"(?:\s+(?:only|just|about|around|exactly|nur|etwa|ungefähr|genau))?\s*-?\s*$",
     re.IGNORECASE,
 )
 _LESS_AT_END = re.compile(rf"\b{_LESS}\s*$", re.IGNORECASE)
-_WEIGHS_AFTER = re.compile(r"[\d.,/]+ ?[^\W\d_]+\s+(?:wiegt|wiegen|wiege|schwer)\b", re.IGNORECASE)
+_WEIGHS_AFTER = re.compile(
+    r"[\d.,/]+ ?[^\W\d_]+\s+(?:wiegt|wiegen|wiege|schwer|bleiben|bleibt)\b", re.IGNORECASE
+)
 """ "Der Halter soll höchstens 50 g wiegen" has its verb behind the number"""
 _LESS_AFTER = re.compile(r"[\d.,/]+ ?[^\W\d_]+\s+(?:at most|max\w*|or less|höchstens)\b", re.I)
 _FULL_AFTER = re.compile(
@@ -850,12 +899,13 @@ _ITSELF_AFTER = re.compile(r"\S+(?:\s+\S+)?\s+(?:itself|selbst)\b", re.IGNORECAS
 _HEBREW = re.compile(
     r"(?P<who>[^\W\d_]*)\s*(?:(?P<must>צריכ?ה?|חייבת?|אמורה?)|יכולה?|עשויה?|(?P<no>לא))?\s*"
     r"(?<![^\W\d_])(?P<verb>ו?ש?ו?[לית]?שקול|ו?ש?שוקלת?|ב?משקל)\s+"
-    r"(?P<limit>עד|פחות מ|מתחת ל|לכל היותר|(?P<more>יותר מ))\s*-?\s*$"
+    r"(?P<limit>עד|פחות מ|מתחת ל|לכל היותר|(?P<more>יותר מ)|(?P<fact>))\s*-?\s*$"
 )
 _HEBREW_PART = re.compile(r"ה?ש?(?:תושבת|וו|מתלה|מחזיק|מעמד|חלק|ידית|קולב|זווית|מדף|הוא|היא)$")
 _TAIL = re.compile(
     r"(?:\b(?:(?P<must>must|should|shall|has to|have to|needs? to|ought to|soll(?:te)?|muss|darf)"
-    r"|(?P<no>not|never|nicht)|(?P<which>that|which|who|(?<=, )(?:der|die|das))"
+    r"|(?P<mustnt>(?:must|should|ca|wo|sha)n['’]?t|may not|cannot)|(?P<no>no|not|never|nicht)"
+    r"|(?P<which>that|which|who|(?<=, )(?:der|die|das))"
     r"|(?P<itself>itself|themselves|selbst)|will|would|can|could|may|might|to|be|is|are|only|just|also"
     r"|now|then|always|kann|wird|auch|jetzt|nur)|,(?=\s*$))\s*$",
     re.IGNORECASE,
@@ -901,14 +951,19 @@ _SHORT_SUBJECT = re.compile(
 )
 _IT = re.compile(
     r"(?:\b(?P<place>on|in|into|at|under|from|inside|of|with|for|an|auf|in)\s+"
-    r"|\b(?P<asked>make|want|need|keep|get|let|have)\s+)?\b(?:it|this|es|er)$",
+    r"|\b(?P<asked>make|want|need|keep|get|let|have)\s+)?\b(?:it|this|es|er|sie)$",
     re.IGNORECASE,
 )
 _A_SENTENCE = re.compile(r"[.!?](?=\s)|[;\n]")
+_NO_NAME = (
+    r"(?!(?:for|with|that|which|to|on|of|made|the|my|our|für|mit|der|die|das|aus|it|this|i|we|ich"
+    r"|make|is)\b)"
+)
 _NAME = re.compile(
-    r"^\s*(?:an?|ein\w*)?\s*(?P<words>(?:(?!(?:for|with|that|which|to|on|of|made|the|my|our|für|mit"
-    r"|der|die|das|aus|it|this|i|we|ich|make|is)\b)[^\W\d][\w-]*\s*){1,4})"
-    r"(?=$|[,.;:(\d]|\b(?:for|with|that|which|to|on|of|made|für|mit|der|die|das|aus)\b)",
+    # Words end only at spaces, and nothing is tried twice. One long word would take minutes.
+    rf"^\s*+(?:(?:an?|ein\w*+)\s++)?(?P<words>{_NO_NAME}[^\W\d][\w-]*+"
+    rf"(?:\s++{_NO_NAME}[^\W\d][\w-]*+){{0,3}})\s*+"
+    r"(?=$|[,.;:(\d]|(?:for|with|that|which|to|on|of|made|für|mit|der|die|das|aus)\b)",
     re.IGNORECASE,
 )
 
@@ -926,40 +981,98 @@ def who_weighs(text: str, start: int) -> Who:
     """Whether the weight at this place is a limit for the part itself, or belongs to a thing that
     the part holds. "open" when both can be meant, and nothing without a word for weighing."""
     who = _who(text, start)
-    if who in {"open", ""} and _much_lighter(text, start):
-        return "part"  # "holds 5 kg and weighs less than 50 g"
+    if who not in {"open", ""} or not _limited(text, start):
+        return who
+    clause = _clause(text, start)
+    if not (_CARRIES.search(clause) or _SHARED.search(clause)):
+        about_weight = who or _WEIGHT_WORD.search(clause) or _ITSELF_AFTER.match(text, start)
+        if about_weight and _much_lighter(text, start):
+            return "part"  # "holds 5 kg and weighs less than 50 g"
+        begin = max(0, start - 200)
+        begin = max((m.end() for m in _A_SENTENCE.finditer(text, begin, start)), default=begin)
+        limit = _LESS_AT_END.search(text[begin:start])
+        if (
+            limit
+            and _heaviness(text).get(start, 0.0) < GRAVITY
+            and _LIGHT.search(text[begin:start])
+        ):
+            return "part"  # "as light as possible, under 40 grams"
     return who
 
 
-def _much_lighter(text: str, start: int) -> bool:
-    """The text has another weight that is at least three times as large, and this one is a limit or
-    what the part weighs: "4 kg speaker, the stand weighs under 500 g"."""
-    found = [(m.start, abs(m.value) * _NEWTONS[m.measure]) for m in mentions(text)
-             if m.measure in _NEWTONS]  # fmt: skip
-    own = max((value for place, value in found if place == start), default=0.0)
+_LIGHT = re.compile(
+    r"\bas (?:light|lightweight) as possible\b|\bso leicht wie möglich\b|\bmöglichst leicht\b"
+    r"|קלה? ככל האפשר|הכי קלה?",
+    re.IGNORECASE,
+)
+
+
+_CLAUSE_ENDS = re.compile(
+    r"[,.;:](?=\s|$)|\n|\b(?:and|but|und|aber|sowie|plus)\b|(?<=\s)ו(?=[^\W\d_])", re.IGNORECASE
+)
+_SHARED = re.compile(r"\b(?:per|each|every|pro|je|jede\w*)\b|לכל|כל אחד", re.IGNORECASE)
+
+
+def _clause(text: str, start: int) -> str:
+    """The words around this place, up to the next comma or "and"."""
+    first = max(0, start - 200)
+    begin = max((m.end() for m in _CLAUSE_ENDS.finditer(text, first, start)), default=first)
+    number = re.compile(r"[\d.,/ ]+").match(text, start)
+    end = _CLAUSE_ENDS.search(text, number.end() if number else start, start + 200)
+    return text[begin : end.start() if end else start + 200]
+
+
+@lru_cache(maxsize=32)
+def _heaviness(text: str) -> dict[int, float]:
+    """The weights of the text in newtons, by their place."""
+    found: dict[int, float] = {}
+    for mention in mentions(text):
+        if mention.measure in _NEWTONS:
+            value = abs(mention.value) * _NEWTONS[mention.measure]
+            found[mention.start] = max(value, found.get(mention.start, 0.0))
+    return found
+
+
+def _limited(text: str, start: int) -> bool:
+    """Whether the words right before or after a weight make it a limit or what something weighs."""
     before = text[max(0, start - 60) : start]
-    limit = _LESS_AT_END.search(before) or _LESS_AFTER.match(text, start) or _HEBREW.search(before)
-    if not own or not (limit or _WEIGHS.search(before)):
-        return False
-    return any(value >= 3 * own for place, value in found if place != start)
+    return bool(
+        _LESS_AT_END.search(before)
+        or _LESS_AFTER.match(text, start)
+        or _WEIGHS.search(before)
+        or (not before.isascii() and _HEBREW.search(before))
+    )
+
+
+def _much_lighter(text: str, start: int) -> bool:
+    """The text has another weight that is at least three times as large: "4 kg speaker, the stand
+    weighs under 500 g"."""
+    found = _heaviness(text)
+    own = found.get(start, 0.0)
+    return own > 0 and max(found.values()) >= 3 * own
+
+
+_A_LATER_IT = re.compile(r"^(?:\W*|(?:it|this|es|er|sie))$", re.IGNORECASE)
 
 
 def _who(text: str, start: int) -> Who:
     before = text[max(0, start - 200) : start]
     before = before[max((m.end() for m in _A_SENTENCE.finditer(before)), default=0) :]
-    if hebrew := _HEBREW.search(before):
+    if not before.isascii() and (hebrew := _HEBREW.search(before)):
         return _hebrew_subject(hebrew, before)
     limit = more = False
-    if match := _WEIGHS.search(before):
+    near = max(0, len(before) - 80)  # these patterns end at the weight, so they start near it
+    if match := _WEIGHS.search(before, near):
         who = before[: match.start()]
-        limit = bool(match["limit"] or match["than"] or _LESS_AFTER.match(text, start))
-        more = bool(match["more"])
-    elif match := _WEIGHT_OF.search(before):
+        limit = bool(match["limit"] or match["limit2"] or match["than"])
+        limit = limit or bool(_LESS_AFTER.match(text, start))
+        more = bool(match["more"] or match["more2"] or match["more3"])
+    elif match := _WEIGHT_OF.search(before, max(0, near - 60)):
         who = match["who"]
         limit = bool(match["limit"] or _LIMIT.search(before))
     else:
         # "soll höchstens 50 g wiegen", "a mount under 15 g" and "under 50 g itself"
-        less = _LESS_AT_END.search(before)
+        less = _LESS_AT_END.search(before, near)
         who, limit = before[: less.start()] if less else before, less is not None
         short = limit and (_THE_PART.search(who.rstrip()) or _ITSELF_AFTER.match(text, start))
         if not short and not _WEIGHS_AFTER.match(text, start):
@@ -967,31 +1080,39 @@ def _who(text: str, start: int) -> Who:
     must = which = no = False
     itself = bool(_ITSELF_AFTER.match(text, start))
     full = bool(_FULL_AFTER.match(text, start))
+    small = _heaviness(text).get(start, 0.0) < GRAVITY
     who = who.strip()
     for _ in range(12):  # "a bracket, 80 mm wide, that must not"
         tail = _TAIL.search(who) or _SIZES_AT_END.search(who)
         if tail is None:
             break
         if tail.re is _TAIL:
-            must, which = must or bool(tail["must"]), which or bool(tail["which"])
-            no, itself = no or bool(tail["no"]), itself or bool(tail["itself"])
+            must = must or bool(tail["must"] or tail["mustnt"])
+            which = which or bool(tail["which"])
+            no = no or bool(tail["no"] or tail["mustnt"])
+            itself = itself or bool(tail["itself"])
             if tail[0].startswith(",") and not which:
                 break
         who = who[: tail.start()].rstrip()
     limit = limit or (more and no)
     found = _subject(who, text, limit=limit, must=must, which=which, itself=itself)
+    if found == "part" and not itself and not small and _A_LATER_IT.search(who):
+        return "open"  # "A hook for my bag. It must weigh less than 5 kg"
     return "thing" if full and found == "open" else found
 
 
 def _hebrew_subject(match: re.Match[str], before: str) -> Who:
     """The noun stands right before the verb: "התיק שוקל עד 5 ק"ג" is about the bag."""
-    if match["more"] and not match["no"]:
+    no = match["no"] or match["who"].endswith("לא")
+    if match["more"] and not no:
         return "thing"  # "more than 5 kg" is no limit
     if "משקל" in match["verb"] and _CARRIES.search(before):
         return "thing"
     who = "" if match["verb"].startswith("ו") else match["who"]  # "and weighs"
+    if who in {"לא", "שלא"}:
+        return "part"  # "that it will not weigh more than 50 g"
     if _HEBREW_PART.match(who):
-        return "part"
+        return "part" if match["fact"] is None else "open"
     return "thing" if who else "open"
 
 
@@ -1004,6 +1125,8 @@ def _subject(who: str, text: str, *, limit: bool, must: bool, which: bool, itsel
         if limit and (must or itself):
             return "part"
         return "open" if wish else ""
+    if who.lower() == "sie" and not must:
+        return "thing"  # "eine Lampe. Sie wiegt bis zu 2 kg"
     if it := _IT.search(who):
         if it["place"]:
             return "thing"  # "the books on it"
@@ -1016,7 +1139,8 @@ def _subject(who: str, text: str, *, limit: bool, must: bool, which: bool, itsel
     if _THE_PART.search(who) or _named_first(who, text):
         if _HELD.search(who):
             # "A mount for a wall bracket that weighs less than 50 g" can be both.
-            return "open" if limit and _MAYBE_HELD.search(who) else "thing"
+            # "The camera is 120 g and the mount should be under 25 g" is about the mount.
+            return "open" if limit and (must or _MAYBE_HELD.search(who)) else "thing"
         if limit:
             return "part"
         alone = _ONLY_PART.match(who) or _named_first(who, text)
@@ -1048,11 +1172,13 @@ def weights(text: str) -> tuple[Weight, ...]:
         if named := _MEASURE.match(text, match.end()):
             spots.append((match.start(), named.end(), 1.0, _measure_of(named)))
     spots.sort(key=lambda spot: spot[:2])
+    grams = {s: max(v for _, v in pairs) for s, pairs in groupby(
+        ((s, v) for s, _, v, u in spots if u == "g"), key=lambda pair: pair[0])}  # fmt: skip
     found: list[Weight] = []
     for index, (start, end, value, unit) in enumerate(spots):
         if unit not in _NEWTONS or not value or who_weighs(text, start) == "part":
             continue
-        if unit == "g" and any(s == start and v > value and u == unit for s, _, v, u in spots):
+        if unit == "g" and grams.get(start, value) > value:
             continue  # "1,200 g" are 1200 g, and nobody means 1.2 g
         weight = Weight(abs(value), unit, " ".join(text[start:end].split()), start, end)
         following = spots[index + 1] if index + 1 < len(spots) else None
@@ -1091,8 +1217,8 @@ _WEIGHT_WORD = re.compile(
     re.IGNORECASE,
 )
 _A_THING = re.compile(
-    r"\b(?:for|hang\w*|hung|put|stand\w*|on it|hold\w*|capacity|für|häng\w*|stell\w*"
-    r"|darauf|daran|trag\w*)\b"
+    r"\b(?:for|hang\w*|hung|put|stands|standing|on it|hold|holds|holding|capacity|für|häng\w*"
+    r"|stell\w*|darauf|daran|trag\w*)\b"
     r"|לתלות|תלוי|לשים",
     re.IGNORECASE,
 )
@@ -1112,6 +1238,18 @@ def without_supports(text: str) -> str:
     return _NO_SUPPORTS.sub(" ", text)
 
 
+def names_a_carried_thing(text: str) -> bool:
+    """ "It holds", "I hang a picture on it", "for a bag": words about what the part carries."""
+    return carries(text) or bool(_A_THING.search(text))
+
+
+def is_carried(text: str) -> bool:
+    """Whether the words right around a weight say that the part carries it. "It holds fine, use
+    200 g of plastic" does not."""
+    text = without_supports(text)
+    return any(names_a_carried_thing(_clause(text, weight.start)) for weight in weights(text))
+
+
 def unclear_weight(text: str) -> bool:
     """ "Max weight 200 g" can be what the part carries, or what it may weigh itself. Only the user
     knows, when no word of the sentence is about carrying or holding."""
@@ -1122,18 +1260,20 @@ def unclear_weight(text: str) -> bool:
         if who == "open":
             return True
         stop = re.search(r"[.;!?](?=\s|$)|\n", text[weight.end :])
-        begin = max([begin, *(m.end() for m in _A_SENTENCE.finditer(text, 0, weight.start))])
+        begin = max([begin, *(m.end() for m in _A_SENTENCE.finditer(text, begin, weight.start))])
         part = text[begin : weight.end + stop.start() if stop else len(text)]
         begin = weight.end
         # Few parts carry less than a kilogram, and most weigh less.
-        small = _LIMIT.search(part) or weight.newtons < GRAVITY
-        if who != "thing" and small and _WEIGHT_WORD.search(part):
-            return not (carries(part) or _A_THING.search(part))
+        limit, light = _LIMIT.search(part), weight.newtons < GRAVITY
+        heavy = _WEIGHT_WORD.search(part)
+        if who != "thing" and ((limit and light) or (heavy and (limit or light))):
+            return not names_a_carried_thing(part)
     return False
 
 
 _CARRIES = re.compile(
-    r"\b(?:holds?|holding|carr(?:y|ies|ying)|lifts?|rated|supports?|supporting|bears?|withstands?|load(?:ed)?"
+    r"\b(?:holds?|holding|carr(?:y|ies|ying)|lifts|(?:can|to|must|will|should) lift|lifting"
+    r"|rated|supports?|supporting|bears?|withstands?|load(?:ed)?(?![- ]bearing)"
     r"|trägt|tragen|hält|halten|last|belast\w*|aushalten)\b"
     r"|מחזיק|להחזיק|יחזיק|לשאת|נושא|עומס|לסחוב",
     re.IGNORECASE,
@@ -1259,7 +1399,7 @@ _FROM = re.compile(r"(?:\b(?:from|von)|(?<!\w)מ-?)\s*$", re.IGNORECASE)
 _ALONE = re.compile(
     r"(\d(?:[.,]\d+)?)\s*(?:instead of|rather than|statt|anstatt|במקום)\s*$", re.IGNORECASE
 )
-_TO_NEXT = re.compile(r"\s*(?:to|auf|ל-?)\s*", re.IGNORECASE)
+_TO_NEXT = re.compile(rf"\s*(?:to|auf|ל-?)\s*(?:{_LESS}\s*)?", re.IGNORECASE)
 
 
 def without_old_weights(text: str) -> tuple[str, str]:
@@ -1438,6 +1578,27 @@ def board_edge(text: str) -> float | None:
     match = _BOARD_EDGE.search(text)
     found = next((group for group in match.groups() if group), None) if match else None
     return float(found.replace(",", ".")) if found else None
+
+
+FOR_A_HOLE = re.compile(
+    r"\b(?:for|into|in|covers?|fits?)\b (?:an? |the |my )?(?:[\w.,]+ ?)?(?:mm|cm|inch|\")"
+    r"[\w ]{0,12} (?:hole|opening)\b|\bfür ein\w* [\w.,]+ ?mm[\w ]{0,8} ?(?:loch|öffnung)",
+    re.IGNORECASE,
+)
+
+
+def hole_to_fill(text: str) -> float | None:
+    """ "For a 60 mm hole in a desk": the part goes into it."""
+    match = FOR_A_HOLE.search(text)
+    return next(iter(lengths_mm(match[0])), None) if match else None
+
+
+_COVER = re.compile(r"\b(?:cover|lid|cap)|abdeck|deckel|מכסה", re.IGNORECASE)
+
+
+def covered_hole(text: str) -> float | None:
+    """ "A cover for a 100 mm hole" is wider than the hole, and has no such size itself."""
+    return hole_to_fill(text) if _COVER.search(text) else None
 
 
 _ROUND_THING = re.compile(

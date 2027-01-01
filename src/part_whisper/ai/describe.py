@@ -19,7 +19,7 @@ from part_whisper.ai.facts import mentions_material
 from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.scan import Scan, look_along
 from part_whisper.ai.usual import name_from
-from part_whisper.ai.wording import ADDRESS, CHECKED, without_claims
+from part_whisper.ai.wording import ADDRESS, honest_name
 from part_whisper.contracts import BuildResult
 from part_whisper.recipe.formula import evaluate
 from part_whisper.recipe.schema import (
@@ -272,12 +272,6 @@ _LONELY = re.compile(r"\b(?:out of|of|in|from) (?=(?:for|to|on|with|and|or)\b)",
 
 
 _NOT_IN_A_NAME = re.compile(r"[^\w\s-]|_")
-_HEAVY = re.compile(
-    r"(?<![\w.,])\d[\d.,]*[ -]?"
-    r"(?:kg|kilos?|tons?|tonnes?|tonnen?|t|lbs?|pounds?|kn|n)\b[ -]*",
-    re.IGNORECASE,
-)
-"""In a name, "500 kg bracket" sounds as if somebody had checked it"""
 
 
 def _plain(task: str) -> str:
@@ -288,20 +282,6 @@ def _plain(task: str) -> str:
         c for c in task if unicodedata.category(c) not in {"Cf", "Cc", "Co", "Cs"} or c == "\n"
     )
     return re.sub(r"\S*\d/\d\S*|['’`´]", "", ADDRESS.sub(" ", seen))
-
-
-def _mixed(word: str) -> bool:
-    """Latin letters with letters of another alphabet that look the same."""
-    alphabets = {unicodedata.name(c, "").split(" ")[0] for c in word if c.isalpha()}
-    return len(alphabets & {"LATIN", "CYRILLIC", "GREEK"}) > 1
-
-
-def _claims(name: str) -> bool:
-    return (
-        bool(CHECKED.search(name))
-        or any(_mixed(word) for word in name.split())
-        or without_claims(f"{name} for that thing.") != f"{name} for that thing."
-    )
 
 
 def part_name(task: str, fallback: str = "Part") -> str:
@@ -315,13 +295,14 @@ def part_name(task: str, fallback: str = "Part") -> str:
     name = name_from(first) or name_from(first[:58].rpartition(" ")[0])
     name = name.replace("\xad", " ")
     words = [w for w in name.split() if not mentions_material(w)]
-    name = " ".join(_HEAVY.sub(" ", " ".join(words)).split())
+    name = " ".join(words)
     name = _LONELY.sub("", name)
-    if not name or _claims(name):
+    if not honest_name(name):
         # "Clip to hold a tube" promises something, "clip" does not.
         name = name_from(re.split(r"\b(?:to|for|for holding)\b", name, maxsplit=1)[0])
-        if not name or _claims(name):
-            return fallback
+    name = honest_name(name)
+    if not name:
+        return fallback
     name = " ".join(_NOT_IN_A_NAME.sub(" ", _BEFORE.sub("", name)).split()).strip("- ")
     return name[:1].upper() + name[1:] if len(name) > 1 else fallback
 
