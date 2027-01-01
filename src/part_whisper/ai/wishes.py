@@ -247,7 +247,8 @@ def own_weight_left_out(text: str, load: LoadRequirement | None) -> str:
         return f"the weight limit of {limit} (the table shows the weight)"
     checked = (load.force_n or (load.mass_kg or 0) * said.GRAVITY) if load else 0.0
     found = said.weights(text)
-    if abs(sum(weight.newtons for weight in found) - checked) < 0.05:
+    others = sum(weight.newtons for weight in found if abs(weight.newtons - checked) > 0.05)
+    if abs(others - checked) < 0.05:
         return ""  # the answer to the question was "8 kg in all"
     for weight in found:
         if said.who_weighs(text, weight.start) == "open" and abs(weight.newtons - checked) > 0.05:

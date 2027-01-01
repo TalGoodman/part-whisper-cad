@@ -591,7 +591,10 @@ def load_in_words(load: LoadRequirement) -> str:
     """The checked number. In the words of the user when these have another unit."""
     text = _amount(load)
     own = said.weights(load.said or "")
-    return text if len(own) != 1 or str(own[0]) == text else f"{own[0]} ({text})"
+    if len(own) != 1 or str(own[0]) == text:
+        return text
+    # "2 kg on each of the five hooks": the check uses all of them together.
+    return f"{own[0]} ({text})" if _is(load, load.said or "") else f"{text} ({own[0]} for each)"
 
 
 def _amount(load: LoadRequirement) -> str:
@@ -826,12 +829,10 @@ def _load_left_out(old: Recipe, new: Recipe, text: str) -> str:
     return f" Not done as you asked: a check with {found[0]} ({still})."
 
 
-def used_load(text: str, load: LoadRequirement | None) -> str:
-    """Says which load the check uses, whenever the text has a weight. No rule reads every sentence
-    right, so the user must always be able to see what PartWhisper has understood."""
-    if load is None or not (said.weights(text) or said.own_weight(text)):
-        return ""
-    return f" The strength check uses {load_in_words(load)}."
+def used_load(load: LoadRequirement | None) -> str:
+    """Says which load the check uses. No rule reads every sentence right, and an AI can guess a
+    load from "a shelf for books", so the user always sees it."""
+    return f" The strength check uses {load_in_words(load)}." if load else ""
 
 
 def one_sentence(text: str) -> str:

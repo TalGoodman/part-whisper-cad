@@ -483,7 +483,8 @@ _PLACE = re.compile(
     r"(?:at|on|in|into|below|above|near|under|along|across|over|next to|an|am|auf|im|ins|ans|neben"
     r"|über|entlang) (?!(?:each|every|all|both"
     r"|either|jede\w*|beiden"
-    r"|a row|one row|einer reihe|total|all)\b)(?:the |der |dem |den |die )?[^\W\d_]{3,}"
+    r"|a row|one row|einer reihe|total|all)\b)"
+    r"(?:(?:the |der |dem |den |die )?[^\W\d_]{3,}|it\b)"
     r"|(?:oben|unten|links|rechts|vorne|hinten)\b|(?:למעלה|למטה|בצד|מימין|משמאל|ב[^\W\d_]{3,}))",
     re.IGNORECASE,
 )
@@ -1188,6 +1189,18 @@ _ONE = re.compile(
 )
 
 
+_HALF_BEFORE = re.compile(r"\b(?:and|und) (?:an? |one |ein\w* )?$", re.IGNORECASE)
+_HALF_AFTER = re.compile(r"\s+(?:and a half|und ein(?:e|en)? halb\w*|וחצי)\b", re.IGNORECASE)
+""" "Two and a half kg" and "a kilo and a half": our code reads only one of the two numbers, so the
+number of the AI stays."""
+
+
+def _half_of_more(text: str, start: int, value: float) -> bool:
+    """ "Two and a half kg", but not "a 3 kg board and a 0.5 kg lamp"."""
+    in_words = value == 0.5 and not text[start].isdigit()
+    return in_words and _HALF_BEFORE.search(text[max(0, start - 20) : start]) is not None
+
+
 @lru_cache(maxsize=32)
 def weights(text: str) -> tuple[Weight, ...]:
     """Every weight and force that the text names, each one once. Of a range such as "3 to 8 kg"
@@ -1196,6 +1209,8 @@ def weights(text: str) -> tuple[Weight, ...]:
     for match in _ONE.finditer(text):
         if named := _MEASURE.match(text, match.end()):
             spots.append((match.start(), named.end(), 1.0, _measure_of(named)))
+    spots = [s for s in spots if not _half_of_more(text, s[0], s[2])]
+    spots = [s for s in spots if not _HALF_AFTER.match(text, s[1])]
     spots.sort(key=lambda spot: spot[:2])
     grams = {s: max(v for _, v in pairs) for s, pairs in groupby(
         ((s, v) for s, _, v, u in spots if u == "g"), key=lambda pair: pair[0])}  # fmt: skip

@@ -98,20 +98,22 @@ _PRAISE = re.compile(
 )
 
 
+_ASKS_FOR = re.compile(
+    r"\b(?:paste|send|enter|type|install|open|visit|call)\b.*\b(?:your|this|us)\b"
+    r"|\b(?:api|secret|access|private)[ _-]?keys?\b|credentials|password|passwort|סיסמ",
+    re.IGNORECASE,
+)
+
+
 def honest_name(name: str) -> str:
-    """A name without weights. Empty when it says that somebody has checked or allowed the part."""
+    """A name without weights. Empty when it says that somebody has checked or allowed the part, or
+    when it asks the user for something."""
     name = " ".join(_HEAVY.sub(" ", unicodedata.normalize("NFKC", name)).split())
     name = _PRAISE.sub("", name)  # "Stabile Halterung" is a "Halterung"
     sentence = f"{name} for that thing."
-    promises = CHECKED.search(name) or ADDRESS.search(name) or without_claims(sentence) != sentence
-    return "" if promises or any(_mixed(word) for word in name.split()) else name
-
-
-_ASKS_FOR = re.compile(
-    r"\b(?:paste|send|enter|type|install|open|visit|call)\b.*\b(?:your|this|us)\b"
-    r"|\bapi[ _-]?keys?\b|password|passwort|סיסמ",
-    re.IGNORECASE,
-)
+    promises = CHECKED.search(name) or without_claims(sentence) != sentence
+    lures = ADDRESS.search(name) or _ASKS_FOR.search(name)
+    return "" if promises or lures or any(_mixed(word) for word in name.split()) else name
 
 
 def plain_name(name: str, instead: str = "") -> str:
@@ -121,7 +123,8 @@ def plain_name(name: str, instead: str = "") -> str:
     if ADDRESS.search(name) or _ASKS_FOR.search(name):
         return instead
     words = (word for word in _HEAVY.sub(" ", name).split() if re.search(r"\w", word))
-    return honest_name(name) or " ".join(filter(honest_name, words)) or instead
+    # Two harmless words can promise something together, such as "tests passed".
+    return honest_name(name) or honest_name(" ".join(filter(honest_name, words))) or instead
 
 
 def words_of_the_ai(text: str) -> str:
