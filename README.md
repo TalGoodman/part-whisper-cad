@@ -7,6 +7,8 @@ printing.
 
 Developed with Claude (Claude Code).
 
+New to this? Start with the [guide for beginners](docs/GUIDE.md).
+
 | Wall bracket | Phone stand | Electronics box |
 | --- | --- | --- |
 | <img src="docs/visual/pictures/wall_bracket-main.webp" alt="Wall bracket" width="260"> | <img src="docs/visual/pictures/phone_stand-main.webp" alt="Phone stand" width="260"> | <img src="docs/visual/pictures/electronics_box-main.webp" alt="Electronics box" width="260"> |
