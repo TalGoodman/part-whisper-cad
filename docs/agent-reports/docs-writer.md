@@ -6,7 +6,7 @@
 
 **Goal:** write the README and the other documents, and test the README in a fresh folder.
 
-**State:** written and tried on Windows. Six places in the README wait for content (see below).
+**State:** written and tried on Windows. Five places in the README wait for content (see below).
 
 ### What was done
 
