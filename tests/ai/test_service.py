@@ -110,6 +110,17 @@ def test_a_small_model_that_repeats_itself_gets_another_try() -> None:
     assert "too long" in ai.asked[2].turns[-1].text
 
 
+def test_small_slips_are_repaired_without_asking_again() -> None:
+    draft = plate()
+    draft["parameters"][0] |= {"value": "70", "unit": "millimeters"}
+    draft["parameters"].append({"id": "for_screw", "label": "Screw", "value": "M3", "unit": ""})
+    ai = Scripted(PLATE_FACTS, draft)
+    result = send(ai, PLATE_TEXT)
+    assert result.kind == "recipe"
+    assert "for_screw" not in values(result.recipe)
+    assert len(ai.asked) == 2
+
+
 def test_a_valid_part_that_misses_a_wish_says_so() -> None:
     thick = plate()
     thick["parameters"][2]["value"] = 5

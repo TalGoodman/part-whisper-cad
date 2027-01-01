@@ -20,7 +20,7 @@ from part_whisper.ai.providers.base import AiError, Ask, CutOff, Provider, Turn
 from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
 from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
 from part_whisper.ai.said import mentions
-from part_whisper.ai.schemas import slim, without_nulls
+from part_whisper.ai.schemas import slim, without_nulls, without_slips
 from part_whisper.ai.wording import for_user
 from part_whisper.contracts import (
     BuildResult,
@@ -179,7 +179,7 @@ class _Talk:
 
 def parse[Model: BaseModel](model: type[Model], text: str) -> Model:
     try:
-        return model.model_validate(without_nulls(json.loads(text)))
+        return model.model_validate(without_slips(without_nulls(json.loads(text))))
     except ValidationError as error:
         raise DraftProblem(validation_problems(error)) from None
     except (ValueError, RecursionError):

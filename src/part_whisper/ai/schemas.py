@@ -6,6 +6,7 @@ enforces. Those are removed here. Our own models check them again afterwards.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
 from copy import deepcopy
 from typing import Any
@@ -147,3 +148,47 @@ def without_nulls(data: Any) -> Any:
     if isinstance(data, list):
         return [without_nulls(item) for item in data]
     return data
+
+
+_UNITS = {
+    "": "mm",
+    "millimeter": "mm",
+    "millimeters": "mm",
+    "centimeter": "cm",
+    "centimeters": "cm",
+    "inch": "in",
+    "inches": "in",
+    '"': "in",
+    "degree": "deg",
+    "degrees": "deg",
+    "°": "deg",
+    "pcs": "count",
+}
+
+
+def without_slips(data: Any) -> Any:
+    """Repair small slips of answers that were made without a schema.
+
+    Only where the meaning is clear: another word for a unit, "none" for no screw, and a parameter
+    that holds a word instead of a number. Everything else goes back to the AI as an error.
+    """
+    if isinstance(data, list):
+        return [without_slips(item) for item in data]
+    if not isinstance(data, dict):
+        return data
+    result = {key: without_slips(item) for key, item in data.items()}
+    unit = result.get("unit")
+    if isinstance(unit, str):
+        result["unit"] = _UNITS.get(unit.strip().casefold(), unit)
+    screw = result.get("for_screw")
+    if isinstance(screw, str) and not re.fullmatch(r"M\d+(\.\d)?", screw):
+        del result["for_screw"]
+    parameters = result.get("parameters")
+    if isinstance(parameters, list):
+        result["parameters"] = [p for p in parameters if not _holds_a_word(p)]
+    return result
+
+
+def _holds_a_word(parameter: Any) -> bool:
+    value = parameter.get("value") if isinstance(parameter, dict) else None
+    return isinstance(value, str) and not re.fullmatch(r"-?\d+(\.\d+)?", value.strip())
