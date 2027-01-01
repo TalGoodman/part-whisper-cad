@@ -242,6 +242,7 @@ def _foot(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     width = design.put("width", sizes.take(_ACROSS, first=True), 40)
     if not facts.screws:
         design.drop("screw_hole")
+        design.data["summary"] = "A solid round foot."
         return design
     screw = facts.screws[0].size
     if screw not in _HEADS or (said_count(facts.screws[0], text) or 1) != 1:
