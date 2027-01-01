@@ -37,7 +37,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
       </fieldset>
       <label className="stacked">
         Your message
-        <textarea rows={5} maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
+        <textarea rows={3} maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
         <span className="muted small">
           {message.length} of {MAX_MESSAGE} characters. Please leave out names, addresses and other personal details.
         </span>

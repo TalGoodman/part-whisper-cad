@@ -148,7 +148,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
   useEffect(() => {
     const element = controls.current
     if (!viewer || !element) return
-    const measure = () => viewer.setRoom(46, element.offsetHeight)
+    const measure = () => viewer.setRoom(56, element.offsetHeight)
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(element)

@@ -18,6 +18,11 @@ export default tseslint.config(
     },
   },
   {
+    // Playwright calls its own function "use", which is no React hook.
+    files: ['tests/e2e/**/*.ts'],
+    rules: { 'react-hooks/rules-of-hooks': 'off' },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     rules: { 'no-console': 'error' },
   },

@@ -507,6 +507,17 @@ dialog::backdrop {
   justify-content: space-between;
 }
 
+/* The buttons stay in view while a long dialog scrolls. */
+.dialog-body .buttons.end {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -22px -20px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
 .dialog-body form {
   display: grid;
   gap: 20px;
@@ -1575,10 +1586,8 @@ button.source:hover:not(:disabled) {
     overflow: visible;
   }
 
-  .compose {
-    position: sticky;
-    bottom: 0;
-    background: var(--panel);
+  .compose textarea {
+    height: 66px;
   }
 
   .top .quiet {
