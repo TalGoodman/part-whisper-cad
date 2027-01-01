@@ -1,0 +1,19 @@
+{
+  "info": {"id": "vent_plate", "name": "Vent plate", "category": "Test parts", "description": "A flat plate with turned slots. Only in the made-up server, for the slider types.", "has_recorded_chat": false},
+  "recipe": {
+    "schema_version": 1, "name": "Vent plate", "summary": "A flat plate with a row of turned slots.", "display_unit": "in",
+    "parameters": [
+      {"id": "length", "label": "Length", "value": 101.6, "min": 60, "max": 200, "step": 0.1, "unit": "mm", "group": "Size", "source": "user", "measure": {"kind": "size", "axis": "x"}},
+      {"id": "width", "label": "Width", "value": 50.8, "min": 30, "max": 100, "step": 0.1, "unit": "mm", "group": "Size", "source": "assumed", "measure": {"kind": "size", "axis": "y"}},
+      {"id": "thickness", "label": "Thickness", "value": 3, "min": 1.2, "max": 8, "step": 0.1, "unit": "mm", "group": "Size", "source": "assumed", "measure": {"kind": "size", "axis": "z"}},
+      {"id": "slots", "label": "Number of slots", "value": 7, "min": 2, "max": 8, "step": 1, "unit": "count", "group": "Slots", "source": "assumed", "measure": {"kind": "count", "feature": "slots"}},
+      {"id": "angle", "label": "Slot angle", "value": 15, "min": 0, "max": 30, "step": 1, "unit": "deg", "group": "Slots", "source": "assumed", "measure": null}
+    ],
+    "features": [
+      {"id": "plate", "type": "block", "size": ["length", "width", "thickness"], "at": [0, 0, 0], "operation": "add"}
+    ],
+    "faces": {"fixed": [], "load": []},
+    "requirements": {"load": null, "screws": [], "dimensions": [], "max_size": null, "no_supports": true, "material": "PLA", "material_source": "assumed", "special_use": null},
+    "assumptions": ["The plate lies flat while it is printed."]
+  }
+}

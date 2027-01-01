@@ -1,0 +1,28 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/atkinson-hyperlegible-next/index.css'
+import './styles.css'
+import { api } from './api/client.ts'
+import { SessionContext } from './state/context.ts'
+import { Session } from './state/session.ts'
+import { App } from './ui/App.tsx'
+
+/** Keeps the part after a reload of this tab. Some browsers forbid it, and then it is just not kept. */
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+const session = new Session(api, { storage: tabStorage() })
+void session.start()
+
+createRoot(document.getElementById('app')!).render(
+  <StrictMode>
+    <SessionContext value={session}>
+      <App />
+    </SessionContext>
+  </StrictMode>,
+)

@@ -1,0 +1,38 @@
+import { expect, it, vi } from 'vitest'
+import { api, ApiError } from '../../src/api/client.ts'
+import { bracket } from './examples.ts'
+
+const answer = (body: BodyInit | null, init: ResponseInit = {}) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body, init)))
+
+it('sends JSON to addresses of this computer only', async () => {
+  answer('{}')
+  await api.build(bracket())
+  const [address, options] = vi.mocked(fetch).mock.calls[0]!
+  expect(address).toBe('/api/build')
+  expect(options).toMatchObject({ method: 'POST', headers: { 'content-type': 'application/json' } })
+  expect(JSON.parse(options!.body as string)).toEqual({ recipe: bracket() })
+})
+
+it('shows the message of the server', async () => {
+  answer('{"message": "Still starting.", "code": "starting"}', { status: 503 })
+  await expect(api.health()).rejects.toMatchObject({ message: 'Still starting.', code: 'starting', lost: false })
+})
+
+it('has its own words for an answer that is no JSON', async () => {
+  answer('<html>', { status: 500 })
+  await expect(api.health()).rejects.toThrow('error 500')
+})
+
+it('says when nobody answers', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('failed'))))
+  const error = await api.health().catch((problem: unknown) => problem)
+  expect(error).toBeInstanceOf(ApiError)
+  expect((error as ApiError).lost).toBe(true)
+})
+
+it('takes the file name from the server', async () => {
+  answer('data', { headers: { 'content-disposition': 'attachment; filename="wall-bracket.step"' } })
+  expect((await api.exportPart('step', bracket())).name).toBe('wall-bracket.step')
+  answer('data')
+  expect((await api.exportPart('script', bracket())).name).toBe('part.py')
+})

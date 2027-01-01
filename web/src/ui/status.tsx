@@ -1,0 +1,46 @@
+import type { ChecksResult, RequirementRow } from '../api/schema.ts'
+import { Icon } from './icons.tsx'
+
+export type Tone = 'good' | 'warn' | 'bad' | 'unknown' | 'wait' | 'none'
+
+const ICONS: Record<Tone, string> = {
+  good: 'check',
+  warn: 'warning',
+  bad: 'cross',
+  unknown: 'question',
+  wait: 'wait',
+  none: 'none',
+}
+
+/** A result is always an icon and a word. The color only supports it. */
+export function Badge({ tone }: { tone: Tone }) {
+  return (
+    <span className={`badge ${tone}`}>
+      <Icon name={ICONS[tone]} size={15} />
+    </span>
+  )
+}
+
+export const ROW_STATUS: Record<RequirementRow['status'], { tone: Tone; word: string }> = {
+  met: { tone: 'good', word: 'Met' },
+  warning: { tone: 'warn', word: 'Look at this' },
+  not_met: { tone: 'bad', word: 'Not met' },
+  could_not_check: { tone: 'unknown', word: 'Could not check' },
+  checking: { tone: 'wait', word: 'Checking' },
+}
+
+export const STRENGTH_TONE: Record<ChecksResult['stress']['verdict'], Tone> = {
+  looks_ok: 'good',
+  borderline: 'warn',
+  likely_too_weak: 'bad',
+  could_not_check: 'unknown',
+  not_rated: 'none',
+}
+
+export const PRINT_TONE: Record<ChecksResult['printing']['status'], Tone> = {
+  ok: 'good',
+  warning: 'warn',
+  not_possible: 'bad',
+  could_not_check: 'unknown',
+  not_printed: 'none',
+}
