@@ -56,8 +56,9 @@
     "checks": [
       {"check": "kind", "one_of": ["recipe"]},
       {"check": "builds"},
-      {"check": "size", "size": [120, 80, 40]},
+      {"check": "size", "size": [120, 80, 40], "upright": true},
       {"check": "hollow"},
+      {"check": "opening", "size": [114.9, 74.9], "side": "top", "more": 0.2},
       {"check": "has_value", "value": 2.5},
       {"check": "holes", "count": 0, "diameter": [0.1, 500]},
       {"check": "only_locked", "values": [120, 80, 40, 2.5]}
