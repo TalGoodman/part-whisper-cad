@@ -22,6 +22,8 @@ from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import Scripted, example, facts, plate
 
+pytestmark = pytest.mark.usefixtures("features_by_the_ai")
+
 PLATE_TEXT = "cover plate 70 by 45 mm, 3 mm thick, with 4 countersunk M3 holes"
 PLATE_FACTS = facts(
     sizes=[
@@ -354,7 +356,7 @@ def test_another_object_starts_a_new_part() -> None:
     ai = Scripted(change(wish="new_part"), PLATE_FACTS, plate())
     result = send(ai, PLATE_TEXT, recipe=example("wall_bracket"))
     assert result.recipe is not None
-    assert result.recipe.name == "Cover plate"
+    assert result.recipe.name == "Plate"
 
 
 @pytest.mark.parametrize(

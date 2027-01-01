@@ -437,6 +437,15 @@ def see_through(
 
 
 @check
+def thin(result: ChatResult, built: BuildResult | None, most: float) -> Outcome:
+    """A plate is a plate, and no cube with a hole."""
+    if not built or not built.measurements:
+        return Outcome("failed", "not built")
+    found = min(built.measurements.size)
+    return verdict(found <= most, f"its thinnest side is {found:.1f} mm")
+
+
+@check
 def through_holes(result: ChatResult, built: BuildResult | None, count: int) -> Outcome:
     found = sum(h.through for h in built.measurements.holes) if built and built.measurements else 0
     return verdict(found == count, f"{found} holes go through instead of {count}")

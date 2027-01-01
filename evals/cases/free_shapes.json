@@ -155,6 +155,7 @@
    {"check": "nothing_extra"},
    {"check": "size", "size": [80, 80, null]},
    {"check": "holes", "count": 1, "diameter": [60, 61]},
+   {"check": "thin", "most": 12},
    {"check": "see_through"}
   ]
  },
@@ -267,6 +268,7 @@
    {"check": "nothing_extra"},
    {"check": "size", "size": [60, null, null]},
    {"check": "places", "count": 1, "width": [1.5, 2.2], "sides": ["top"], "deep": 3},
+   {"check": "place_length", "width": [1.5, 2.2], "length": [30, 61]},
    {"check": "ends", "open": [0, 0]}
   ]
  },
@@ -286,7 +288,7 @@
   ]
  },
  {
-  "id": "key_rack",
+  "id": "peg_board",
   "tags": ["free", "practice"],
   "message": "Key rack for the wall, a board 200 mm wide with five pegs and two screw holes.",
   "checks": [

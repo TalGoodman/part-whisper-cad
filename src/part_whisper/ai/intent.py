@@ -41,6 +41,7 @@ def rename_needs(plan: Plan, gone: set[str], by: str) -> None:
 LETTER_SHAPE = re.compile(
     r"\b([LTUH])[- ]?(?:shape|form|profil|winkel|bracket|plate|piece|stück)"
     r"|\b(?:in the shape of|shaped like|wie) an? ([LTUH])\b"
+    r"|\b(?:in the shape of|shaped like) an? (cross|plus)\b"
     r"|\b(cross|plus)(?:[- ]?shape|[- ]?form)|\b(kreuz)(?:form|förmig)",
     re.IGNORECASE,
 )
@@ -397,6 +398,145 @@ def boards(plan: Plan, text: str) -> None:
                 one.height = 40.0
 
 
+# --------------------------------------------------------------------------- walls in a corner
+
+_THREE_WALLS = re.compile(
+    r"\b(?:three|3|drei)\b[^.]{0,30}\b(?:walls?|plates?|sides?|panels?|faces?|wände|platten|seiten)\b"
+    r"[^.]{0,60}\b(?:meet|join|corner|right angle|ecke|rechten winkel|treffen)"
+    r"|שלוש[^.]{0,30}(?:דפנות|קירות|פלטות)",
+    re.IGNORECASE,
+)
+
+
+def corner_of_walls(plan: Plan, text: str) -> None:
+    """Three walls that meet in one corner. Small models plan thin sticks, or a fourth wall."""
+    blocks = [p for p in plan.pieces if p.shape == "block" and p.inside == "solid"]
+    if not _THREE_WALLS.search(text) or len(blocks) != len(plan.pieces) or plan.cuts:
+        return
+    if not 2 <= len(blocks) <= 4 or any(p.count > 1 for p in blocks):
+        return
+    thick = min(min(dims(p)) for p in blocks)
+    long = [max(dims(p)[axis] for p in blocks) for axis in range(3)]
+    if thick > 0.3 * min(long):
+        return
+    gone = {p.id for p in blocks}
+    upright = max(long[2] - thick, thick)
+    plan.pieces = [
+        piece("floor", "block", [long[0], long[1], thick]),
+        piece("back_wall", "block", [long[0], thick, upright],
+              on="floor", side="top", place="back_edge"),
+        piece("side_wall", "block", [thick, long[1], upright],
+              on="floor", side="top", place="left_edge"),
+    ]  # fmt: skip
+    rename_needs(plan, gone, "floor")
+
+
+# --------------------------------------------------------------------------- arms around a hub
+
+
+def arms_around(plan: Plan) -> None:
+    """Four arms in a circle around a block: one on each of its sides, with its own holes."""
+    pieces = {p.id: p for p in plan.pieces}
+    for arm in list(plan.pieces):
+        hub = pieces.get(arm.on or "")
+        if hub is None or arm.count != 4 or arm.arrange != "circle" or hub.shape != "block":
+            continue
+        cuts = [c for c in plan.cuts if c.into == arm.id]
+        room = len(plan.pieces) + 3 <= 12 and len(plan.cuts) + 3 * len(cuts) <= 12
+        upright = arm.height > 1.5 * max(arm.width, arm.depth) or arm.side in {"top", "bottom"}
+        if arm.shape != "block" or upright or not room or any(p.on == arm.id for p in plan.pieces):
+            continue
+        normals = [AXIS_OF[c.side] for c in cuts if c.side not in {"top", "bottom"}]
+        along = normals[0] if normals else max((0, 1), key=lambda i: dims(arm)[i])
+        long, across = dims(arm)[along], dims(arm)[1 - along]
+        new, new_cuts = [], []
+        for side in ("front", "right", "back", "left"):
+            size = [across, long] if AXIS_OF[side] == 1 else [long, across]
+            new.append(
+                piece(f"{side}_arm", "block", [*size, arm.height],
+                      on=hub.id, side=side, place="middle")
+            )  # fmt: skip
+            for index, cut in enumerate(cuts):
+                outer = cut.side not in {"top", "bottom"}
+                name = f"{side}_{cut.id[:30]}{index or ''}"
+                changes = {"id": name, "into": f"{side}_arm", "side": side if outer else cut.side}
+                new_cuts.append(cut.model_copy(update=changes))
+        for axis in (0, 1):
+            set_dim(hub, axis, max(min(dims(hub)[axis], 1.5 * across), across))
+        gone = {arm.id, *(c.id for c in cuts)}
+        place = plan.pieces.index(arm)
+        plan.pieces[place : place + 1] = new
+        plan.cuts = [c for c in plan.cuts if c.id not in gone] + new_cuts
+        rename_needs(plan, gone, "front_arm")
+
+
+# --------------------------------------------------------------------------- over an edge
+
+
+def clasp(plan: Plan, text: str) -> None:
+    """ "Hangs over a 40 mm thick door": a bridge as deep as that, with a plate down on each side."""
+    thick = goes_around(plan, text)
+    root = plan.pieces[0]
+    if thick is None or root.shape != "block" or root.inside != "solid":
+        return
+    flat = re.compile(r"plate|wall|back|front|leg|flap|lip|drop|side")
+    bars = [p for p in plan.pieces if p.shape == "block" and flat.search(p.id)]
+    wide = max([p.width for p in (root, *bars) if p.width >= p.depth] or [root.width])
+    wide = wide if said.said_length(wide, text) else min(max(wide, 20.0), 120.0)
+    gone = {p.id for p in bars if p is not root and not any(c.into == p.id for c in plan.cuts)}
+    kept = [p for p in plan.pieces if p is not root and p.id not in gone]
+    if any(p.id in {"bridge", "front_plate", "back_plate"} for p in kept):
+        return
+    plates = []
+    for side in ("front", "back"):
+        found = [max(p.depth, p.height) for p in bars if side in p.id]
+        drop = min(max([30.0, *(v for v in found if v > 15)]), 120.0)
+        plates.append(
+            piece(f"{side}_plate", "block", [wide, 5, drop + 5],
+                  on="bridge", side=side, place="top_edge")
+        )  # fmt: skip
+    for one in kept:
+        # What was on the bridge or a plate goes to the front, where people reach it.
+        if one.on in {root.id, *gone}:
+            one.on, one.side, one.place = "front_plate", "front", "bottom_edge"
+            if one.depth < 15 and one.height > one.depth:
+                one.depth, one.height = one.height, one.depth
+    plan.pieces = [piece("bridge", "block", [wide, thick + 1, 5]), *plates, *kept]
+    for cut in plan.cuts:
+        cut.into = "front_plate" if cut.into in {root.id, *gone} else cut.into
+    rename_needs(plan, {root.id, *gone}, "bridge")
+    if HOOK.search(text) and not kept:
+        plan.pieces.append(
+            piece("hook_arm", "block", [min(wide, 20.0), 30, 6],
+                  on="front_plate", side="front", place="bottom_edge")
+        )  # fmt: skip
+
+
+HOOK = re.compile(r"\bhooks?\b|haken\b|(?<!\w)ו?וו(?:ים)?(?!\w)", re.IGNORECASE)
+
+
+def hook_tip(plan: Plan, text: str) -> None:
+    """An arm that sticks out holds no bag. A hook has a tip that goes up at its end."""
+    if not HOOK.search(text):
+        return
+    carried = {p.on for p in plan.pieces}
+    for arm in list(plan.pieces):
+        free = arm.side == "front" and arm.shape == "block" and arm.id not in carried
+        named = re.search(r"hook|arm|haken", arm.id)
+        flat = arm.depth >= 1.2 * arm.height
+        if not (named and free and flat and arm.on) or arm.count > 1 or len(plan.pieces) > 10:
+            continue
+        if arm.depth < 30 and not said.said_length(arm.depth, text):
+            arm.depth = 30.0  # room for a strap behind the tip
+        thick = max(3.0, min(arm.height, 6.0))
+        name = "tip" if all(p.id != "tip" for p in plan.pieces) else f"{arm.id[:30]}_tip"
+        high = float(round(max(12.0, min(0.5 * arm.depth, 25.0))))
+        plan.pieces.append(
+            piece(name, "block", [arm.width, thick, high],
+                  on=arm.id, side="top", place="front_edge")
+        )  # fmt: skip
+
+
 _WALL_WORDS = re.compile(
     r"\b(?:for|on|to|at|against) (?:the |a |my )?wall\b|wall[- ]?mount|\ban die wand|\bfür die wand"
     r"|an der wand|לקיר|על הקיר",
@@ -434,26 +574,22 @@ def wall_plate(plan: Plan, text: str) -> None:
         return
 
 
-_OVER = re.compile(
-    r"\b(?:hangs?|hooks?|hanging|clips?|fits?|sits?|slides?|goes|hung)\b[^.]{0,20}\b(?:over|around|onto)\b"
-    r"[^.]{0,40}?\b(?P<size>\d+(?:[.,]\d+)? ?(?:mm|cm))[ -]thick"
-    r"|\b(?:über|auf) (?:ein\w*|d\w+) (?P<dick>\d+(?:[.,]\d+)? ?(?:mm|cm)) dick",
-    re.IGNORECASE,
-)
-
-
 def goes_around(plan: Plan, text: str) -> float | None:
     """ "Hangs over a 40 mm thick door": the thickness, when nothing in the plan leaves room for it
     between two pieces."""
-    match = _OVER.search(text)
-    size = next(iter(said.lengths_mm(match["size"] or match["dick"])), None) if match else None
+    size = said.goes_over(text)
     if size is None:
         return None
     for one in plan.pieces:
         for axis in (0, 1):
             if not 0 <= dims(one)[axis] - size <= 3:
                 continue
-            ends = {p.side for p in plan.pieces if p.on == one.id and AXIS_OF.get(p.side) == axis}
+            # Only what reaches down well below the bridge holds on to the thing.
+            hangs = max(15.0, 2 * one.height)
+            ends = {
+                p.side for p in plan.pieces
+                if p.on == one.id and AXIS_OF.get(p.side) == axis and p.height >= hangs
+            }  # fmt: skip
             below = [p for p in plan.pieces if p.on == one.id and p.side == "bottom"]
             own = 1 if one.on and AXIS_OF.get(one.side) == axis else 0
             if len(ends) + own + len(below) >= 2:
@@ -517,21 +653,28 @@ def holes_in_large_faces(plan: Plan) -> None:
         normal = AXIS_OF[cut.side]
         a, b = face_axes(cut.side)
         flat = host.shape == "block" and sizes[thin] < 0.35 * sorted(sizes)[1]
-        if cut.kind != "screw_hole" or not flat or normal == thin or thin not in {a, b}:
+        if not flat or normal == thin or thin not in {a, b}:
             continue
-        if sizes[thin] < max(cut.widths) + 5:
+        across = max(cut.widths)
+        screw = cut.kind == "screw_hole" and sizes[thin] < across + 5
+        # Nothing round is wider than the edge that it goes into.
+        if screw or (cut.kind == "round_hole" and sizes[thin] < across):
             cut.side = Sides[thin][0 if thin == 1 else 1]  # type: ignore[assignment]
 
 
 __all__ = [
     "GOES_IN",
+    "arms_around",
     "boards",
     "bushing",
     "cap",
+    "clasp",
+    "corner_of_walls",
     "fits_hole",
     "goes_around",
     "hole_to_fill",
     "holes_in_large_faces",
+    "hook_tip",
     "letter_from_plate",
     "letter_of",
     "raised_edge",

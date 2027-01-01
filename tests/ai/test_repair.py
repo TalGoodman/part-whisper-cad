@@ -20,6 +20,8 @@ from part_whisper.recipe.schema import Hole, Recipe
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import DRAFTS, Scripted, example, facts
 
+pytestmark = pytest.mark.usefixtures("features_by_the_ai")
+
 
 async def build(recipe: Recipe) -> BuildResult:
     return describe(build_part(recipe))

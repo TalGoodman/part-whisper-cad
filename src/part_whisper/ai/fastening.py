@@ -9,6 +9,7 @@ from typing import Any
 from part_whisper.ai import said
 from part_whisper.ai.facts import SaidScrews, Understanding, said_count
 from part_whisper.ai.finish import CLEARANCE
+from part_whisper.ai.standards import standards_in
 from part_whisper.recipe.schema import Boss, Hole
 
 USUAL = "M4"
@@ -175,7 +176,8 @@ def screw_notes(features: list[Any], text: str) -> list[str]:
         for size in named
         if (hole := hole_for(size.diameter)) in sizes and f"M{size.diameter:g}" != hole
     ]
-    if sizes and not named and not bossed:
+    known = {thing.screw for thing in standards_in(text) if thing.screw}
+    if sizes and not named and not bossed and not known >= set(sizes):
         why = "no size" if _ANY_SCREW.search(text) else "no screws"
         notes.append(f"The screw holes are for {' and '.join(sizes)}, because you named {why}.")
     return notes

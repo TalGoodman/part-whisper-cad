@@ -179,6 +179,10 @@ def _middle_is_free(built: BuildResult | None) -> bool:
 _BEFORE = re.compile(r"^(?:small|large|big|simple|custom|3d[- ]printed|printed)\s+", re.IGNORECASE)
 
 
+_OF_MATERIAL = re.compile(r"\b(?:of|in|from|out of) (\w+) ", re.IGNORECASE)
+"""The name of a "sign plate of plastic for a door" keeps no lonely "of" """
+
+
 def part_name(task: str, fallback: str = "Part") -> str:
     """What the user wants to make, without praise and without a material."""
     task = re.sub(r"\b(NEMA|VESA|CR|AA|AAA) (?=\d)", "\\1\xad", task)  # no cut at this number
@@ -186,6 +190,7 @@ def part_name(task: str, fallback: str = "Part") -> str:
         re.split(r"\b(?:made|from|joining|that|consisting|featuring)\b", task, maxsplit=1)[0]
     )
     name = name.replace("\xad", " ")
+    name = _OF_MATERIAL.sub(lambda m: "" if mentions_material(m[1]) else m[0], f"{name} ").strip()
     words = [w for w in name.split() if not mentions_material(w)]
     name = " ".join(words)
     if not name or without_claims(f"{name} for that thing.") != f"{name} for that thing.":
@@ -225,4 +230,19 @@ def with_size(sentence: str, recipe: Recipe, built: BuildResult | None) -> str:
     return f"{sentence.rstrip('.')}, {' x '.join(_mm(side) for side in size)} mm."
 
 
-__all__ = ["describe", "part_name", "with_size"]
+_SIZE = re.compile(r", \d+(?:\.\d+)?(?: x \d+(?:\.\d+)?){2} mm(?=[,.])")
+
+
+def refreshed(recipe: Recipe, built: BuildResult | None, before: str | None = None) -> str:
+    """The sentence after a slider or a wish has changed the part. `before` is the old sentence, when
+    the recipe has lost it. A sentence that our code has not written, as in old files, stays."""
+    old = before or recipe.summary
+    match = _SIZE.search(old)
+    if match is None:
+        return recipe.summary
+    if old.startswith(f"{recipe.name},") and match.start() == len(recipe.name):
+        return describe(recipe, built)
+    return with_size(_SIZE.sub("", old) if recipe.summary == old else recipe.name, recipe, built)
+
+
+__all__ = ["describe", "part_name", "refreshed", "with_size"]

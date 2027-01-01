@@ -996,3 +996,19 @@ def quote(text: str, candidates: Iterable[str | None]) -> str | None:
         if candidate and " ".join(candidate.split()).casefold() in squeezed:
             return " ".join(candidate.split())[:300]
     return None
+
+
+# --------------------------------------------------------------------------- over the edge of a thing
+
+_OVER = re.compile(
+    r"\b(?:hangs?|hooks?|hanging|clips?|fits?|sits?|slides?|goes|hung)\b[^.]{0,20}\b(?:over|around|onto)\b"
+    r"[^.]{0,40}?\b(?P<size>\d+(?:[.,]\d+)? ?(?:mm|cm))[ -]thick"
+    r"|\b(?:über|auf) (?:ein\w*|d\w+) (?P<dick>\d+(?:[.,]\d+)? ?(?:mm|cm)) dick",
+    re.IGNORECASE,
+)
+
+
+def goes_over(text: str) -> float | None:
+    """The thickness of a thing that the part hangs or sits on: "over a 40 mm thick door"."""
+    match = _OVER.search(text)
+    return next(iter(lengths_mm(match["size"] or match["dick"])), None) if match else None

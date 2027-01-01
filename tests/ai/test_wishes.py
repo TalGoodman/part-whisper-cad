@@ -26,6 +26,8 @@ from tests.ai.helpers import DRAFTS, Scripted, example, facts
 from tests.ai.test_repair import ask, build, built, draft
 from tests.ai.test_usual import screws, size
 
+pytestmark = pytest.mark.usefixtures("features_by_the_ai")
+
 
 def made(result: ChatResult) -> Recipe:
     assert result.recipe is not None, result.message

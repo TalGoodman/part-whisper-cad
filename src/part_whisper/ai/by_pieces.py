@@ -126,8 +126,10 @@ async def best_by_pieces[Part](
     read: Callable[[str], Plan],
     build: Callable[[Draft], Awaitable[Part]],
     look: Callable[[Part], tuple[Recipe, BuildResult | None, list[Gap], int]],
+    stops: tuple[type[Exception], ...] = (),
 ) -> Result[Part]:
-    """`send` asks the AI, `build` makes the part, `look` tells what is wrong with it."""
+    """`send` asks the AI, `build` makes the part, `look` tells what is wrong with it. An error in
+    `stops`, such as a cost limit, ends the tries, and a part that is there already is kept."""
     result: Result[Part] = Result()
     started = time.monotonic()
     turns = list(ask.turns)
@@ -158,6 +160,10 @@ async def best_by_pieces[Part](
         except CutOff:
             problems = ["the answer was far too long. Use fewer pieces"]
             result.problem = DraftProblem(problems)
+        except stops:
+            if result.best is None:
+                raise
+            break
         turns = _next_turns(ask, answer, problems, attempt)
     return result
 

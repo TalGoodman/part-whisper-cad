@@ -818,7 +818,8 @@ def name_from(task: str) -> str:
         text,
     )
     text = re.split(
-        r"[,.;(]|\b(?:with|that|which|measuring|having|of \d|is|are|using|mounted|secured|whose)\b"
+        r"[,.;(]|(?<!-)\b(?:with|that|which|measuring|having|of \d|is|are|using|mounted|secured"
+        r"|whose|where)\b"
         r"|\b(?:the |its )?(?:outer|inner) diam|\s\d",
         text,
         maxsplit=1,

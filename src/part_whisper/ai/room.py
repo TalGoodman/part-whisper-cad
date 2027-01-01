@@ -525,11 +525,17 @@ class _Room:
         needed = cut.depth + sum(c.depth or 0 for c in opposite[:1]) + floor
         if needed <= thick + 1e-6:
             return
-        if cut.depth >= 0.98 * thick and not (self.named(cut.depth) and not self.named(thick)):
+        # "Each rod goes 20 mm deep" is said about the hole, not about the arm with the hole.
+        once = abs(thick - cut.depth) < 0.01 and said.times_said(thick, self.text) == 1
+        own = self.named(thick) and not (once and piece.on and cut.for_thing)
+        if cut.depth >= 0.98 * thick and not (self.named(cut.depth) and not own):
             cut.depth = None  # all the way through
             return
-        if self.named(thick):
+        if own:
             cut.depth = max(0.5, min(cut.depth, thick - 1.0))
+            return
+        if once and not own:
+            set_dim(piece, normal, math.ceil(needed))
             return
         self.grow(piece, normal, needed, None, cut.id)
 

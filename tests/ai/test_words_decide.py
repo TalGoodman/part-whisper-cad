@@ -24,6 +24,8 @@ from part_whisper.server.models import AppSettings
 from tests.ai.helpers import DRAFTS, Scripted, example, facts
 from tests.ai.test_repair import ask, build
 
+pytestmark = pytest.mark.usefixtures("features_by_the_ai")
+
 BRACKET = example("wall_bracket")
 
 

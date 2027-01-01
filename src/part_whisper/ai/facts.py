@@ -364,7 +364,7 @@ _MATERIALS: dict[Material, str] = {
 _ANY_MATERIAL = "|".join(_MATERIALS.values())
 _FOR_A_THING = re.compile(
     r"(?:\b(?:for|fits?|around|over|on|onto|into|against|holds?|holding|carr(?:y|ies)|supports?"
-    r"|für|auf|um|über|an|am|hält|trägt)\s+"
+    r"|für|auf|um|über|an (?=d[aeiu]|ein|mein)|am|hält|trägt)\s*"
     r"(?:(?!(?:in|of|from|out|aus|made|use|using|with|mit|but|and|und|aber)\b)[^\W_]+[ -]){0,5}"
     r"|(?<!\w)ל(?!שנות|החליף|הפוך)\w+\s+(?:\w+\s+)?)$",
     re.IGNORECASE,

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from part_whisper.ai import intent, said
 from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.intent import letter_of
-from part_whisper.ai.plan import Cut, Piece, Plan
+from part_whisper.ai.plan import MOST_PIECES, Cut, Piece, Plan
 from part_whisper.ai.room import (
     AXIS_OF,
     PLAY,
@@ -35,7 +35,7 @@ _LETTERS = re.compile(
     r"|(?<!other )words?|writing|written|engrav\w*|emboss\w*|inscription"
     r"|initials?|numbers? on|digits?|labell?ed|monogram"
     r"|schrift\w*|beschrift\w*|buchstaben?|gravur|graviert\w*|aufschrift|initialen"
-    r")\b|\b(?:names?|namen?)\b(?! of)|(?:אותיות|כיתוב|חריטה|חרוט|טקסט|כתוב|(?<!\w)ה?שם(?!\w))",
+    r")\b|\b(?:names?|namen?)\b(?! of|[- ](?:tags?|cards?|badges?|plates?) (?:holders?|stands?))|(?:אותיות|כיתוב|חריטה|חרוט|טקסט|כתוב|(?<!\w)ה?שם(?!\w))",
     re.IGNORECASE,
 )
 _SAYS = re.compile(
@@ -95,6 +95,10 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     intent.walls_along_edges(plan)
     intent.flat_base(plan, text)
     intent.holes_in_the_foot(plan)
+    intent.corner_of_walls(plan, text)
+    intent.arms_around(plan)
+    intent.clasp(plan, text)
+    intent.hook_tip(plan, text)
     intent.boards(plan, text)
     intent.wall_plate(plan, text)
     _lying_things(plan, facts, text)
@@ -248,20 +252,36 @@ _STEPS = re.compile(r"\bsteps?\b|stairs?|staircase|stepped|terrace|\bstufen?\b|t
 
 
 def _stairs(plan: Plan, text: str) -> None:
-    """Blocks of the same size on top of each other are a tower. For steps, each lower one is deeper
-    by the depth of one step."""
+    """Blocks of the same size in a row, or on top of each other, are no stairs. For steps, each
+    lower one is deeper by the depth of one step."""
     if not _STEPS.search(text):
         return
-    chain = [plan.pieces[0]]
-    for piece in plan.pieces[1:]:
-        if piece.on == chain[-1].id and piece.side == "top" and piece.shape == "block":
-            chain.append(piece)
-    depths = [piece.depth for piece in chain]
-    if len(chain) < 2 or any(abs(depth - depths[-1]) > 0.5 for depth in depths):
+    named = [p for p in plan.pieces if re.search(r"step|stair|stufe|tier|level", p.id)]
+    steps = named if sum(p.count for p in named) > 1 else list(plan.pieces)
+    first = steps[0]
+    blocks = all(p.shape == "block" and p.inside == "solid" for p in steps)
+    alike = all(abs(a - b) < 0.5 for p in steps for a, b in zip(dims(p), dims(first), strict=True))
+    number = sum(p.count for p in steps)
+    if not blocks or not alike or not 2 <= number <= MOST_PIECES - len(plan.pieces) + len(steps):
         return
-    for index, piece in enumerate(chain):
-        piece.depth = depths[-1] * (len(chain) - index)
-        piece.place = "back_edge"
+    if any(p.on not in {None, *(s.id for s in steps)} for p in steps):
+        return
+    gone = {p.id for p in steps}
+    rest = [p for p in plan.pieces if p.id not in gone]
+    stairs = [
+        intent.piece(
+            f"step_{index + 1}", "block",
+            [first.width, first.depth * (number - index), first.height],
+            on=f"step_{index}" if index else None, side="top", place="back_edge" if index else "middle",
+        )
+        for index in range(number)
+    ]  # fmt: skip
+    plan.pieces = [*stairs, *rest]
+    for other in [*rest, *plan.cuts]:
+        place = "on" if isinstance(other, Piece) else "into"
+        if getattr(other, place) in gone:
+            setattr(other, place, "step_1")
+    intent.rename_needs(plan, gone, "step_1")
 
 
 def _stands_up(plan: Plan) -> None:
@@ -537,6 +557,9 @@ def _depths(plan: Plan, facts: Understanding, text: str) -> None:
                 set_dim(piece, normal, least + 3)
                 thick = least + 3
             cut.depth = round(0.6 * thick, 1)
+            if cut.open_at == "none" and cut.length is None and cut.count == 1:
+                # A card needs the whole length, and a short slit holds nothing.
+                cut.length = dims(piece)[_long_axis(piece, cut)]
             if cut.open_at != "none" and AXIS_OF[cut.open_at] != normal:
                 cut.open_at = "none"
                 cut.length = dims(piece)[_long_axis(piece, cut)]
@@ -653,6 +676,10 @@ def _too_high(plan: Plan, text: str) -> list[Gap]:
     heights = {mm for name, mm in said.named_sizes(text) if name == "height"}
     if len(heights) != 1 or is_height_of_a_piece(text) or len(plan.pieces) < 2:
         return []
+    if _STEPS.search(text) or re.search(
+        r"\b(?:each|je|every|jeweils)\b|כל אחת?", text, re.IGNORECASE
+    ):
+        return []
     high, whole = next(iter(heights)), extent(plan)[2]
     if whole <= 1.2 * high:
         return []
@@ -762,7 +789,9 @@ def _unused_sizes(plan: Plan, facts: Understanding, text: str, known: list[Stand
     for size in checked_sizes(facts, text):
         if size.unit == "deg" or size.mm in bounds or size.mm in standard:
             continue
-        if re.search(r"^(?:total |overall |whole )?height$", size.of.strip(), re.IGNORECASE):
+        upright = re.search(r"^(?:total |overall |whole )?height$", size.of.strip(), re.IGNORECASE)
+        # "A wall plate 80 x 80 mm" can also be planned lying on its back.
+        if upright and any(name == "height" for name, _ in said.named_sizes(text)):
             numbers_here = [*(p.height for p in plan.pieces), extent(plan)[2],
                             *(v for cut in plan.cuts for v in (cut.length, cut.depth) if v)]  # fmt: skip
         else:

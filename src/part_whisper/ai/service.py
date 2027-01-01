@@ -16,7 +16,7 @@ from pydantic import BaseModel, ValidationError
 
 from part_whisper.ai import edits, keys, prompts, recorded, replies
 from part_whisper.ai.by_pieces import best_by_pieces, plan_ask
-from part_whisper.ai.describe import describe, part_name, with_size
+from part_whisper.ai.describe import describe, part_name, refreshed, with_size
 from part_whisper.ai.draft import (
     Draft,
     DraftProblem,
@@ -284,6 +284,11 @@ class Made:
     built: BuildResult | None = None
 
 
+def retold(new: Recipe, built: BuildResult | None, old: Recipe) -> Recipe:
+    """The sentence about the part follows the change."""
+    return new.model_copy(update={"summary": cut(refreshed(new, built, old.summary), 300)})
+
+
 @dataclass(slots=True)
 class _Service:
     talk: _Talk
@@ -330,7 +335,7 @@ class _Service:
         may_ask = not self.was_asked()
 
         ask = self.understand_ask(text, may_ask)
-        self.talk.check_cost(ask, self.design_ask(_TYPICAL, text, answers))
+        self.talk.check_cost(ask, plan_ask(_TYPICAL, text, answers))
 
         async def keep(facts: Understanding) -> Understanding:
             return facts
@@ -492,6 +497,7 @@ class _Service:
             lambda answer: parse(Plan, answer),
             build,
             look,
+            (_TooExpensive, AiError),
         )
         if found.best is None:
             return None
@@ -624,6 +630,7 @@ class _Service:
             built = await self.built(new)
             if built and not built.ok:
                 raise DraftProblem(errors_of(built))
+            new = retold(new, built, recipe)
             return self.result(
                 "recipe",
                 f"{sentence}{about_rows(built)}",
@@ -637,6 +644,7 @@ class _Service:
                 new, sentence = await asyncio.to_thread(edits.apply, recipe, edit, text)
                 built = await self.built(new)
                 if built and built.ok and not about_rows(built):
+                    new = retold(new, built, recipe)
                     return self.result(
                         "recipe",
                         sentence,

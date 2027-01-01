@@ -196,6 +196,8 @@ class _Maker:
             return False
         if piece.shape == "round" and (piece.thing_inside or along_of(piece) != 2):
             return False
+        if piece.inside == "open_both" and piece.height < 3 * (piece.wall or 2.5):
+            return False  # a flat ring
         return not any(
             p.side == "center"
             or (not is_flat(piece, p.side) and p.side != "inside")

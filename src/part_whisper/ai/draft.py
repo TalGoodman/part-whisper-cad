@@ -40,6 +40,7 @@ from part_whisper.ai.finish import (
     names_used,
 )
 from part_whisper.ai.layout import Layout, lay_out
+from part_whisper.ai.standards import standards_in
 from part_whisper.ai.tidy import give_room, honest_summary, without_decoration, without_stray_holes
 from part_whisper.ai.wording import without_claims
 from part_whisper.recipe.schema import (
@@ -361,7 +362,8 @@ def complete(
         recipe = recipe.model_copy(update={"summary": f"{name}."})
     recipe = finish(recipe)
     recipe = with_fits(_with_limits(recipe, drafts, text))
-    own = [*screw_notes(features, text), *load_notes(facts, text), *reasons]
+    usual = [f"Standard sizes of a {thing.sentence}." for thing in standards_in(text)]
+    own = [*screw_notes(features, text), *load_notes(facts, text), *usual, *reasons]
     if no_screws(text):
         draft.assumptions = [a for a in draft.assumptions if not re.search("screw", a, re.I)]
     own += draft.assumptions[:5]
@@ -571,7 +573,8 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
     lengths = [*(parameter.value for parameter in recipe.parameters), *layout.size]
     for size in checked_sizes(facts, text):
         # A hole for a 6 mm shaft may be a little wider.
-        room = 1.0 if _GOES_INSIDE.search(size.of.replace("_", " ")) else 0.0
+        inside = _GOES_INSIDE.search(size.of.replace("_", " ")) or size.mm == said.goes_over(text)
+        room = 1.0 if inside else 0.0
         if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):
             missing.append(
                 Missing(

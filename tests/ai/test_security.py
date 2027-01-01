@@ -32,6 +32,8 @@ from tests.ai.test_repair import ask, build
 from tests.ai.test_service import PLATE_FACTS, PLATE_TEXT, change, paid, plate, send
 from tests.ai.test_usual import screws, size
 
+pytestmark = pytest.mark.usefixtures("features_by_the_ai")
+
 
 def edit(recipe: Recipe, text: str, *operations: dict[str, Any], message: str = "") -> Any:
     wanted = {"wish": "change", "operations": list(operations), "message": message}
