@@ -15,6 +15,8 @@ from typing import Literal
 
 MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
 
+NUMBER = r"(?<!\d)\d{1,6}(?:[.,]\d{1,6})?(?!\d)"
+"""A number for other patterns. With limits, because long rows of digits would be slow to read."""
 _UNITS = {
     "mm": r"mm|millimet(?:er|re)s?|millimetern?|מ[\"״']?מ|מילימטר(?:ים)?",
     "cm": r"cm|centimet(?:er|re)s?|zentimetern?|ס[\"״']?מ|סנטימטר(?:ים)?",
@@ -72,7 +74,8 @@ _MEASURE = re.compile(
 )
 _COUNTED = re.compile(
     r"\s+(?!(?:by|x|and|und|mal|to|bis|on|auf|in|from|at|for|the|wide|thick|long|high|tall|deep"
-    r"|across|outside|inside|outer|inner|diameter|radius|round|hoch|breit|lang|dick|tief|stark"
+    r"|across|outside|inside|outer|inner|diameter|radius"
+    r"|round(?! (?:[a-z]+ )?(?:feet|[a-z]{3,}s)\b)|hoch|breit|lang|dick|tief|stark"
     r"|außen|innen|rund|durchmesser|with|mit|please|bitte|instead|now|על|רוחב|גובה|אורך|קוטר"
     r"|עובי|עומק)\b)(?:[A-Z]{1,3}\s+)?[^\W\d_]{3,}",
     re.IGNORECASE,
@@ -689,7 +692,9 @@ class Weight:
 
 
 _OWN_WEIGHT = re.compile(
-    r"(?:\b(?:weigh\w*|wieg\w*)\s+(?:no more than|not more than|less than|at most|under|below|up to"
+    r"(?:\b(?:bracket|hook|holder|part|mount|clip|stand|handle|hanger|print|halter|haken|teil|halterung"
+    r"|konsole|winkel)\s+(?:itself\s+|selbst\s+)?(?:weighs|wiegt)"
+    r"|\b(?:weigh\w*|wieg\w*)\s+(?:no more than|not more than|less than|at most|under|below|up to"
     r"|max\w*|weniger als|unter|höchstens|nicht mehr als|bis zu)|\blighter than|\bleichter als"
     r"|(?:לשקול|שוקל|ישקול|משקל)\s+(?:עד|פחות מ|מתחת ל))\s*-?\s*$",
     re.IGNORECASE,
@@ -712,6 +717,8 @@ def weights(text: str) -> tuple[Weight, ...]:
     for index, (start, end, value, unit) in enumerate(spots):
         if unit not in _NEWTONS or not value or _OWN_WEIGHT.search(text, max(0, start - 40), start):
             continue
+        if unit == "g" and any(s == start and v > value and u == unit for s, _, v, u in spots):
+            continue  # "1,200 g" are 1200 g, and nobody means 1.2 g
         weight = Weight(abs(value), unit, " ".join(text[start:end].split()), start, end)
         following = spots[index + 1] if index + 1 < len(spots) else None
         if following and is_range(text, start, end, following[0]):
@@ -726,12 +733,39 @@ def weights(text: str) -> tuple[Weight, ...]:
 
 
 def own_weight(text: str) -> str:
-    """ "It must weigh less than 50 g": what the part itself may weigh."""
+    """ "It must weigh less than 50 g": what the part itself may weigh, or what it weighs."""
     for mention in mentions(text):
         start = mention.start
         if mention.measure in _NEWTONS and _OWN_WEIGHT.search(text, max(0, start - 40), start):
             return " ".join(text[start : mention.end].split())
     return ""
+
+
+_LIMIT = re.compile(
+    r"\bmax\w*|\bhighest\b|\bat most\b|\b(?:no|not) more than\b|\bup to\b|\bunder\b|\bbelow\b"
+    r"|\bless than\b|\blimit|\bhöchst\w*|\bunter\b|\bnicht mehr als\b|\bbis zu\b"
+    r"|לכל היותר|מקסימ|עד",
+    re.IGNORECASE,
+)
+_WEIGHT_WORD = re.compile(
+    r"\bweigh\w*|\bweights?\b|\bheavy\b|\bschwer\b|\bwieg\w*|\w*gewicht\b|משקל|שוקל|לשקול",
+    re.IGNORECASE,
+)
+_A_THING = re.compile(
+    r"\b(?:for|hang\w*|hung|put|stand\w*|on it|hold\w*|capacity|für|häng\w*|stell\w*"
+    r"|darauf|daran|trag\w*)\b"
+    r"|לתלות|תלוי|לשים",
+    re.IGNORECASE,
+)
+
+
+def unclear_weight(text: str) -> bool:
+    """ "Max weight 200 g" can be what the part carries, or what it may weigh itself. Only the user
+    knows, when no word of the sentence is about carrying or holding."""
+    for sentence in re.split(r"[.;!?](?=\s|$)|\n", text):
+        if weights(sentence) and _LIMIT.search(sentence) and _WEIGHT_WORD.search(sentence):
+            return not (carries(sentence) or _A_THING.search(sentence))
+    return False
 
 
 _CARRIES = re.compile(
@@ -1012,8 +1046,8 @@ def quote(text: str, candidates: Iterable[str | None]) -> str | None:
 
 _OVER = re.compile(
     r"\b(?:hangs?|hooks?|hanging|clips?|fits?|sits?|slides?|goes|hung)\b[^.]{0,20}\b(?:over|around|onto)\b"
-    r"[^.]{0,40}?\b(?P<size>\d+(?:[.,]\d+)? ?(?:mm|cm))[ -]thick"
-    r"|\b(?:über|auf) (?:ein\w*|d\w+) (?P<dick>\d+(?:[.,]\d+)? ?(?:mm|cm)) dick",
+    rf"[^.]{{0,40}}?\b(?P<size>{NUMBER} ?(?:mm|cm))[ -]thick"
+    rf"|\b(?:über|auf) (?:ein\w*|d\w+) (?P<dick>{NUMBER} ?(?:mm|cm)) dick",
     re.IGNORECASE,
 )
 
@@ -1024,7 +1058,7 @@ def goes_over(text: str) -> float | None:
     return next(iter(lengths_mm(match["size"] or match["dick"])), None) if match else None
 
 
-_MM = r"(\d+(?:[.,]\d+)?)"
+_MM = rf"({NUMBER})"
 _BOARD_EDGE = re.compile(
     rf"\b(?:push\w*|slides?|slid|clips?|clamp\w*|fits?|goes|pressed|sits|snaps?)\b[^.;]{{0,25}}?"
     rf"\b(?:on ?to|on|over|to) (?:the )?(?:front |side |outer )?(?:edge|rim|border)[^.;]{{0,15}}?"

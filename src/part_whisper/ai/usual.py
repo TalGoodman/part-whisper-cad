@@ -18,6 +18,7 @@ from part_whisper.ai.facts import Shape, Understanding, checked_sizes, largest_s
 from part_whisper.ai.finish import CLEARANCE
 from part_whisper.ai.said import (
     MM_PER,
+    NUMBER,
     area,
     count_before,
     count_things,
@@ -811,7 +812,7 @@ def name_from(task: str) -> str:
     text = re.sub(r"^(?:make |create |design )?(?:an?|the) ", "", task.strip(), flags=re.IGNORECASE)
     # "A disc of 50 mm diameter" and "a washer, 2 mm in thickness"
     text = re.sub(
-        r"\s(?:of |, ?)?\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)* ?(?:mm|cm) (?:in )?"
+        rf"\s(?:of |, ?)?{NUMBER}(?:\s?[x×]\s?{NUMBER}){{0,3}} ?(?:mm|cm) (?:in )?"
         r"(?:diameter|thickness|width|height|length|depth)\b",
         "",
         text,
@@ -819,7 +820,7 @@ def name_from(task: str) -> str:
     )
     # "Screw cap for a 30 mm bottle": without its size, the name keeps the bottle.
     text = re.sub(
-        r"\s\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?)*[ -]?(?:mm|cm|inch|in)\b"
+        rf"\s{NUMBER}(?:\s?[x×]\s?{NUMBER}){{0,3}}[ -]?(?:mm|cm|inch|in)\b"
         r"(?: wide| thick| long)?"
         r"(?=\s[a-z])",
         "",

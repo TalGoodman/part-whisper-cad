@@ -11,7 +11,18 @@ import re
 from dataclasses import dataclass
 
 from part_whisper.ai import ends, forms, inner, inside, intent, said
+from part_whisper.ai.draft import DraftProblem
 from part_whisper.ai.facts import Understanding, checked_sizes
+from part_whisper.ai.fastening import speaks_of_screws
+from part_whisper.ai.guard import (
+    CUT_THINGS,
+    Guard,
+    extent,
+    missing_counts,
+    numbers,
+    wanted_parts,
+    well_formed,
+)
 from part_whisper.ai.intent import letter_of
 from part_whisper.ai.plan import MOST_CUTS, MOST_PIECES, Cut, Piece, Plan
 from part_whisper.ai.room import (
@@ -23,7 +34,6 @@ from part_whisper.ai.room import (
     is_flat,
     is_height_of_a_piece,
     set_dim,
-    sign_of,
 )
 from part_whisper.ai.standards import CAMERA, CAMERA_HOLE, Standard, standards_in
 from part_whisper.ai.wishes import is_square
@@ -78,79 +88,92 @@ _WRITTEN = re.compile(
 
 
 def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard]) -> Plan:
-    plan = plan.model_copy(deep=True)
+    """The plan after all repairs. Each one works under a guard, see guard.py."""
+    rule = Guard(plan, text)
     if cannot_do(text):
-        _without_writing(plan)
-    _without_hole_of_thing(plan, text)
+        rule(_without_writing, drops=True)
+    rule(_without_hole_of_thing, text, drops=True)
+    rule(_long_rounds, text)
+    rule(inside.box_of_walls, facts, text)
+    rule(inside.compartments, facts, text, drops=True)
+    rule(inside.no_empty_plates, drops=True)
+    rule(inside.rim_around, text, drops=True)
+    rule(inside.solid_plate, text)
+    rule(inside.hexagonal_holes, text)
+    rule(inside.slots_at_both_ends)
+    rule(inside.drains, text)
+    rule(inside.open_to_the_front, text)
+    rule(forms.both_sides, text)
+    rule(forms.thick_as_said, text)
+    rule(ends.on_board_edge, text, drops=True)
+    rule(ends.pointed_strip, facts, text)
+    rule(ends.ring_is_open, text, drops=True)
+    rule(ends.cross_handle, text)
+    rule(ends.square_socket, text)
+    rule(ends.many_holes, text, drops=True)
+    rule(ends.frame_around, text)
+    rule(ends.round_ends, text, drops=True)
+    rule(ends.hole_at_one_end, text)
+    rule(forms.spacer, facts, text, drops=True)
+    rule(forms.solid_around_bore)
+    rule(forms.rod_in_its_own_sleeve, drops=True)
+    rule(forms.groove_around, text, drops=True)
+    rule(forms.dish, text)
+    rule(forms.angle, facts, text)
+    rule(forms.wall_bracket, text)
+    rule(_legs, text)
+    rule(inner.channel, facts, text, drops=True)
+    rule(inner.inside_first, text)
+    rule(inner.notch_at_the_rim, text)
+    rule(inner.connector, text)
+    rule(_round_as_said, text)
+    rule(_one_plate_for_two, known)
+    rule(_one_row)
+    rule(_cuts_in_a_row)
+    rule(_through_the_face, text)
+    rule(_stairs, text)
+    rule(intent.holes_in_large_faces)
+    rule(_flat_shape, text)
+    rule(intent.letter_from_plate, text)
+    rule(intent.spout, text, drops=True)
+    rule(intent.bushing, text)
+    rule(intent.raised_edge, text)
+    rule(intent.raised_edges)
+    rule(intent.walls_on_floor)
+    rule(intent.walls_along_edges)
+    rule(intent.flat_base, text)
+    rule(intent.holes_in_the_foot, text)
+    rule(intent.corner_of_walls, text)
+    rule(intent.arms_around)
+    rule(intent.clasp, text)
+    rule(intent.hook_tip, text)
+    rule(intent.boards, text)
+    rule(intent.wall_plate, text)
+    rule(_lying_things, facts, text)
+    rule(_stands_up)
+    # A cover of a fan is flat, and air goes through it.
+    if not ends.MANY_HOLES.search(text) and not any(thing.spacing for thing in known):
+        rule(intent.cap, facts, text, is_square(text), drops=True)
+    rule(_exact_openings, text)
+    rule(_standard_sizes, facts, text, known, drops=True)
+    rule(_right_kinds, text)
+    rule(_depths, facts, text)
+    if not well_formed(rule.plan):
+        raise DraftProblem(["each name may be used once, and a piece sits on an earlier piece"])
+    return rule.plan
+
+
+def _long_rounds(plan: Plan, text: str) -> None:
     for one in plan.pieces:
         inner.long_round(one, text)
-    inside.box_of_walls(plan, facts, text)
-    inside.compartments(plan, facts, text)
-    inside.no_empty_plates(plan)
-    inside.rim_around(plan, text)
-    inside.solid_plate(plan, text)
-    inside.hexagonal_holes(plan, text)
-    inside.slots_at_both_ends(plan)
-    inside.drains(plan, text)
-    inside.open_to_the_front(plan, text)
-    forms.both_sides(plan, text)
-    ends.on_board_edge(plan, text)
-    ends.pointed_strip(plan, facts, text)
-    ends.ring_is_open(plan, text)
-    ends.cross_handle(plan, text)
-    ends.square_socket(plan, text)
-    ends.many_holes(plan, text)
-    ends.frame_around(plan, text)
-    ends.round_ends(plan, text)
-    ends.hole_at_one_end(plan, text)
-    forms.spacer(plan, facts, text)
-    forms.solid_around_bore(plan)
-    forms.rod_in_its_own_sleeve(plan)
-    forms.groove_around(plan, text)
-    forms.dish(plan, text)
-    forms.angle(plan, facts, text)
-    forms.wall_bracket(plan, text)
-    if forms.legs_below(plan, text):
-        _height_from_legs(plan, text)
-    inner.channel(plan, facts, text)
-    inner.inside_first(plan, text)
-    inner.notch_at_the_rim(plan, text)
-    inner.connector(plan, text)
-    _round_as_said(plan, text)
-    _one_plate_for_two(plan, known)
-    _one_row(plan)
-    _cuts_in_a_row(plan)
-    _through_the_face(plan, text)
-    _stairs(plan, text)
-    intent.holes_in_large_faces(plan)
-    _flat_shape(plan, text)
-    intent.letter_from_plate(plan, text)
-    intent.spout(plan, text)
-    intent.bushing(plan, text)
-    intent.raised_edge(plan, text)
-    intent.raised_edges(plan)
-    intent.walls_on_floor(plan)
-    intent.walls_along_edges(plan)
-    intent.flat_base(plan, text)
-    intent.holes_in_the_foot(plan)
-    intent.corner_of_walls(plan, text)
-    intent.arms_around(plan)
-    intent.clasp(plan, text)
-    intent.hook_tip(plan, text)
-    intent.boards(plan, text)
-    intent.wall_plate(plan, text)
-    _lying_things(plan, facts, text)
-    _stands_up(plan)
-    # A cover of a fan is flat, and air goes through it.
-    flat = ends.MANY_HOLES.search(text) or any(thing.spacing for thing in known)
-    if not flat:
-        intent.cap(plan, facts, text, is_square(text))
-    _exact_openings(plan, text)
-    _standard_sizes(plan, facts, text, known)
+
+
+def _right_kinds(plan: Plan, text: str) -> None:
     for cut in plan.cuts:
         _right_kind(cut)
-    _depths(plan, facts, text)
-    return plan
+        named = len(set(cut.widths)) == 1 and said.said_length(cut.widths[0], text)
+        if cut.kind == "screw_hole" and named and not speaks_of_screws(text):
+            cut.kind = "round_hole"  # "a 5 mm hole" stays 5 mm wide, and is for no M5 screw
 
 
 def _without_writing(plan: Plan) -> None:
@@ -158,7 +181,7 @@ def _without_writing(plan: Plan) -> None:
     plan.cuts = [
         c for c in plan.cuts if "hole" in c.kind or "hole" in c.id or not _WRITTEN.search(c.id)
     ]
-    used = {piece.on for piece in plan.pieces}
+    used = {piece.on for piece in plan.pieces} | {cut.into for cut in plan.cuts}
     kept = [p for p in plan.pieces if p.on is None or p.id in used or not _WRITTEN.search(p.id)]
     plan.pieces = kept
 
@@ -182,6 +205,11 @@ def hole_of_thing(text: str) -> float | None:
         if len(sizes) == 1:
             return sizes[0]
     return None
+
+
+def _legs(plan: Plan, text: str) -> None:
+    if forms.legs_below(plan, text):
+        _height_from_legs(plan, text)
 
 
 def _height_from_legs(plan: Plan, text: str) -> None:
@@ -476,8 +504,9 @@ def _exact_openings(plan: Plan, text: str) -> None:
     wide: set[float] = set()
     for pattern in (
         rf"\b{_OPENING}\s+(?:of|with|measuring|von|mit|à)\s+(?:a diameter of )?"
-        r"(?:\d+(?:[.,]\d+)?(?:\s?(?:mm|cm))?(?:\s?,\s?|\s+(?:and|und|or)\s+)?)+(?:\s?(?:mm|cm))?",
-        rf"\d[\d.,]*\s?(?:mm|cm)[ -](?:[a-z]+ ){{0,2}}{_OPENING}\b",
+        rf"(?:{said.NUMBER}(?:\s?(?:mm|cm))?(?:\s?,\s?|\s(?:and|und|or)\s)?){{1,12}}"
+        r"(?:\s?(?:mm|cm))?",
+        rf"{said.NUMBER}\s?(?:mm|cm)[ -](?:[a-z]+ ){{0,2}}{_OPENING}\b",
     ):
         for match in re.finditer(pattern, text, re.IGNORECASE):
             wide |= said.lengths_mm(match[0])
@@ -730,18 +759,6 @@ _PLAIN = re.compile(
     re.IGNORECASE,
 )
 _WALL = re.compile(r"(?:^|_)(?:wall|plate|board|panel|shelf|floor|base|foot|side)(?:_|$|\d)")
-_PARTS = re.compile(
-    r"\b(?P<number>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twelve|zwei|drei|vier|fünf"
-    r"|sechs|acht|zehn)\s+(?:(?!mm\b|cm\b|of\b|and\b|or\b|x\b|screws?\b|m\d)[a-z-]+\s+){0,2}?"
-    r"(?P<thing>holes|slots|notches|slits|grooves|pegs|hooks|pins|arms|walls|legs|feet|ribs|steps"
-    r"|shelves|rungs|lobes|spokes|fingers|tines|blades|knobs|loops|compartments|pockets|sockets|teeth|fins|posts|sides|openings|cutouts|bars|prongs"
-    r"|löcher|schlitze|stifte|haken|stufen|füße|fächer)\b",
-    re.IGNORECASE,
-)
-_CUT_THINGS = re.compile(
-    r"hole|slot|notch|slit|groove|compartment|pocket|socket|opening|cutout|löcher|schlitz|fächer",
-    re.I,
-)
 
 
 def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Standard]) -> list[Gap]:
@@ -776,6 +793,15 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
     if size and not any(w == size for cut in plan.cuts for w in cut.widths):
         gaps += _fits_a_hole(plan, size, text)
     gaps += _places_for(plan, known)
+    board = said.board_edge(text)
+    if board and not ends.holds_board(plan, board, text):
+        gaps.append(
+            Gap(
+                f"nothing holds on to the board. Cut a slot into a block from its side, {board:g} "
+                "mm wide and open at the back",
+                f"a slot for the edge of the {board:g} mm board",
+            )
+        )  # fmt: skip
     pointed = any(c.kind in {"slot", "groove", "rectangle"} for c in plan.cuts)
     if _V_SHAPE.search(text) and pointed:
         # Nothing that the AI could do better: our cuts have straight sides.
@@ -889,7 +915,7 @@ def _unmade_needs(plan: Plan, letters: bool) -> list[Gap]:
         last = need.by.rsplit("_", 1)[-1].rstrip("s")
         if any(last in name for name in names):
             continue
-        if spare and not _CUT_THINGS.search(need.by):
+        if spare and not CUT_THINGS.search(need.by):
             spare.pop(0)  # the same piece under another name
             continue
         gaps.append(
@@ -899,58 +925,8 @@ def _unmade_needs(plan: Plan, letters: bool) -> list[Gap]:
     return gaps
 
 
-def _numbers(plan: Plan) -> list[float]:
-    """Every size that the plan can show, also those of pieces that stand on each other."""
-    found: list[float] = []
-    for piece in plan.pieces:
-        found += dims(piece)
-        found += [v for v in (piece.top_width, piece.wall, piece.thing_inside, piece.goes_into,
-                              piece.spacing, *piece.room) if v]  # fmt: skip
-        if piece.inside != "solid":
-            wall = piece.wall or 2.5
-            found += [size - 2 * wall for size in dims(piece)]
-            found += [size - wall for size in dims(piece)]
-    for cut in plan.cuts:
-        found += [
-            *cut.widths,
-            *(v for v in (cut.length, cut.depth, cut.spacing, cut.from_edge) if v),
-        ]
-    return found
-
-
-def extent(plan: Plan) -> list[float]:
-    """The outer size of the whole part, roughly."""
-    boxes: dict[str, list[tuple[float, float]]] = {}
-    for piece in plan.pieces:
-        sizes = dims(piece)
-        if not piece.on or piece.on not in boxes:
-            boxes[piece.id] = [(-sizes[0] / 2, sizes[0] / 2), (-sizes[1] / 2, sizes[1] / 2),
-                               (0.0, sizes[2])]  # fmt: skip
-            continue
-        parent = boxes[piece.on]
-        normal = AXIS_OF.get(piece.side, 2)
-        box = []
-        for axis in range(3):
-            low, high = parent[axis]
-            middle = (low + high) / 2
-            half = sizes[axis] / 2
-            place = piece.place.removesuffix("_edge")
-            if axis == normal and piece.side not in {"center", "inside"}:
-                middle = high + half if sign_of(piece.side) > 0 else low - half
-            elif piece.side == "inside" and axis == 2:
-                middle = low + half
-            elif place != "middle" and AXIS_OF[place] == axis:
-                middle = high - half if sign_of(place) > 0 else low + half
-            box.append((middle - half, middle + half))
-        boxes[piece.id] = box
-    return [
-        max(box[axis][1] for box in boxes.values()) - min(box[axis][0] for box in boxes.values())
-        for axis in range(3)
-    ]
-
-
 def _unused_sizes(plan: Plan, facts: Understanding, text: str, known: list[Standard]) -> list[Gap]:
-    numbers = [*_numbers(plan), *extent(plan)]
+    shown = [*numbers(plan), *extent(plan)]
     bounds = {facts.max_size.x, facts.max_size.y, facts.max_size.z} if facts.max_size else set()
     standard = {thing.face for thing in known} | {CAMERA.diameter if CAMERA in known else 0}
     gaps = []
@@ -964,8 +940,8 @@ def _unused_sizes(plan: Plan, facts: Understanding, text: str, known: list[Stand
                             *(v for cut in plan.cuts for v in (cut.length, cut.depth)
                               if v)]  # fmt: skip
         else:
-            numbers_here = numbers
-        if said.is_frame_width(size.mm, text, numbers):
+            numbers_here = shown
+        if said.is_frame_width(size.mm, text, shown):
             continue
         near = (size.mm, size.mm * 2, size.mm / 2 if "radius" in size.of else size.mm)
         if any(-0.6 <= number - value <= 1.1 for number in numbers_here for value in near[:2]):
@@ -1048,36 +1024,12 @@ def _unnamed_pieces(plan: Plan, text: str) -> list[Gap]:
     return gaps
 
 
-def wanted_parts(text: str) -> list[tuple[int, str]]:
-    """ "five pegs and two slots": the features that the text counts."""
-    found = []
-    for match in _PARTS.finditer(text):
-        number = said.number_in(match["number"]) or 0
-        if 1 < number <= 60:
-            found.append((int(number), match["thing"].lower()))
-    return found
-
-
 def _counted(plan: Plan, text: str) -> list[Gap]:
-    gaps = []
-    for number, thing in wanted_parts(text):
-        cuts = [max(cut.count, len(cut.widths)) for cut in plan.cuts]
-        solid = [piece.count for piece in plan.pieces]
-        counts = cuts if _CUT_THINGS.search(thing) else solid
-        likely = [c.count for c in plan.pieces if re.search(thing[:3], c.id)]
-        # Two walls in a box make three compartments.
-        walls = [p.count + 1 for p in plan.pieces if p.side == "inside" and "divid" in p.id]
-        if number in walls and re.search(r"compart|section|cell|fach|fäch", thing, re.I):
-            continue
-        sums = {sum(cuts[i:j]) for i in range(len(cuts)) for j in range(i + 1, len(cuts) + 1)}
-        pieces = {sum(likely), len(plan.pieces)} if counts is solid else set()
-        if number in counts or (counts is cuts and number in sums) or number in pieces:
-            continue
-        gaps.append(
-            Gap(f"the text wants {number} {thing}, but the plan does not have {number} of them",
-                f"{number} {thing}")
-        )  # fmt: skip
-    return gaps
+    return [
+        Gap(f"the text wants {number} {thing}, but the plan does not have {number} of them",
+            f"{number} {thing}")
+        for number, thing in missing_counts(plan, text)
+    ]  # fmt: skip
 
 
 def _fits_a_hole(plan: Plan, size: float, text: str) -> list[Gap]:

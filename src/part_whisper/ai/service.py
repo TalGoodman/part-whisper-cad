@@ -27,6 +27,7 @@ from part_whisper.ai.draft import (
     validation_problems,
 )
 from part_whisper.ai.facts import Shape, Understanding, said_count, settle_load, too_large
+from part_whisper.ai.fastening import bites, screwed_on
 from part_whisper.ai.layout import lay_out
 from part_whisper.ai.more_holes import more_screw_holes
 from part_whisper.ai.plan import Plan
@@ -59,7 +60,8 @@ from part_whisper.server.models import AppSettings, ProviderStatus
 TRIES = 3
 """The first answer, and at most two corrections"""
 PATIENCE = 20.0
-"""Seconds after which the last way to a part gets only one try"""
+"""Seconds after which the last way to a part gets only one try. Only for a model that has planned
+by pieces before. A large model may think longer about its first answer, and is corrected."""
 
 EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
 """Tokens of a usual answer, thinking included"""
@@ -434,7 +436,9 @@ class _Service:
         misplaced: set[str] = set()
         recipe, missing = await asyncio.to_thread(complete, draft, facts, text, misplaced)
         purpose = purpose_of(facts, recipe.name, text)
-        repair = Repair(self.try_build, purpose, sunk=asks_sunk(text))
+        repair = Repair(
+            self.try_build, purpose, sunk=asks_sunk(text), bites=bites(text), onto=screwed_on(text)
+        )
         count = said_count(facts.screws[0], text) if len(facts.screws) == 1 else None
         holes = {name for needs in recipe.requirements.screws for name in needs.holes}
         if count and holes and sum(lay_out(recipe).copies.get(h, 1) for h in holes) != count:
@@ -526,7 +530,8 @@ class _Service:
         """The AI writes the features itself."""
         ask = self.design_ask(facts, text, answers)
         # The user should not wait a second time as long as for the plans before this.
-        tries = 1 if time.perf_counter() - self.talk.started > PATIENCE else TRIES
+        waited = not self.strong and time.perf_counter() - self.talk.started > PATIENCE
+        tries = 1 if waited else TRIES
         best: list[tuple[int, Made]] = []
         sent_back = False
 

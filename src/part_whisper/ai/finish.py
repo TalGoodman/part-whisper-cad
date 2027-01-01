@@ -374,7 +374,7 @@ def range_for(recipe: Recipe, parameter: Parameter, problems: int) -> tuple[floa
     step = step_for(value, unit)
     screw = screw_of(recipe, parameter.id)
     if screw:
-        low, high = CLEARANCE[screw][0], CLEARANCE[screw][2]
+        low, high = min(CLEARANCE[screw][0], value), CLEARANCE[screw][2]
         step = min(step, 0.1)
     elif unit == "count":
         low, high = max(1.0, math.ceil(value / 2)), max(value * 2, 3.0)

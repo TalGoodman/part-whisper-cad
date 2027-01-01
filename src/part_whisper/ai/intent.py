@@ -11,6 +11,7 @@ import re
 
 from part_whisper.ai import said
 from part_whisper.ai.facts import Understanding
+from part_whisper.ai.guard import free_name
 from part_whisper.ai.place import HEAD
 from part_whisper.ai.plan import Cut, Piece, Plan
 from part_whisper.ai.room import (
@@ -180,11 +181,12 @@ def spout(plan: Plan, text: str) -> None:
     wall = min(cone.wall or 2.0, 0.2 * width)
     side = "top" if narrow_top else "bottom"
     height = float(round(max(15.0, 0.5 * cone.height)))
+    name = free_name(plan, "spout")
     plan.pieces.append(
-        piece("spout", "round", [width, width, height], on=cone.id, side=side, inside="open_both",
+        piece(name, "round", [width, width, height], on=cone.id, side=side, inside="open_both",
               wall=wall)
     )  # fmt: skip
-    rename_needs(plan, {n.by for n in plan.must_have if _SPOUT_NAME.search(n.by)}, "spout")
+    rename_needs(plan, {n.by for n in plan.must_have if _SPOUT_NAME.search(n.by)}, name)
 
 
 # --------------------------------------------------------------------------- things in a hole
@@ -283,10 +285,11 @@ def raised_edge(plan: Plan, text: str) -> None:
         axis = AXIS_OF[side]
         size = [board.width, board.depth, high]
         size[axis] = min(max(board.height, 3.0), 5.0)
+        name = free_name(plan, "edge")
         plan.pieces.append(
-            piece("edge", "block", size, on=board.id, side="top", place=f"{side}_edge")
+            piece(name, "block", size, on=board.id, side="top", place=f"{side}_edge")
         )
-        rename_needs(plan, {n.by for n in plan.must_have if _LIP_NAME.search(n.by)}, "edge")
+        rename_needs(plan, {n.by for n in plan.must_have if _LIP_NAME.search(n.by)}, name)
         return
 
 
@@ -372,8 +375,19 @@ def flat_base(plan: Plan, text: str) -> None:
                 wall.height = high - base.height
 
 
-def holes_in_the_foot(plan: Plan) -> None:
-    """Screws that come from above go through the foot beside the block, not through the block."""
+_CLAMPS = re.compile(
+    r"\bclamp\w*|\b(?:set|grub|lock(?:ing)?|thumb) ?screws?\b|\btighten\w*"
+    r"|klemm\w*|maden\w*|feststell\w*"
+    r"|בורג הידוק",
+    re.IGNORECASE,
+)
+
+
+def holes_in_the_foot(plan: Plan, text: str) -> None:
+    """Screws that come from above go through the foot beside the block, not through the block. A
+    screw that clamps something stays in the block."""
+    if _CLAMPS.search(text):
+        return
     pieces = {p.id: p for p in plan.pieces}
     for cut in plan.cuts:
         host = pieces[cut.into]
@@ -382,7 +396,15 @@ def holes_in_the_foot(plan: Plan) -> None:
             continue
         flat = foot.on is None and foot.shape in {"block", "round"} and lies(foot)
         bored = any(c.into == host.id and c.kind != "screw_hole" for c in plan.cuts)
-        if host.side == "top" and flat and bored and foot.inside == "solid":
+        held = any(c.into == foot.id and c.kind == "screw_hole" for c in plan.cuts)
+        clamps = _CLAMPS.search(cut.id.replace("_", " "))
+        if (
+            host.side == "top"
+            and flat
+            and bored
+            and foot.inside == "solid"
+            and not held | bool(clamps)
+        ):
             cut.into, cut.side, cut.depth = foot.id, "top", None
 
 
@@ -542,7 +564,7 @@ def hook_tip(plan: Plan, text: str) -> None:
         if arm.depth < 30 and not said.said_length(arm.depth, text):
             arm.depth = 30.0  # room for a strap behind the tip
         thick = max(3.0, min(arm.height, 6.0))
-        name = "tip" if all(p.id != "tip" for p in plan.pieces) else f"{arm.id[:30]}_tip"
+        name = free_name(plan, "tip")
         high = float(round(max(12.0, min(0.5 * arm.depth, 25.0))))
         plan.pieces.append(
             piece(name, "block", [arm.width, thick, high],
@@ -556,6 +578,22 @@ _WALL_WORDS = re.compile(
     r"|an der wand|לקיר|על הקיר",
     re.IGNORECASE,
 )
+
+
+_FLAT_THING = re.compile(
+    r"\bflat\b|\bboards?\b|\bpanels?\b|\bplates?\b|\bsigns?\b|\bcovers?\b|\bframes?\b|flach|platte"
+    r"|schild|tafel|לוח|פלטה|שלט",
+    re.IGNORECASE,
+)
+_A_SHELF = re.compile(r"\bshel(?:f|ves)\b|\bledge\b|regal|ablage|מדף", re.IGNORECASE)
+_AFTER_THE_NAME = re.compile(
+    r"[,.;:]|\b(?:for|with|on|over|that|which|to|für|mit|auf|an|über)\b", re.IGNORECASE
+)
+
+
+def _name_of(text: str) -> str:
+    """ "A flat tool board for the wall" -> "A flat tool board" """
+    return _AFTER_THE_NAME.split(text, maxsplit=1)[0]
 
 
 def wall_plate(plan: Plan, text: str) -> None:
@@ -576,6 +614,9 @@ def wall_plate(plan: Plan, text: str) -> None:
             )
             for c in plan.cuts
         )
+        name = _name_of(text)
+        if len(plan.pieces) == 1 and _FLAT_THING.search(name) and not _A_SHELF.search(name):
+            continue  # a board that lies flat on the wall
         alone = len(plan.pieces) == 1 and not held
         lip = any(_LIP_NAME.search(p.id) for p in plan.pieces if p.on == host.id)
         # A plate with pegs that is planned lying on its back is right as it is.
@@ -589,7 +630,8 @@ def wall_plate(plan: Plan, text: str) -> None:
         else:
             high = max(25.0, 2 * HEAD[screw_for(cut.widths[0])] + 8)
             thick = min(max(host.height, 3.0), 5.0)
-            wall = piece("wall_plate", "block", [host.width, thick, high], on=host.id, side="top",
+            size = [host.width, thick, high]
+            wall = piece(free_name(plan, "wall_plate"), "block", size, on=host.id, side="top",
                          place="back_edge")  # fmt: skip
             plan.pieces.append(wall)
         cut.into, cut.side, cut.depth, cut.from_edge = wall.id, "front", None, None
@@ -600,8 +642,8 @@ def goes_around(plan: Plan, text: str) -> float | None:
     """ "Hangs over a 40 mm thick door": the thickness, when nothing in the plan leaves room for it
     between two pieces."""
     size = said.goes_over(text)
-    if size is None:
-        return None
+    if size is None or said.board_edge(text):
+        return None  # the edge of a board gets jaws, see ends.py
     for one in plan.pieces:
         for axis in (0, 1):
             if not 0 <= dims(one)[axis] - size <= 3:
@@ -629,6 +671,8 @@ def cap(plan: Plan, facts: Understanding, text: str, square: bool) -> None:
     capped = re.search(r"\b(?:cap|lid|cover|kappe|deckel)\b|מכסה|כיפה", text, re.IGNORECASE)
     if not capped or any(p.goes_into for p in plan.pieces):
         return
+    if any(cut.kind == "screw_hole" for cut in plan.cuts) or _FLAT_COVER.search(text):
+        return  # it is screwed on, and does not go over the thing
     hollow = [p for p in plan.pieces if p.inside != "solid"]
     main = hollow[0] if hollow else plan.pieces[0]
     if square and main.shape == "round" and len(plan.pieces) == 1:
@@ -659,6 +703,12 @@ def cap(plan: Plan, facts: Understanding, text: str, square: bool) -> None:
             main.height = 14.0
 
 
+_FLAT_COVER = re.compile(
+    r"\bflat (?:[a-z]+ )?(?:cover|lid|cap)\b|\b(?:cover|lid) plate|abdeckplatte"
+    r"|flache\w* (?:deckel|abdeck)"
+    r"|(?:cover|lid|cap)\b[^.;]{0,30}\bflat\b",
+    re.IGNORECASE,
+)
 _OWN = re.compile(r"\b(?:cap|lid|cover) (?:is|should be|has)\b|\bits own\b", re.IGNORECASE)
 
 

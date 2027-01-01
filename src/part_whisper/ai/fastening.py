@@ -12,6 +12,8 @@ from part_whisper.ai.finish import CLEARANCE
 from part_whisper.ai.standards import standards_in
 from part_whisper.recipe.schema import Boss, Hole
 
+PILOT = 0.85
+"""Hole for a screw that cuts its own thread, as a share of its diameter. See geometry/screws.py"""
 USUAL = "M4"
 """For things around the house, when nobody names a size"""
 _ANY_SCREW = re.compile(
@@ -25,6 +27,14 @@ _NO_SCREWS = re.compile(
     r"\b(?:no|without|not|zero|never|avoid|don'?t (?:want|need|use)|instead of)\s+"
     r"(?:any |to |be |wall |using )*(?:(?:\w+ )?" + _SCREW_WORDS + r"|drill\w*"
     r"|screw holes?\b|holes in the wall\b)"
+    r"|\bno need (?:for|of) (?:any )?"
+    + _SCREW_WORDS
+    + r"|\b"
+    + _SCREW_WORDS
+    + r" (?:are|is) (?:not|n't|never) (?:allowed|needed|wanted|necessary|possible"
+    r"|permitted|an option)"
+    r"|\bschrauben? (?:sind|ist|werden) (?:nicht|unnötig|verboten)"
+    r"(?: (?:erlaubt|nötig|gewünscht|möglich|erwünscht|gebraucht))?"
     r"|\bscrewless|\b(?:drill|screw)[- ]?free|\bno[- ]drill\b"
     r"|\b(?:ohne|kein\w*|nicht|statt)\s+(?:zu |an|fest)?(?:\w+ )?"
     r"(?:\w*schrauben?|\w*geschraubt|bohr\w*|löcher)\b"
@@ -64,6 +74,37 @@ def _not_glued(text: str) -> list[re.Match[str]]:
         for match in _GLUE.finditer(text)
     )
     return [match for match in found if match]
+
+
+def speaks_of_screws(text: str) -> bool:
+    return bool(_ANY_SCREW.search(text))
+
+
+_BITES = re.compile(
+    r"\bthread\w*|\btapp(?:ed|ing)\b|\bself[- ]?tapping|\bcore holes?\b|\bpilot holes?\b"
+    r"|\bscrew\w*\b[^.;]{0,30}\b(?:bites?|cuts?|holds?|grips?|goes|go|directly)\b[^.;]{0,15}"
+    r"\b(?:in|into)\b[^.;]{0,12}\b(?:plastic|print|part)\b"
+    r"|gewinde|selbstschneidend\w*|kernloch\w*|הברגה",
+    re.IGNORECASE,
+)
+
+
+_ONTO = re.compile(
+    r"\bwalls?\b|\bceiling\b|\bbrackets?\b|\bmount\w*|\bscrew\w* (?:on|onto|to|down)\b"
+    r"|\bunder (?:a|the|my)\b"
+    r"|\bwand|\bdecke\b|winkel\b|befestig\w*|קיר|תקרה|תושבת",
+    re.IGNORECASE,
+)
+
+
+def screwed_on(text: str) -> bool:
+    """The part is fixed to something with its screws."""
+    return bool(_ONTO.search(text))
+
+
+def bites(text: str) -> bool:
+    """The screw holds in the plastic itself. Any other one goes through a wider hole."""
+    return bool(_BITES.search(text))
 
 
 @lru_cache(maxsize=32)
