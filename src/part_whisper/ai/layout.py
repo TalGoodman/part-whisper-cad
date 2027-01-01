@@ -718,7 +718,9 @@ class _Builder:
             else:
                 self.layout.copies[name] = self.layout.copies.get(name, 1) * (len(moves) + 1)
             face = self.layout.faces.get(getattr(target, "on", ""))
-            if face and not isinstance(f, Mirror) and not getattr(target, "angle", 0):
+            # A face that is copied together with its hole moves along, so every copy fits again.
+            along = str(getattr(target, "on", "")).split(".", 1)[0] in f.of
+            if face and not along and not isinstance(f, Mirror) and not getattr(target, "angle", 0):
                 half = self.half_size(target)
                 for spot in copies:
                     if abs(spot[face.axis] - face.center[face.axis]) < TOUCH:
@@ -732,6 +734,7 @@ class _Builder:
                             break
             if (
                 face
+                and not along
                 and isinstance(f, LinearPattern)
                 and any(abs(spot[face.axis] - face.center[face.axis]) > TOUCH for spot in copies)
             ):

@@ -109,6 +109,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     forms.groove_around(plan, text)
     forms.dish(plan, text)
     forms.angle(plan, facts, text)
+    forms.wall_bracket(plan, text)
     if forms.legs_below(plan, text):
         _height_from_legs(plan, text)
     inner.channel(plan, facts, text)

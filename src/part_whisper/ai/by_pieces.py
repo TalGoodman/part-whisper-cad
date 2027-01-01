@@ -15,6 +15,7 @@ from typing import Any
 from part_whisper.ai import prompts
 from part_whisper.ai.draft import Draft, DraftProblem
 from part_whisper.ai.facts import Understanding
+from part_whisper.ai.layout import lay_out
 from part_whisper.ai.pieces import Compiled, compile_plan
 from part_whisper.ai.plan import Plan
 from part_whisper.ai.plan_prompt import plan_schema, plan_system, plan_task
@@ -104,6 +105,7 @@ def all_there(made: Compiled, recipe: Recipe, built: BuildResult) -> list[Gap]:
             gaps.append(
                 Gap(f"{feature['id']} could not be built. Give it another size or place", name)
             )
+    gaps += [Gap(problem, "") for problem in lay_out(recipe).problems[:3]]
     for cut in made.plan.cuts:
         if cut.kind not in {"round_hole", "screw_hole"} or cut.hexagonal:
             continue  # a hexagonal hole is no round one, so the measuring does not list it

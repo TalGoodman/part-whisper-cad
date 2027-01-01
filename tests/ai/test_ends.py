@@ -182,3 +182,49 @@ def test_a_hexagonal_hole_is_not_called_missing() -> None:
     result = made("a disc, 80 mm wide, with a hexagonal hole of 12 mm", answer)
     assert "hexagonal hole" in result.message
     assert "Not done" not in result.message
+
+
+def test_a_plan_that_starts_with_the_handle() -> None:
+    answer = plan(
+        piece("handle", "block", (13, 12, 60)),
+        piece("shaft", "block", (8, 8, 12), on="handle", side="top"),
+    )
+    text = "a key to turn a tap: a tube with an 8 mm square hole and a 60 mm long cross handle"
+    found = solid(made(text, answer))
+    assert size_of(found)[0] == 60
+    assert fit.opening(found, "bottom") == pytest.approx((8, 8), abs=0.1)
+
+
+def test_a_ball_does_not_fall_through_its_ring() -> None:
+    answer = plan(
+        piece("foot", "round", (140, 140, 6)),
+        cuts=(cut("seat", "foot", "top", "round_hole", 80),),
+    )
+    opening = fit.opening(solid(made("a ring for a ball of 80 mm", answer)), "top")
+    assert opening is not None
+    assert opening[0] < 75
+
+
+def test_holes_as_wide_as_the_strip_are_its_round_ends() -> None:
+    answer = plan(
+        piece("tag", "block", (50, 20, 3)),
+        cuts=(
+            cut("hole", "tag", "top", "round_hole", 5, from_edge=6),
+            cut("round_ends", "tag", "top", "round_hole", 16, count=2, arrange="row"),
+        ),
+    )
+    found = solid(made("a tag, 50 x 20 mm, 3 mm thick, with round ends and a 5 mm hole", answer))
+    assert widths(found) == pytest.approx([5], abs=0.05)
+    outline = fit.outline(found)
+    assert outline is not None
+    assert outline[0] == 0
+
+
+def test_a_hole_is_copied_together_with_its_wall() -> None:
+    answer = plan(
+        piece("base", "block", (150, 20, 4)),
+        piece("wall", "block", (11, 6, 30), on="base", count=5, arrange="row"),
+        cuts=(cut("holes", "wall", "front", "round_hole", 6),),
+    )
+    found = solid(made("a rail with five posts, each with a 6 mm hole", answer))
+    assert len(widths(found)) == 5

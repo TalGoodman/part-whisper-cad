@@ -84,6 +84,15 @@ def round_ends(plan: Plan, text: str) -> None:
         return
     for one in plan.pieces:
         low, middle, high = sorted(dims(one))
+        # A hole as wide as the strip is meant as its round end.
+        ends = {
+            c.id
+            for c in plan.cuts
+            if c.into == one.id and c.kind == "round_hole" and c.widths[0] > 0.7 * middle
+            and not said.said_length(c.widths[0], text)
+        }  # fmt: skip
+        plan.cuts = [c for c in plan.cuts if c.id not in ends]
+        rename_needs(plan, ends, one.id)
         flat = one.shape == "block" and one.inside == "solid" and low < 0.6 * middle
         if flat and high > 1.2 * middle and one.on is None:
             one.make_round_ends()
@@ -135,6 +144,18 @@ def cross_handle(plan: Plan, text: str) -> None:
     """A cross handle lies on top of its shaft. Small models let it stand up."""
     if not _ACROSS.search(text):
         return
+    first = plan.pieces[0]
+    if len(plan.pieces) == 2 and _HANDLE.search(first.id) and not _HANDLE.search(plan.pieces[1].id):
+        # The plan starts with the handle. The shaft comes first, and the handle on top of it.
+        shaft = plan.pieces[1]
+        if shaft.count == 1 and shaft.shape in {"block", "round"}:
+            long, other = max(dims(shaft)), sorted(dims(shaft))[1]
+            shaft.width = shaft.depth = other if other < long else min(dims(shaft))
+            shaft.height, shaft.on, shaft.side, shaft.place = long, None, "top", "middle"
+            long, other = max(dims(first)), sorted(dims(first))[1]
+            first.width, first.depth, first.height = long, other, other
+            first.on, first.side, first.place = shaft.id, "top", "middle"
+            plan.pieces = [shaft, first]
     for one in plan.pieces:
         upright = one.height > 1.5 * max(one.width, one.depth)
         if _HANDLE.search(one.id) and one.on and one.side in {"top", "bottom"} and upright:
@@ -198,6 +219,11 @@ _ROUND_THING = re.compile(
 )
 
 
+def _ball(text: str) -> float | None:
+    match = _ROUND_THING.search(text)
+    return _mm(next(group for group in match.groups() if group)) if match else None
+
+
 def ring_is_open(plan: Plan, text: str) -> None:
     """A ring is open in its middle. What is round like a ball lies on it, so the ring is
     narrower than the ball and keeps it from falling through."""
@@ -206,6 +232,12 @@ def ring_is_open(plan: Plan, text: str) -> None:
     if not _A_RING.search(name) or first.shape != "round" or along_of(first) != 2:
         return
     attached = [p for p in plan.pieces if p.on == first.id]
+    ball = _ball(text)
+    if ball and any(c.side in {"top", "bottom"} and c.widths[0] >= ball for c in plan.cuts):
+        # The ball would fall through an opening of its own width.
+        gone = {c.id for c in plan.cuts if c.side in {"top", "bottom"} and c.widths[0] >= ball}
+        plan.cuts = [c for c in plan.cuts if c.id not in gone]
+        rename_needs(plan, gone, first.id)
     if first.inside == "solid":
         if any(c.into == first.id and c.side in {"top", "bottom"} for c in plan.cuts):
             return
@@ -215,13 +247,8 @@ def ring_is_open(plan: Plan, text: str) -> None:
     wide = [max(p.width, p.depth) for p in attached if p.side in {"top", "bottom"}]
     if not first.wall or any(first.wall < w + 1 for w in wide):
         first.wall = max([w + 2 for w in wide], default=max(3.0, round(0.1 * first.width)))
-    match = _ROUND_THING.search(text)
-    if match and not first.thing_inside:
-        ball = _mm(next(group for group in match.groups() if group))
-        first.width = first.depth = round(0.75 * ball) + 2 * first.wall
-    elif match:
+    if ball:
         first.thing_inside = None
-        ball = _mm(next(group for group in match.groups() if group))
         first.width = first.depth = round(0.75 * ball) + 2 * first.wall
 
 

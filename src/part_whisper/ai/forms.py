@@ -254,6 +254,43 @@ def angle(plan: Plan, facts: Understanding, text: str) -> None:
     rename_needs(plan, gone, "floor_leg")
 
 
+_WALL_BRACKET = re.compile(
+    r"\b(?:wall|shelf|load)[- ]?brackets?\b|\bwandwinkel\b|\bregal(?:winkel|träger|halter)\b"
+    r"|\bwandkonsole\b|זווית לקיר|תומך מדף",
+    re.IGNORECASE,
+)
+LEAST_REACH = 40.0
+
+
+def wall_bracket(plan: Plan, text: str) -> None:
+    """A wall bracket has an upright plate at the wall and an arm that reaches away from it. Small
+    models plan two small bars. A plan that has both, or sizes from the text, stays as it is."""
+    if not _WALL_BRACKET.search(text) or len(plan.pieces) > 2:
+        return
+    if any(p.shape != "block" or p.inside != "solid" or p.count > 1 for p in plan.pieces):
+        return
+    screws = [c for c in plan.cuts if "hole" in c.kind]
+    sizes = [size for p in plan.pieces for size in dims(p)]
+    if len(screws) != len(plan.cuts) or any(said.said_length(s, text) for s in sizes):
+        return
+    if len(plan.pieces) == 2:
+        wall, arm = plan.pieces
+        upright = wall.depth < 0.4 * min(wall.width, wall.height)
+        if upright and arm.side in {"front", "back"} and arm.depth >= LEAST_REACH:
+            return
+    gone = {p.id for p in plan.pieces}
+    thick = min(max(min(sizes), 5.0), 8.0)
+    plan.pieces = [
+        piece("wall_plate", "block", [60, thick, 80]),
+        piece("arm", "block", [60, 60, thick], on="wall_plate", side="front", place="bottom_edge"),
+        piece("rib", "rib", [thick, 30, 30], on="arm", side="top"),
+    ]
+    for cut in screws:
+        cut.into, cut.side, cut.depth = "wall_plate", "front", None
+        cut.spacing = cut.from_edge = None
+    rename_needs(plan, gone, "arm")
+
+
 _EACH = re.compile(r"\b(?:each|every|per|je|jede[mnrs]?)\b|בכל", re.IGNORECASE)
 _LEGS = re.compile(r"(?:^|_)(?:legs?|feet|beine?|füße)(?:_|$|\d)")
 

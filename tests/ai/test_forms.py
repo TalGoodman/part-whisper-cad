@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from part_whisper.ai.facts import SaidScrews, said_count
@@ -195,3 +197,38 @@ def test_a_deep_groove_makes_the_part_high_enough() -> None:
 )
 def test_sizes_leave_no_loose_words_in_the_name(task: str, name: str) -> None:
     assert name_from(task) == name
+
+
+WALL = "a wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports"
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [
+        (("foot", (80, 12, 6), {}), ("arm", (40, 12, 5), {"side": "top", "place": "front_edge"})),
+        (("foot", (80, 6, 35), {}), ("arm", (40, 12, 6), {"side": "front"})),
+        (("base", (100, 60, 8), {}), ("arm", (30, 25, 4), {"side": "front"})),
+    ],
+)
+def test_a_wall_bracket_has_an_arm_that_reaches_away_from_the_wall(pieces: tuple[Any, ...]) -> None:
+    (wall, size, _), (arm, arm_size, more) = pieces
+    answer = plan(
+        piece(wall, "block", size),
+        piece(arm, "block", arm_size, on=wall, **more),
+        cuts=(cut("screws", wall, "back", "screw_hole", 4, count=2, arrange="row"),),
+    )
+    found = solid(made(WALL, answer))
+    wide, deep, high = size_of(found)
+    assert deep >= 60
+    assert high >= 60
+    assert wide >= 40
+    assert widths(found) == pytest.approx([4.5, 4.5], abs=0.05)
+
+
+def test_a_wall_bracket_of_the_ai_with_a_long_arm_stays() -> None:
+    answer = plan(
+        piece("plate", "block", (50, 6, 70)),
+        piece("arm", "block", (30, 90, 8), on="plate", side="front", place="middle"),
+        cuts=(cut("screws", "plate", "front", "screw_hole", 4, count=2, arrange="row"),),
+    )
+    assert size_of(solid(made(WALL, answer)))[:2] == [50, 96]
