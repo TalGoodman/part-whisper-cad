@@ -37,7 +37,13 @@
     "step": 0.1,
     "group": "Board",
     "source": "user",
-    "measure": null
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_2",
+      "body.edge_6"
+     ]
+    }
    },
    {
     "id": "board",

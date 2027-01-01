@@ -44,6 +44,8 @@ class RecordedStep(Message):
     reply: str
     recipe: Recipe
     changed_parameters: list[str] = Field(default_factory=list)
+    action: Literal["none", "make_lighter"] = "none"
+    """"make_lighter" starts the real search, its result is not recorded"""
 
 
 class Example(Message):
