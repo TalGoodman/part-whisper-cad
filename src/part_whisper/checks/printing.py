@@ -34,6 +34,9 @@ DIRECTIONS: tuple[tuple[DirectionId, tuple[float, float, float], str], ...] = (
     ("y-", (0.0, -1.0, 0.0), "lying on its back"),
 )
 SAME_HEIGHT = 1e-3
+SMALLEST_STEP = 0.05
+"""mm. Steps lower than this disappear in the print: it is a quarter of the usual layer of 0.2 mm,
+and a slicer cuts each layer in its middle."""
 ANGLE_ROOM = 1.5
 """Degrees. A surface at exactly the limit still counts as printable, also when it is round and its
 flat triangles lean a little more than the real surface."""
@@ -136,7 +139,7 @@ def look_from(
     height -= height.min()
     at = height[model.triangles]
     slope = model.normals @ upward
-    on_bed = (at < SAME_HEIGHT).all(axis=1) & (slope < -0.999)
+    on_bed = (at < SMALLEST_STEP).all(axis=1) & (slope < -0.999)
     limit = np.sin(np.radians(printer.overhang_deg + ANGLE_ROOM))
     hanging = (slope < -limit) & ~on_bed & (model.areas > 1e-9)
     # The roof of a small round hole, or of the round end of a slot, holds itself.
@@ -146,8 +149,12 @@ def look_from(
     hanging &= ~small_hole
 
     needs = np.zeros(len(slope), dtype=bool)
-    for region in _regions(model, hanging):
-        needs[region] = not _prints_anyway(model, region, height, slope, upward, printer)
+    # Two hanging surfaces with only a tiny step between them are one surface in the print.
+    tiny = (np.ptp(at, axis=1) < SMALLEST_STEP) & (np.abs(slope) < 0.1)
+    for region in _regions(model, hanging | tiny):
+        real = region[hanging[region]]
+        if len(real):
+            needs[real] = not _prints_anyway(model, region, real, height, slope, upward, printer)
 
     flat = [axis for axis in range(3) if abs(up[axis]) < 0.5]
     size = np.ptp(model.points, axis=0)
@@ -190,12 +197,16 @@ def _regions(model: PrintModel, hanging: Any) -> list[Ints]:
 def _prints_anyway(
     model: PrintModel,
     region: Ints,
+    real: Ints,
     height: Array,
     slope: Array,
     upward: Array,
     printer: PrinterSettings,
 ) -> bool:
-    """True for a narrow ledge, and for a flat surface that plastic can bridge."""
+    """True for a narrow ledge, and for a flat surface that plastic can bridge.
+
+    `region` also holds the tiny steps between the hanging surfaces, `real` leaves them out.
+    """
     inside = np.zeros(len(slope), dtype=bool)
     inside[region] = True
     member = inside[model.pairs]
@@ -205,7 +216,7 @@ def _prints_anyway(
     edge = model.pair_edges[rows]
     edge_height = height[edge].mean(axis=1)
     other = height[model.opposite[rows, outer]]
-    held = (other < edge_height - SAME_HEIGHT) | (edge_height < SAME_HEIGHT)
+    held = (other < edge_height - SAME_HEIGHT) | (edge_height < SMALLEST_STEP)
     ends = model.points[edge]
 
     if held.any():
@@ -214,7 +225,7 @@ def _prints_anyway(
         )
         if _distance_to_lines(spots, ends[held]).max() <= LEDGE_LINES * printer.nozzle_mm + 1e-6:
             return True
-    flat = slope[region] < -np.cos(np.radians(1.0))
+    flat = slope[real] < -np.cos(np.radians(1.0))
     return bool(flat.all()) and _is_bridge(ends, held, upward, printer.bridge_mm)
 
 
@@ -264,7 +275,7 @@ def _starts_in_air(model: PrintModel, height: Array, slope: Array) -> bool:
     lowest = np.ones(groups, dtype=bool)
     lowest[label[one[height[one] > height[two] + SAME_HEIGHT]]] = False
     lowest[label[two[height[two] > height[one] + SAME_HEIGHT]]] = False
-    lowest[label[height < SAME_HEIGHT]] = False
+    lowest[label[height < SMALLEST_STEP]] = False
     if not lowest.any():
         return False
     # At the bottom of a hollow the surface looks up. At a hanging tip it looks down.

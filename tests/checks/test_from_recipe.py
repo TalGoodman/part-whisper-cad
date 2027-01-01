@@ -1,0 +1,374 @@
+"""From the recipe to the verdict, with the real geometry code and values by hand.
+
+Most of these parts were found by a review. The app said "Looks OK" although they were too weak.
+"""
+
+from __future__ import annotations
+
+import sys
+from types import ModuleType
+from typing import Any
+
+import numpy as np
+import pytest
+
+import part_whisper.geometry as real_geometry
+from part_whisper.checks import fem, lighter, make_lighter, run_checks, stress
+from part_whisper.checks.run import stress_case
+from part_whisper.checks.solid import read_surface
+from part_whisper.checks.stress import StressCase
+from part_whisper.contracts import CheckSettings, ChecksResult
+from part_whisper.geometry import build_part
+from part_whisper.recipe.schema import Recipe
+from tests.checks.parts import change, example_recipe
+
+DOWN, RIGHT = (0, 0, -1), (1, 0, 0)
+
+
+@pytest.fixture(autouse=True)
+def geometry(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """These tests use the real geometry code, not the stand-in of the other ones."""
+    monkeypatch.setitem(sys.modules, "part_whisper.geometry", real_geometry)
+    return real_geometry
+
+
+def block(
+    name: str, size: tuple[float, ...], at: tuple[float, ...] = (0, 0, 0), **more: Any
+) -> Any:
+    return {"id": name, "type": "block", "size": list(size), "at": list(at)} | more
+
+
+def pulled(
+    features: list[Any],
+    force: float,
+    *,
+    held: str = "a.left",
+    at: str = "a.right",
+    direction: tuple[int, int, int] = DOWN,
+    area: str = "whole_face",
+    material: str = "S235",
+) -> Recipe:
+    load = {"force_n": force, "direction": list(direction), "area": area, "constant": False}
+    return Recipe.model_validate(
+        {
+            "name": "Part",
+            "summary": "A part for a test.",
+            "parameters": [{"id": "length", "label": "Length", "value": 50, "min": 1, "max": 500}],
+            "features": features,
+            "faces": {"fixed": [held], "load": [at]},
+            "requirements": {"load": load, "material": material},
+        }
+    )
+
+
+def check(recipe: Recipe) -> ChecksResult:
+    return run_checks(build_part(recipe), CheckSettings(), lambda share, text: None)
+
+
+def case_of(recipe: Recipe) -> StressCase:
+    part = build_part(recipe)
+    case = stress_case(part, read_surface(part.solid), CheckSettings())
+    assert case is not None
+    return case
+
+
+# ------------------------------------------------------------------------------- necks
+
+
+def stair(over_x: float, over_z: float, force: float, material: str = "PLA") -> Recipe:
+    """Two plates, 20 mm wide and 8 mm thick, joined like a stair step."""
+    lower = block("a", (40 + over_x, 20, 8), (-20 + over_x / 2, 0, 0))
+    upper = block("b", (40, 20, 8), (20, 0, 8 - over_z))
+    return pulled([lower, upper], force, at="b.top", area="outer_third", material=material)
+
+
+@pytest.mark.parametrize(
+    ("over_x", "over_z", "force", "by_hand"),
+    [
+        # Only the overlap holds the plates together. The load lies on the outer third: its middle
+        # is 33.3 mm from the left end of the upper plate, and the neck is as long as the way from
+        # one inner corner to the other. Stress = 6 x force x arm / (20 mm x neck x neck).
+        (0, 2, 10, 25.0),  # 6 x 10 x 33.3 / (20 x 2 x 2)
+        (0, 3, 25, 27.8),  # 6 x 25 x 33.3 / (20 x 3 x 3)
+        (2, 2, 18, 21.8),  # 6 x 18 x 32.3 / (20 x 8), the neck runs diagonally: 2.83 mm
+        (3, 3, 40, 21.2),  # 6 x 40 x 31.8 / (20 x 18), 4.24 mm
+    ],
+)
+def test_the_neck_of_a_stepped_joint_is_not_hidden(
+    over_x: float, over_z: float, force: float, by_hand: float
+) -> None:
+    """PLA has 39 MPa, so a stress of 21 to 28 MPa is a factor of 1.4 to 1.9. 3 is wanted."""
+    result = check(stair(over_x, over_z, force)).stress
+    assert result.verdict == "likely_too_weak"
+    assert result.safety_factor is not None
+    assert 0.65 * 39 / by_hand < result.safety_factor < 1.1 * 39 / by_hand
+
+
+def test_the_neck_of_a_stepped_joint_in_steel() -> None:
+    # Plates of 10 mm with 1 mm overlap, 10 N at 50 mm: 6 x 10 x 50 / (20 x 1 x 1) = 150 MPa.
+    # S235 has 225 MPa at this size, so the factor is 1.5, and 2 is wanted.
+    lower, upper = block("a", (50, 20, 10), (-25, 0, 0)), block("b", (50, 20, 10), (25, 0, 9))
+    result = check(pulled([lower, upper], 10, at="b.right")).stress
+    assert result.verdict in ("borderline", "likely_too_weak")
+    assert result.safety_factor is not None
+    assert 0.65 * 1.5 < result.safety_factor < 1.1 * 1.5
+
+
+def test_a_neck_between_slots_from_both_sides() -> None:
+    # A bar of 80 x 20 x 10 mm with a slot from above and one from below, 2 mm are left.
+    # 10 N at 38 mm: 6 x 10 x 38 / (20 x 2 x 2) = 28.5 MPa.
+    slots = [
+        block("s", (4, 22, 5), (0, 0, 6), operation="cut"),
+        block("t", (4, 22, 5), (0, 0, -1), operation="cut"),
+    ]
+    result = check(pulled([block("a", (80, 20, 10)), *slots], 10)).stress
+    assert result.judged_stress == pytest.approx(28.5, rel=0.15)
+
+
+def test_a_thin_web_between_two_slots() -> None:
+    # Two wide slots leave a web of 2 mm that stands 15 mm high on a floor. 5 N push its top:
+    # 6 x 5 x 15 / (20 x 2 x 2) = 5.6 MPa at the foot, between the two inner corners.
+    cuts = [
+        block("p", (11, 22, 20), (-6.5, 0, 5), operation="cut"),
+        block("q", (11, 22, 20), (6.5, 0, 5), operation="cut"),
+    ]
+    solid = [block("a", (22, 20, 20)), *cuts]
+    result = check(pulled(solid, 5, held="a.bottom", at="a.top", direction=RIGHT)).stress
+    assert result.judged_stress == pytest.approx(5.6, rel=0.15)
+
+
+@pytest.mark.parametrize(
+    ("places", "finer"),
+    [
+        # There is no simple formula for these. The values come from elements a quarter as large.
+        ([[0, 4]], 21.9),  # a hole of 10 mm, 1 mm from the edge
+        ([[0, 3.5], [0, -3.5]], 12.5),  # two holes of 6 mm, 1 mm apart
+    ],
+)
+def test_narrow_places_beside_holes(places: list[list[float]], finer: float) -> None:
+    size = 10 if len(places) == 1 else 6
+    hole = {"id": "h", "type": "hole", "on": "a.top", "at": places, "diameter": size}
+    result = check(pulled([block("a", (60, 20, 5)), hole], 200, direction=RIGHT)).stress
+    assert result.judged_stress == pytest.approx(finer, rel=0.08)
+
+
+def test_a_neck_that_is_too_narrow_for_the_elements_gives_no_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The steel joint from above, with elements that are as large as its neck."""
+    monkeypatch.setattr(stress, "MOST_ALONG_NECK", 20)
+    lower, upper = block("a", (50, 20, 10), (-25, 0, 0)), block("b", (50, 20, 10), (25, 0, 9))
+    result = check(pulled([lower, upper], 10, at="b.right"))
+    assert result.stress.verdict == "could_not_check"
+    assert result.stress.safety_factor is None
+    assert "too narrow for this calculation" in (result.stress.reason or "")
+    assert result.rows[0].status == "could_not_check"
+
+
+# --------------------------------------------------------------- thin webs and long parts
+
+
+def thin_shelf() -> Recipe:
+    recipe = example_recipe("shelf_support").model_dump(mode="json")
+    for slider in recipe["parameters"]:
+        if slider["id"] == "web":
+            slider["min"] = slider["value"] = 1.2
+    return change(Recipe.model_validate(recipe), load={"mass_kg": 1})
+
+
+@pytest.mark.slow
+def test_a_thin_web_buckles_at_the_lowest_load() -> None:
+    """The old calculation stopped at 3.5 times the load. The direct solution gives 2.31."""
+    case = case_of(thin_shelf())
+    case.calculate()
+    system = case.results[0].solution.system
+    assert system is not None
+    softening = -fem._stress_stiffness(case.results[0].solution, system.free)
+    case.calculate_buckling()
+    assert case.buckling == pytest.approx(2.31, rel=0.03)
+    # Proof without any search for the value: a little below it the part still resists every
+    # movement, and a little above it there is one that it does not resist.
+    assert fem._stays_stiff(system.stiffness - 0.97 * case.buckling * softening)
+    assert not fem._stays_stiff(system.stiffness - 1.03 * case.buckling * softening)
+
+
+@pytest.mark.parametrize(
+    ("size", "force", "material", "by_hand"),
+    [
+        # Stress at the held end = 6 x force x length / (width x height x height)
+        ((400, 20, 4), 10, "S235", 75.0),  # 6 x 10 x 400 / (20 x 16)
+        ((400, 10, 3), 1, "PLA", 26.7),  # 6 x 1 x 400 / (10 x 9)
+    ],
+)
+def test_long_slender_parts_are_calculated(
+    size: tuple[float, float, float], force: float, material: str, by_hand: float
+) -> None:
+    result = check(pulled([block("a", size)], force, material=material)).stress
+    assert result.judged_stress == pytest.approx(by_hand, rel=0.1)
+
+
+def test_an_iteration_that_gives_up_does_not_change_the_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recipe = pulled([block("a", (60, 20, 6))], 50)
+    usual = case_of(recipe)
+    usual.calculate()
+    monkeypatch.setattr(fem, "MAX_STEPS", 1)
+    direct = case_of(recipe)
+    direct.calculate()
+    system = direct.results[0].solution.system
+    assert system is not None
+    assert system.factor is not None
+    moved, expected = (case.results[0].solution.displacement for case in (direct, usual))
+    assert np.abs(moved - expected).max() < 1e-3 * np.abs(expected).max()
+
+
+def test_a_part_that_is_too_large_for_the_direct_solution_gives_a_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(fem, "MAX_STEPS", 1)
+    monkeypatch.setattr(fem, "DIRECT_LIMIT", 100)
+    result = check(pulled([block("a", (60, 20, 6))], 50)).stress
+    assert result.verdict == "could_not_check"
+    assert "too thin for this calculation" in (result.reason or "")
+
+
+def test_buckling_that_does_not_get_close_enough_stays_on_the_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Few steps and no direct solution: then there is no buckling value at all."""
+    monkeypatch.setattr(fem, "BUCKLING_STEPS", 3)
+    monkeypatch.setattr(fem, "DIRECT_LIMIT", 100)
+    result = check(pulled([block("a", (60, 20, 6))], 50)).stress
+    assert result.verdict == "looks_ok"
+    assert any("buckling" in text for text in result.not_checked)
+
+
+# ------------------------------------------------------------------- what the texts say
+
+
+def l_profile(radius: float | None) -> Recipe:
+    """An L profile of PETG, 40 mm wide, 50 x 50 mm, 5 mm thick, screwed on at its back."""
+    shape = {"id": "p", "type": "profile", "shape": "l", "width": 40, "depth": 50, "height": 50}
+    features: list[Any] = [shape | {"thickness": 5}]
+    if radius:
+        edges = [{"kind": "between", "faces": ["p.inner_floor", "p.inner_wall"]}]
+        features.append({"id": "f", "type": "fillet", "edges": edges, "radius": radius})
+    return pulled(
+        features, 30, held="p.back", at="p.inner_floor", area="outer_third", material="PETG"
+    )
+
+
+@pytest.mark.slow
+def test_the_fillet_in_the_advice_makes_the_part_stronger() -> None:
+    """A small one only looks worse than the sharp corner, so the advice names a useful size."""
+    sharp, small, useful = (check(l_profile(radius)).stress for radius in (None, 1.0, 5.0))
+    assert any("A fillet of about 5 mm radius there" in text for text in sharp.warnings)
+    assert small.weak_spot is not None
+    assert "make the rounded edge there larger" in small.weak_spot.suggestion
+    factors = [result.safety_factor or 0 for result in (small, sharp, useful)]
+    assert factors == sorted(factors)
+
+
+def test_a_held_face_with_screw_holes_is_mentioned() -> None:
+    plate = block("a", (60, 30, 6))
+    hole = {"id": "h", "type": "hole", "on": "a.bottom", "at": [[-20, 0]], "diameter": 5}
+    recipe = pulled([plate, hole], 20, held="a.bottom", direction=RIGHT, material="PLA")
+    assert "Loose screws or a wall that gives way are not" in (check(recipe).stress.reason or "")
+    whole = pulled([plate], 20, held="a.bottom", direction=RIGHT, material="PLA")
+    assert "Loose screws" not in (check(whole).stress.reason or "")
+    # A pillar that stands on the held face is no hole.
+    pillar = {"id": "b", "type": "boss", "on": "a.bottom", "at": [[0, 0]], "diameter": 5}
+    with_pillar = pulled([plate, pillar | {"height": 5}], 20, held="a.bottom", direction=RIGHT)
+    assert "Loose screws" not in (check(with_pillar).stress.reason or "")
+
+
+def test_a_part_that_only_stands_can_tip_over() -> None:
+    def listed(held: str) -> bool:
+        recipe = pulled([block("a", (20, 20, 30))], 5, held=held, at="a.top", direction=RIGHT)
+        return any("Tipping over" in text for text in check(recipe).stress.not_checked)
+
+    assert listed("a.bottom")
+    assert not listed("a.left")
+
+
+# ------------------------------------------------------------- what "make it lighter" keeps
+
+
+def bracket_with_legs(source: str, legs: list[str]) -> Recipe:
+    """The wall bracket of the examples, with one slider for each leg of its rib."""
+    data = example_recipe("wall_bracket").model_dump(mode="json")
+    for name, value in (("rib_reach", 40), ("rib_height", 35)):
+        data["parameters"].append(
+            {"id": name, "label": name, "value": value, "min": 10, "max": 60, "step": 1}
+            | {"source": source}
+        )
+    for slider in data["parameters"]:
+        if slider["id"] in ("thickness", "rib_thickness"):
+            slider["source"] = "user"
+    next(f for f in data["features"] if f["id"] == "rib")["legs"] = legs
+    return Recipe.model_validate(data)
+
+
+class Tries:
+    """Stands in for the search, and only writes down what it is asked to try."""
+
+    def __init__(self) -> None:
+        self.recipes: list[Recipe] = []
+
+    def attempt(self, recipe: Recipe, cut_from: Any = None) -> None:
+        self.recipes.append(recipe)
+
+
+@pytest.mark.parametrize("source", ["user", "standard", "assumed"])
+@pytest.mark.parametrize(
+    "legs", [["rib_reach", "rib_height"], ["rib_reach - 5", "30"], ["20", "min(rib_height, 30)"]]
+)
+def test_a_rib_with_a_fixed_length_is_not_made_smaller(source: str, legs: list[str]) -> None:
+    recipe, tries = bracket_with_legs(source, legs), Tries()
+    version = lighter._Version(recipe, 1.0, build_part(recipe))
+    lighter._smaller_ribs(tries, version)  # type: ignore[arg-type]
+    assert bool(tries.recipes) == (source == "assumed")
+
+
+def test_the_sliders_of_a_smaller_rib_show_its_new_size() -> None:
+    recipe, tries = bracket_with_legs("assumed", ["rib_reach", "rib_height"]), Tries()
+    version = lighter._Version(recipe, 1.0, build_part(recipe))
+    lighter._smaller_ribs(tries, version)  # type: ignore[arg-type]
+    smaller = tries.recipes[0]
+    assert smaller.feature("rib").legs == ["rib_reach", "rib_height"]
+    assert (smaller.values()["rib_reach"], smaller.values()["rib_height"]) == (32, 28)
+
+
+@pytest.mark.parametrize(("source", "found"), [("user", False), ("assumed", True)])
+def test_no_recess_makes_a_wall_thinner_that_the_user_fixed(source: str, found: bool) -> None:
+    recipe = pulled([block("a", (80, 60, "length"))], 5, material="PLA")  # type: ignore[arg-type]
+    recipe.parameters[0].value = 8
+    recipe.parameters[0].source = source  # type: ignore[assignment]
+    part = build_part(recipe)
+    places = lighter._pocket_places(lighter._Version(recipe, 1.0, part), CheckSettings())
+    assert bool(places) == found
+
+
+@pytest.mark.slow
+def test_a_lighter_bracket_keeps_the_rib_of_the_user() -> None:
+    recipe = bracket_with_legs("user", ["rib_reach", "rib_height"])
+    result = make_lighter(recipe, CheckSettings(), build_part, lambda share, text: None)
+    if result.recipe is not None:
+        assert result.recipe.feature("rib").legs == recipe.feature("rib").legs
+        assert result.recipe.values() == recipe.values()
+
+
+# --------------------------------------------------------------- the print direction
+
+
+def test_a_step_far_below_one_layer_does_not_change_the_print_direction() -> None:
+    """An arm on a foot, flush with its underside or 0.01 mm above it. In practice the same part."""
+    results = []
+    for above in (0, 0.01):
+        foot, arm = block("f", (30, 30, 20)), block("a", (90, 20, 6), (60, 0, above))
+        results.append(check(pulled([foot, arm], 15, held="f.bottom", material="PLA")))
+    flush, higher = results
+    assert flush.printing.chosen == higher.printing.chosen == "z+"
+    assert higher.stress.verdict == flush.stress.verdict == "looks_ok"
+    assert higher.stress.safety_factor == pytest.approx(flush.stress.safety_factor, rel=0.05)

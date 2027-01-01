@@ -88,7 +88,9 @@ def test_each_verdict(force: float, verdict: str, row: str) -> None:
     assert result.stress.safety_factor == pytest.approx(39 / (9 * force / 50), rel=0.12)
     assert result.stress.required_factor == 3
     assert [(r.id, r.status) for r in result.rows] == [("load", row)]
-    assert (result.stress.reason is None) == (verdict == "looks_ok")
+    # The verdict holds for one print direction only, and both places say so.
+    for text in (result.stress.reason or "", result.rows[0].got):
+        assert "when it is printed standing as drawn" in text or "lying on its" in text
 
 
 def test_metal_needs_half_the_reserve_and_is_not_printed() -> None:
@@ -284,6 +286,23 @@ def test_wording() -> None:
     found += [words.CREEP_PLA, *words.HEADLINES.values()]
     assert len(found) > 100
     assert [text for text in found if BANNED.search(text)] == []
+
+
+def test_factors_are_rounded_down() -> None:
+    """2.97 must not read "3.0 times the strength it needs, but 3 times is wanted"."""
+    assert [words.times(factor) for factor in (2.97, 3.0, 1.999, 4.44, 0.7)] == [
+        "2.9",
+        "3.0",
+        "1.9",
+        "4.4",
+        "0.7",
+    ]
+    strong = check(small()).stress.safety_factor
+    assert strong is not None
+    result = check(small(LOAD | {"force_n": 20 * strong / 2.97}))
+    assert result.stress.verdict == "borderline"
+    for text in (result.stress.reason or "", result.rows[0].got):
+        assert "2.9 times the strength" in text
 
 
 def test_lengths_are_shown_in_the_unit_of_the_user() -> None:

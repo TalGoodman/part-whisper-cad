@@ -446,13 +446,35 @@ def _smaller_ribs(search: _Search, start: _Version) -> _Version:
             continue
         for share in RIB_STEPS:
             data = best.recipe.model_dump(mode="json")
-            legs = [_scaled(leg, share) for leg in feature.legs]
+            sliders = {slider["id"]: slider for slider in data["parameters"]}
+            legs = []
+            for leg in feature.legs:
+                if leg in sliders and _uses(start.recipe, leg) == 1:
+                    # The slider belongs to this leg alone, so it moves too and shows the new size.
+                    before = start.recipe.parameter(leg)
+                    sliders[leg]["value"] = _on_grid(before, max(before.value * share, before.min))
+                    legs.append(leg)
+                else:
+                    legs.append(_scaled(leg, share))
             _feature_data(data, feature.id)["legs"] = legs
             version = search.attempt(Recipe.model_validate(data), best)
             if version is None:
                 break
             best = _lighter(best, version)
     return best
+
+
+def _uses(recipe: Recipe, slider: str) -> int:
+    """How many sizes of the part use this slider."""
+
+    def count(value: Any) -> int:
+        if isinstance(value, dict):
+            return sum(count(item) for item in value.values())
+        if isinstance(value, list):
+            return sum(count(item) for item in value)
+        return int(slider in words.names_in(value))
+
+    return sum(count(feature.model_dump(exclude={"id", "type"})) for feature in recipe.features)
 
 
 def _scaled(size: float | str, share: float) -> float | str:
@@ -516,14 +538,15 @@ def _pocket_places(version: _Version, settings: CheckSettings) -> list[_Place]:
             continue  # the wall with the screws stays whole
         thickness = float(length.min())
         is_rib = recipe.feature(name.partition(".")[0]).type == "rib"
-        if not is_rib and _is_fixed_size(recipe, name.partition(".")[0], thickness):
-            continue
         depth = thickness + 1 if is_rib else min(thickness - wall, 0.6 * thickness)
         if depth < 0.5:
             continue
         corners = surface.corners[chosen]
         flat = np.abs(normal) < 0.5
         low, high = corners.min(axis=(0, 1)), corners.max(axis=(0, 1))
+        wall_there = min(thickness, float((high - low)[flat].min()))
+        if not is_rib and _is_fixed_size(recipe, name.partition(".")[0], wall_there):
+            continue
         centre = np.array(face.Center().toTuple())
         margin = max(2 * wall, 2.0)
         sizes = [
@@ -539,7 +562,7 @@ def _pocket_places(version: _Version, settings: CheckSettings) -> list[_Place]:
 
 
 def _is_fixed_size(recipe: Recipe, feature: str, thickness: float) -> bool:
-    """Is the material under this face as thick as the user said? Then no recess may go into it."""
+    """Is the wall as thick as the user said? Then no recess may go into it, from any side."""
     sizes = [value for _, value in words.sizes_of(recipe.feature(feature))]
     names = set().union(*(words.names_in(size) for size in sizes))
     sliders = [recipe.parameter(name) for name in names]
