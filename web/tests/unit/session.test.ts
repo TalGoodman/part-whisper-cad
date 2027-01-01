@@ -306,6 +306,31 @@ describe('chat', () => {
   })
 })
 
+describe('a recorded chat with a search', () => {
+  const recorded = () => {
+    const first = structuredClone(examples[0]!)
+    const [recipe, fillet] = [withParameter(first.recipe, 'width', { value: 64 }), withParameter(first.recipe, 'width', { value: 64 })]
+    const step = { reply: 'Done.', changed_parameters: [] }
+    first.recorded_chat = [
+      { ...step, message: 'A bracket', recipe },
+      { ...step, message: 'make it lighter', recipe },
+      { ...step, message: 'make it higher', recipe: withParameter(fillet, 'height', { value: 70 }) },
+    ]
+    return first
+  }
+
+  it('really searches, and keeps the result in the next step', async () => {
+    const { session, state } = await started(fake({ example: async () => recorded() }))
+    session.playRecorded()
+    session.playRecorded()
+    await vi.waitFor(() => expect(valueOf(state().live, 'thickness')).toBe(4))
+    const steps = state().steps.length
+    session.playRecorded()
+    expect(['width', 'height', 'thickness'].map((id) => valueOf(state().live, id))).toEqual([64, 70, 4])
+    expect(state().steps).toHaveLength(steps + 1)
+  })
+})
+
 describe('make it lighter', () => {
   it('shows the weight before and after and can be undone', async () => {
     const { session, state } = await started()

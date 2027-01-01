@@ -1,9 +1,9 @@
-import type { BuildResult, ChecksResult, ReportPicture } from '../api/schema.ts'
+import type { BuildResult, ChecksResult, Recipe, ReportPicture } from '../api/schema.ts'
 import type { DimensionWish } from './dimensions.ts'
 import type { DisplayUnit } from '../units.ts'
 import type { LookName } from './colors.ts'
 import { inFlatView } from './dimensions.ts'
-import { center, isHidden, partShape, radius, stressShape, type Vec3 } from './mesh.ts'
+import { isHidden, partShape, radius, stressShape, type Vec3 } from './mesh.ts'
 import { chosenDirection, dimensionWishes, overhangTriangles } from './scene.ts'
 import { EMPTY_SCENE, FIRST_VIEW, Viewer, type Scene } from './viewer.ts'
 
@@ -14,6 +14,8 @@ export interface PictureOptions {
   height?: number
   look?: LookName
   unit?: DisplayUnit
+  /** Tells roundings from chamfers */
+  recipe?: Recipe | null
 }
 
 const FLAT: { name: PictureName; way: Vec3 }[] = [
@@ -34,18 +36,19 @@ export const TITLES: Record<PictureName, string> = {
 }
 
 /** Every dimension goes into the first flat view in which it can be read and seen, as in a drawing. */
-export function dimensionsPerView(build: BuildResult, unit: DisplayUnit = 'mm'): Record<string, DimensionWish[]> {
+export function dimensionsPerView(build: BuildResult, unit: DisplayUnit = 'mm', recipe: Recipe | null = null): Record<string, DimensionWish[]> {
   const result: Record<string, DimensionWish[]> = { front: [], side: [], top: [] }
   if (!build.mesh) return result
   const shape = partShape(build.mesh)
   const holes = build.measurements?.holes ?? []
   const far = radius(shape.box) * 50
-  for (const wish of dimensionWishes(build, unit)) {
+  for (const wish of dimensionWishes(build, unit, recipe)) {
     for (const { name, way } of FLAT) {
-      const line = inFlatView(wish.line, way, holes, center(shape.box))
-      if (!line) continue
       const eye = (point: readonly number[]) => point.map((v, i) => v + way[i]! * far)
-      if (isHidden(shape, line.start, eye(line.start)) && isHidden(shape, line.end, eye(line.end))) continue
+      const line = [wish.line, wish.other]
+        .map((side) => side && inFlatView(side, way, holes, shape))
+        .find((side) => side && !(isHidden(shape, side.start, eye(side.start)) && isHidden(shape, side.end, eye(side.end))))
+      if (!line) continue
       result[name]!.push({ ...wish, line })
       break
     }
@@ -58,13 +61,13 @@ export async function drawPictures(
   build: BuildResult,
   checks: ChecksResult | null,
   names: PictureName[],
-  { width = 960, height = 720, look = 'mat', unit = 'mm' }: PictureOptions = {},
+  { width = 960, height = 720, look = 'mat', unit = 'mm', recipe = null }: PictureOptions = {},
 ): Promise<Partial<Record<PictureName, HTMLCanvasElement>>> {
   if (!build.mesh) return {}
   await Promise.all([document.fonts?.load('550 13px "Atkinson Hyperlegible Next Variable"'), document.fonts?.load('700 15px "Atkinson Hyperlegible Next Variable"')])
   const base: Scene = { ...EMPTY_SCENE, part: partShape(build.mesh) }
-  const wishes = dimensionWishes(build, unit)
-  const perView = dimensionsPerView(build, unit)
+  const wishes = dimensionWishes(build, unit, recipe)
+  const perView = dimensionsPerView(build, unit, recipe)
   const pictures: Partial<Record<PictureName, HTMLCanvasElement>> = {}
   const draw = (viewer: Viewer, name: PictureName, scene: Scene, way: Vec3, room: number) => {
     viewer.resize(width, height, 1)
@@ -101,8 +104,8 @@ export async function drawPictures(
 export const pngBase64 = (canvas: HTMLCanvasElement): string => canvas.toDataURL('image/png').split(',', 2)[1]!
 
 /** The four views of the one-page report, on white. */
-export async function reportPictures(build: BuildResult, unit: DisplayUnit): Promise<ReportPicture[]> {
+export async function reportPictures(build: BuildResult, recipe: Recipe): Promise<ReportPicture[]> {
   const names: PictureName[] = ['front', 'side', 'top', 'angle']
-  const drawn = await drawPictures(build, null, names, { look: 'paper', unit })
+  const drawn = await drawPictures(build, null, names, { look: 'paper', unit: recipe.display_unit, recipe })
   return names.flatMap((name) => (drawn[name] ? [{ title: TITLES[name], png: pngBase64(drawn[name]) }] : []))
 }

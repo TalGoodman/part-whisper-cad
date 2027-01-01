@@ -1,5 +1,5 @@
 import type { DimensionLine, MeasuredHole } from '../api/schema.ts'
-import { cornersOf, dot, radius, type Box, type Vec3 } from './mesh.ts'
+import { center, cornersOf, dot, radius, type Box, type PartShape, type Vec3 } from './mesh.ts'
 
 export interface Point {
   x: number
@@ -24,6 +24,8 @@ export interface DrawnDimension {
 
 export interface DimensionWish {
   line: DimensionLine
+  /** The same size at the other opening of a through hole, for when this side can't be seen */
+  other?: DimensionLine
   text: string
   activeText: string
 }
@@ -96,11 +98,11 @@ export function layoutDimensions(
     .map((_, i) => i)
     .sort((a, b) => Number(isActive(b)) - Number(isActive(a)) || wishes[b]!.line.measured - wishes[a]!.line.measured)
   const drawn: DrawnDimension[] = []
+  const lines = placed.map(({ start, end }) => [project(start), project(end)] as const)
   for (const index of order) {
     const { line, text, activeText } = wishes[index]!
     const chosen = isActive(index)
-    const start = project(placed[index]!.start)
-    const end = project(placed[index]!.end)
+    const [start, end] = lines[index]!
     if (!start.visible || !end.visible) continue
     const length = between(start, end)
     if (length < 9 && !chosen) continue
@@ -119,7 +121,10 @@ export function layoutDimensions(
       const after = { x: end.x + direction.x * reach, y: end.y + direction.y * reach }
       const before = { x: start.x - direction.x * reach, y: start.y - direction.y * reach }
       const inside = (p: Point) => p.x > width / 2 && p.y > view.top + height / 2 && p.x < view.width - width / 2 && p.y < view.bottom - height / 2
-      const free = (p: Point) => inside(p) && !drawn.some((other) => overlaps({ ...p, width, height }, other.label))
+      const free = (p: Point) =>
+        inside(p) &&
+        !drawn.some((other) => overlaps({ ...p, width, height }, other.label)) &&
+        !lines.some(([a, b], other) => other !== index && crosses({ ...p, width, height }, a, b))
       label = { ...(free(after) || !free(before) ? after : before), width, height }
     }
     if (chosen) {
@@ -154,41 +159,96 @@ export function layoutDimensions(
 
 const along = (a: readonly number[], b: readonly number[]): number => Math.abs(dot(a, b)) / (size(a) * size(b) || 1)
 
-/** Direction of the axis of a round dimension, if the measured holes tell it. */
-function roundAxis(line: DimensionLine, holes: MeasuredHole[]): Vec3 | null {
+/** The measured hole that a round dimension belongs to. */
+function roundHole(line: DimensionLine, holes: MeasuredHole[]): MeasuredHole | null {
   const middle = line.start.map((v, i) => (v + line.end[i]!) / 2)
-  const hole = holes.find(
-    ({ position, axis, diameter, head_diameter }) => {
+  return (
+    holes.find((hole) => {
+      const { diameter, head_diameter } = hole
       if (Math.abs(diameter - line.measured) > 0.02 && Math.abs((head_diameter ?? 0) - line.measured) > 0.02) return false
-      const d = middle.map((v, i) => v - position[i]!)
-      const t = dot(d, axis) / (dot(axis, axis) || 1)
-      return size(d.map((v, i) => v - axis[i]! * t)) < 0.1
-    },
+      return depthIn(hole, middle) !== null
+    }) ?? null
   )
-  return hole ? hole.axis : null
+}
+
+/** How far along a hole a point on its axis lies, or null when the point is not on the axis. */
+function depthIn({ position, axis }: MeasuredHole, point: readonly number[]): number | null {
+  const d = point.map((v, i) => v - position[i]!)
+  const t = dot(d, axis) / (size(axis) || 1)
+  return size(d.map((v, i) => v - (axis[i]! * t) / (size(axis) || 1))) < 0.1 ? t : null
+}
+
+/**
+ * Lines that end at a hole are drawn in the plane of its opening, and for a through hole at either
+ * of its two openings.
+ */
+export function atHole(line: DimensionLine, holes: MeasuredHole[], shape: PartShape): { line: DimensionLine; other?: DimensionLine } {
+  if (line.kind !== 'diameter' && line.kind !== 'linear') return { line }
+  const hole = line.kind === 'diameter' ? roundHole(line, holes) : holes.find((found) => [line.start, line.end].some((point) => depthIn(found, point) !== null))
+  if (!hole) return { line }
+  const length = line.end.map((v, i) => v - line.start[i]!)
+  // A line along the hole is its depth, and has only one place.
+  if (along(length, hole.axis) > 0.05) return { line }
+  const flat = line.kind === 'linear' && along(line.offset_direction, hole.axis) > 0.05 ? { ...line, offset_direction: sideways(line, hole.axis, center(shape.box)) } : line
+  if (!hole.through) return { line: flat }
+  const middle = line.start.map((v, i) => (v + line.end[i]!) / 2)
+  const t = [middle, line.start, line.end].map((point) => depthIn(hole, point)).find((depth) => depth !== null) ?? 0
+  const step = (t < hole.depth / 2 ? hole.depth - t : -t) / (size(hole.axis) || 1)
+  return { line: flat, other: { ...flat, start: add(flat.start, hole.axis, step), end: add(flat.end, hole.axis, step) } }
+}
+
+/** Away from the part, across the line and across `way`. Below the part when both sides are equally near. */
+function sideways(line: DimensionLine, way: Vec3, middle: Vec3): Vec3 {
+  const length = line.end.map((v, i) => v - line.start[i]!)
+  const side: Vec3 = [
+    length[1]! * way[2] - length[2]! * way[1],
+    length[2]! * way[0] - length[0]! * way[2],
+    length[0]! * way[1] - length[1]! * way[0],
+  ]
+  const offset = dot(line.start.map((v, i) => v - middle[i]!), side)
+  const lower = side[2] < 0 || (side[2] === 0 && side[1] < 0)
+  const sign = Math.abs(offset) > 1e-6 * size(side) ? Math.sign(offset) : lower ? 1 : -1
+  return side.map((v) => (v * sign) / (size(side) || 1)) as Vec3
+}
+
+/** How a round face looks from `way`: as a circle, and whether it is the inside of a hole. */
+function roundFace(line: DimensionLine, way: Vec3, shape: PartShape): { circle: boolean; inside: boolean } | null {
+  const middle = line.start.map((v, i) => (v + line.end[i]!) / 2)
+  const names = new Set(line.faces)
+  let [count, across, nearest, inside] = [0, 0, Infinity, false]
+  for (let t = 0; t < shape.faces.length; t++) {
+    if (!names.has(shape.faceNames[shape.faces[t]!]!)) continue
+    const normal = [...shape.normals.subarray(t * 9, t * 9 + 3)]
+    const corner = [...shape.positions.subarray(t * 9, t * 9 + 3)]
+    count++
+    if (Math.abs(dot(normal, way)) < 0.05) across++
+    // The same name can belong to a whole row of faces, so the one at the line decides.
+    const far = Math.min(size(corner.map((v, i) => v - line.start[i]!)), size(corner.map((v, i) => v - line.end[i]!)))
+    if (far >= nearest) continue
+    nearest = far
+    inside = dot(normal, corner.map((v, i) => v - middle[i]!)) < 0
+  }
+  return count ? { circle: across > count * 0.9, inside } : null
 }
 
 /**
  * The dimension as it is drawn in a flat view from `way`, or null when it can't be read there. A line
  * that would move toward the viewer is moved to the side of the part instead.
  */
-export function inFlatView(line: DimensionLine, way: Vec3, holes: MeasuredHole[], middle: Vec3): DimensionLine | null {
+export function inFlatView(line: DimensionLine, way: Vec3, holes: MeasuredHole[], shape: PartShape): DimensionLine | null {
   const length = line.end.map((v, i) => v - line.start[i]!)
   if (size(length) < 1e-6 || along(length, way) > 0.05) return null
+  let away = line.offset_direction
   if (line.kind === 'diameter') {
-    const axis = roundAxis(line, holes)
-    return !axis || along(axis, way) > 0.95 ? line : null
+    const hole = roundHole(line, holes)
+    if (hole) return along(hole.axis, way) > 0.95 ? line : null
+    const face = roundFace(line, way, shape)
+    if (!face || face.circle) return line
+    if (face.inside) return null
+    // The outside of something round, seen from its side: drawn like a width.
+    line = { ...line, kind: 'linear' }
+    away = way
   }
-  const away = line.offset_direction
   if (line.kind === 'radius' || size(away) < 1e-6 || along(away, way) < 0.05) return line
-  const side: Vec3 = [
-    length[1]! * way[2] - length[2]! * way[1],
-    length[2]! * way[0] - length[0]! * way[2],
-    length[0]! * way[1] - length[1]! * way[0],
-  ]
-  // To the nearer outside of the part, and below it when both sides are equally near.
-  const offset = dot(line.start.map((v, i) => v - middle[i]!), side)
-  const lower = side[2] < 0 || (side[2] === 0 && side[1] < 0)
-  const sign = Math.abs(offset) > 1e-6 * size(side) ? Math.sign(offset) : lower ? 1 : -1
-  return { ...line, offset_direction: side.map((v) => (v * sign) / size(side)) as Vec3 }
+  return { ...line, offset_direction: sideways(line, way, center(shape.box)) }
 }

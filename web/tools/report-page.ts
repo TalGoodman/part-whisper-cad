@@ -1,10 +1,11 @@
-import type { BuildResult, ChecksResult, RequirementRow } from '../src/api/schema.ts'
+import type { BuildResult, ChecksResult, Recipe, RequirementRow } from '../src/api/schema.ts'
 import { plain } from '../src/units.ts'
 
 export interface ReportPart {
   id: string
   name: string
   description: string
+  recipe: Recipe | null
   build: BuildResult
   checks: ChecksResult | null
 }

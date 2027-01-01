@@ -95,7 +95,7 @@ export function Header({ onSettings, onFeedback }: { onSettings: () => void; onF
         <button type="button" className="quiet" onClick={onSettings} aria-label="Settings">
           <Icon name="settings" /> <span className="wide-only">Settings</span>
         </button>
-        <button type="button" className="quiet" disabled={!ready} aria-label="Save a report" title="One page with views, table, checks and assumptions" onClick={() => void run(async () => api.report(live!, await reportPictures(built!.result, live!.display_unit)))}>
+        <button type="button" className="quiet" disabled={!ready} aria-label="Save a report" title="One page with views, table, checks and assumptions" onClick={() => void run(async () => api.report(live!, await reportPictures(built!.result, live!)))}>
           <Icon name="report" /> <span className="wide-only">Report</span>
         </button>
         <Menu

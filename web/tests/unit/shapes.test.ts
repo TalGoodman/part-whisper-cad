@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { build, checks } from '../../mock/answers.ts'
 import { toBase64, floats } from '../../src/api/arrays.ts'
-import type { DimensionLine, SettingsView } from '../../src/api/schema.ts'
-import { inFlatView, layoutDimensions, placeLines, type DimensionWish, type Project } from '../../src/view3d/dimensions.ts'
+import type { DimensionLine, MeasuredHole, Recipe, SettingsView } from '../../src/api/schema.ts'
+import { atHole, inFlatView, layoutDimensions, placeLines, type DimensionWish, type Project } from '../../src/view3d/dimensions.ts'
 import { bent, boxOf, center, isHidden, partShape, smoothNormals, stressShape } from '../../src/view3d/mesh.ts'
 import { dimensionsPerView } from '../../src/view3d/pictures.ts'
+import { dimensionWishes } from '../../src/view3d/scene.ts'
 import { readStl } from '../../src/view3d/stl.ts'
 import { bracket, example, examples } from './examples.ts'
 
@@ -115,6 +116,7 @@ describe('dimensions', () => {
     parameter: 'width', label: 'Width', kind: 'linear', start: [0, 0, 0], end: [10, 0, 0], offset_direction: [0, -1, 0], measured: 10, faces: [], ...change,
   })
   const box = { min: [0, 0, 0] as [number, number, number], max: [10, 10, 10] as [number, number, number] }
+  const cube = { box, faces: new Uint16Array(), faceNames: [] as string[], positions: new Float32Array(), normals: new Float32Array(), edges: new Float32Array(), triangles: 0 }
   const flat: Project = ([x, , z]) => ({ x: 100 + x * 20, y: 400 - z * 20, visible: true })
   const wish = (change: Partial<DimensionLine>, text = '10 mm'): DimensionWish => ({ line: line(change), text, activeText: `Width ${text}` })
   const width = (text: string) => text.length * 7
@@ -146,9 +148,9 @@ describe('dimensions', () => {
   })
 
   it('shows a length only where it can be read', () => {
-    expect(inFlatView(line({}), [1, 0, 0], [], [5, 5, 5])).toBeNull()
-    expect(inFlatView(line({}), [0, 0, 1], [], [5, 5, 5])?.offset_direction).toEqual([0, -1, 0])
-    const moved = inFlatView(line({}), [0, -1, 0], [], [5, 5, 5])
+    expect(inFlatView(line({}), [1, 0, 0], [], cube)).toBeNull()
+    expect(inFlatView(line({}), [0, 0, 1], [], cube)?.offset_direction).toEqual([0, -1, 0])
+    const moved = inFlatView(line({}), [0, -1, 0], [], cube)
     expect(moved?.offset_direction[1]).toBeCloseTo(0)
     expect(moved?.offset_direction[2]).toBeCloseTo(-1)
   })
@@ -163,3 +165,27 @@ describe('dimensions', () => {
 })
 
 it('finds the box of nothing', () => expect(boxOf(new Float32Array())).toEqual({ min: [0, 0, 0], max: [0, 0, 0] }))
+
+it('writes an R for a rounding only, never for a chamfer', () => {
+  const result = build(bracket())
+  const line: DimensionLine = { parameter: 'edge', label: 'Edge', kind: 'radius', start: [0, 0, 0], end: [1, 0, 0], offset_direction: [1, 0, 0], measured: 1, faces: ['edge.surface'] }
+  const text = (type: string | null) => {
+    const recipe = type && ({ ...bracket(), features: [{ id: 'edge', type }] } as unknown as Recipe)
+    return dimensionWishes({ ...result, dimensions: [line] }, 'mm', recipe || null)[0]!.text
+  }
+  expect([text('fillet'), text('chamfer'), text(null)]).toEqual(['R 1 mm', '1 mm', '1 mm'])
+})
+
+it('moves the lines of a through hole to its other opening, and into the plane of the opening', () => {
+  const shape = partShape(build(bracket()).mesh!)
+  const holes: MeasuredHole[] = [{ feature: 'hole', position: [18, 25, 50], axis: [0, -1, 0], diameter: 4.5, depth: 5, through: true, head_diameter: null }]
+  const edge: DimensionLine = { parameter: 'edge', label: 'Edge', kind: 'linear', start: [18, 25, 50], end: [30, 25, 50], offset_direction: [0, 1, 0], measured: 12, faces: [] }
+  const { line, other } = atHole(edge, holes, shape)
+  expect(line.start).toEqual([18, 25, 50])
+  expect(line.offset_direction.map((v) => Math.round(v) + 0)).toEqual([0, 0, 1])
+  expect(other?.start).toEqual([18, 20, 50])
+  expect(other?.end).toEqual([30, 20, 50])
+  expect(atHole(edge, [{ ...holes[0]!, through: false }], shape).other).toBeUndefined()
+  const width = { ...edge, start: [-30, -25, 0] as [number, number, number], end: [30, -25, 0] as [number, number, number] }
+  expect(atHole(width, holes, shape)).toEqual({ line: width })
+})

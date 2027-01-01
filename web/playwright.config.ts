@@ -12,7 +12,7 @@ export default defineConfig({
   fullyParallel: true,
   timeout: real ? 180_000 : 40_000,
   // 150 pixels are less than one dimension label.
-  expect: { timeout: real ? 90_000 : 8_000, toHaveScreenshot: { maxDiffPixels: 150, animations: 'disabled' } },
+  expect: { timeout: real ? 30_000 : 8_000, toHaveScreenshot: { maxDiffPixels: 150, animations: 'disabled' } },
   reporter: [['list']],
   // Fonts and 3D drawing differ between systems, so each system has its own pictures.
   snapshotPathTemplate: '{testDir}/pictures/{arg}-{platform}{ext}',

@@ -101,7 +101,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
 
   const scene = useMemo((): Scene => {
     if (!built?.result.mesh) return EMPTY_SCENE
-    const wishes = dimensionWishes(built.result, unit)
+    const wishes = dimensionWishes(built.result, unit, built.recipe)
     const marked = new Set(active ? [active] : changed)
     const faces = new Set(active ? wishes.flatMap(({ line }) => (line.parameter === active ? line.faces : [])) : [])
     const drawsSizes = mode === 'normal' || mode === 'cut' || mode === 'compare'

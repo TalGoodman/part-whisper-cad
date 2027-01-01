@@ -2,7 +2,8 @@
 //
 //   npm run pictures -- --url http://127.0.0.1:8765            all examples of a running PartWhisper
 //   npm run pictures -- --url http://127.0.0.1:8765 --only flange,knob
-//   npm run pictures -- --input folder                         from <id>.build.json and <id>.checks.json
+//   npm run pictures -- --input folder                         from <id>.build.json, <id>.checks.json
+//                                                            and, if there, <id>.recipe.json
 //
 // Options: --output folder (../docs/visual), --no-report, --compare (keeps the old main picture and
 // shows it beside the new one), --width and --height in pixels (800 x 600).
@@ -11,7 +12,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
-import type { BuildResult, ChecksResult, Example, ExampleInfo, Job } from '../src/api/schema.ts'
+import type { BuildResult, ChecksResult, Example, ExampleInfo, Job, Recipe } from '../src/api/schema.ts'
 import type { PictureName } from '../src/view3d/pictures.ts'
 import { reportPage, type ReportPart } from './report-page.ts'
 
@@ -50,7 +51,7 @@ async function fromServer(): Promise<ReportPart[]> {
       job = await ask<Job>(`jobs/${job.id}`)
     }
     if (!job.checks) console.warn(`${info.id}: the checks did not finish (${job.state}: ${job.message})`)
-    parts.push({ id: info.id, name: info.name, description: info.description, build, checks: job.checks })
+    parts.push({ id: info.id, name: info.name, description: info.description, recipe, build, checks: job.checks })
     console.log(`${info.id}: built and checked`)
   }
   return parts
@@ -64,7 +65,7 @@ function fromFolder(folder: string): ReportPart[] {
     .filter(wanted)
     .map((id) => {
       const info = existsSync(join(folder, `${id}.info.json`)) ? read<{ name: string; description: string }>(`${id}.info.json`) : { name: id, description: '' }
-      return { id, ...info, build: read<BuildResult>(`${id}.build.json`), checks: existsSync(join(folder, `${id}.checks.json`)) ? read<ChecksResult>(`${id}.checks.json`) : null }
+      return { id, ...info, recipe: existsSync(join(folder, `${id}.recipe.json`)) ? read<Recipe>(`${id}.recipe.json`) : null, build: read<BuildResult>(`${id}.build.json`), checks: existsSync(join(folder, `${id}.checks.json`)) ? read<ChecksResult>(`${id}.checks.json`) : null }
     })
 }
 
@@ -91,7 +92,7 @@ for (const part of parts) {
     process.exitCode = 1
     continue
   }
-  const size = { width: Number(options.width), height: Number(options.height) }
+  const size = { width: Number(options.width), height: Number(options.height), recipe: part.recipe }
   const pictures = await page.evaluate(([build, checks, names, wish]) => window.drawPictures(build, checks, names, wish), [part.build, part.checks, NAMES, size] as const)
   for (const [name, png] of Object.entries(pictures)) {
     const file = join(output, 'pictures', `${part.id}-${name}.png`)

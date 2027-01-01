@@ -574,7 +574,11 @@ export class Viewer {
     const { part, dimensions, active } = this.#shown
     this.#drawn = part
       ? layoutDimensions(
-          dimensions.filter(({ line }) => active.has(line.parameter ?? '') || this.#canBeSeen(part, line)),
+          dimensions.flatMap((wish) => {
+            const side = [wish.line, wish.other].find((line) => line && this.#canBeSeen(part, line))
+            if (side) return [{ ...wish, line: side }]
+            return active.has(wish.line.parameter ?? '') ? [wish] : []
+          }),
           part.box,
           this.#project,
           (text) => {

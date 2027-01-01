@@ -620,7 +620,7 @@ export class Session {
       return
     }
     const changed = result.recipe ? result.changed_parameters : []
-    this.#say({ kind: 'answer', text: result.message, problem: result.kind !== 'recipe', alternative: result.alternative, usage, changed })
+    this.#say({ kind: 'answer', recorded: usage?.provider === 'recorded', text: result.message, problem: result.kind !== 'recipe', alternative: result.alternative, usage, changed })
     if (result.action === 'make_lighter') void this.makeLighter()
     else if (result.kind === 'recipe' && result.recipe) {
       const now = this.#state.live
@@ -631,15 +631,26 @@ export class Session {
     }
   }
 
-  /** Plays one step of a recorded chat. No AI is asked. */
+  /**
+   * Plays one step of a recorded chat. No AI is asked. Values that were changed since the step before
+   * stay, like in a real chat.
+   */
   playRecorded(): void {
     const { example, recordedAt } = this.#state
     const step = example?.recorded_chat[recordedAt]
-    if (!step) return
+    const now = this.#state.live
+    if (!example || !step || !now) return
+    const before = example.recorded_chat[recordedAt - 1]?.recipe
     this.#say({ kind: 'user', text: step.message, recorded: true })
     this.#say({ kind: 'answer', text: step.reply, recorded: true, changed: step.changed_parameters })
     this.#set({ recordedAt: recordedAt + 1 })
-    this.#commit(step.recipe, `Recorded chat: ${step.message.slice(0, 60)}`)
+    // A recorded step has no field for an action. This one changes nothing by itself, and its search is real.
+    if (before && partKey(before) === partKey(step.recipe)) {
+      if (/\blighter\b/i.test(step.message)) void this.makeLighter()
+      this.#save()
+      return
+    }
+    this.#commit(before ? keepNewerValues(before, now, step.recipe) : step.recipe, `Recorded chat: ${step.message.slice(0, 60)}`)
   }
 
   // ------------------------------------------------------------------ settings
