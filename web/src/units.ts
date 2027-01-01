@@ -62,3 +62,11 @@ export function typedValue(value: number, { min, max, unit }: Parameter): number
 
 export const weightText = (grams: number): string =>
   grams >= 1000 ? `${plain(grams / 1000, 2)} kg` : `${plain(grams, grams < 10 ? 1 : 0)} g`
+
+/** "60 x 50 x 60 mm" */
+export const sizeText = (size: readonly number[], unit: DisplayUnit): string =>
+  `${size.map((value) => lengthText(value, unit).replace(/ (mm|in)$/, '')).join(' x ')} ${unit}`
+
+/** "1 Jan 2027, 14:05", in the time of this computer */
+export const dateText = (iso: string): string =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })

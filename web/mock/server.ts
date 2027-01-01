@@ -4,23 +4,14 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { AppSettings, ChatRequest, ErrorMessage, Job, ReportRequest, RecipeRequest, SettingsView } from '../src/api/schema.ts'
+import type { AppSettings, ChatRequest, ErrorMessage, Job, ReportRequest, RecipeRequest, SavePartRequest, SettingsView } from '../src/api/schema.ts'
 import { build, chat, checks, hash, lighter, loadExamples } from './answers.ts'
+import { MadeUpParts, Refused } from './parts-store.ts'
 
 const WEB = fileURLToPath(new URL('../../src/part_whisper/web_dist', import.meta.url))
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.stl': 'model/stl' }
 export const PAGE_POLICY =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
-class Refused extends Error {
-  readonly status: number
-  readonly code: string
-  constructor(status: number, message: string, code: string) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
 
 export interface MockOptions {
   /** How long the made-up checks take */
@@ -30,6 +21,8 @@ export interface MockOptions {
   startMs?: number
   anonymousUrl?: string | null
   folder?: string
+  /** Saved parts that are there from the start */
+  parts?: MadeUpParts
 }
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -41,7 +34,7 @@ async function body<T>(request: IncomingMessage): Promise<T> {
 }
 
 export function mockServer(options: MockOptions = {}): Server {
-  const { checksMs = 1200, chatMs = 500, startMs = 0, anonymousUrl = null, folder = WEB } = options
+  const { checksMs = 1200, chatMs = 500, startMs = 0, anonymousUrl = null, folder = WEB, parts = new MadeUpParts() } = options
   const examples = loadExamples()
   const born = Date.now()
   const jobs = new Map<string, Job>()
@@ -84,7 +77,7 @@ export function mockServer(options: MockOptions = {}): Server {
   }
 
   async function answer(request: IncomingMessage, path: string): Promise<unknown> {
-    const [first = '', second = ''] = path.split('/')
+    const [first = '', second = '', third = ''] = path.split('/')
     const call = `${request.method} ${first}`
     if (call === 'GET health') return { version: '0.1.0', ready: isReady() }
     if (call === 'GET examples' && !second) return examples.map((example) => example.info)
@@ -92,6 +85,12 @@ export function mockServer(options: MockOptions = {}): Server {
       const found = examples.find((example) => example.info.id === second)
       if (!found) throw new Refused(404, 'This example does not exist.', 'not_found')
       return found
+    }
+    if (first === 'parts') {
+      if (call === 'GET parts') return !second ? parts.all() : third === 'picture' ? new FileAnswer('', parts.picture(second), 'image/png') : parts.get(second)
+      if (call === 'DELETE parts') return parts.delete(second)
+      if (call === 'PUT parts') return parts.update(second, await body<SavePartRequest>(request))
+      return third === 'restore' ? parts.restore(second) : parts.add(await body<SavePartRequest>(request))
     }
     if (call === 'GET settings') return settings
     if (call === 'PUT settings') return (settings = { ...(await body<AppSettings>(request)), has_key: settings.has_key, other_key_address: null })
@@ -155,9 +154,9 @@ export function mockServer(options: MockOptions = {}): Server {
 
   class FileAnswer {
     readonly name: string
-    readonly data: string
+    readonly data: string | Buffer
     readonly type: string
-    constructor(name: string, data: string, type: string) {
+    constructor(name: string, data: string | Buffer, type: string) {
       this.name = name
       this.data = data
       this.type = type
@@ -180,7 +179,7 @@ export function mockServer(options: MockOptions = {}): Server {
       if (!path.startsWith('/api/')) return files(path, response)
       const result = await answer(request, path.slice(5))
       if (result instanceof FileAnswer) {
-        response.writeHead(200, { 'content-type': result.type, 'content-disposition': `attachment; filename="${result.name}"` })
+        response.writeHead(200, { 'content-type': result.type, ...(result.name ? { 'content-disposition': `attachment; filename="${result.name}"` } : {}) })
         response.end(result.data)
       } else if (result === undefined) response.writeHead(204).end()
       else response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result))
