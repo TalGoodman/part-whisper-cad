@@ -50,6 +50,7 @@ from part_whisper.server.models import (
 )
 from part_whisper.server.report import make_report
 from part_whisper.server.store import SettingsStore, load_examples
+from part_whisper.worker import WorkerError
 
 log = logging.getLogger(__name__)
 
@@ -170,6 +171,10 @@ def create_app(
         codes = {404: "not_found", 503: "starting"}
         return _error(error.status_code, str(error.detail), codes.get(error.status_code, "error"))
 
+    @app.exception_handler(WorkerError)
+    async def no_result(_: Request, error: WorkerError) -> JSONResponse:
+        return _error(400, error.problem.message, error.problem.code)
+
     @app.exception_handler(RequestValidationError)
     async def wrong_request(_: Request, error: RequestValidationError) -> JSONResponse:
         """Name the place and the reason, but never repeat the input: it could hold a key."""
@@ -207,6 +212,7 @@ def create_app(
         """Start the stress and print checks in the background."""
         ready, recipe, settings = work(), request.recipe, store.load()
         key, mark = checks_key(recipe, settings), recipe_hash(recipe)
+        jobs.cancel_outdated("lighter", mark)
         if key in known_checks:
             known_checks.move_to_end(key)
             return jobs.finished("checks", mark, known_checks[key])

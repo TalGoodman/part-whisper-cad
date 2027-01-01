@@ -18,6 +18,7 @@ from part_whisper.contracts import (
     ChecksResult,
     LighterResult,
     PrintResult,
+    Problem,
     RequirementRow,
     StressResult,
     recipe_hash,
@@ -26,6 +27,7 @@ from part_whisper.recipe.schema import Recipe
 from part_whisper.server.app import create_app
 from part_whisper.server.models import ProviderStatus
 from part_whisper.server.store import SettingsStore, load_examples
+from part_whisper.worker import WorkerError
 
 KEY = "test-key-that-must-stay-private"
 PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 20).decode()
@@ -38,6 +40,8 @@ class StandIn:
         self.check_calls = 0
         self.check_seconds = 0.0
         self.fail = False
+        self.worker_error: str | None = None
+        self.lighter_seconds = 0.0
 
     async def start(self) -> None: ...
     async def stop(self) -> None: ...
@@ -47,9 +51,15 @@ class StandIn:
         return BuildResult(recipe_hash=recipe_hash(recipe), ok=True, rows=[row], weight_g=42.4)
 
     async def export(self, recipe: Recipe, kind: str) -> bytes:
+        self.maybe_fail()
         return f"{kind} of {recipe.name}".encode()
 
+    def maybe_fail(self) -> None:
+        if self.worker_error:
+            raise WorkerError(Problem(level="error", code="too_slow", message=self.worker_error))
+
     async def checks(self, recipe: Recipe, settings: Any, progress: Any) -> ChecksResult:
+        self.maybe_fail()
         self.check_calls += 1
         progress(0.5, "Half way")
         await asyncio.sleep(self.check_seconds)
@@ -69,6 +79,7 @@ class StandIn:
         )
 
     async def lighter(self, recipe: Recipe, settings: Any, progress: Any) -> LighterResult:
+        await asyncio.sleep(self.lighter_seconds)
         return LighterResult(found=False, before_g=1, tried=3, passed=0, explanation="Nothing.")
 
     async def chat(self, request: Any, settings: Any) -> ChatResult:
@@ -174,6 +185,30 @@ def test_cancel_and_failure(client: TestClient, backend: StandIn, body: dict[str
     backend.check_seconds, backend.fail = 0, True
     failed = wait(client, client.post("/api/checks", json=body).json(), "failed")
     assert "secret detail" not in failed["message"]
+
+
+def test_worker_errors_reach_the_user(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    backend.worker_error = "This part took too long."
+    answer = client.post("/api/export/step", json=body)
+    assert answer.status_code == 400
+    assert answer.json() == {"message": "This part took too long.", "code": "too_slow"}
+    job = wait(client, client.post("/api/checks", json=body).json(), "failed")
+    assert job["message"] == "This part took too long."
+
+
+def test_a_changed_part_stops_the_search_for_a_lighter_one(
+    client: TestClient, backend: StandIn, body: dict[str, Any]
+) -> None:
+    backend.lighter_seconds = 30
+    search = client.post("/api/lighter", json=body).json()
+    wait(client, search, "running")
+    wait(client, client.post("/api/checks", json=body).json(), "done")
+    assert client.get(f"/api/jobs/{search['id']}").json()["state"] == "running"
+    body["recipe"]["parameters"][0]["value"] = 70
+    client.post("/api/checks", json=body)
+    wait(client, search, "cancelled")
 
 
 @pytest.mark.parametrize(

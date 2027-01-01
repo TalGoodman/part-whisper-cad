@@ -995,6 +995,7 @@
         "depth": "#/components/schemas/MeasureDepth",
         "diameter": "#/components/schemas/MeasureDiameter",
         "distance": "#/components/schemas/MeasureDistance",
+        "extent": "#/components/schemas/MeasureExtent",
         "radius": "#/components/schemas/MeasureRadius",
         "size": "#/components/schemas/MeasureSize",
         "spacing": "#/components/schemas/MeasureSpacing",
@@ -1023,6 +1024,9 @@
        },
        {
         "$ref": "#/components/schemas/MeasureDepth"
+       },
+       {
+        "$ref": "#/components/schemas/MeasureExtent"
        },
        {
         "$ref": "#/components/schemas/MeasureCount"
@@ -2136,7 +2140,8 @@
       "default": "main",
       "enum": [
        "main",
-       "head"
+       "head",
+       "hole"
       ],
       "title": "Part",
       "type": "string"
@@ -2173,6 +2178,37 @@
      "between"
     ],
     "title": "MeasureDistance",
+    "type": "object"
+   },
+   "MeasureExtent": {
+    "additionalProperties": false,
+    "description": "Full length or width of a slot or a pocket. A pocket has its length along U.",
+    "properties": {
+     "direction": {
+      "default": "length",
+      "enum": [
+       "length",
+       "width"
+      ],
+      "title": "Direction",
+      "type": "string"
+     },
+     "feature": {
+      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+      "title": "Feature",
+      "type": "string"
+     },
+     "kind": {
+      "const": "extent",
+      "default": "extent",
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature"
+    ],
+    "title": "MeasureExtent",
     "type": "object"
    },
    "MeasureRadius": {
@@ -2608,6 +2644,7 @@
           "depth": "#/components/schemas/MeasureDepth",
           "diameter": "#/components/schemas/MeasureDiameter",
           "distance": "#/components/schemas/MeasureDistance",
+          "extent": "#/components/schemas/MeasureExtent",
           "radius": "#/components/schemas/MeasureRadius",
           "size": "#/components/schemas/MeasureSize",
           "spacing": "#/components/schemas/MeasureSpacing",
@@ -2636,6 +2673,9 @@
          },
          {
           "$ref": "#/components/schemas/MeasureDepth"
+         },
+         {
+          "$ref": "#/components/schemas/MeasureExtent"
          },
          {
           "$ref": "#/components/schemas/MeasureCount"
