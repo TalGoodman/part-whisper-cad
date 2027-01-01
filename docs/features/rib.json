@@ -1,0 +1,16 @@
+{
+  "name": "Bracket with a rib",
+  "summary": "A bracket that bends less, because a rib holds its two sides together.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 40, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "height", "label": "Height", "value": 50, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "thickness", "label": "Thickness", "value": 4, "min": 2, "max": 10, "measure": {"kind": "distance", "between": ["body.bottom", "body.inner_floor"]}},
+    {"id": "rib_leg", "label": "Rib length", "value": 36, "min": 5, "max": 46, "measure": {"kind": "leg", "feature": "rib"}},
+    {"id": "rib_thickness", "label": "Rib thickness", "value": 4, "min": 2, "max": 10, "measure": {"kind": "distance", "between": ["rib.side_low", "rib.side_high"]}}
+  ],
+  "features": [
+    {"id": "body", "type": "profile", "shape": "l", "width": "width", "depth": "depth", "height": "height", "thickness": "thickness"},
+    {"id": "rib", "type": "rib", "between": ["body.inner_floor", "body.inner_wall"], "legs": ["rib_leg", "rib_leg"], "thickness": "rib_thickness"}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Flange",
+  "summary": "A disc with a large opening and six screw holes around it.",
+  "parameters": [
+    {"id": "outer", "label": "Outer diameter", "value": 80, "min": 50, "max": 200, "measure": {"kind": "diameter", "feature": "body"}},
+    {"id": "thickness", "label": "Thickness", "value": 6, "min": 3, "max": 20, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "opening", "label": "Opening", "value": 30, "min": 5, "max": 150, "measure": {"kind": "diameter", "feature": "opening"}},
+    {"id": "screws", "label": "Screws", "value": 6, "min": 1, "max": 24, "unit": "count", "step": 1, "measure": {"kind": "count", "feature": "screw_holes"}},
+    {"id": "bolt_circle", "label": "Bolt circle", "value": 60, "min": 20, "max": 180}
+  ],
+  "features": [
+    {"id": "body", "type": "cylinder", "diameter": "outer", "length": "thickness"},
+    {"id": "opening", "type": "hole", "on": "body.top", "diameter": "opening"},
+    {"id": "screw_holes", "type": "hole", "on": "body.top", "at": [["bolt_circle / 2", 0]], "diameter": 6.6, "for_screw": "M6"},
+    {"id": "circle", "type": "circular_pattern", "of": ["screw_holes"], "count": "screws"}
+  ]
+}

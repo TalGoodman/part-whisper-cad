@@ -1,0 +1,14 @@
+{
+  "name": "Spool",
+  "summary": "A small spool for thread or wire.",
+  "parameters": [
+    {"id": "outer", "label": "Outer diameter", "value": 40, "min": 20, "max": 100, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "core", "label": "Core", "value": 20, "min": 12, "max": 90},
+    {"id": "bore", "label": "Hole", "value": 8, "min": 3, "max": 10},
+    {"id": "height", "label": "Height", "value": 30, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "rim", "label": "Rim", "value": 3, "min": 1.5, "max": 6}
+  ],
+  "features": [
+    {"id": "body", "type": "revolve", "axis": "z", "outline": {"start": ["bore / 2", 0], "segments": [{"kind": "line", "to": ["outer / 2", 0]}, {"kind": "line", "to": ["outer / 2", "rim"]}, {"kind": "line", "to": ["core / 2", "rim"]}, {"kind": "line", "to": ["core / 2", "height - rim"]}, {"kind": "line", "to": ["outer / 2", "height - rim"]}, {"kind": "line", "to": ["outer / 2", "height"]}, {"kind": "line", "to": ["bore / 2", "height"]}]}}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Rounded plate",
+  "summary": "A plate without sharp corners.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 60, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 40, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "thickness", "label": "Thickness", "value": 6, "min": 2, "max": 20, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "corner", "label": "Corner radius", "value": 10, "min": 1, "max": 18, "measure": {"kind": "radius", "feature": "corners"}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "thickness"]},
+    {"id": "corners", "type": "fillet", "edges": [{"kind": "along", "feature": "body", "axis": "z"}], "radius": "corner"}
+  ]
+}

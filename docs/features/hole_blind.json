@@ -1,0 +1,14 @@
+{
+  "name": "Magnet holder",
+  "summary": "A disc with a seat for a round magnet.",
+  "parameters": [
+    {"id": "outer", "label": "Outer diameter", "value": 20, "min": 14, "max": 60, "measure": {"kind": "diameter", "feature": "body"}},
+    {"id": "height", "label": "Height", "value": 6, "min": 4, "max": 20, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "magnet", "label": "Magnet seat", "value": 10.2, "min": 3, "max": 12, "measure": {"kind": "diameter", "feature": "seat"}},
+    {"id": "seat_depth", "label": "Depth of the seat", "value": 3, "min": 1, "max": 3.5, "measure": {"kind": "depth", "feature": "seat"}}
+  ],
+  "features": [
+    {"id": "body", "type": "cylinder", "diameter": "outer", "length": "height"},
+    {"id": "seat", "type": "hole", "on": "body.top", "diameter": "magnet", "depth": "seat_depth"}
+  ]
+}

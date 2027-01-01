@@ -1,0 +1,13 @@
+{
+  "name": "Door wedge",
+  "summary": "A wedge that keeps a door open.",
+  "parameters": [
+    {"id": "length", "label": "Length", "value": 100, "min": 40, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "width", "label": "Width", "value": 40, "min": 15, "max": 100, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "height", "label": "Height", "value": 25, "min": 10, "max": 60, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "tip", "label": "Height of the tip", "value": 3, "min": 1, "max": 8}
+  ],
+  "features": [
+    {"id": "body", "type": "extrude", "plane": "yz", "outline": {"start": ["-length / 2", 0], "segments": [{"kind": "line", "to": ["length / 2", 0]}, {"kind": "line", "to": ["length / 2", "height"]}, {"kind": "line", "to": ["-length / 2", "tip"]}]}, "length": "width", "offset": "-width / 2"}
+  ]
+}

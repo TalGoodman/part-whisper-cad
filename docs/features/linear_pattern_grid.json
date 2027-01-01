@@ -1,0 +1,17 @@
+{
+  "name": "Hole plate",
+  "summary": "A plate with a grid of holes, for a tool wall or as a sieve.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 80, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 56, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "thickness", "label": "Thickness", "value": 4, "min": 2, "max": 20, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "columns", "label": "Columns", "value": 6, "min": 1, "max": 14, "unit": "count", "step": 1},
+    {"id": "rows", "label": "Rows", "value": 4, "min": 1, "max": 14, "unit": "count", "step": 1},
+    {"id": "hole_spacing", "label": "Hole spacing", "value": 12, "min": 8, "max": 40, "measure": {"kind": "spacing", "feature": "holes", "first": 1, "second": 2}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "thickness"]},
+    {"id": "holes", "type": "hole", "on": "body.top", "at": [["-(columns - 1) * hole_spacing / 2", "-(rows - 1) * hole_spacing / 2"]], "diameter": 6},
+    {"id": "grid", "type": "linear_pattern", "of": ["holes"], "axis": "x", "count": "columns", "spacing": "hole_spacing", "second_axis": "y", "second_count": "rows", "second_spacing": "hole_spacing"}
+  ]
+}

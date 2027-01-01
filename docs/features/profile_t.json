@@ -1,0 +1,13 @@
+{
+  "name": "Divider",
+  "summary": "A floor with a wall in its middle, to part a drawer.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 60, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 40, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "height", "label": "Height", "value": 45, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "thickness", "label": "Thickness", "value": 4, "min": 2, "max": 10, "measure": {"kind": "distance", "between": ["body.wall_front", "body.wall_back"]}}
+  ],
+  "features": [
+    {"id": "body", "type": "profile", "shape": "t", "width": "width", "depth": "depth", "height": "height", "thickness": "thickness"}
+  ]
+}

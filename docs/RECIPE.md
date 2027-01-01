@@ -5,6 +5,8 @@ calls, and nothing in it is ever executed. The schema is in
 [`src/part_whisper/recipe/schema.py`](../src/part_whisper/recipe/schema.py). This page holds the
 rules that a schema can't express.
 
+Every feature has a picture and a small example in [FEATURES.md](FEATURES.md).
+
 ## Units and directions
 
 - Every length is in millimeters and every angle in degrees. Inches are converted when they are

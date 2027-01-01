@@ -235,3 +235,85 @@ check, which uses 6 workers. It was stopped after less than 3 minutes.
 - A rib as wide as its wall with full legs hides the corner, so its length shows "could not check".
 - Only the length of a rib is limited. A rib that is moved over the side of its wall still sticks out.
 - The quick size estimate of the AI side does not know that a rib is shortened.
+
+## 2027-01-01: 3MF files for the slicer, and an example of every feature
+
+Model: Opus 5.6 (`claude-opus-5-6`), as it says itself.
+
+### Goal
+
+- R2: a 3MF file that lies in the checked print direction, with the print settings that the strength check
+  assumes.
+- R3: a tested recipe and a picture for every feature, on one page.
+
+### What was done
+
+- **3MF file.** The part is turned into the print direction that the checks chose and stands on the bed, in
+  millimeters. The same part gives the same bytes. Names from the recipe are only text.
+- **No guessing.** Without a finished print check of exactly this part there is a clear message and no
+  file. The same goes for metal parts and for parts without a checked direction.
+- **Export menu.** 3MF is the first entry. It can be clicked as soon as the checks are done. It says which
+  material and infill to choose in the slicer, and "supports" when they are needed.
+- **Examples.** 27 small recipes in `docs/features/` cover all 16 features and the important variants.
+  [FEATURES.md](../FEATURES.md) shows them with pictures (370 kB together).
+- **A bug found by the new examples.** When one feature cut the whole part away and a through hole
+  followed, the build stopped with an internal error. Now it says "Nothing is left of the part after ...".
+
+![The export menu](screenshots/geometry-2027-01-01-1.png)
+
+### Which settings are in the file, and why
+
+| What | How | Who uses it |
+| --- | --- | --- |
+| Infill 100 % | `Metadata/Slic3r_PE_model.config`, with straight lines as the pattern | PrusaSlicer |
+| Infill 100 % | `cura:infill_sparse_density` at the object | Cura |
+| Material, infill, print direction, supports | Title, description and own entries as text | People. Slicers don't set them. |
+
+- The strength check assumes only a solid part (100 % infill) and the material. It assumes no number of walls
+  and no layer height, so neither is in the file.
+- PrusaSlicer's usual patterns can't fill a part completely, so the pattern is set too.
+- OrcaSlicer and Bambu Studio read only `Metadata/model_settings.config`. It is left out on purpose: Bambu
+  Studio takes a file that has it for a project of its own, and saving could overwrite the exported file. In
+  both programs the infill must be chosen by hand, and the menu says so for all slicers.
+- Temperatures, speeds, machine limits and G-code are never written.
+
+How the four programs read such files was looked up in the source code of their released versions
+(PrusaSlicer 2.9.8, OrcaSlicer 2.5.5, Bambu Studio 2.9.2, Cura 5.14.1). No code was copied.
+
+### Files changed
+
+- `export/threemf.py` (new), `export/__init__.py`, `export/files.py`, `export/script.py`, `worker/child.py`,
+  `worker/workers.py`, `geometry/kernel.py`.
+- Interface: `web/src/ui/Header.tsx`, `web/src/api/client.ts`, `web/src/glossary.ts`, `web/mock/server.ts`, and
+  the built files in `src/part_whisper/web_dist/` and `docs/gallery/`.
+- Examples: `docs/FEATURES.md`, `docs/features/` and a link in `docs/RECIPE.md`.
+- Tests: `tests/export/test_threemf.py`, `tests/geometry/test_feature_examples.py` and
+  `tests/geometry/draw_features.py` (draws the pictures again) are new. Additions in `tests/export/test_export.py`,
+  `tests/geometry/test_features.py`, `tests/worker/`, `web/tests/unit/` and `web/tests/e2e/main.spec.ts`.
+
+### Tests and results
+
+On Windows, with at most 2 test workers. The full suite was not run.
+
+- 437 tests of geometry and exports and 20 tests of the workers pass.
+- 140 unit tests of the interface, the 19 browser tests of the main flow and the 11 picture comparisons pass.
+- Format, lint, types, licenses, private data, and lint, types and build of the front end pass.
+- The 3MF tests read every printed example back in all six directions, and compare size, volume, center of
+  mass and direction with the solid. They also check the rules of the 3MF core specification 1.4 that our
+  file uses. A mirrored part and a part that lies upside down were tried on purpose: 14 and 16 tests failed.
+- Two other readers were tried once by hand, outside the test suite. The one that Windows brings along calls
+  all 11 example files and 27 files of the features valid. The one of three.js gives the right size and volume
+  for the 11 example files. The 3MF reader of trimesh needs a package that is not installed.
+- The sizes and volumes of the 27 examples are compared with values calculated by hand. Every slider was
+  also set to both of its ends.
+
+### Open issues
+
+- **The server does not know 3MF yet.** Its files belong to the main session, so they were not changed. Until
+  then a click on 3MF gives an error. The change was written and tested in a separate copy: 47 server tests
+  pass there, and a browser saved a 3MF file from the real server. It is in the report to the main session.
+- **No slicer was tried.** None was found on this computer, and none was installed. What is said above about
+  the slicers comes from reading their code.
+- PrusaSlicer in its simple mode asks whether to switch to the advanced mode, because the file has a setting.
+  With "Cancel" it loads nothing.
+- The app does not check whether the user really chose 100 % infill.

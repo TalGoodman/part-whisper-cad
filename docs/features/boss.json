@@ -1,0 +1,16 @@
+{
+  "name": "Board base",
+  "summary": "A plate with four posts, on which a circuit board is screwed.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 60, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 40, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "thickness", "label": "Plate", "value": 3, "min": 2, "max": 10, "measure": {"kind": "distance", "between": ["body.bottom", "body.top"]}},
+    {"id": "post", "label": "Post", "value": 7, "min": 5, "max": 12, "measure": {"kind": "diameter", "feature": "posts"}},
+    {"id": "post_height", "label": "Height of the posts", "value": 8, "min": 2, "max": 40, "measure": {"kind": "distance", "between": ["body.top", "posts.top"]}},
+    {"id": "post_hole", "label": "Screw hole", "value": 2.5, "min": 1.5, "max": 3, "measure": {"kind": "diameter", "feature": "posts", "part": "hole"}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "thickness"]},
+    {"id": "posts", "type": "boss", "on": "body.top", "at": [["-width / 2 + 6", "-depth / 2 + 6"], ["width / 2 - 6", "-depth / 2 + 6"], ["-width / 2 + 6", "depth / 2 - 6"], ["width / 2 - 6", "depth / 2 - 6"]], "diameter": "post", "height": "post_height", "hole_diameter": "post_hole"}
+  ]
+}

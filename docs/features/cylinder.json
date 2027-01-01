@@ -1,0 +1,11 @@
+{
+  "name": "Round bar",
+  "summary": "A round bar that lies on its side.",
+  "parameters": [
+    {"id": "diameter", "label": "Diameter", "value": 12, "min": 3, "max": 50, "measure": {"kind": "diameter", "feature": "bar"}},
+    {"id": "length", "label": "Length", "value": 50, "min": 5, "max": 200, "measure": {"kind": "size", "axis": "x"}}
+  ],
+  "features": [
+    {"id": "bar", "type": "cylinder", "diameter": "diameter", "length": "length", "axis": "x"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Plate for flat screws",
+  "summary": "A plate with two holes in which flat screw heads disappear.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 60, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 30, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "thickness", "label": "Thickness", "value": 5, "min": 4, "max": 20, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "screw_hole", "label": "Screw hole", "value": 4.5, "min": 4.3, "max": 5, "measure": {"kind": "diameter", "feature": "holes"}},
+    {"id": "screw_head", "label": "Screw head", "value": 9, "min": 8, "max": 11, "measure": {"kind": "diameter", "feature": "holes", "part": "head"}},
+    {"id": "hole_spacing", "label": "Hole spacing", "value": 40, "min": 15, "max": 180, "measure": {"kind": "spacing", "feature": "holes", "first": 1, "second": 2}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "thickness"]},
+    {"id": "holes", "type": "hole", "on": "body.top", "at": [["-hole_spacing / 2", 0], ["hole_spacing / 2", 0]], "diameter": "screw_hole", "style": "countersunk", "head_diameter": "screw_head", "for_screw": "M4"}
+  ]
+}
