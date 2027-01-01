@@ -93,11 +93,16 @@ def main(arguments: list[str] | None = None) -> int:
         if "--without-guard" in arguments:
             print("WITHOUT THE GUARD: nobody knows what else the agent read.")
         else:
-            blocked = blocked_calls(rules.ROUND / rules.GUARD, manifest)
+            blocked = blocked_calls(
+                rules.ROUND, "feedback-manager", manifest.collected, manifest.files
+            )
             print(f"The guard ran, and blocked {blocked} calls.")
         checked = check(rules.read_reply(rules.ROUND / "manager.json"), manifest, blocked)
         rules.write_json(rules.ROUND / "checked.json", checked)
         path = rules.ROUND / "decisions.json"
+        if path.exists() and "--without-guard" not in arguments:
+            # checked.json is written again here, so the records of the whole round count.
+            blocked_calls(rules.ROUND, "product-decider", manifest.collected, ["checked.json"])
         nothing = [
             {"group": group.id, "decision": "no_action", "reason": "Only a trial."}
             for group in checked.groups

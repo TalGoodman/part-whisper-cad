@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
-import re
 import sys
 import textwrap
 from datetime import UTC, datetime
@@ -25,12 +24,6 @@ from feedback.rules import Asked, Entry, Manifest, RoundError, Source
 from feedback.service_client import Service, ServiceError
 
 PER_FILE = 10
-FORM = re.compile(
-    r"\s*### Your message\s*\n(?P<message>.*)"
-    r"\n### App version\s*\n(?P<version>.*?)"
-    r"(?:\n### Part recipe\s*\n(?P<recipe>.*))?",
-    re.S,
-)
 EMPTY = "_No response_"
 
 
@@ -58,13 +51,25 @@ def fingerprint(issue: dict[str, Any]) -> str:
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
 
 
+def split_form(body: str) -> tuple[str, str, str]:
+    """Message, version and recipe. The last headings count, because a message can hold some too.
+    Any other text counts as the message."""
+    rows = body.strip().split("\n")
+    names = [row.rstrip() for row in rows]
+    if names[0] != "### Your message" or "### App version" not in names:
+        return body, "", ""
+    version = len(names) - 1 - names[::-1].index("### App version")
+    recipe = len(names)
+    if "### Part recipe" in names[version:]:
+        recipe = names.index("### Part recipe", version)
+    parts = (rows[1:version], rows[version + 1 : recipe], rows[recipe + 1 :])
+    message, number, attached = ("\n".join(part).strip() for part in parts)
+    return message, number, attached
+
+
 def read_issue(issue: dict[str, Any]) -> New:
-    """Takes the fields of our form apart. Any other text counts as the message."""
     body = (issue.get("body") or "").replace("\r\n", "\n")
-    form = FORM.fullmatch(body)
-    message = form["message"] if form else body
-    version = form["version"].strip() if form else ""
-    recipe = (form["recipe"] or "").strip() if form else ""
+    message, version, recipe = split_form(body)
     source = Source(source="github", ref=str(issue["number"]), fingerprint=fingerprint(issue))
     return New(
         source,
@@ -157,6 +162,7 @@ def collect(
         items=[entry for entry, _ in chosen],
         empty=empty,
         asked=asked_before(github),
+        planned=github.planned_fixes(),
     )
     if dry_run:
         return manifest
@@ -164,7 +170,8 @@ def collect(
     for path in (inbox, folder):
         rules.remove_folder(path)
         path.mkdir(parents=True)
-    (folder / rules.GUARD).mkdir()
+    for name in rules.GUARDS.values():
+        (folder / name).mkdir()
     rules.write_json(folder / "manifest.json", manifest)
     for number, name in enumerate(manifest.files):
         start = number * PER_FILE
@@ -193,6 +200,7 @@ def report(manifest: Manifest, live: bool, dry_run: bool = False) -> str:
         for name in ("github", "anonymous")
     }
     approved = [f"#{asked.number}" for asked in manifest.asked if asked.approved and asked.open]
+    planned = [f"#{number}" for number in manifest.planned]
     copies = sum(len(entry.copies) for entry in manifest.items)
     said = [
         f"New: {len(manifest.items)} ({count['github']} from GitHub, "
@@ -204,8 +212,11 @@ def report(manifest: Manifest, live: bool, dry_run: bool = False) -> str:
             if manifest.files and not dry_run
             else []
         ),
-        *([] if manifest.items or manifest.empty else ["Nothing new. End the round."]),
+        f"Fixes of earlier rounds that are still open: {', '.join(planned) or 'none'}",
     ]
+    if not manifest.items and not manifest.empty:
+        more = "No new messages. Go on with the open work of steps 1 and 6."
+        said.append(more if approved or planned else "Nothing new. End the round.")
     return "\n".join(said)
 
 

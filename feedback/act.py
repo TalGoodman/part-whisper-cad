@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -19,7 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from feedback import rules, service_client
+from feedback import approved, rules, service_client
+from feedback.check import blocked_calls, checked_reply, require_reply
 from feedback.collect import fingerprint
 from feedback.github import (
     HANDLED,
@@ -53,6 +55,7 @@ ANSWERS = {
     "no_action": "no-change",
 }
 """The file in .github/feedback-replies/ for each decision"""
+IDEAS = "## Ideas from feedback"
 DECISION_LABELS = {"fix_now": "fix-planned", "roadmap": "roadmap"}
 
 
@@ -71,6 +74,18 @@ class Result:
     failed: list[str] = field(default_factory=list)
     spam: list[str] = field(default_factory=list)
     questions: dict[str, str] = field(default_factory=dict)
+    blocked: int = 0
+    """How many calls of product-decider the guard blocked"""
+    done: list[str] = field(default_factory=list)
+    at_work: str | None = None
+
+
+@dataclass
+class Files:
+    """What a round writes in the repo, apart from the log."""
+
+    questions: Path
+    roadmap: Path
 
 
 @dataclass
@@ -121,9 +136,10 @@ def read_decisions(decisions: Decisions, checked: Checked) -> dict[str, Decision
             raise RoundError(f"Decision {number}: the area {group.area} always needs the owner.")
         if (decision.decision == "ask_owner") != (decision.question is not None):
             raise RoundError(f"Decision {number}: a question belongs to ask_owner, and only there.")
-    for choice, limit in (("fix_now", rules.MAX_FIXES), ("ask_owner", rules.MAX_QUESTIONS)):
+    fixes = max(0, rules.MAX_FIXES - len(checked.planned))
+    for choice, limit in (("fix_now", fixes), ("ask_owner", rules.MAX_QUESTIONS)):
         if sum(decision.decision == choice for decision in found.values()) > limit:
-            raise RoundError(f"More than {limit} times {choice} in one round.")
+            raise RoundError(f"More than {limit} times {choice} in this round.")
     return found
 
 
@@ -174,9 +190,10 @@ def issue_steps(github: GitHub, source: Source, plan: Plan) -> tuple[list[Step],
         text = answer_text(answer)
         steps.append(Step(f"answer with {answer}.md", lambda: github.comment(number, text)))
     if spam:
-        steps.append(Step("close as spam", lambda: github.close_as_spam(number)))
         steps.append(Step("lock", lambda: github.lock_as_spam(number)))
-    # Last, so that a stop in the middle only repeats this issue.
+        steps.append(Step("close as spam", lambda: github.close_as_spam(number)))
+    # A closed or handled issue is not read again. These two come last, so that a stop in the middle
+    # only repeats this issue.
     steps.append(Step(f"label {HANDLED}", lambda: github.add_labels(number, [HANDLED])))
     return steps, None
 
@@ -232,11 +249,16 @@ def ask_owner(
     decisions: dict[str, Decision],
     apply: bool,
     result: Result,
+    files: Files | None,
+    save: Callable[[Result], object],
 ) -> set[str]:
     """Writes the questions first. Returns the items whose question could not be written."""
     groups = [group for group in checked.groups if decisions[group.id].decision == "ask_owner"]
     if not groups:
         return set()
+    if files:
+        # Before the first question, because one without a code could never be worked on.
+        approved.read_codes(files.questions)
     earlier = github.owner_questions()
     waiting: set[str] = set()
     for group in groups:
@@ -248,12 +270,76 @@ def ask_owner(
             continue
         result.steps.append(f"{group.id}: write a question to the owner: {title}")
         if apply:
+            result.at_work = f"the question about {group.id}"
+            save(result)
             try:
-                result.questions[group.id] = f"#{github.ask_owner(title, text)}"
+                number = github.ask_owner(title, text)
+                result.questions[group.id] = f"#{number}"
+                if files:
+                    approved.remember(files.questions, number, title, text)
             except GitHubError as error:
                 result.failed.append(f"{group.id}: {error}")
                 waiting |= set(group.items)
     return waiting
+
+
+def add_to_roadmap(
+    manifest: Manifest,
+    checked: Checked,
+    decisions: dict[str, Decision],
+    apply: bool,
+    result: Result,
+    files: Files | None,
+) -> set[str]:
+    """One line for each idea, before its answer goes out. Returns the items whose line could not be
+    written. They get no answer and stay new."""
+    waiting: set[str] = set()
+    entries = {entry.id: entry for entry in manifest.items}
+    for group in checked.groups:
+        if decisions[group.id].decision != "roadmap":
+            continue
+        summary = rules.clean_summary(group.summary)
+        result.steps.append(f"{group.id}: add to ROADMAP.md: {summary}")
+        if not apply or files is None:
+            continue
+        try:
+            text = files.roadmap.read_text(encoding="utf-8").rstrip()
+            codes = sorted(message_codes(group, manifest))
+            if any(code in text for code in codes):
+                continue
+            if IDEAS not in text:
+                text += f"\n\n{IDEAS}\n\nNot planned yet. The newest idea is at the bottom.\n"
+            names = ", ".join(link(name) for name in asked_by(group, entries).split(", "))
+            line = f"- {summary} ({names}, {manifest.day}) <!-- {' '.join(codes)} -->"
+            replace_text(files.roadmap, f"{text}\n{line}\n")
+        except OSError:
+            result.failed.append(f"{group.id}: ROADMAP.md could not be written")
+            waiting |= set(group.items)
+    return waiting
+
+
+def read_all(path: Path, manifest: Manifest, checked: Checked) -> Decisions:
+    """The reply of product-decider, after every check that needs only the reply."""
+    raw = rules.read_reply(path)
+    rules.refuse_private("product-decider", raw)
+    decisions = rules.read_model(path, Decisions)
+    refuse_private_texts(manifest, checked, decisions, read_decisions(decisions, checked))
+    return decisions
+
+
+def refuse_private_texts(
+    manifest: Manifest, checked: Checked, decisions: Decisions, chosen: dict[str, Decision]
+) -> None:
+    """Before the first change: the texts as the agents wrote them, and as they will be public."""
+    rules.refuse_private("feedback-manager", [one.summary for one in checked.groups])
+    rules.refuse_private("product-decider", decisions.model_dump())
+    rules.refuse_private(
+        "product-decider", [rules.clean_summary(one.reason) for one in decisions.decisions]
+    )
+    for group in checked.groups:
+        if chosen[group.id].question:
+            title, text = question_text(chosen[group.id], group, manifest)
+            rules.refuse_private("product-decider", [title, text])
 
 
 def act(
@@ -263,13 +349,18 @@ def act(
     checked: Checked,
     decisions: Decisions,
     apply: bool = False,
+    files: Files | None = None,
+    save: Callable[[Result], object] = lambda result: None,
 ) -> Result:
-    """Without `apply` it only reads. One failure does not stop the other items."""
+    """Without `apply` it only reads. One failure does not stop the other items. `save` is called
+    before every change that can't be taken back, so that the log is true after any stop."""
     chosen = read_decisions(decisions, checked)
     if any(item.id not in {entry.id for entry in manifest.items} for item in checked.items):
         raise RoundError("checked.json belongs to another round.")
+    refuse_private_texts(manifest, checked, decisions, chosen)
     result = Result()
-    waiting = ask_owner(github, manifest, checked, chosen, apply, result)
+    waiting = ask_owner(github, manifest, checked, chosen, apply, result, files, save)
+    waiting |= add_to_roadmap(manifest, checked, chosen, apply, result, files)
     held = {
         (source.source, source.ref)
         for entry in manifest.items
@@ -279,7 +370,7 @@ def act(
     for source, plan in make_plans(manifest, checked, chosen):
         name = name_of(source)
         if (source.source, source.ref) in held:
-            result.skipped.append(f"{name}: the question to the owner comes first")
+            result.skipped.append(f"{name}: the question or the line in ROADMAP.md comes first")
             continue
         try:
             reason = None
@@ -292,18 +383,32 @@ def act(
             if reason:
                 result.skipped.append(f"{name}: {reason}")
                 continue
-            for step in steps:
+            spam = any(step.text in {"close as spam", "delete"} for step in steps)
+            if apply:
+                result.at_work = name
+                save(result)
+            for number, step in enumerate(steps):
                 result.steps.append(f"{name}: {step.text}")
                 if apply:
                     step.do()
-            if any(step.text in {"close as spam", "delete"} for step in steps):
-                result.spam.append(name)
+                if spam and number == 0:
+                    # From here on something was done to it, also if a later step fails.
+                    result.spam.append(name)
+                    save(result)
+            result.done.append(name)
         except (GitHubError, ServiceError) as error:
             result.failed.append(f"{name}: {error}")
     return result
 
 
-# The log
+# The log and the roadmap
+
+
+def replace_text(path: Path, text: str) -> None:
+    """All or nothing, also when the program ends in the middle."""
+    new = path.with_name(f"{path.name}.new")
+    new.write_text(text, encoding="utf-8", newline="\n")
+    os.replace(new, path)
 
 
 def link(name: str) -> str:
@@ -316,7 +421,13 @@ def count_kind(items: list[CheckedItem], kind: str) -> int:
     return sum(1 + item.copies for item in items if item.kind == kind)
 
 
-def log_entry(manifest: Manifest, checked: Checked, decisions: Decisions, result: Result) -> str:
+def log_entry(
+    manifest: Manifest,
+    checked: Checked,
+    decisions: Decisions,
+    result: Result,
+    finished: bool = True,
+) -> str:
     """Numbers, conclusions, decisions and links. It holds no original text and no name."""
     entries = {entry.id: entry for entry in manifest.items}
     chosen = {decision.group: decision for decision in decisions.decisions}
@@ -330,6 +441,7 @@ def log_entry(manifest: Manifest, checked: Checked, decisions: Decisions, result
         f"{len(checked.rejected)} left for the next round",
         f"{count_kind(checked.items, 'abuse')} insults",
         f"{checked.blocked or 0} blocked tries of feedback-manager",
+        f"{result.blocked} of product-decider",
     ]
     lines = [
         f"## {manifest.day}",
@@ -348,12 +460,13 @@ def log_entry(manifest: Manifest, checked: Checked, decisions: Decisions, result
             f"{rules.clean_summary(decision.reason)} From: {names}"
         )
     lines += [f"- Not done: {text}" for text in [*result.failed, *result.skipped]]
+    if not finished:
+        lines.append(
+            f"- This round stopped in the middle, at {link(result.at_work or 'the start')}. Only "
+            f"these were finished: {', '.join(map(link, result.done)) or 'none'}. The decisions "
+            "above were the plan."
+        )
     return "\n".join(lines) + "\n"
-
-
-def write_log(entry: str, path: Path) -> None:
-    before = path.read_text(encoding="utf-8").rstrip()
-    path.write_text(f"{before}\n\n{entry}", encoding="utf-8", newline="\n")
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -366,19 +479,46 @@ def main(arguments: list[str] | None = None) -> int:
         manifest = rules.read_model(rules.ROUND / "manifest.json", Manifest)
         nothing = not manifest.items
         checked = (
-            Checked(day=manifest.day, items=[], groups=[], rejected=[], asked=[], blocked=0)
+            Checked(
+                day=manifest.day,
+                time=manifest.collected,
+                items=[],
+                groups=[],
+                rejected=[],
+                asked=[],
+                planned=manifest.planned,
+                blocked=0,
+            )
             if nothing
             else rules.read_model(rules.ROUND / "checked.json", Checked)
         )
         if checked.blocked is None:
             raise RoundError("checked.json is from a trial without the guard. It can't be used.")
-        decisions = (
-            rules.read_model(rules.ROUND / "decisions.json", Decisions)
-            if checked.groups
-            else Decisions(decisions=[])
-        )
+        needed = ["checked.json"] if checked.groups else []
+        if needed:
+            require_reply("decisions.json")
+        blocked = blocked_calls(rules.ROUND, "product-decider", checked.time, needed)
+        print(f"Blocked tries of product-decider to do something else: {blocked}")
+        decisions = Decisions(decisions=[])
+        if needed:
+            decisions = checked_reply(
+                "decisions.json", "product-decider", lambda path: read_all(path, manifest, checked)
+            )
         service = service_client.connect()
-        result = act(GitHub(), service, manifest, checked, decisions, options.apply)
+        before = rules.LOG.read_text(encoding="utf-8").rstrip()
+
+        def save(result: Result, finished: bool = False) -> None:
+            result.blocked = blocked
+            entry = log_entry(manifest, checked, decisions, result, finished)
+            replace_text(rules.LOG, f"{before}\n\n{entry}")
+
+        files = Files(rules.QUESTIONS, rules.ROADMAP)
+        result = act(GitHub(), service, manifest, checked, decisions, options.apply, files, save)
+        if options.apply:
+            save(result, finished=True)
+    except OSError:
+        print("Stopped: a file of the round could not be written. The log says what was done.")
+        return 1
     except (RoundError, GitHubError, ServiceError) as error:
         print(f"Stopped: {error}")
         return 1
@@ -388,7 +528,6 @@ def main(arguments: list[str] | None = None) -> int:
         if found:
             print(f"{title}:\n" + "\n".join(f"  {text}" for text in found))
     if options.apply:
-        write_log(log_entry(manifest, checked, decisions, result), rules.LOG)
         print(f"Written to {rules.LOG.relative_to(rules.ROOT).as_posix()}")
     return 1 if result.failed else 0
 

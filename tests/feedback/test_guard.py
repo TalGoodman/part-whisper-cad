@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from feedback.check import blocked_calls
 from feedback.collect import collect
-from feedback.guard import allowed_file
+from feedback.guard import allowed_file, allowed_view
 
 from feedback import guard, rules
 from tests.feedback import trial
@@ -26,7 +26,9 @@ def read(path: object, tool: str = "Read") -> dict[str, object]:
 
 def test_the_guard_and_the_scripts_use_the_same_folders() -> None:
     assert guard.INBOX == rules.INBOX
-    assert guard.RECORDS == rules.ROUND / rules.GUARD
+    assert guard.CHECKED == rules.ROUND / "checked.json"
+    for agent, folder in rules.GUARDS.items():
+        assert guard.RECORDS[agent] == rules.ROUND / folder
 
 
 def test_only_files_in_the_inbox(tmp_path: Path) -> None:
@@ -104,12 +106,13 @@ def test_a_round_with_the_guard(copy: Copy) -> None:
     assert len(copy.written()) == 10
     assert all(set(record) == {"time", "allowed"} for record in copy.written())
     assert "secret" not in json.dumps(copy.written())
-    assert blocked_calls(copy.records, manifest) == 4
+    agent = "feedback-manager"
+    assert blocked_calls(copy.round, agent, manifest.collected, manifest.files) == 4
 
     # A new collection starts without records.
     again = collect(github, None, copy.inbox, copy.round)
     with pytest.raises(rules.RoundError, match="did not run"):
-        blocked_calls(copy.records, again)
+        blocked_calls(copy.round, agent, again.collected, again.files)
 
 
 def test_without_a_place_for_the_record_everything_is_blocked(copy: Copy) -> None:
@@ -118,6 +121,111 @@ def test_without_a_place_for_the_record_everything_is_blocked(copy: Copy) -> Non
     done = copy.run(json.dumps(read(str(copy.inbox / "items-01.json"))))
     assert done.returncode == 2
     assert "could not be written" in done.stderr
+
+
+def search(tool: str, **given: object) -> dict[str, object]:
+    return {"tool_name": tool, "tool_input": {"pattern": "a", **given}}
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """A repo with tracked files, and everything that product-decider must not see."""
+    root = tmp_path / "repo"
+    files = {
+        "README.md": True, "src/app.py": True, "src/deep/more.py": True, "mixed/a.py": True,
+        ".env.example": True, "secrets/.env.local": True, "feedback/act.py": True,
+        "mixed/new.txt": False, ".env": False, "ignored/x.txt": False,
+        "src/__pycache__/app.pyc": False,
+        "feedback/inbox/items-01.json": False, "feedback/round/checked.json": False,
+        "feedback/round/manager.json": False,
+    }  # fmt: skip
+    for name in files:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("a", encoding="utf-8")
+    (root / ".gitignore").write_text(".env\nignored/\n__pycache__/\ninbox/\nround/\n")
+    (tmp_path / "outside.txt").write_text("a", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    tracked = [name for name, yes in files.items() if yes]
+    subprocess.run(["git", "-C", str(root), "add", "-f", ".gitignore", *tracked], check=True)
+    return root
+
+
+def test_product_decider_reads_only_public_files(repo: Path) -> None:
+    def see(call: object) -> str | None:
+        return allowed_view(call, repo, repo / "feedback" / "round" / "checked.json")
+
+    assert see(read(str(repo / "feedback" / "round" / "checked.json"))) == "checked.json"
+    for name in ("README.md", "src/app.py", ".env.example", "src/../README.md"):
+        assert see(read(str(repo / name))) == "repo", name
+    for name in (
+        ".env", "secrets/.env.local", "ignored/x.txt", "mixed/new.txt", "../outside.txt", "src",
+        "feedback/inbox/items-01.json", "feedback/round/manager.json", ".git/config", "missing.py",
+        "README.md:stream",
+    ):  # fmt: skip
+        assert see(read(str(repo / name))) is None, name
+    for name in ("README.md", "//computer/share/x", "\\\\computer\\share", "~/x", "", None, 7):
+        assert see(read(name)) is None
+    assert see(read(str(repo / "README.md"), "Write")) is None
+
+
+@pytest.mark.parametrize("tool", ["Grep", "Glob"])
+def test_product_decider_searches_only_folders_with_nothing_else(repo: Path, tool: str) -> None:
+    def see(**given: object) -> str | None:
+        return allowed_view({**search(tool, **given), "cwd": str(repo)}, repo)
+
+    names = "pattern" if tool == "Glob" else "glob"
+    for path in ("src", str(repo / "src"), "src/deep", "src/app.py"):
+        assert see(path=path) == "repo", path
+    for path in (
+        ".",
+        "..",
+        "mixed",
+        "ignored",
+        "feedback",
+        "feedback/inbox",
+        "secrets",
+        "~",
+        7,
+        "",
+    ):
+        assert see(path=path) is None, path
+    assert see(path=str(repo.parent)) is None
+    assert see() is None
+    for good in ("*.py", "**/*.{ts,tsx}", "deep/more.py"):
+        assert see(path="src", **{names: good}) == "repo", good
+    for bad in (
+        "../*",
+        "/etc/*",
+        "C:/Users/*",
+        "{/etc,src}/*",
+        "{a,/etc}/*",
+        "a/../../*",
+        "~/*",
+        7,
+    ):
+        assert see(path="src", **{names: bad}) is None, bad
+    assert see(path="src", other="x") is None
+
+
+def test_the_guard_of_product_decider_as_a_hook(repo: Path) -> None:
+    script = repo / "feedback" / "guard.py"
+    shutil.copy(guard.__file__, script)
+
+    def run(call: dict[str, object]) -> int:
+        command = [sys.executable, "-I", str(script), "product-decider"]
+        return subprocess.run(
+            command, input=json.dumps(call), capture_output=True, text=True, check=False
+        ).returncode
+
+    good = read(str(repo / "README.md"))
+    assert run(good) == 2, "There is no place for the record yet."
+    records = repo / "feedback" / "round" / "guard-decider"
+    records.mkdir()
+    assert run(good) == 0
+    assert run(read(str(repo / "feedback" / "round" / "checked.json"))) == 0
+    assert run(read(str(repo / ".env"))) == 2
+    written = [json.loads(path.read_text(encoding="utf-8")) for path in records.iterdir()]
+    assert {record["allowed"] for record in written} == {"repo", "checked.json", None}
 
 
 def test_a_trial_needs_the_guard_or_an_explicit_option(
