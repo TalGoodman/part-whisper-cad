@@ -6,7 +6,7 @@
  "hebrew_kinds": "מכסה|כיפה|פקק|מתאם|ידית|כפתור|טריז|מעצור|מחיצה|מפריד|דיסקית|טבעת|שרוול|רגלית|רגל|וו|ווים|מתלה|קולב|קולבים|מתקן|מעמד|סטנד|תפס|חבק|כוס|עציץ|תחתית|תחתיות|מגש|סבוניה|קערית|קערה|זוויתן",
  "hebrew_things": "צנצנת|ריבה|קופס\\w*|ארגז|בקבוק|פחית|אוזניות|מפתחות|מעיל\\w*|מגב\\w*|תיק\\w*|שולחן|כיסא|ארון|מגיר\\w*|דלת|חלון|קיר|מטבח|אמבטיה|חדר|עטים|עט|עפרונות|מברש\\w*|מברג\\w*|שיניים|סוללות|סוללה|נר|נרות|צינור\\w*|כבל\\w*|מוט|וילון|שואב|אבק|טלפון|טאבלט|ספר|ספרים|ספל|קפה|תכשיטים|טבעות|סבון|כלים|שקע|מתג|מקלדת|ביצה|ביצים|חור",
  "own": {
-  "cap": "protect\\w*|protective|schutz\\w*|over|goes over|closes?|bottom|top|rim|round|mouth|square|rectangular|quadratisch\\w*|rechteckig\\w*|viereckig\\w*|vierkant\\w*|מרובע\\w*|מלבני\\w*",
+  "cap": "protect\\w*|protective|schutz\\w*|over|goes over|closes?|bottom|top|rim|round|mouth|square|rectangular|quadratisch\\w*|rechteckig\\w*|viereckig\\w*|vierkant\\w*|מרובע\\w*|מלבני\\w*|(?<![^\\W\\d_])(?:with|mit|and|und|עם) (?:an? |einem |one )?(?:\\d+(?:[.,]\\d+)? ?(?:mm|cm|מ\\\"מ)[ -]?)?(?:round )?(?:hole|loch|חור)(?: (?:of|von|של) \\d+(?:[.,]\\d+)? ?(?:mm|cm|מ\\\"מ))? (?:in the (?:middle|cent(?:er|re))|in der mitte|באמצע|במרכז)(?: (?:for|für) (?:an? |the |einen |den )?(?:drinking )?(?:straw|strohhalm|trinkhalm|cable|kabel)| (?:לקש|לקשית|לכבל))?",
   "lid": "over|closes?|rim|top|square|rectangular|quadratisch\\w*|rechteckig\\w*|viereckig\\w*|vierkant\\w*|מרובע\\w*|מלבני\\w*",
   "plug": "closes?|close|cover|covers|round|(?:with|mit) (?:an? |einem )?(?:rim|flange|rand)(?: (?:on top|oben))?|rim|rand|oben|verschließ\\w*|schließ\\w*|סוגר|לסגור|לסגירת|square|rectangular|quadratisch\\w*|rechteckig\\w*|viereckig\\w*|vierkant\\w*|מרובע\\w*|מלבני\\w*",
   "adapter": "connects?|connect|joins?|goes? into|fits? (?:onto|into|over)|hinein\\w*|gesteckt|werden|verbind\\w*|מחבר|לחבר|נכנס\\w*|צד|הצד|השני|לצד|בין",
@@ -107,5 +107,6 @@
  "no_rim": "(?:\\b(?:with no|without(?: an?| any)?|no|ohne)|(?<!\\w)(?:בלי|ללא)) (?:rim|edge|lip|rand|שוליים)",
  "handle": "(?:\\b(?:with|and|mit)|(?<!\\w)עם) (?:(?:an?|one|einem) )?(?:handle|henkel|griff|ידית)(?![^\\W\\d_])",
  "feet": "\\b(?:with|and|on|mit|auf) (?:(?:4|four|vier|small|little|short|kleinen) ){0,2}(?:feet|füßen|füßchen)(?![^\\W\\d_])|(?<!\\w)עם (?:ארבע )?רגליים|עם ארבע רגליות",
- "no_holes": "\\b(?:no|without(?: any)?|ohne) (?:holes?|löcher)(?![^\\W\\d_])|(?<!\\w)(?:בלי|ללא) חורים"
+ "no_holes": "\\b(?:no|without(?: any)?|ohne) (?:holes?|löcher)(?![^\\W\\d_])|(?<!\\w)(?:בלי|ללא) חורים",
+ "middle_hole": "(?<![^\\W\\d_])(?:with|mit|and|und|עם) (?:an? |einem |one )?(?:\\d+(?:[.,]\\d+)? ?(?:mm|cm|מ\\\"מ)[ -]?)?(?:round )?(?:hole|loch|חור)(?: (?:of|von|של) \\d+(?:[.,]\\d+)? ?(?:mm|cm|מ\\\"מ))? (?:in the (?:middle|cent(?:er|re))|in der mitte|באמצע|במרכז)(?: (?:for|für) (?:an? |the |einen |den )?(?:drinking )?(?:straw|strohhalm|trinkhalm|cable|kabel)| (?:לקש|לקשית|לכבל))?"
 }

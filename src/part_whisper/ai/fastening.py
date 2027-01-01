@@ -59,6 +59,15 @@ def hole_for(diameter: float) -> str | None:
     return None
 
 
+_DISTANCE = re.compile(
+    r"lochabstand|\b(?:hole|screw)s?[ -](?:spacing|distance)"
+    r"|distance between (?:the )?(?:holes|screws)"
+    r"|\b(?:holes|screws) \d+(?:[.,]\d+)? ?(?:mm|cm) apart|(?:מרחק|בין) (?:בין )?ה?(?:חורים|ברגים)",
+    re.IGNORECASE,
+)
+"""A distance between holes means at least two of them."""
+
+
 def true_screws(facts: Understanding, text: str) -> list[SaidScrews]:
     """The screws that the text names. Size and count of the AI stay only where it names none."""
     if no_screws(text) or not _ANY_SCREW.search(text):
@@ -74,6 +83,8 @@ def true_screws(facts: Understanding, text: str) -> list[SaidScrews]:
             return []
         screws = [SaidScrews(said="", size=USUAL, count=min(count, 100))]
     (wanted,) = screws
+    if not count and wanted.count == 1 and _DISTANCE.search(text):
+        count = 2
     change: dict[str, Any] = {"count": min(count, 100)} if count else {}
     if known:
         size, hole = known[0]

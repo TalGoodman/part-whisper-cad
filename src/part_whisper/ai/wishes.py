@@ -40,6 +40,7 @@ ABOUT_WEIGHT = frozenset(_TEXTS["about_weight"].split())
 LESS_WEIGHT = _regex("less_weight")
 
 NO_RIM, NO_HOLES = _regex("no_rim"), _regex("no_holes")
+MIDDLE_HOLE = _regex("middle_hole")
 WITH_HANDLE, WITH_FEET = _regex("handle"), _regex("feet")
 
 # --------------------------------------------------------------------------- square things

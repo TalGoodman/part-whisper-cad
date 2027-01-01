@@ -30,6 +30,7 @@ from part_whisper.ai.things import about_thing, known_thing
 from part_whisper.ai.tidy import asks_hole, asks_rounding, asks_sunk
 from part_whisper.ai.wishes import (
     HOOKS,
+    MIDDLE_HOLE,
     NO_RIM,
     WITH_FEET,
     WITH_HANDLE,
@@ -176,7 +177,7 @@ def _cap(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     if _angular(text):
         sides = _sides(sizes, text)
         height = sizes.take(_OWN_HEIGHT)
-        if sides is None:
+        if sides is None or MIDDLE_HOLE.search(text):
             return None
         design = _Design("lid")
         design.put("box_length", sides[0], sides[0], "Width of what goes inside")
@@ -186,13 +187,21 @@ def _cap(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
         design.data["summary"] = "A cap with four sides, closed on top and open below."
         design.data["assumptions"] = ["The cap goes over the outside."]
         return design
+    middle = MIDDLE_HOLE.search(text)
+    hole = sizes.take(r"hole|bore|straw|cable|opening|inner") if middle else None
     height = sizes.take(_OWN_HEIGHT)
     thing = sizes.take(_ACROSS, first=True)
-    if thing is None:
+    if thing is None or (middle and hole is None) or (hole or 0) > 0.8 * thing:
         return None
     design = _Design("cap")
     design.put("rod", thing, thing, "Width of what goes inside")
     design.put("height", height, _round_up(min(max(12, thing * 0.25), 30)))
+    if hole:
+        design.add("hole_diameter", "Hole in the middle", hole)
+        design.put("hole_diameter", hole, hole)
+        opening = {"type": "hole", "id": "middle_hole", "on": "body.top", "at": [[0, 0]]}
+        design.data["features"].append(opening | {"diameter": "hole_diameter"})
+        design.data["summary"] = "A round cap with a hole in the middle, open below."
     return design
 
 
@@ -754,7 +763,10 @@ def usual_design(facts: Understanding, text: str) -> dict[str, Any] | None:
         return None
     if asks_sunk(text) and facts.shape != "foot":
         return None
-    if asks_hole(text) and facts.shape not in {"box", "plug", "rack"}:
+    middle = facts.shape == "cap" and MIDDLE_HOLE.search(text)
+    if asks_hole(text) and not middle and facts.shape not in {"box", "plug", "rack"}:
+        return None
+    if facts.shape == "cap" and facts.screws:
         return None
     if len(facts.screws) > 1:
         return None

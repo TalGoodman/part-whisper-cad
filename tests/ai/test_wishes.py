@@ -494,3 +494,29 @@ def test_a_round_part_for_a_square_wish_is_named() -> None:
 )
 def test_the_feet_of_a_thing_are_no_length(text: str, units: list[str | None]) -> None:
     assert [mention.unit for mention in said.mentions(text)] == units
+
+
+def test_a_distance_between_holes_means_two_screws() -> None:
+    understood = facts(
+        shape="bracket",
+        sizes=[size("hole_spacing", 96)],
+        screws=[{"said": "M4", "size": "M4", "count": 1}],
+    )
+    result = ask("Griff für eine Schublade, Lochabstand 96 mm, M4", understood)
+    assert result.recipe
+    assert [screw.count for screw in result.recipe.requirements.screws] == [2]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a lid for a jar with 80 mm outside diameter, with a 10 mm hole in the middle for a straw",
+        "Deckel für ein Glas, 80 mm, mit einem 10 mm Loch in der Mitte",
+    ],
+)
+def test_a_lid_with_a_hole_in_the_middle_is_still_a_lid(text: str) -> None:
+    result = ask(text, facts(shape="cap", sizes=[size("diameter", 80), size("hole_diameter", 10)]))
+    assert result.recipe
+    built = describe(build_part(result.recipe))
+    assert built.measurements
+    assert sorted(hole.diameter for hole in built.measurements.holes) == pytest.approx([10, 80.4])

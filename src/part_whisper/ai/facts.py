@@ -380,7 +380,9 @@ def said_count(screws: SaidScrews, text: str) -> int | None:
     """The number of holes, when the text really names it. "Spacer for M4" names none."""
     if count := said.count_before(text, said.SCREWS):
         return count
-    return screws.count if said.said_plain(screws.count, text) else None
+    # The one of "a grip for one drawer" counts no screws.
+    named = screws.count > 1 and said.said_plain(screws.count, text)
+    return screws.count if named else None
 
 
 def screw_requirement(
