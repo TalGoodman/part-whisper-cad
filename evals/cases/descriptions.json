@@ -109,6 +109,7 @@
     "checks": [
       {"check": "kind", "one_of": ["recipe"]},
       {"check": "builds"},
+      {"check": "has_feature", "any_of": ["hole"]},
       {"check": "load", "mass_kg": 2},
       {"check": "has_value", "value": 120},
       {"check": "only_locked", "values": [120]}

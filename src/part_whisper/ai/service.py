@@ -313,8 +313,8 @@ class _Service:
             # A valid part that misses a wish is still useful. The table shows what is missing.
             # Of equally good ones, the last has been through the most corrections.
             _, recipe, missing = min(reversed(best), key=lambda item: item[0])
-            left_out = "; ".join(wish.for_user for wish in missing)
-            note = f" Not done as you asked: {cut(left_out, 200)}."
+            left_out = "; ".join(wish.for_user for wish in missing if wish.for_user)
+            note = f" Not done as you asked: {cut(left_out, 200)}." if left_out else ""
         return self.result(
             "recipe",
             f"{edits.one_sentence(recipe.summary)}{note}",

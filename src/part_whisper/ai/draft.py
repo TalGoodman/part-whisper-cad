@@ -32,14 +32,17 @@ from part_whisper.ai.wording import without_claims
 from part_whisper.recipe.schema import (
     AnyFeature,
     Boss,
+    Chamfer,
     DimensionRequirement,
     FaceRef,
+    Fillet,
     Hole,
     Ident,
     Material,
     Parameter,
     Recipe,
     Requirements,
+    Rib,
 )
 
 GENERATED = ("The material is ", "The part carries ", "The load stays ", "Sizes you did not name: ")
@@ -307,6 +310,13 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
     if problems := [*_solid_holes(recipe.features), *lay_out(recipe).problems]:
         raise DraftProblem(problems[:8])
     missing = unmet(recipe, facts, text)
+    if untrue := untrue_words(draft.summary, recipe.features):
+        names = " and ".join(untrue)
+        missing.append(
+            Missing(f"the summary names {names}, but no feature makes them. Add them", "")
+        )
+        # Shown only when the AI does not correct it: never describe what the part does not have.
+        recipe = recipe.model_copy(update={"summary": f"{name}."})
     layout = lay_out(recipe)
     for screws, wanted in zip(recipe.requirements.screws, facts.screws, strict=False):
         if said_count(wanted, text) is None:
@@ -389,6 +399,30 @@ def _solid_holes(features: list[Any]) -> list[str]:
         for f in features
         if getattr(f, "operation", None) == "add" and _EMPTY.search(f.id)
     ]
+
+
+def untrue_words(summary: str, features: list[Any]) -> list[str]:
+    """Things that the summary names although no feature makes them."""
+    if re.search(r"\b(?:no|without)\b", summary, re.IGNORECASE):
+        return []
+    cuts = any(getattr(f, "operation", "") == "cut" for f in features)
+    drawn = any(f.type in {"extrude", "revolve", "pocket", "slot"} for f in features)
+    bodies = sum(getattr(f, "operation", "") == "add" for f in features)
+    made = {
+        "holes": cuts or drawn or any(isinstance(f, Hole | Boss) for f in features),
+        "countersunk holes": any(getattr(f, "style", "") == "countersunk" for f in features),
+        "a rib": bodies > 1 or drawn or any(isinstance(f, Rib) for f in features),
+        "rounded edges": drawn or any(isinstance(f, Fillet) for f in features),
+        "beveled edges": drawn or any(isinstance(f, Chamfer) for f in features),
+    }
+    words = {
+        "holes": r"\bholes?\b|\bbores?\b",
+        "countersunk holes": r"\bcountersunk\b",
+        "a rib": r"\bribs?\b",
+        "rounded edges": r"\brounded\b|\bfillet",
+        "beveled edges": r"\bbevel|\bchamfer",
+    }
+    return [n for n, w in words.items() if re.search(w, summary, re.IGNORECASE) and not made[n]]
 
 
 def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:

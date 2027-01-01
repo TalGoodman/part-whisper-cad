@@ -110,6 +110,16 @@ def test_a_small_model_that_repeats_itself_gets_another_try() -> None:
     assert "too long" in ai.asked[2].turns[-1].text
 
 
+def test_a_summary_never_names_what_the_part_does_not_have() -> None:
+    draft = plate(summary="A plate with a stiffening rib.")
+    ai = Scripted(PLATE_FACTS, draft, draft, draft)
+    result = send(ai, PLATE_TEXT)
+    assert "the summary names a rib" in ai.asked[2].turns[-1].text
+    assert result.recipe is not None
+    assert "rib" not in result.message + result.recipe.summary
+    assert "Not done" not in result.message
+
+
 def test_a_hole_that_adds_material_goes_back() -> None:
     wrong = plate()
     bore = {"type": "cylinder", "id": "shaft_hole", "diameter": 6, "length": 9, "axis": "z"}
@@ -121,7 +131,7 @@ def test_a_hole_that_adds_material_goes_back() -> None:
 
 @pytest.mark.parametrize("height", ["40", "thickness + 37"])
 def test_a_size_of_the_body_that_was_not_declared_is_understood(height: str) -> None:
-    draft = plate()
+    draft = plate(summary="A plate.")
     draft["features"][0]["size"][2] = height
     hole = next(f for f in draft["features"] if f["type"] == "hole")
     hole |= {"on": "body.back", "at": [[0, "height / 2 - 10"]], "depth": "through"}
@@ -294,7 +304,7 @@ def test_a_declared_size_is_used_even_when_the_ai_writes_the_number() -> None:
     fillet = {"type": "fillet", "id": "rounding", "edges": edges, "radius": "6"}
     radius = {"id": "round_size", "label": "Rounding", "value": 6, "unit": "mm", "asked": "no"}
     answer = change({"op": "add_feature", "feature": fillet, "parameters": [radius]}, message="x")
-    result = send(Scripted(answer), "round it with 6 mm", recipe=cover_plate())
+    result = send(Scripted(answer), "round it with 6 mm", recipe=cover_plate(summary="A plate."))
     assert result.recipe is not None
     added = next(p for p in result.recipe.parameters if p.id == "round_size")
     assert (added.value, added.source) == (6, "user")
