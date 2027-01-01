@@ -1,0 +1,364 @@
+"""The stress calculation: mesh with Netgen, equations with scikit-fem and pyamg.
+
+Linear static calculation with second-order tetrahedra. All lengths in mm, forces in N, so that
+stresses come out in MPa.
+
+Owner: engineering-checks.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import netgen.meshing as netgen
+import numpy as np
+import pyamg
+import scipy.sparse as sparse
+from netgen.occ import OCCGeometry
+from numpy.typing import NDArray
+from pyamg.multilevel import MultilevelSolver
+from pyamg.relaxation.smoothing import change_smoothers
+from scipy.spatial import cKDTree
+from skfem import Basis, ElementTetP2, FacetBasis, MeshTet
+
+from part_whisper.checks.solid import Surface
+
+Array = NDArray[np.float64]
+Ints = NDArray[np.int64]
+
+netgen.SetMessageImportance(0)
+
+SOLVER_TOLERANCE = 1e-5
+MAX_STEPS = 400
+VOIGT = ((0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1))
+
+
+class CalculationError(RuntimeError):
+    """The stress can't be calculated. The message is written for the user."""
+
+
+# --------------------------------------------------------------------------------- mesh
+
+
+@dataclass(slots=True)
+class SolidMesh:
+    mesh: MeshTet
+    facets: Ints
+    """Numbers of the outer facets in `mesh`"""
+    facet_face: Ints
+    """Number of the face of the solid for each outer facet"""
+
+    @property
+    def elements(self) -> int:
+        return int(self.mesh.t.shape[1])
+
+
+@dataclass(slots=True)
+class SizeRule:
+    """Wanted element size at points of the part, and the size everywhere else."""
+
+    largest: float
+    points: Array
+    sizes: Array
+
+    def scaled(self, factor: float) -> SizeRule:
+        return SizeRule(self.largest * factor, self.points, self.sizes * factor)
+
+
+class Mesher:
+    """Keeps the geometry for Netgen, so that it is handed over only once."""
+
+    def __init__(self, solid: Any, surface: Surface) -> None:
+        # CadQuery and Netgen bring their own copy of Open CASCADE, so the shape goes by file.
+        with tempfile.TemporaryDirectory(prefix="part-whisper-") as folder:
+            path = Path(folder) / "part.brep"
+            solid.exportBrep(str(path))
+            self._geometry = OCCGeometry(str(path))
+        self._face_numbers = self._match(surface)
+
+    def _match(self, surface: Surface) -> Ints:
+        """Netgen face number to our face number, by position and area."""
+        ours = np.array([(*face.Center().toTuple(), face.Area()) for face in surface.faces])
+        numbers = []
+        for face in self._geometry.shape.faces:
+            centre = face.center
+            theirs = np.array([centre.x, centre.y, centre.z, face.mass])
+            away = np.abs(ours - theirs).max(axis=1)
+            best = int(np.argmin(away))
+            if away[best] > 1e-2 + 1e-4 * abs(theirs[3]):
+                raise CalculationError("The part could not be handed to the mesh generator.")
+            numbers.append(best)
+        return np.array(numbers, dtype=np.int64)
+
+    def mesh(self, rule: SizeRule) -> SolidMesh:
+        parameters = netgen.MeshingParameters(maxh=rule.largest, grading=0.35)
+        for point, size in zip(rule.points, rule.sizes, strict=True):
+            parameters.RestrictH(float(point[0]), float(point[1]), float(point[2]), float(size))
+        try:
+            raw = self._geometry.GenerateMesh(mp=parameters)
+        except Exception as error:
+            raise CalculationError("The part could not be divided into small elements.") from error
+        points = raw.Coordinates().astype(np.float64)
+        volume = raw.Elements3D().NumPy()
+        outside = raw.Elements2D().NumPy()
+        if not len(volume):
+            raise CalculationError("The part could not be divided into small elements.")
+        tets = volume["nodes"][:, :4].astype(np.int64) - 1
+        corners = np.sort(outside["nodes"][:, :3].astype(np.int64) - 1, axis=1)
+        faces = self._face_numbers[
+            np.array([face.surfnr - 1 for face in raw.FaceDescriptors()], dtype=np.int64)[
+                outside["index"].astype(np.int64) - 1
+            ]
+        ]
+        mesh = MeshTet(np.ascontiguousarray(points.T), np.ascontiguousarray(tets.T))
+        order = np.sort(mesh.facets, axis=0).T
+        big = np.int64(len(points) + 1)
+        keys = (order[:, 0] * big + order[:, 1]) * big + order[:, 2]
+        wanted = (corners[:, 0] * big + corners[:, 1]) * big + corners[:, 2]
+        sorting = np.argsort(keys)
+        place = np.searchsorted(keys[sorting], wanted)
+        facets = sorting[np.minimum(place, len(keys) - 1)]
+        if not np.array_equal(keys[facets], wanted):
+            raise CalculationError("The mesh of the part has gaps.")
+        return SolidMesh(mesh, facets, faces)
+
+
+# -------------------------------------------------------------------------- calculation
+
+
+@dataclass(slots=True)
+class Load:
+    """A force in newtons, spread over the faces in proportion to `share` (0 to 1 per point)."""
+
+    faces: Sequence[int]
+    force: Array
+    share: Callable[[Array], Array]
+
+
+@dataclass(slots=True)
+class Solution:
+    solid_mesh: SolidMesh
+    nodes: Array
+    """Position of every node (corners first, then the middle of every element edge)"""
+    element_nodes: Ints
+    displacement: Array
+    """mm, per node"""
+    element_stress: Array
+    """MPa, element x 4 corners x 6 (xx yy zz yz xz xy). Linear inside an element."""
+    node_stress: Array
+    """MPa, per node, averaged over the elements around it"""
+    steps: int
+    held: Ints
+
+    def stress_at(self, points: Array) -> Array:
+        """Stress at points inside the part, straight from the element each one lies in."""
+        mesh = self.solid_mesh.mesh
+        corners = mesh.p.T[mesh.t.T]
+        tree = cKDTree(corners.mean(axis=1))
+        count = min(40, len(corners))
+        _, near = tree.query(points, k=count)
+        near = near.reshape(len(points), count)
+        origin = corners[:, 0]
+        inverse = np.linalg.inv(np.swapaxes(corners[:, 1:] - origin[:, None], 1, 2))
+        local = np.einsum("pkij,pkj->pki", inverse[near], points[:, None] - origin[near])
+        weights = np.concatenate([1 - local.sum(-1, keepdims=True), local], axis=-1)
+        best = np.argmax(weights.min(axis=-1), axis=1)
+        rows = np.arange(len(points))
+        share = np.clip(weights[rows, best], 0, None)
+        share /= share.sum(axis=1, keepdims=True)
+        return np.einsum("pc,pcs->ps", share, self.element_stress[near[rows, best]])
+
+
+def solve(solid_mesh: SolidMesh, held: Sequence[int], load: Load, e: float, nu: float) -> Solution:
+    """Hold the faces `held`, pull with `load`, and return bending and stress."""
+    mesh = solid_mesh.mesh
+    basis = Basis(mesh, ElementTetP2(), intorder=2)
+    nodes = np.asarray(basis.doflocs.T)
+    numbers = np.asarray(basis.element_dofs.T, dtype=np.int64)
+    gradients = np.stack([np.asarray(field[0].grad) for field in basis.basis])
+    lam, mu = e * nu / ((1 + nu) * (1 - 2 * nu)), e / (2 * (1 + nu))
+
+    fixed_facets = solid_mesh.facets[np.isin(solid_mesh.facet_face, list(held))]
+    if not len(fixed_facets):
+        raise CalculationError("The face that holds the part was not found.")
+    fixed = np.unique(np.asarray(basis.get_dofs(fixed_facets).all(), dtype=np.int64))
+    free = np.setdiff1d(np.arange(len(nodes)), fixed)
+    renumber = np.full(len(nodes), -1, dtype=np.int64)
+    renumber[free] = np.arange(len(free))
+
+    stiffness = _assemble(gradients, np.asarray(basis.dx), renumber[numbers], len(free), lam, mu)
+    force = _force(solid_mesh, load, len(nodes))
+    moved = np.zeros_like(nodes)
+    moved[free], steps = _solve(stiffness, force[free], nodes, free, np.asarray(mesh.edges))
+    element_stress = _stress(mesh, moved[numbers], lam, mu)
+    node_stress = _average(element_stress, numbers, mesh, len(nodes))
+    return Solution(solid_mesh, nodes, numbers, moved, element_stress, node_stress, steps, fixed)
+
+
+def _assemble(gradients: Array, dx: Array, rows: Ints, size: int, lam: float, mu: float) -> Any:
+    """Stiffness matrix in blocks of 3 x 3, without the nodes that are held."""
+    shapes, _, elements, _ = gradients.shape
+    first: list[Ints] = []
+    blocks: list[Array] = []
+    step = 20_000
+    for begin in range(0, elements, step):
+        part = slice(begin, begin + step)
+        grad = gradients[:, :, part].transpose(2, 0, 1, 3)
+        count = len(grad)
+        flat = grad.reshape(count, shapes * 3, -1)
+        outer = np.matmul(flat * dx[part][:, None, :], flat.transpose(0, 2, 1))
+        outer = outer.reshape(count, shapes, 3, shapes, 3).transpose(0, 1, 3, 2, 4)
+        block = lam * outer + mu * outer.swapaxes(-1, -2)
+        trace = mu * np.trace(outer, axis1=-2, axis2=-1)
+        for axis in range(3):
+            block[..., axis, axis] += trace
+        number = rows[part]
+        row = np.repeat(number, shapes, axis=1)
+        column = np.tile(number, (1, shapes))
+        keep = (row >= 0) & (column >= 0)
+        first.append(row[keep] * size + column[keep])
+        blocks.append(block.reshape(count, -1, 9)[keep])
+    keys, place = np.unique(np.concatenate(first), return_inverse=True)
+    values = np.concatenate(blocks)
+    data = np.stack(
+        [np.bincount(place, weights=values[:, k], minlength=len(keys)) for k in range(9)], axis=1
+    )
+    start = np.searchsorted(keys // size, np.arange(size + 1))
+    return sparse.bsr_matrix(
+        (data.reshape(-1, 3, 3), (keys % size).astype(np.int32), start.astype(np.int32)),
+        shape=(3 * size, 3 * size),
+    )
+
+
+def _force(solid_mesh: SolidMesh, load: Load, count: int) -> Array:
+    facets = solid_mesh.facets[np.isin(solid_mesh.facet_face, list(load.faces))]
+    if not len(facets):
+        raise CalculationError("The face that carries the load was not found.")
+    basis = FacetBasis(solid_mesh.mesh, ElementTetP2(), facets=facets, quadrature=_fine_points(6))
+    where = np.asarray(basis.global_coordinates().value)
+    share = load.share(where.reshape(3, -1).T).reshape(where.shape[1:])
+    weight = share * np.asarray(basis.dx)
+    area = weight.sum()
+    if area <= 0:
+        raise CalculationError("The loaded part of the face is too small.")
+    nodal = np.zeros(count)
+    for number, field in zip(basis.element_dofs, basis.basis, strict=True):
+        np.add.at(nodal, number, (np.asarray(field[0].value) * weight).sum(axis=1))
+    return nodal[:, None] * load.force[None, :] / area
+
+
+def _fine_points(parts: int) -> tuple[Array, Array]:
+    """Centres of parts x parts small triangles, because the load ends inside an element."""
+    points = []
+    for i in range(parts):
+        for j in range(parts - i):
+            points.append(((i + 1 / 3) / parts, (j + 1 / 3) / parts))
+            if i + j < parts - 1:
+                points.append(((i + 2 / 3) / parts, (j + 2 / 3) / parts))
+    return np.array(points).T, np.full(len(points), 0.5 / len(points))
+
+
+def _solve(matrix: Any, force: Array, nodes: Array, free: Ints, edges: Ints) -> tuple[Array, int]:
+    """Conjugate gradients with multigrid: first from ten to four nodes per element, then pyamg.
+
+    The first step makes the calculation about three times faster than pyamg alone.
+    """
+    corners = len(nodes) - edges.shape[1]
+    free_corners = free[free < corners]
+    coarse = np.full(len(nodes), -1, dtype=np.int64)
+    coarse[free_corners] = np.arange(len(free_corners))
+    fine = np.full(len(nodes), -1, dtype=np.int64)
+    fine[free] = np.arange(len(free))
+    middles = corners + np.arange(edges.shape[1])
+    rows, columns = [fine[free_corners]], [coarse[free_corners]]
+    values = [np.ones(len(free_corners))]
+    for end in edges:
+        keep = (fine[middles] >= 0) & (coarse[end] >= 0)
+        rows.append(fine[middles][keep])
+        columns.append(coarse[end][keep])
+        values.append(np.full(int(keep.sum()), 0.5))
+    place = (np.concatenate(rows), np.concatenate(columns))
+    spread = sparse.csr_matrix(
+        (np.concatenate(values), place), shape=(len(free), len(free_corners))
+    )
+    up = sparse.bsr_matrix(sparse.kron(spread, np.eye(3), format="bsr"), blocksize=(3, 3))
+    down = sparse.bsr_matrix(sparse.csr_matrix(up.T), blocksize=(3, 3))
+    small = sparse.bsr_matrix(sparse.csr_matrix(down @ matrix @ up), blocksize=(3, 3))
+
+    levels = pyamg.smoothed_aggregation_solver(
+        small,
+        B=_rigid_movements(nodes[free_corners]),
+        strength=("symmetric", {"theta": 0.0}),
+        smooth=("jacobi", {"omega": 4.0 / 3.0}),
+        max_coarse=500,
+    ).levels
+    first = MultilevelSolver.Level()
+    first.A, first.P, first.R = matrix, up, down
+    solver = MultilevelSolver([first, *levels], coarse_solver="pinv")
+    smoother = [("block_gauss_seidel", {"sweep": "symmetric"})]
+    change_smoothers(solver, smoother, smoother)
+    history: list[float] = []
+    answer = solver.solve(
+        force.ravel(), tol=SOLVER_TOLERANCE, accel="cg", maxiter=MAX_STEPS, residuals=history
+    )
+    left = np.linalg.norm(force.ravel() - matrix @ answer) / np.linalg.norm(force)
+    if not np.isfinite(left) or left > 1e-3:
+        raise CalculationError("The stress calculation did not reach a result.")
+    return answer.reshape(-1, 3), len(history) - 1
+
+
+def _rigid_movements(nodes: Array) -> Array:
+    """Three shifts and three turns. They need no force, and multigrid has to know them."""
+    x, y, z = (nodes - nodes.mean(axis=0)).T / np.ptp(nodes, axis=0).max()
+    rigid = np.zeros((len(nodes), 3, 6))
+    for axis in range(3):
+        rigid[:, axis, axis] = 1
+    rigid[:, 0, 3], rigid[:, 1, 3] = -y, x
+    rigid[:, 1, 4], rigid[:, 2, 4] = -z, y
+    rigid[:, 2, 5], rigid[:, 0, 5] = -x, z
+    return rigid.reshape(-1, 6)
+
+
+def _stress(mesh: MeshTet, moved: Array, lam: float, mu: float) -> Array:
+    """Stress at the four corners of every element, from the movement of its ten nodes."""
+    corners = mesh.p.T[mesh.t.T]
+    inverse = np.linalg.inv(np.swapaxes(corners[:, 1:] - corners[:, :1], 1, 2))
+    element = ElementTetP2()
+    at = np.array([[0.0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
+    local = np.stack([np.asarray(element.lbasis(at, i)[1]) for i in range(10)])
+    stress = np.empty((len(corners), 4, 6))
+    for corner in range(4):
+        slope = np.einsum("nak,aj->nkj", moved, local[:, :, corner])
+        slope = np.matmul(slope, inverse)
+        strain = (slope + slope.swapaxes(1, 2)) / 2
+        pressure = lam * np.trace(strain, axis1=1, axis2=2)
+        for k, (i, j) in enumerate(VOIGT):
+            stress[:, corner, k] = 2 * mu * strain[:, i, j] + (pressure if i == j else 0)
+    return stress
+
+
+def _average(stress: Array, numbers: Ints, mesh: MeshTet, count: int) -> Array:
+    """Stress per node: mean of the elements around it, weighted by their volume."""
+    corners = mesh.p.T[mesh.t.T]
+    volume = np.abs(np.linalg.det(corners[:, 1:] - corners[:, :1])) / 6
+    refdom = ElementTetP2().doflocs
+    weights = np.column_stack([1 - refdom.sum(axis=1), refdom])
+    at_nodes = np.einsum("ac,ecs->eas", weights, stress)
+    total = np.bincount(numbers.ravel(), np.repeat(volume, 10), minlength=count)
+    result = np.empty((count, 6))
+    for k in range(6):
+        weighted = (at_nodes[:, :, k] * volume[:, None]).ravel()
+        result[:, k] = np.bincount(numbers.ravel(), weighted, minlength=count) / total
+    return result
+
+
+def von_mises(stress: Array) -> Array:
+    """One comparison value for a stress state (xx yy zz yz xz xy)."""
+    xx, yy, zz, yz, xz, xy = np.moveaxis(stress, -1, 0)
+    return np.sqrt(
+        0.5 * ((xx - yy) ** 2 + (yy - zz) ** 2 + (zz - xx) ** 2) + 3 * (yz**2 + xz**2 + xy**2)
+    )
