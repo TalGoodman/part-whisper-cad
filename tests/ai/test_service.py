@@ -119,6 +119,26 @@ def test_a_hole_that_adds_material_goes_back() -> None:
     assert "shaft_hole adds material" in ai.asked[2].turns[-1].text
 
 
+@pytest.mark.parametrize("height", ["40", "thickness + 37"])
+def test_a_size_of_the_body_that_was_not_declared_is_understood(height: str) -> None:
+    draft = plate()
+    draft["features"][0]["size"][2] = height
+    hole = next(f for f in draft["features"] if f["type"] == "hole")
+    hole |= {"on": "body.back", "at": [[0, "height / 2 - 10"]], "depth": "through"}
+    draft["features"] = [draft["features"][0], hole]
+    ai = Scripted(facts(shape="plate"), draft)
+    result = send(ai, "a plate that stands upright")
+    assert result.kind == "recipe"
+    assert ("height" in values(result.recipe)) == (height == "40")
+
+
+def test_the_words_of_the_user_decide_about_a_special_use() -> None:
+    ai = Scripted(facts(shape="plate", special_use="medical"), plate())
+    result = send(ai, "a plate to hang a swing")
+    assert result.recipe is not None
+    assert result.recipe.requirements.special_use == "holds_people"
+
+
 def test_small_slips_are_repaired_without_asking_again() -> None:
     draft = plate()
     draft["parameters"][0] |= {"value": "70", "unit": "millimeters"}

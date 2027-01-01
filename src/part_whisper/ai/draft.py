@@ -165,6 +165,48 @@ def give_sliders(
     return result, parameters
 
 
+def name_body_sizes(
+    features: list[Any], parameters: list[DraftParameter], text: str
+) -> tuple[list[Any], list[DraftParameter]]:
+    """Explain names such as "height" that the AI uses but never declares.
+
+    They mean that size of the first body. A plain number there becomes the missing parameter. A
+    formula takes the place of the name, so that both stay connected.
+    """
+    known = {parameter.id for parameter in parameters}
+    unknown = set().union(*(names_used(feature) for feature in features)) - known
+    sizes = {SIZE_FIELDS[p]: v for p, v in expressions(features[0]) if p in SIZE_FIELDS}
+    parameters = list(parameters)
+    meaning: dict[str, str] = {}
+    for name in sorted(unknown & sizes.keys()):
+        number = _plain_number(sizes[name])
+        if number is None:
+            if not set(_WORD.findall(str(sizes[name]))) & unknown:
+                meaning[name] = f"({sizes[name]})"
+        elif number > 0:
+            asked = "exact" if said.said_length(number, text) else "no"
+            label = name.capitalize()
+            parameters.append(DraftParameter(id=name, label=label, value=number, asked=asked))
+    if not meaning:
+        return features, parameters
+
+    def explain(value: Any) -> Any:
+        if isinstance(value, list):
+            return [explain(item) for item in value]
+        return _WORD.sub(lambda m: meaning.get(m[0], m[0]), value) if type(value) is str else value
+
+    result: list[Any] = []
+    for feature in features:
+        fields = {path.partition(".")[0] for path, _ in expressions(feature)}
+        data = feature.model_dump()
+        changed = {k: explain(v) for k, v in data.items() if k in fields and k != "edges"}
+        result.append(type(feature).model_validate(data | changed))
+    return result, parameters
+
+
+_WORD = re.compile(r"[a-z_][a-z0-9_]*")
+
+
 def _plain_number(value: float | str) -> float | None:
     """The number, also when the AI wrote it as text. None for a formula."""
     try:
@@ -236,7 +278,8 @@ def complete(draft: Draft, facts: Understanding, text: str) -> tuple[Recipe, lis
 
     Raises DraftProblem when the draft makes no valid part. The messages are for the AI.
     """
-    features, drafts = give_sliders(draft.features, draft.parameters, text)
+    features, drafts = name_body_sizes(draft.features, draft.parameters, text)
+    features, drafts = give_sliders(features, drafts, text)
     used = set().union(*(names_used(feature) for feature in features))
     drafts = [parameter for parameter in drafts if parameter.id in used]
     if not drafts:
@@ -324,7 +367,8 @@ def _requirements(features: list[Any], facts: Understanding, text: str) -> Requi
         no_supports=facts.no_supports,
         material=facts.material or "PLA",
         material_source="user" if facts.material else "assumed",
-        special_use=facts.special_use or special_use_in(text),
+        # The words of the user are surer than the label that the AI chose.
+        special_use=special_use_in(text) or facts.special_use,
     )
 
 
