@@ -45,10 +45,8 @@ def python_packages() -> dict[str, str]:
     return found
 
 
-def web_packages() -> dict[str, str]:
-    lock = ROOT / "web" / "package-lock.json"
-    if not lock.exists():
-        return {}
+def npm_packages(folder: str) -> dict[str, str]:
+    lock = ROOT / folder / "package-lock.json"
     packages = json.loads(lock.read_text(encoding="utf-8"))["packages"]
     return {
         path.rsplit("node_modules/", 1)[-1]: str(entry.get("license", "unknown"))
@@ -58,7 +56,11 @@ def web_packages() -> dict[str, str]:
 
 
 def main() -> int:
-    groups = {"Python": python_packages(), "Web": web_packages()}
+    groups = {
+        "Python": python_packages(),
+        "Web": npm_packages("web"),
+        "Anonymous feedback service, only for development": npm_packages("feedback/service"),
+    }
     bad = [
         f"{name}: {text}"
         for packages in groups.values()
