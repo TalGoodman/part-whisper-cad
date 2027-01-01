@@ -1,0 +1,370 @@
+{
+ "info": {
+  "id": "pegboard_hook",
+  "name": "Pegboard hook",
+  "category": "Hooks",
+  "description": "A hook for a pegboard with 6.35 mm holes, 25.4 mm apart, holding 1 kg.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Pegboard hook",
+  "summary": "A hook with two pegs. The upper peg has a lip that holds it behind the board.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "thickness",
+    "label": "Hook width",
+    "value": 4.4,
+    "unit": "mm",
+    "min": 3,
+    "max": 4.6,
+    "step": 0.1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "x"
+    }
+   },
+   {
+    "id": "spacing",
+    "label": "Hole spacing",
+    "value": 25.4,
+    "unit": "mm",
+    "min": 25,
+    "max": 25.8,
+    "step": 0.1,
+    "group": "Board",
+    "source": "user",
+    "measure": null
+   },
+   {
+    "id": "board",
+    "label": "Board thickness",
+    "value": 4,
+    "unit": "mm",
+    "min": 3,
+    "max": 7,
+    "step": 0.1,
+    "group": "Board",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "peg",
+    "label": "Peg height",
+    "value": 4.4,
+    "unit": "mm",
+    "min": 3,
+    "max": 4.6,
+    "step": 0.1,
+    "group": "Board",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_2",
+      "body.edge_4"
+     ]
+    }
+   },
+   {
+    "id": "lip",
+    "label": "Lip height",
+    "value": 4,
+    "unit": "mm",
+    "min": 2,
+    "max": 5,
+    "step": 0.1,
+    "group": "Board",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_8",
+      "body.edge_10"
+     ]
+    }
+   },
+   {
+    "id": "reach",
+    "label": "Reach",
+    "value": 40,
+    "unit": "mm",
+    "min": 25,
+    "max": 80,
+    "step": 1,
+    "group": "Hook",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "plate",
+    "label": "Plate thickness",
+    "value": 7,
+    "unit": "mm",
+    "min": 5,
+    "max": 12,
+    "step": 0.5,
+    "group": "Hook",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_5",
+      "body.edge_13"
+     ]
+    }
+   },
+   {
+    "id": "tip_height",
+    "label": "Tip height",
+    "value": 12,
+    "unit": "mm",
+    "min": 5,
+    "max": 20,
+    "step": 0.5,
+    "group": "Hook",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_14",
+      "body.edge_16"
+     ]
+    }
+   },
+   {
+    "id": "tip",
+    "label": "Tip thickness",
+    "value": 5,
+    "unit": "mm",
+    "min": 3,
+    "max": 8,
+    "step": 0.5,
+    "group": "Hook",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_15",
+      "body.edge_17"
+     ]
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "yz",
+    "length": "thickness",
+    "offset": "-thickness / 2",
+    "outline": {
+     "start": [
+      0,
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "10 - peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board + 1",
+        "10 - peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board + 1",
+        "10 + peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "10 + peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "10 + spacing - peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board + 0.6 + peg",
+        "10 + spacing - peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board + 0.6 + peg",
+        "10 + spacing + peg / 2 + lip"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board + 0.6",
+        "10 + spacing + peg / 2 + lip"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "board + 0.6",
+        "10 + spacing + peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "10 + spacing + peg / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "10 + spacing + peg / 2 + 5"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-plate",
+        "10 + spacing + peg / 2 + 5"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-plate",
+        "14"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "tip - reach",
+        "14"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "tip - reach",
+        "14 + tip_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-reach",
+        "14 + tip_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-reach",
+        "14 - 6"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "lip_rounding",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_6",
+       "body.edge_7"
+      ]
+     }
+    ],
+    "radius": 2.5
+   },
+   {
+    "id": "inner_corner",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_13",
+       "body.edge_14"
+      ]
+     }
+    ],
+    "radius": 3
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_5",
+    "body.edge_9"
+   ],
+   "load": [
+    "body.edge_14"
+   ]
+  },
+  "requirements": {
+   "load": {
+    "said": "holding 1 kg",
+    "mass_kg": 1,
+    "area": "outer_third",
+    "constant": true,
+    "source": "user"
+   },
+   "dimensions": [
+    {
+     "said": "6.35 mm holes",
+     "label": "Peg fits the hole (side)",
+     "measure": {
+      "kind": "distance",
+      "between": [
+       "body.edge_2",
+       "body.edge_4"
+      ]
+     },
+     "at_most": 4.6
+    },
+    {
+     "said": "6.35 mm holes",
+     "label": "Peg fits the hole (width)",
+     "measure": {
+      "kind": "size",
+      "axis": "x"
+     },
+     "at_most": 4.6
+    }
+   ],
+   "no_supports": true,
+   "material": "PETG"
+  },
+  "assumptions": [
+   "The board is 4 mm thick.",
+   "The pegs are square. Their diagonal of 6.2 mm fits into a round 6.35 mm hole.",
+   "The material is PETG."
+  ]
+ }
+}

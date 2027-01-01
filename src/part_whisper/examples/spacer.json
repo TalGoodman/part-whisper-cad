@@ -1,0 +1,131 @@
+{
+ "info": {
+  "id": "spacer",
+  "name": "Spacer",
+  "category": "Machine parts",
+  "description": "A round spacer, 10 mm long and 10 mm wide, for an M5 screw.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Spacer",
+  "summary": "A short tube with slightly beveled ends.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "outer_diameter",
+    "label": "Outer diameter",
+    "value": 10,
+    "unit": "mm",
+    "min": 9,
+    "max": 30,
+    "step": 0.5,
+    "group": "Size",
+    "source": "user",
+    "measure": {
+     "kind": "diameter",
+     "feature": "body"
+    }
+   },
+   {
+    "id": "length",
+    "label": "Length",
+    "value": 10,
+    "unit": "mm",
+    "min": 3,
+    "max": 80,
+    "step": 0.5,
+    "group": "Size",
+    "source": "user",
+    "measure": {
+     "kind": "size",
+     "axis": "z"
+    }
+   },
+   {
+    "id": "hole_diameter",
+    "label": "Screw hole",
+    "value": 5.5,
+    "unit": "mm",
+    "min": 5.3,
+    "max": 5.8,
+    "step": 0.1,
+    "group": "Screw",
+    "source": "standard",
+    "measure": {
+     "kind": "diameter",
+     "feature": "screw_hole"
+    }
+   },
+   {
+    "id": "bevel",
+    "label": "Bevel",
+    "value": 0.5,
+    "unit": "mm",
+    "min": 0.2,
+    "max": 1,
+    "step": 0.1,
+    "group": "Edges",
+    "source": "assumed",
+    "measure": {
+     "kind": "radius",
+     "feature": "bevels"
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "cylinder",
+    "diameter": "outer_diameter",
+    "length": "length"
+   },
+   {
+    "id": "bevels",
+    "type": "chamfer",
+    "edges": [
+     {
+      "kind": "around",
+      "face": "body.top"
+     },
+     {
+      "kind": "around",
+      "face": "body.bottom"
+     }
+    ],
+    "size": "bevel"
+   },
+   {
+    "id": "screw_hole",
+    "type": "hole",
+    "on": "body.top",
+    "diameter": "hole_diameter",
+    "for_screw": "M5"
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.bottom"
+   ],
+   "load": []
+  },
+  "requirements": {
+   "screws": [
+    {
+     "said": "for an M5 screw",
+     "size": "M5",
+     "count": 1,
+     "holes": [
+      "screw_hole"
+     ]
+    }
+   ],
+   "no_supports": true,
+   "material": "PLA"
+  },
+  "assumptions": [
+   "The material is PLA.",
+   "The ends have a small bevel, so the edges are not sharp."
+  ]
+ }
+}

@@ -1,0 +1,373 @@
+{
+ "info": {
+  "id": "hook",
+  "name": "Coat hook",
+  "category": "Hooks",
+  "description": "A coat hook for the wall, holding 3 kg, with two M4 countersunk screws.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Coat hook",
+  "summary": "A hook with a wall plate, an arm that gets thicker toward the wall, and a raised tip.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "width",
+    "label": "Width",
+    "value": 20,
+    "unit": "mm",
+    "min": 14,
+    "max": 40,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "x"
+    }
+   },
+   {
+    "id": "height",
+    "label": "Height",
+    "value": 90,
+    "unit": "mm",
+    "min": 80,
+    "max": 140,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "z"
+    }
+   },
+   {
+    "id": "reach",
+    "label": "Reach",
+    "value": 40,
+    "unit": "mm",
+    "min": 30,
+    "max": 60,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "y"
+    }
+   },
+   {
+    "id": "plate",
+    "label": "Plate thickness",
+    "value": 6,
+    "unit": "mm",
+    "min": 4,
+    "max": 12,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_1",
+      "body.edge_3"
+     ]
+    }
+   },
+   {
+    "id": "arm_height",
+    "label": "Arm above lower end",
+    "value": 25,
+    "unit": "mm",
+    "min": 20,
+    "max": 35,
+    "step": 1,
+    "group": "Arm",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "arm_thickness",
+    "label": "Arm thickness at the tip",
+    "value": 10,
+    "unit": "mm",
+    "min": 5,
+    "max": 15,
+    "step": 0.5,
+    "group": "Arm",
+    "source": "assumed",
+    "measure": null
+   },
+   {
+    "id": "tip_height",
+    "label": "Tip height",
+    "value": 15,
+    "unit": "mm",
+    "min": 8,
+    "max": 25,
+    "step": 0.5,
+    "group": "Arm",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_4",
+      "body.edge_6"
+     ]
+    }
+   },
+   {
+    "id": "tip_thickness",
+    "label": "Tip thickness",
+    "value": 6,
+    "unit": "mm",
+    "min": 3,
+    "max": 10,
+    "step": 0.5,
+    "group": "Arm",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_5",
+      "body.edge_7"
+     ]
+    }
+   },
+   {
+    "id": "inner_radius",
+    "label": "Inner rounding",
+    "value": 4,
+    "unit": "mm",
+    "min": 1,
+    "max": 6,
+    "step": 0.5,
+    "group": "Edges",
+    "source": "assumed",
+    "measure": {
+     "kind": "radius",
+     "feature": "arm_corner"
+    }
+   },
+   {
+    "id": "hole_diameter",
+    "label": "Screw hole",
+    "value": 4.5,
+    "unit": "mm",
+    "min": 4.3,
+    "max": 4.8,
+    "step": 0.1,
+    "group": "Screws",
+    "source": "standard",
+    "measure": {
+     "kind": "diameter",
+     "feature": "screw_holes"
+    }
+   },
+   {
+    "id": "hole_top",
+    "label": "Upper hole to top edge",
+    "value": 10,
+    "unit": "mm",
+    "min": 8,
+    "max": 15,
+    "step": 0.5,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "to_face",
+     "feature": "screw_holes",
+     "position": 1,
+     "face": "body.edge_2"
+    }
+   },
+   {
+    "id": "hole_gap",
+    "label": "Distance between holes",
+    "value": 25,
+    "unit": "mm",
+    "min": 15,
+    "max": 28,
+    "step": 0.5,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "spacing",
+     "feature": "screw_holes",
+     "first": 1,
+     "second": 2
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "yz",
+    "length": "width",
+    "offset": "-width / 2",
+    "outline": {
+     "start": [
+      0,
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-plate",
+        "height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-plate",
+        "arm_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "tip_thickness - reach",
+        "arm_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "tip_thickness - reach",
+        "arm_height + tip_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-reach",
+        "arm_height + tip_height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-reach",
+        "arm_height - arm_thickness"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "arm_corner",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_3",
+       "body.edge_4"
+      ]
+     }
+    ],
+    "radius": "inner_radius"
+   },
+   {
+    "id": "tip_corner",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_4",
+       "body.edge_5"
+      ]
+     }
+    ],
+    "radius": "min(inner_radius, 3)"
+   },
+   {
+    "id": "tip_rounding",
+    "type": "fillet",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_5",
+       "body.edge_6"
+      ]
+     },
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_6",
+       "body.edge_7"
+      ]
+     }
+    ],
+    "radius": "tip_thickness * 0.3"
+   },
+   {
+    "id": "screw_holes",
+    "type": "hole",
+    "on": "body.edge_3",
+    "at": [
+     [
+      0,
+      "(height - arm_height) / 2 - hole_top"
+     ],
+     [
+      0,
+      "(height - arm_height) / 2 - hole_top - hole_gap"
+     ]
+    ],
+    "diameter": "hole_diameter",
+    "style": "countersunk",
+    "head_diameter": "hole_diameter * 2",
+    "head_angle": 90,
+    "for_screw": "M4"
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_1"
+   ],
+   "load": [
+    "body.edge_4"
+   ]
+  },
+  "requirements": {
+   "load": {
+    "said": "holding 3 kg",
+    "mass_kg": 3,
+    "area": "outer_third",
+    "constant": true,
+    "source": "user"
+   },
+   "screws": [
+    {
+     "said": "two M4 countersunk screws",
+     "size": "M4",
+     "count": 2,
+     "holes": [
+      "screw_holes"
+     ]
+    }
+   ],
+   "no_supports": true,
+   "material": "PLA"
+  },
+  "assumptions": [
+   "The material is PLA.",
+   "The hook is 20 mm wide and reaches 40 mm from the wall.",
+   "The screws go in from the front, above the arm."
+  ]
+ }
+}
