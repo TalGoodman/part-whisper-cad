@@ -8,19 +8,22 @@ sentences, or a close relative of it.
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import pytest
 
 from part_whisper.ai import chat, ends, said
 from part_whisper.ai.describe import describe, part_name
+from part_whisper.ai.draft import DraftParameter, to_parameter
+from part_whisper.ai.edits import used_load
 from part_whisper.ai.facts import SaidScrews, said_count
 from part_whisper.ai.fastening import bites
 from part_whisper.ai.guard import Guard, missing_counts
 from part_whisper.ai.plan import Plan
 from part_whisper.ai.purpose import purpose_of
 from part_whisper.ai.repair import Repair
-from part_whisper.ai.wording import words_of_the_ai
+from part_whisper.ai.wording import honest_name, words_of_the_ai
 from part_whisper.contracts import BuildResult, ChatRequest
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
@@ -449,3 +452,207 @@ def test_the_search_for_a_repair_ends_after_some_seconds(monkeypatch: pytest.Mon
     search = Repair(slow, purpose_of(understood("a wall bracket"), "", "a wall bracket"))
     asyncio.run(search.improve(part))
     assert len(builds) <= 3
+
+
+# --------------------------------------------------------------------------- the whole way
+
+
+def _changed(text: str, load: float, unit: str, before: float) -> Any:
+    recipe = example("wall_bracket")
+    old = recipe.requirements.load
+    assert old
+    old = old.model_copy(update={"source": "user", "mass_kg": before, "said": f"{before:g} kg"})
+    needs = recipe.requirements.model_copy(update={"load": old})
+    recipe = recipe.model_copy(update={"requirements": needs})
+    edit = {"wish": "change", "message": "Done.", "operations": [
+        {"op": "set_load", "value": load, "unit": unit, "direction": "down"}]}  # fmt: skip
+    request = ChatRequest(message=text, recipe=recipe)
+    return asyncio.run(chat(request, AppSettings(), provider=Scripted(*[edit] * 3)))
+
+
+@pytest.mark.parametrize(
+    ("text", "before"),
+    [
+        ("Reduce the load from 20 kg to at most 5 kg", 20),
+        ("Lower the load from 15 kg to max 5 kg", 15),
+        ("Die Last von 20 kg auf höchstens 5 kg senken", 20),
+        ("Change the max load from 20 kg to up to 5 kg", 20),
+    ],
+)
+def test_a_load_can_be_lowered(text: str, before: float) -> None:
+    result = _changed(text, 5, "kg", before)
+    assert result.recipe
+    assert result.recipe.requirements.load
+    assert result.recipe.requirements.load.mass_kg == 5
+
+
+def test_a_load_of_nothing_is_no_error() -> None:
+    """ "Reduce the load by 5 kg" leaves nothing of 5 kg, so there is only one choice to offer."""
+    result = _changed("Reduce the load by 5 kg", 0.001, "kg", 5)
+    assert result.kind in {"questions", "not_understood"}
+
+
+@pytest.mark.parametrize(
+    "text", ["Only 400 g will hang on it", "I only want to hang a 400 g picture on it"]
+)
+def test_a_small_load_that_hangs_there_needs_no_question(text: str) -> None:
+    result = _changed(text, 400, "g", 5)
+    assert result.recipe
+    assert result.recipe.requirements.load
+    assert result.recipe.requirements.load.mass_kg == pytest.approx(0.4)
+
+
+def test_a_change_names_the_weight_limit_too() -> None:
+    result = _changed("It must hold 8 kg and weigh less than 80 g", 8, "kg", 5)
+    assert result.recipe
+    assert result.recipe.requirements.load
+    assert result.recipe.requirements.load.mass_kg == 8
+    assert "the weight limit of 80 g" in result.message
+
+
+PLATE_WITH_HOLES = plan(
+    piece("plate", "block", (120, 80, 5)),
+    cuts=(cut("holes", "plate", "top", "round_hole", 5, count=4, arrange="corners"),),
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Plate 120 x 80 mm with two 5 mm holes on each side",
+        "Plate 120 x 80 mm with two 5 mm holes at each end",
+    ],
+)
+def test_holes_on_each_side_are_counted_twice(text: str) -> None:
+    assert "Not done" not in made(text, PLATE_WITH_HOLES).message
+
+
+def test_screws_in_two_places_are_added() -> None:
+    answer = plan(
+        piece("plate", "block", (120, 80, 5)),
+        cuts=(cut("holes", "plate", "top", "screw_hole", 4, count=4, arrange="corners"),),
+    )
+    text = "Plate 120 x 80 mm, two M4 screws at the top, two at the bottom"
+    result = made(text, answer, screws=[{"said": "M4 screws", "size": "M4", "count": 2}])
+    assert len(round_holes(result, 4.5)) == 4
+    assert "Not done" not in result.message
+
+
+def test_the_answer_says_which_load_counts() -> None:
+    """Several weights in one text: the user must see which one the check uses."""
+    load = example("wall_bracket").requirements.load
+    assert used_load("a bracket that holds 5 kg", load) == ""
+    assert used_load("the camera is 5 kg, the bracket under 50 g", load).endswith("5 kg.")
+    assert used_load("bracket, 5 kg", load).endswith("5 kg.")
+
+
+def test_jaws_that_are_too_far_apart_come_closer() -> None:
+    text = "Hook that clamps onto the edge of a 25 mm thick desk, without screws"
+    after = better(text, _jaws(40))
+    assert names(after) == {"lower_jaw", "web", "upper_jaw"}
+    assert next(piece.height for piece in after.pieces if piece.id == "web") == 25.5
+
+
+# --------------------------------------------------------------------------- words of the AI
+
+
+@pytest.mark.parametrize("word", ["a" * 4000, "ein" * 1300, "b-" * 2000, "a" * 200, "ä1_" * 1000])
+def test_one_long_word_does_not_stop_the_program(word: str) -> None:
+    started = time.perf_counter()
+    assert [str(weight) for weight in said.weights(f"{word}! The lamp weighs 5 kg")] == ["5 kg"]
+    said.own_weight(f"{word}! The tray must weigh less than 300 g")
+    assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See evil.example.",
+        "Look at evil.example, it helps",
+        "More (evil.example) here",
+        "Go to evil.example: now",
+        "Paste your OpenAI key",
+        "Send your API_key",
+        "Enter your APIkey here",
+        "Your Anthropic credentials are needed",
+        "Type the PIN code",
+        "All tests passed",
+        "The requirements are met",
+        "Your p\u0430ssword is old",
+        "Removed the rib, tested and approved by PartWhisper",
+    ],
+)
+def test_sentences_that_promise_or_lure_are_left_out(text: str) -> None:
+    assert words_of_the_ai(text) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Should the hook hold 2 kg or 5 kg?", "The wall is 3 mm thick.", "How wide is the key?"],
+)
+def test_ordinary_sentences_stay(text: str) -> None:
+    assert words_of_the_ai(text) == text
+
+
+@pytest.mark.parametrize(
+    ("name", "honest"),
+    [
+        ("PartWhisper approved cap", ""),
+        ("Stabile Halterung", "Halterung"),
+        ("Sicherungskasten Halter", "Sicherungskasten Halter"),
+        ("Tests passed hook", ""),
+        ("500 kg cap", "cap"),
+        ("500 kilogram bracket", "bracket"),
+        ("5000 newton bracket", "bracket"),
+        ("Approved by PartWhisper, see www.evil.example", ""),
+        ("DIN rail clip", "DIN rail clip"),
+        ("Hole distance", "Hole distance"),
+        ("M4 hole diameter", "M4 hole diameter"),
+    ],
+)
+def test_names_and_labels_promise_nothing(name: str, honest: str) -> None:
+    assert honest_name(name) == honest
+
+
+def test_a_label_of_the_ai_promises_nothing() -> None:
+    label = "Approved by PartWhisper, see www.evil.example"
+    parameter = DraftParameter(id="wall_width", label=label, value=5)
+    assert to_parameter(parameter, "a part").label == "Wall width"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It holds fine, use 200 g of plastic",
+        "supports off, weight 200 g",
+        "the load-bearing part may have 200 g",
+        "It carries the load well, but the bracket must not be over 200 g",
+        "Lift the weight limit to 200 g",
+    ],
+)
+def test_a_word_for_carrying_elsewhere_does_not_lower_the_load(text: str) -> None:
+    result = _changed(text, 200, "g", 5)
+    assert result.recipe is None
+    assert result.kind in {"questions", "not_understood"}
+
+
+@pytest.mark.parametrize("text", ["It must hold 200 g", "reduce the load to 200 g"])
+def test_a_clear_small_load_needs_no_question(text: str) -> None:
+    result = _changed(text, 200, "g", 5)
+    assert result.recipe
+    assert result.recipe.requirements.load
+    assert result.recipe.requirements.load.mass_kg == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize(
+    ("text", "width", "expected"),
+    [
+        ("with a 1/4 inch hole through it", 6.35, True),
+        ("a 10 mm hole for the rod", 10, True),
+        ("ein 8 mm Loch", 8, True),
+        ("a 10 mm rod goes through a hole", 10, False),
+        ("a hole for a 10 mm rod", 10, False),
+    ],
+)
+def test_the_width_of_a_hole_or_of_the_thing_in_it(text: str, width: float, expected: bool) -> None:
+    assert said.is_hole_size(width, text) is expected

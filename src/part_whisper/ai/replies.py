@@ -43,6 +43,11 @@ UNCLEAR = (
     "I did not understand which part you need. Say what it is, what it holds or fits, and one or "
     "two sizes."
 )
+WHICH_LOAD = "Which load should the part hold? Write it as one number, such as 5 kg."
+OWN_WEIGHT = (
+    "PartWhisper shows the weight of the part in the table, but checks no limit for it. Nothing "
+    "has changed. To save weight, use “Make it lighter”."
+)
 UNCLEAR_CHANGE = (
     "I did not understand what should change. Name the size or the feature, for example: make it "
     "80 mm wide, or round the front corners."

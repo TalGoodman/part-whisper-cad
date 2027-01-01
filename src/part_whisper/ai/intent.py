@@ -191,22 +191,11 @@ def spout(plan: Plan, text: str) -> None:
 
 # --------------------------------------------------------------------------- things in a hole
 
-FOR_A_HOLE = re.compile(
-    r"\b(?:for|into|in|covers?|fits?)\b (?:an? |the |my )?(?:[\w.,]+ ?)?(?:mm|cm|inch|\")"
-    r"[\w ]{0,12} (?:hole|opening)\b|\bfür ein\w* [\w.,]+ ?mm[\w ]{0,8} ?(?:loch|öffnung)",
-    re.IGNORECASE,
-)
 _OPEN = re.compile(
     r"\bopening|\bhole\b|\bcables?\b|\bbushing|\bgrommet|\bpass|öffnung|kabel|durchführung|buchse"
     r"|כבל|פתח",
     re.IGNORECASE,
 )
-
-
-def hole_to_fill(text: str) -> float | None:
-    """ "For a 60 mm hole in a desk": the part goes into it."""
-    match = FOR_A_HOLE.search(text)
-    return next(iter(said.lengths_mm(match[0])), None) if match else None
 
 
 def fits_hole(plan: Plan, size: float, needs_body: bool = True) -> bool:
@@ -227,7 +216,7 @@ GOES_IN = re.compile(
 
 def bushing(plan: Plan, text: str) -> None:
     """What sits in a hole has a body that goes in, and a wider rim that keeps it there."""
-    size = hole_to_fill(text)
+    size = said.hole_to_fill(text)
     if size is None or fits_hole(plan, size) or any(size in cut.widths for cut in plan.cuts):
         return
     if any(p.count > 1 for p in plan.pieces) or len(plan.pieces) > 3:
@@ -235,7 +224,7 @@ def bushing(plan: Plan, text: str) -> None:
     if not GOES_IN.search(text) or any(cut.kind == "screw_hole" for cut in plan.cuts):
         return  # a plate that only covers the hole is right as it is
     widths = [w for cut in plan.cuts for w in cut.widths if w < size - 6]
-    rest = FOR_A_HOLE.sub(" ", text, count=1)
+    rest = said.FOR_A_HOLE.sub(" ", text, count=1)
     named = [w for w in said.lengths_mm(rest) if w < size - 6]
     opening = next((w for w in widths if w in named), None) or next(iter(named), None)
     rim = round(size + max(10.0, 0.2 * size))
@@ -756,7 +745,6 @@ __all__ = [
     "corner_of_walls",
     "fits_hole",
     "goes_around",
-    "hole_to_fill",
     "holes_in_large_faces",
     "hook_tip",
     "letter_from_plate",

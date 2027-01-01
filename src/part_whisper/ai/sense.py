@@ -177,12 +177,14 @@ def _right_kinds(plan: Plan, text: str, standard: set[float]) -> None:
     for cut in plan.cuts:
         _right_kind(cut)
         width = cut.widths[0]
+        if cut.kind == "round_hole" and said.is_hole_size(width, text):
+            cut.for_thing = False  # no play is added to a width that the user gave to the hole
         if cut.kind != "screw_hole" or len(set(cut.widths)) > 1 or width in standard:
             continue
         # The 3 of "a plate, 3 mm thick" is no width of a hole.
         named = said.said_length(width, text)
         named = named and said.times_said(width, text) > others.count(width)
-        if named and not speaks_of_screws(text):
+        if named and (width > 10.5 or not speaks_of_screws(text)):  # the largest screw is M10
             cut.kind = "round_hole"  # "a 5 mm hole" stays 5 mm wide, and is for no M5 screw
 
 
@@ -190,15 +192,21 @@ _PAIR = (
     r"(?:arms|sides|jaws|walls|legs|cheeks|ears|lugs|flanges|plates|ends|tabs|forks?|uprights|posts"
     r"|shelves|armen?|seiten|wänden?|backen|schenkeln?|wangen|laschen)"
 )
+_ONE_OF_PAIR = (
+    r"(?:arm|side|jaw|wall|leg|cheek|ear|lug|flange|plate|tab|upright|post|seite|wand|backe"
+    r"|schenkel|wange|lasche)"
+)
 _THROUGH_PAIR = re.compile(
     rf"\b(?:through|in|into|across|durch|in)\s+(?:the\s+|die\s+|den\s+)?"
     rf"(?:both|two|2|beiden?|zwei)\b(?:\s+(?:of\s+)?(?:the\s+)?(?:[\w-]+\s+)?{_PAIR}\b|(?=\s*(?:$|[,.;])))"
-    rf"|\b(?:through|durch)\s+(?:the|its|die)\s+(?:[\w-]+\s+)?{_PAIR}\b|דרך (?:שני|שתי)",
+    rf"|\b(?:through|durch)\s+(?:the|its|die)\s+(?:[\w-]+\s+)?{_PAIR}\b|דרך (?:שני|שתי)"
+    rf"|\b(?:through|in|into|durch) (?:each|every|jede[mnrs]?) (?:[\w-]+ )?{_ONE_OF_PAIR}\b",
     re.IGNORECASE,
 )
 _THING = r"(?:part|thing|piece|spacer|block|body|knob|bushing|tube|cylinder|handle|stack|teil)"
 _THROUGH_ALL = re.compile(
-    r"\b(?:all|right|straight|completely) (?:the way )?through\b"
+    r"(?<!not )(?<!not go )(?<!not going )\b(?:all|right|straight|completely)"
+    r" (?:the way )?through\b"
     r"(?! (?:the|an?|its|one|each|every|both)\b"
     rf"(?! (?:whole |entire )?{_THING}\b))"
     r"|\bthrough (?:everything|all of it|all (?:the )?(?:pieces|parts|layers|steps))\b"
@@ -839,7 +847,7 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
                     "is large in two directions and thin in one"
                 )
             )
-    size = intent.hole_to_fill(text)
+    size = said.hole_to_fill(text)
     if size and not any(w == size for cut in plan.cuts for w in cut.widths):
         gaps += _fits_a_hole(plan, size, text)
     gaps += _places_for(plan, known)

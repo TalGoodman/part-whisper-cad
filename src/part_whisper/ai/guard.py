@@ -101,16 +101,18 @@ def extent(plan: Plan) -> list[float]:
 
 _PARTS = re.compile(
     r"\b(?P<number>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|twelve|zwei|drei|vier|fünf"
-    r"|sechs|acht|zehn)\s+"
+    r"|sechs|acht|zehn|שני|שתי|שלושה?|ארבעה?|חמישה|חמש|שישה|שש|שמונה|עשרה?)\s+"
     rf"(?:M ?\d{{1,2}} |{said.NUMBER}(?: ?[x×] ?{said.NUMBER})? ?(?:mm|cm)[ -])?(?:screw[- ])?"
-    r"(?:(?!mm\b|cm\b|of\b|and\b|or\b|x\b|screws?\b|m\d)[a-z-]+\s+){0,2}?"
+    r"(?:(?!mm\b|cm\b|of\b|and\b|or\b|x\b|screws?\b|m\d|und\b|oder\b)[^\W\d_][^\W\d_-]*[ -]+){0,2}?"
     r"(?P<thing>holes|slots|notches|slits|grooves|pegs|hooks|pins|arms|walls|legs|feet|ribs|steps"
-    r"|shelves|rungs|lobes|spokes|fingers|tines|blades|knobs|loops|compartments|pockets|sockets|teeth|fins|posts|sides|openings|cutouts|bars|prongs"
-    r"|löcher|schlitze|stifte|haken|stufen|füße|fächer)\b",
+    r"|shelves|rungs|lobes|spokes|fingers|tines|blades|knobs|loops|compartments|pockets|sockets"
+    r"|teeth|fins|posts|sides|openings|cutouts|bars|prongs|löchern?|bohrungen|schlitzen?|stiften?"
+    r"|haken|stufen|füßen?|fächern?|חורים|חריצים|ווים|רגליים|יתדות|תאים|שיניים)\b",
     re.IGNORECASE,
 )
 CUT_THINGS = re.compile(
-    r"hole|slot|notch|slit|groove|compartment|pocket|socket|opening|cutout|löcher|schlitz|fächer",
+    r"hole|slot|notch|slit|groove|compartment|pocket|socket|opening|cutout|löcher|bohrung|schlitz"
+    r"|fächer|חורים|חריצים|תאים",
     re.I,
 )
 ROOMS = re.compile(r"compart|section|cell|fach|fäch|תאים", re.IGNORECASE)
@@ -130,6 +132,7 @@ def _wanted(text: str) -> list[tuple[int, int, str]]:
         if 1 < number <= 60:
             number = int(number)
             more = number + said.more_of_them(text, number, match.end())
+            more = max(more, number * said.on_sides(text, match.end(), match.start()))
             found.append((number, more, match["thing"].lower()))
     return found
 

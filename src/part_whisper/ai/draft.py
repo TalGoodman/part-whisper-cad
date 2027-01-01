@@ -42,7 +42,7 @@ from part_whisper.ai.finish import (
 from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.standards import standards_in
 from part_whisper.ai.tidy import give_room, honest_summary, without_decoration, without_stray_holes
-from part_whisper.ai.wording import without_claims
+from part_whisper.ai.wording import honest_name, without_claims
 from part_whisper.recipe.schema import (
     AnyFeature,
     Boss,
@@ -240,7 +240,10 @@ def _put(data: dict[str, Any], field: str, index: str, name: str) -> None:
 
 
 def _label(parameter: DraftParameter) -> str:
-    return cut(parameter.label, 80) or parameter.id.replace("_", " ").capitalize()
+    return (
+        cut(honest_name(cut(parameter.label, 200)), 80)
+        or parameter.id.replace("_", " ").capitalize()
+    )
 
 
 def to_parameter(draft: DraftParameter, text: str) -> Parameter:
@@ -607,6 +610,8 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
             continue
         if size.mm == said.ball(text):
             continue  # a ring is narrower than the ball on it
+        if size.mm == said.covered_hole(text) and sorted(layout.size)[1] > size.mm:
+            continue
         play = said.play_of_jaws(text)
         if room and any(-0.06 < gap - size.mm < play + 0.06 for gap in _gaps(layout)):
             continue  # the board goes between two jaws

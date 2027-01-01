@@ -473,8 +473,9 @@ def said_count(screws: SaidScrews, text: str) -> int | None:
     if groups:
         return _count_of(screws, groups, text)
     # The one of "a grip for one drawer" counts no screws.
-    named = screws.count > 1 and said.said_plain(screws.count, text)
-    return screws.count if named else None
+    if screws.count > 1 and said.said_plain(screws.count, text):
+        return screws.count
+    return 4 if said.in_the_corners(text) else None
 
 
 _PARTS_WITH_HOLES = re.compile(
@@ -519,11 +520,11 @@ def _count_of(screws: SaidScrews, groups: Sequence[said.ScrewGroup], text: str) 
         return same[0]
     if len(same) == 1 and groups[0].diameter is not None:
         first, more = same[0], sum(open_ones)
-        if more == first and not any(g.joined for g in groups[1:2]):
+        if len(open_ones) > 1 and more == first:
             return first  # "4 M5 screws, two into the wall and two into the shelf"
-        if groups[1].joined:
-            return first + more  # "two into the wall and one into the shelf"
-        # "3 M4 screws, one in the middle" are three. "Two at the top, two below" can be four
+        if groups[0].placed or groups[1].joined:
+            return first + more  # "two M4 screws at the top, two at the bottom"
+        # "3 M4 screws, one in the middle" are three. Otherwise both can be meant.
         return first + more if more > 1 and screws.count == first + more else first
     counts = [*same, *open_ones]
     return screws.count if screws.count in {*counts, sum(counts)} else None

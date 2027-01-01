@@ -12,6 +12,7 @@ are sizes that are for one, `through` says how far a hole goes, and `counts` are
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -58,7 +59,7 @@ def _weights(load: str | list[str]) -> list[str]:
 
 
 def test_the_collection_is_complete() -> None:
-    assert len(SENTENCES) >= 349
+    assert len(SENTENCES) >= 411
     assert len({entry["text"] for entry in SENTENCES}) == len(SENTENCES)
 
 
@@ -74,13 +75,26 @@ def test_a_load_is_never_lost_and_never_wrong(entry: dict[str, Any]) -> None:
         assert any(_same(load, _load(weight)) for weight in weights)
 
 
+@_with("load", lambda load: bool(_weights(load)))
+def test_a_load_that_the_ai_has_missed_is_named(entry: dict[str, Any]) -> None:
+    """Found in the text, asked about, or named in the answer, but never lost without a word."""
+    load, choices = settle_load(None, [entry["text"]])
+    assert load or choices or weights_left_out(entry["text"], None)
+
+
 @_with("own", lambda own: own != "none")
 def test_a_weight_limit_is_no_load_and_is_named(entry: dict[str, Any]) -> None:
     """The AI has taken the weight limit for the load."""
     own = _load(entry["own"])
     load, choices = settle_load(own, [entry["text"]])
     assert choices or not (load and _same(load, own))
-    assert weights_left_out(entry["text"], None)
+    left = " ".join(missing.for_user for missing in weights_left_out(entry["text"], None))
+    assert choices or entry["own"].split()[0] in left.replace(",", ".")
+
+
+@_with("own", lambda own: own == "none")
+def test_no_weight_limit_is_made_up(entry: dict[str, Any]) -> None:
+    assert said.own_weight(entry["text"]) == ""
 
 
 @_with("load", lambda load: _accepted(load) == ["ask"])
@@ -89,29 +103,57 @@ def test_an_unclear_weight_gets_a_question(entry: dict[str, Any]) -> None:
     assert settle_load(_load(f"{weight.value:g} {weight.unit}"), [entry["text"]])[1]
 
 
+NO_NUMBER = {"clamp screw", "NEMA"}
+"""Words of texts that name no number of screws. There the number of the AI stays."""
+
+
 @_with("screws")
 def test_the_number_of_screws(entry: dict[str, Any]) -> None:
+    """Whatever the AI has counted, the number of the text counts."""
     for size, number in entry["screws"].items():
-        for guess in {number, 1, 2, 3, 4} if isinstance(number, int) else {1, 2}:
+        named = not any(word in entry["text"] for word in NO_NUMBER)
+        for guess in {number, 1, 2, 3, 4} if isinstance(number, int) and named else {1, 2}:
             screws = SaidScrews(said=f"{size} screws", size=size, count=guess)
-            count = said_count(screws, entry["text"])
-            # None: the text names no number, and the one of the AI stays.
-            assert count in ({number, None} if isinstance(number, int) else {guess, None})
+            count = said_count(screws, entry["text"]) or guess
+            assert count == (number if isinstance(number, int) and named else guess)
 
 
-@_with("holes")
-def test_the_number_of_holes(entry: dict[str, Any]) -> None:
-    wanted = {float(size): number for size, number in entry["holes"].items()}
-    found = holes_in_all(entry["text"])
-    for size, number in found.items():
-        near = [count for width, count in wanted.items() if abs(width - size) < 0.1]
-        assert near == [number]
+def _holes_missed(entry: dict[str, Any], less: int = 0) -> list[Any]:
+    """What our code misses in a plate with these holes, or with fewer of them."""
+    wanted = {float(size): number - less for size, number in entry["holes"].items()}
+    wanted |= {float(size[1:]): number for size, number in entry.get("screws", {}).items()}
     holes = tuple(
         cut(f"holes_{i}", "plate", "top", "round_hole", size, count=number)
         for i, (size, number) in enumerate(wanted.items())
     )
     answer = Plan.model_validate(plan(piece("plate", "block", (200, 100, 5)), cuts=holes))
-    assert [m for m in missing_counts(answer, entry["text"]) if "hole" in m[1]] == []
+    return [m for m in missing_counts(answer, entry["text"]) if re.search("hole|löch|חור", m[1])]
+
+
+@_with("holes")
+def test_the_number_of_holes(entry: dict[str, Any]) -> None:
+    for size, number in holes_in_all(entry["text"]).items():
+        assert [n for width, n in entry["holes"].items() if abs(float(width) - size) < 0.1] == [
+            number
+        ]
+    assert _holes_missed(entry) == []
+
+
+NOT_NOTICED = (
+    "six in a row",
+    "for 4 toothbrushes",
+    "3 rows of 4, holes",
+    "for 3 candles",
+    "in each corner, 5 mm",
+    "with 5 mm corner holes",
+)
+"""Texts whose number of holes only follows from something else. A missing hole stays unnoticed."""
+
+
+@_with("holes", lambda holes: len(holes) == 1 and min(holes.values()) > 2)
+def test_a_missing_hole_is_noticed(entry: dict[str, Any]) -> None:
+    noticed = not any(words in entry["text"] for words in NOT_NOTICED)
+    assert bool(_holes_missed(entry, less=1)) == noticed
 
 
 def _kind(text: str, width: float) -> str:
@@ -150,18 +192,24 @@ def test_how_far_a_hole_goes(entry: dict[str, Any]) -> None:
     assert answer.cuts[0].goes_on == {"pair": "pair", "all": "all", "first": ""}[entry["through"]]
 
 
+def _things_missed(text: str, thing: str, number: int) -> list[Any]:
+    name = thing.removesuffix("s")
+    answer = Plan.model_validate(
+        plan(
+            piece("plate", "block", (200, 8, 120)),
+            piece(name, "round", (8, 30, 8), on="plate", side="front", count=number),
+            cuts=(cut(f"{name}_cut", "plate", "top", "slot", 6, count=number),),
+        )
+    )
+    return missing_counts(answer, text)
+
+
 @_with("counts")
 def test_things_are_counted_in_all_places(entry: dict[str, Any]) -> None:
     for thing, number in entry["counts"].items():
         if number < 2 or ROOMS.search(thing):
             continue  # rooms need walls: see test_by_pieces.py
-        name = thing.removesuffix("s")
-        answer = Plan.model_validate(
-            plan(
-                piece("plate", "block", (200, 8, 120)),
-                piece(name, "round", (8, 30, 8), on="plate", side="front", count=number),
-                cuts=(cut(f"{name}_cut", "plate", "top", "slot", 6, count=number),),
-            )
-        )
-        missing = [m for m in missing_counts(answer, entry["text"]) if m[1].startswith(name[:4])]
-        assert missing == []
+        missed = _things_missed(entry["text"], thing, number)
+        assert [m for m in missed if m[1].startswith(thing[:4])] == []
+        if number > 2:
+            assert _things_missed(entry["text"], thing, number - 1)

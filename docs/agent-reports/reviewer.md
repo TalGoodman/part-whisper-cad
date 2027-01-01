@@ -211,3 +211,33 @@ others. So the rules for weights, rows, plain holes and pairs are written anew, 
   `tests/ai/data/sentences.json`, and `tests/ai/test_sentences.py` checks them all in every run.
 - **No silent reading.** A weight that can be meant in two ways brings a question. A weight that is taken
   for the one of the part itself is always named in the answer.
+
+## 2027-01-01: second confirming review of the text rules
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `026db1e`, compared with `ceec3cf`
+- **Result:** not ready to merge. All 84 known sentences are right, but of 8 new ones about weights only 4.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| H1 | high | A clear load becomes a limit for the part when a larger weight stands next to it | fixed: only without a word for carrying |
+| H2 | high | "Reduce the load from 20 kg to at most 5 kg" ends in a server error | fixed |
+| H3 | high | "Two M4 screws at the top, two at the bottom" gives two screws | fixed: they are added |
+| H4 | high | Limits for the part without the word "weigh" become the load | fixed: a question, or a limit |
+| M1 | medium | "Only 400 g will hang on it" brings a needless question | fixed |
+| M2 | medium | "Two holes on each side" is called wrong, although it is right | fixed |
+| M3 | medium | Hebrew texts with a weight under 1 kg are misread | fixed |
+| M4 | medium | "A hole in each arm" goes through one arm only | fixed |
+| M5 | medium | A question does not offer the right answer | fixed |
+| M6 | medium | A weight limit in a chat change is dropped without a word | fixed: the answer names it |
+| M7 | medium | The test with 349 sentences proves too little | fixed: see below |
+| M8 | medium | Jaws that do not fit get a second clip instead of the right distance | fixed |
+| - | low | "Not all the way through", a cover for a hole of 100 mm, harmless words that are cut out, lost names | fixed |
+
+**The stricter test.** The reviewer wrote 62 more sentences. The test now has 411. It also checks the final
+number of screws and holes, that a plan with one hole too few is noticed, that the answer names the right
+weight, and that no limit is made up. Nine texts whose number only follows from something else, such as
+"six in a row", are listed by name in the test.
+
+**A safety net.** When a text has several weights, or a weight without a clear word, the answer now says
+which load the strength check uses. So a wrong reading is visible and can be put right with one sentence.

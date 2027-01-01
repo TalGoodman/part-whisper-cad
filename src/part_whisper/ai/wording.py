@@ -52,7 +52,8 @@ def without_claims(text: str) -> str:
 
 
 ADDRESS = re.compile(
-    r"\b(?:https?|ftp)\b\S*|\bwww\.\S+|(?<!\S)[a-z][\w-]*(?:\.[\w-]+)*\.[a-z]{2,10}(?:[/?#]\S*)?(?!\S)"
+    r"\b(?:https?|ftp)\b\S*|\bwww\.\S+|(?<![\w.])[a-z][\w-]*(?:\.[\w-]+)*\.[a-z]{2,10}"
+    r"(?:[/?#:]\S*)?(?![^\s.,;:!?)\]\"'])"
     r"|\S+@\S+|<[^<>]{0,60}>",
     re.IGNORECASE,
 )
@@ -60,19 +61,48 @@ CHECKED = re.compile(
     r"\b(?:tested|approved|verified|certif\w*|checked|inspected|proven|proof|warrant\w*|guarantee\w*"
     r"|unbreakable|indestructible|official\w*|licen[sc]ed|part[- ]?whisper\w*"
     r"|geprüft\w*|getestet\w*|zertifizier\w*|zugelassen\w*|garantier\w*|unzerbrechlich\w*|bruchfest\w*"
-    r"|bruchsicher\w*|sicher\w*|stabil\w*|belastbar\w*|bestanden|tüv|tuev|tuv|ce|ul)\b"
-    r"|\b(?:checks? passed|pass(?:ed|es)? (?:all|every|the|its)|all checks|requirements? met"
+    r"|bruchsicher\w*|sicher(?:e[rnms]?|heit\w*)?|stabil\w*|belastbar\w*|bestanden|tüv|tuev|tuv|ce|ul)\b"
+    r"|\b(?:(?:checks?|tests?) passed|pass(?:ed|es)? (?:all|every|the|its)|all checks"
+    r"|requirements? (?:are |were )?met"
     r"|looks ok)\b"
     r"|\b(?:din|iso|en|gs)[- ](?:mark\w*|listed|norm\w*|conform\w*|compliant|\d{3,})|^(?:din|iso)$"
     r"|(?<!\w)ה?(?:בדוק|נבדק|מאושר|בטוח|חזק|מובטח|בלתי שביר)",
     re.IGNORECASE,
 )
 _SECRET = re.compile(
-    r"\b(?:api|(?:access|secret|private|your) keys?|password|passwort|kennwort|token|credit card"
-    r"|account|log ?in|sign ?in|install\w*|download\w*|paste|email|e-mail|phone number|call us"
-    r"|visit)\b|סיסמ",
+    r"\b(?:api[ _-]?keys?|api|openai|anthropic|credentials?|pin codes?"
+    r"|(?:access|secret|private|your) keys?|password|passwort|kennwort|credit card"
+    r"|account|log ?in|sign ?in|download\w*"
+    r"|(?:paste|install|run|open) (?:your|this|the (?:app|file|program))"
+    r"|(?:your|an) e-?mail|phone number|call us|visit)\b|סיסמ",
     re.IGNORECASE,
 )
+
+
+_HEAVY = re.compile(
+    r"(?<![\w.,])\d[\d.,]*[ -]?"
+    r"(?:kg|kilos?|kilograms?|tons?|tonnes?|tonnen?|t|lbs?|pounds?|kn|n|newtons?)\b[ -]*",
+    re.IGNORECASE,
+)
+"""In a name, "500 kg bracket" sounds as if somebody had checked it"""
+
+
+def _mixed(word: str) -> bool:
+    """Latin letters with letters of another alphabet that look the same."""
+    alphabets = {unicodedata.name(c, "").split(" ")[0] for c in word if c.isalpha()}
+    return len(alphabets & {"LATIN", "CYRILLIC", "GREEK"}) > 1
+
+
+_PRAISE = re.compile(r"^(?:(?:stabil|sicher|belastbar)(?:e[rsn]?)?\s+)+(?=\S)", re.IGNORECASE)
+
+
+def honest_name(name: str) -> str:
+    """A name without weights. Empty when it says that somebody has checked or allowed the part."""
+    name = " ".join(_HEAVY.sub(" ", unicodedata.normalize("NFKC", name)).split())
+    name = _PRAISE.sub("", name)  # "Stabile Halterung" is a "Halterung"
+    sentence = f"{name} for that thing."
+    promises = CHECKED.search(name) or ADDRESS.search(name) or without_claims(sentence) != sentence
+    return "" if promises or any(_mixed(word) for word in name.split()) else name
 
 
 def words_of_the_ai(text: str) -> str:
@@ -85,6 +115,7 @@ def words_of_the_ai(text: str) -> str:
         sentence
         for sentence in re.split(r"(?<=[.!?])\s+", without_claims(plain))
         if not any(pattern.search(sentence) for pattern in (ADDRESS, CHECKED, _SECRET))
+        and not any(_mixed(word) for word in sentence.split())
     ]
     return " ".join(kept)
 

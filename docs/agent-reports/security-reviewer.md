@@ -138,8 +138,32 @@ for dependencies.
 
 | # | Severity | What remained | State |
 | --- | --- | --- | --- |
-| N5 | low | "Not heavier than 200 g" or "target weight 200 g" still changes a locked load of 5 kg. The answer names it | fixed: a question comes first |
-| S4 | low | Names such as "Requirements met plate", "500 kg bracket" or letters of another alphabet. "DIN rail clip" loses its name | fixed |
-| T1 | low | The words of the AI can still hold an address, a request for a key, or "PartWhisper has tested this part". Its questions before a part is made were not mentioned | fixed: such sentences are left out of all three kinds of answers, and the page names them |
+| N5 | low | "Not heavier than 200 g" or "target weight 200 g" still changes a locked load of 5 kg. The answer names it | fixed for these sentences, see the next review |
+| S4 | low | Names such as "Requirements met plate", "500 kg bracket" or letters of another alphabet. "DIN rail clip" loses its name | fixed in part, see the next review |
+| T1 | low | The words of the AI can still hold an address, a request for a key, or "PartWhisper has tested this part". Its questions before a part is made were not mentioned | fixed in part, see the next review |
 | U1 | low | A load can be lost without a word: "a bracket for my tool holder. The holder weighs 5 kg" | fixed: a weight is either the load, or a question, or named in the answer |
 | U2 | low | A text that repeats "through both arms" takes one second | fixed: it stops after 20 places |
+
+## 2027-01-01: second confirming review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commit:** `026db1e`, compared with `ceec3cf`
+- **Result:** no blocker or high finding is open. One new medium one, which should be fixed before the merge.
+
+U1 and U2 are fixed: in 60,000 random sentences no load was lost without a word. N5, S4 and T1 were fixed
+only in part.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| V1 | medium | One very long word before a weight can freeze the whole program | fixed: nothing is tried twice. 4,000 letters take 0.002 seconds |
+| V2 | low | The sentence about an added or removed feature was checked less strictly than other words of the AI | fixed: the same check everywhere |
+| V3 | low | An address before a full stop, "your OpenAI key" and "tests passed" were not noticed | fixed |
+| V4 | low | Tested designs and labels of sliders could carry a promise in their name | fixed: one function checks all names and labels |
+| V5 | low | Texts were shortened before signs were normalised, which can make them longer | fixed: shortened afterwards |
+| V6 | low | A text with 1,000 weights takes 1.4 seconds | fixed: 0.4 seconds |
+| N5 | low | "It holds fine, use 200 g of plastic" still changed a locked load | fixed: only the words next to the weight count |
+
+The architecture page now names all five places where the user reads words of the AI.
+
+Checked and good: private data, hidden characters, huge numbers, and 51 new text patterns with 4,000
+hostile characters. Not checked: a real AI or paid service, the page in a browser, macOS and Linux.

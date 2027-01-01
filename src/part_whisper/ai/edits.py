@@ -47,7 +47,8 @@ from part_whisper.ai.facts import (
 from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
 from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.tidy import LOADED_CORNER
-from part_whisper.ai.wording import without_claims
+from part_whisper.ai.wishes import own_weight_left_out
+from part_whisper.ai.wording import words_of_the_ai
 from part_whisper.contracts import recipe_hash
 from part_whisper.recipe.schema import (
     AnyFeature,
@@ -424,8 +425,7 @@ class _Editor:
                     raise LoadUnclear([f"{_amount(new)} in all", f"{_amount(old)} in all"])
                 # "Target weight 200 g" for a part that holds 5 kg is rather about the part itself.
                 much_less = _newtons(new) * 10 < _newtons(old)
-                carries = said.carries(said.without_supports(self.text))
-                if much_less and not carries and not self.load_answer:
+                if much_less and not said.is_carried(self.text) and not self.load_answer:
                     own = f"It may weigh at most {_amount(new)} itself"
                     raise LoadUnclear([f"{_amount(new)} in all", own])
         elif new.source != "user" and not said.carries(self.text):
@@ -746,7 +746,7 @@ _NOT_FOR_THE_AI = re.compile(
 def _about_the_shape(message: str, old: Recipe, new: Recipe, text: str) -> str:
     """What the AI says about a new or removed feature. Everything that our own code can tell is
     left to `what_changed`, and a number must be one of the part or of the user."""
-    sentence = one_sentence(without_claims(message)) if message.strip() else ""
+    sentence = one_sentence(words_of_the_ai(message)) if message.strip() else ""
     angles = {round(abs(value), 3) for value in new.values().values()}
     angles |= {round(m.value, 3) for m in said.mentions(text)}
     turned = (m.value for m in said.mentions(sentence) if m.measure == "deg")
@@ -807,7 +807,12 @@ def apply(recipe: Recipe, edit: Edit, text: str, load_answer: str = "") -> tuple
         shape = f"{features[0].upper()}{features[1:]}."
     told = f"{shape} {told}".strip()
     told = told or "The part already has these values."
-    return new, f"{told}{_load_left_out(recipe, new, text) if not load_answer else ''}"
+    return new, f"{told}{_weights_left_out(recipe, new, text) if not load_answer else ''}"
+
+
+def _weights_left_out(old: Recipe, new: Recipe, text: str) -> str:
+    own = own_weight_left_out(text, new.requirements.load)
+    return f" Not done as you asked: {own}." if own else _load_left_out(old, new, text)
 
 
 def _load_left_out(old: Recipe, new: Recipe, text: str) -> str:
@@ -822,6 +827,16 @@ def _load_left_out(old: Recipe, new: Recipe, text: str) -> str:
         return ""
     still = f"the load is still {_amount(load)}" if load else "PartWhisper found no load in it"
     return f" Not done as you asked: a check with {found[0]} ({still})."
+
+
+def used_load(text: str, load: LoadRequirement | None) -> str:
+    """Says which load the check uses, when the words of the user leave any doubt: several weights,
+    a limit for the part itself, or a weight without a word for carrying."""
+    found = said.weights(text)
+    if load is None or not (found or said.own_weight(text)):
+        return ""
+    clear = len(found) == 1 and not said.own_weight(text) and said.about_a_load(text)
+    return "" if clear else f" The strength check uses {load_in_words(load)}."
 
 
 def one_sentence(text: str) -> str:
