@@ -128,3 +128,9 @@ def test_values_from_the_user_are_locked() -> None:
     recipe = Recipe.model_validate(load("flange"))
     assert recipe.parameter("bore_diameter").locked
     assert not recipe.parameter("hub_diameter").locked
+
+
+@pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda p: p.stem)
+def test_every_value_from_the_user_can_be_measured(path: Path) -> None:
+    recipe = Recipe.model_validate(load(path.stem))
+    assert [p.id for p in recipe.parameters if p.locked and p.measure is None] == []
