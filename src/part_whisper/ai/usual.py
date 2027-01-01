@@ -23,7 +23,8 @@ from part_whisper.ai.tidy import asks_hole, asks_rounding, asks_sunk
 # --------------------------------------------------------------------------- the kind of part
 
 _PIPE = r"pipe|tube|hose|cable|cord|\brod\b|broom|pole|rohr|schlauch|kabel|stange|besen|צינור|כבל"
-_LEANS = r"(?<!head)(?<!ear)phone|tablet|ipad|e-?reader|\bbook|cookbook|handy|telefon|buch|טלפון|טאבלט|נייד|ספר"
+_LEANS = r"(?<!head)(?<!ear)phone|tablet|ipad|e-?reader|\bbook|cookbook|handy"
+    r"|telefon|buch|טלפון|טאבלט|נייד|ספר"
 _STANDS_IN = (
     r"batter|akku|brush|bürste|\bpens?\b|pencil|marker|stift|screwdriver|schraubendreher|chisel"
     r"|\bfiles?\b|drill bit|bohrer|test tube|candle|kerze|סוללות|מברשות|עטים|עפרונות|מברגים|נר"
@@ -42,7 +43,8 @@ _KINDS: list[tuple[Shape, str]] = [
     ("round", r"washer|\bring\b|spacer|sleeve|bushing?\b|\bshim|scheibe\b|hülse|buchse|דיסקית|טבעת"
               r"|שרוול"),
     ("foot", r"\bfoot\b|\bfeet\b|fuß\b|füße|\briser|רגלית|רגל ל"),
-    ("hook", r"\bhooks?\b|headphones?|headset|kopfhörer|hanger|haken|aufhäng|garderobe|(?<!\w)ווי?ם?(?!\w)|מתלה|קולב"),
+    ("hook", r"\bhooks?\b|headphones?|headset|kopfhörer"
+             r"|hanger|haken|aufhäng|garderobe|(?<!\w)ווי?ם?(?!\w)|מתלה|קולב"),
     ("stand", rf"(?:{_LEANS}).{{0,25}}(?:{_HOLDS})|(?:{_HOLDS}).{{0,25}}(?:{_LEANS})"),
     ("rack", rf"(?:{_STANDS_IN}).{{0,40}}(?:{_HOLDS})|(?:{_HOLDS}).{{0,40}}(?:{_STANDS_IN})"),
     ("clip", rf"(?:{_PIPE}).{{0,25}}(?:{_HOLDS}|clip|clamp|schelle|תפס|חבק)"
@@ -482,6 +484,10 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
             ("reach", r"length|depth|reach|long|deep", 40, 25, 80),
             ("height", r"height|high|tall", 70, 60, 200),
         ):
+            if name == "height" and screws and screws > 2:
+                # One screw below the other, all of them above the arm.
+                usual = least = 45 + 16 * (screws - 1)
+                design.put("hole_gap", None, 16)
             value = design.put(name, sizes.take(words), usual)
             if not least <= value <= most:
                 return None

@@ -87,6 +87,14 @@ CASES: list[tuple[str, dict[str, Any]]] = [
         "angle to join two boards, four M5 screws",
         facts(shape="bracket", screws=screws(4, "M5"), task="A corner bracket."),
     ),
+    (
+        "holder for my headphones, 4 screws, should hold 1 kg",
+        facts(
+            shape="hook",
+            screws=screws(4),
+            load={"said": "1 kg", "value": 1, "unit": "kg", "direction": "down"},
+        ),
+    ),
     ("an egg cup", facts(shape="cup")),
     ("holder for 4 AA batteries", facts(shape="rack")),
 ]  # fmt: skip
