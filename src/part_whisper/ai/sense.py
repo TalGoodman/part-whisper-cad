@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from part_whisper.ai import intent, said
 from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.intent import letter_of
-from part_whisper.ai.plan import MOST_PIECES, Cut, Piece, Plan
+from part_whisper.ai.plan import MOST_CUTS, MOST_PIECES, Cut, Piece, Plan
 from part_whisper.ai.room import (
     AXIS_OF,
     PLAY,
@@ -35,7 +35,8 @@ _LETTERS = re.compile(
     r"|(?<!other )words?|writing|written|engrav\w*|emboss\w*|inscription"
     r"|initials?|numbers? on|digits?|labell?ed|monogram"
     r"|schrift\w*|beschrift\w*|buchstaben?|gravur|graviert\w*|aufschrift|initialen"
-    r")\b|\b(?:names?|namen?)\b(?! of|[- ](?:tags?|cards?|badges?|plates?) (?:holders?|stands?))|(?:אותיות|כיתוב|חריטה|חרוט|טקסט|כתוב|(?<!\w)ה?שם(?!\w))",
+    r")\b|\b(?:names?|namen?)\b(?! of|[- ](?:tags?|cards?|badges?|plates?) (?:holders?|stands?))"
+    r"|(?:אותיות|כיתוב|חריטה|חרוט|טקסט|כתוב|(?<!\w)ה?שם(?!\w))",
     re.IGNORECASE,
 )
 _SAYS = re.compile(
@@ -44,7 +45,8 @@ _SAYS = re.compile(
 )
 _PICTURE = re.compile(
     r"\b(?:logos?|pictures?|photos?|images?|drawings?|icons?|emblems?|symbols?|silhouettes?|motifs?"
-    r"|qr[- ]?codes?|bilde?r?|fotos?|motiv\w*|wappen)\b(?! (?:frame|ledge|rail|hook|hanger|shelf|holder|stand|wire))"
+    r"|qr[- ]?codes?|bilde?r?|fotos?|motiv\w*|wappen)\b(?! (?:frame|ledge|rail|hook|hanger|shelf"
+    r"|holder|stand|wire))"
     r"|לוגו|(?<!\w)ציור",
     re.IGNORECASE,
 )
@@ -272,7 +274,8 @@ def _stairs(plan: Plan, text: str) -> None:
         intent.piece(
             f"step_{index + 1}", "block",
             [first.width, first.depth * (number - index), first.height],
-            on=f"step_{index}" if index else None, side="top", place="back_edge" if index else "middle",
+            on=f"step_{index}" if index else None, side="top",
+            place="back_edge" if index else "middle",
         )
         for index in range(number)
     ]  # fmt: skip
@@ -330,7 +333,8 @@ def _flat_shape(plan: Plan, text: str) -> None:
         piece.place = "middle"
 
 
-_LIES = re.compile(r"\b(?:lies?|lay|lying|flat|side by side|next to each other)\b|liegen|nebeneinander"
+_LIES = re.compile(r"\b(?:lies?|lay|lying|flat|side by side|next to each other)\b|liegen"
+                   r"|nebeneinander"
                    r"|שוכב|זה לצד זה", re.IGNORECASE)  # fmt: skip
 
 
@@ -485,10 +489,27 @@ def _room_for(plan: Plan, text: str, thing: Standard) -> None:
             if single and not said.said_length(cut.widths[0], text):
                 cut.widths, cut.for_thing, cut.depth = [thing.diameter], True, None
                 break
+        else:
+            _add_seat(plan, thing)
     for cut in plan.cuts:
         if thing.bore and cut.for_thing and thing.diameter in cut.widths:
             cut.kind = "round_hole"
             cut.depth = thing.length if cut.depth is None or cut.depth < thing.length else cut.depth
+
+
+def _add_seat(plan: Plan, thing: Standard) -> None:
+    """The place for a bearing that the AI has only written about."""
+    solid = [p for p in plan.pieces if p.shape in {"block", "round"} and p.inside == "solid"]
+    named = [p for p in solid if re.search(r"bearing|seat|holder|hub|lager", p.id)]
+    upper = named or [p for p in solid if p.on and not intent.lies(p)] or solid
+    if not upper or len(plan.cuts) >= MOST_CUTS:
+        return
+    host = upper[0]
+    side = "front" if host.on and host.shape == "block" and not intent.lies(host) else "top"
+    seat = {"id": "bearing_seat", "into": host.id, "side": side, "kind": "round_hole",
+            "widths": [thing.diameter], "depth": thing.length, "for_thing": True}  # fmt: skip
+    if all(one.id != "bearing_seat" for one in [*plan.pieces, *plan.cuts]):
+        plan.cuts.append(Cut.model_validate(seat))
 
 
 def _right_kind(cut: Cut) -> None:
@@ -626,14 +647,14 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
     gaps += _counted(plan, text)
     gaps += _unnamed_pieces(plan, text)
     first = plan.pieces[0]
-    if len(plan.pieces) == 1 and not plan.cuts and first.inside == "solid":
-        if first.shape in {"block", "round"} and not _PLAIN.search(text):
-            gaps.append(
-                Gap(
-                    f"{first.id} alone is only a plain {first.shape}, which does nothing. Plan every "
-                    "piece that the thing needs, such as a wide foot and an upright wall"
-                )
+    lonely = len(plan.pieces) == 1 and not plan.cuts and first.inside == "solid"
+    if lonely and first.shape in {"block", "round"} and not _PLAIN.search(text):
+        gaps.append(
+            Gap(
+                f"{first.id} alone is only a plain {first.shape}, which does nothing. Plan every "
+                "piece that the thing needs, such as a wide foot and an upright wall"
             )
+        )
     for piece in plan.pieces:
         sizes = sorted(dims(piece))
         bar = piece.shape == "block" and sizes[1] < 0.3 * sizes[2] and sizes[1] <= 12
@@ -641,8 +662,8 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
             w, d, h = dims(piece)
             gaps.append(
                 Gap(
-                    f"{piece.id} is only a thin bar of {w:g} x {d:g} x {h:g} mm. A wall or plate is "
-                    "large in two directions and thin in one"
+                    f"{piece.id} is only a thin bar of {w:g} x {d:g} x {h:g} mm. A wall or plate "
+                    "is large in two directions and thin in one"
                 )
             )
     size = intent.hole_to_fill(text)
@@ -652,8 +673,8 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
     gaps += _too_high(plan, text)
     if thick := intent.goes_around(plan, text):
         gaps.append(
-            Gap(f"nothing leaves room for the {thick:g} mm. Plan a bridge that is {thick + 0.5:g} mm "
-                "deep, a plate that hangs down behind it and one in front of it",
+            Gap(f"nothing leaves room for the {thick:g} mm. Plan a bridge that is "
+                f"{thick + 1:g} mm deep, a plate that hangs down behind it and one in front of it",
                 f"room for the {thick:g} mm")
         )  # fmt: skip
     if (hole := hole_of_thing(text)) and not any(
@@ -683,8 +704,8 @@ def _too_high(plan: Plan, text: str) -> list[Gap]:
     high, whole = next(iter(heights)), extent(plan)[2]
     if whole <= 1.2 * high:
         return []
-    return [Gap(f"the whole part is {whole:.0f} mm high, but the text says {high:g} mm. The heights "
-                "of pieces that stand on each other add up")]  # fmt: skip
+    return [Gap(f"the whole part is {whole:.0f} mm high, but the text says {high:g} mm. The "
+                "heights of pieces that stand on each other add up")]  # fmt: skip
 
 
 def _places_for(plan: Plan, known: list[Standard]) -> list[Gap]:
@@ -793,7 +814,8 @@ def _unused_sizes(plan: Plan, facts: Understanding, text: str, known: list[Stand
         # "A wall plate 80 x 80 mm" can also be planned lying on its back.
         if upright and any(name == "height" for name, _ in said.named_sizes(text)):
             numbers_here = [*(p.height for p in plan.pieces), extent(plan)[2],
-                            *(v for cut in plan.cuts for v in (cut.length, cut.depth) if v)]  # fmt: skip
+                            *(v for cut in plan.cuts for v in (cut.length, cut.depth)
+                              if v)]  # fmt: skip
         else:
             numbers_here = numbers
         near = (size.mm, size.mm * 2, size.mm / 2 if "radius" in size.of else size.mm)

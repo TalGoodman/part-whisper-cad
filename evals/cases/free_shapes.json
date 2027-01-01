@@ -114,7 +114,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "places", "count": 5, "width": [6, 8], "sides": ["top", "front", "back", "left", "right"]}
+   {"check": "places", "count": 5, "width": [6, 8], "sides": ["top", "front", "back", "left", "right"], "out": true}
   ]
  },
  {
@@ -198,7 +198,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "places", "count": 1, "width": [40, 43], "sides": ["bottom"]},
+   {"check": "places", "count": 1, "width": [40, 43], "sides": ["bottom"], "deep": 15},
    {"check": "hooks", "count": 1}
   ]
  },

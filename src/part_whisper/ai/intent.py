@@ -381,7 +381,7 @@ def holes_in_the_foot(plan: Plan) -> None:
         if cut.kind != "screw_hole" or cut.side not in {"top", "bottom"} or foot is None:
             continue
         flat = foot.on is None and foot.shape in {"block", "round"} and lies(foot)
-        bored = any(c.into == host.id and c.side not in {"top", "bottom"} for c in plan.cuts)
+        bored = any(c.into == host.id and c.kind != "screw_hole" for c in plan.cuts)
         if host.side == "top" and flat and bored and foot.inside == "solid":
             cut.into, cut.side, cut.depth = foot.id, "top", None
 
@@ -393,9 +393,9 @@ def boards(plan: Plan, text: str) -> None:
         fronts += [c for c in plan.cuts if c.into == one.id and c.side in {"front", "back"}]
         named = re.search(r"board|plate|wall|panel|rail", one.id)
         flat = one.shape == "block" and max(one.depth, one.height) < 0.2 * one.width
-        if named and flat and fronts and one.on is None and one.height < 25:
-            if not said.said_length(one.height, text):
-                one.height = 40.0
+        low = one.on is None and one.height < 25 and not said.said_length(one.height, text)
+        if named and flat and fronts and low:
+            one.height = 40.0
 
 
 # --------------------------------------------------------------------------- walls in a corner
@@ -443,7 +443,9 @@ def arms_around(plan: Plan) -> None:
             continue
         cuts = [c for c in plan.cuts if c.into == arm.id]
         room = len(plan.pieces) + 3 <= 12 and len(plan.cuts) + 3 * len(cuts) <= 12
-        upright = arm.height > 1.5 * max(arm.width, arm.depth) or arm.side in {"top", "bottom"}
+        level = any(c.side not in {"top", "bottom"} for c in cuts)
+        upright = arm.height > 1.5 * max(arm.width, arm.depth)
+        upright = upright or (arm.side in {"top", "bottom"} and not level)
         if arm.shape != "block" or upright or not room or any(p.on == arm.id for p in plan.pieces):
             continue
         normals = [AXIS_OF[c.side] for c in cuts if c.side not in {"top", "bottom"}]
@@ -474,7 +476,8 @@ def arms_around(plan: Plan) -> None:
 
 
 def clasp(plan: Plan, text: str) -> None:
-    """ "Hangs over a 40 mm thick door": a bridge as deep as that, with a plate down on each side."""
+    """ "Hangs over a 40 mm thick door": a bridge as deep as that, with a plate down on each "
+    "side."""
     thick = goes_around(plan, text)
     root = plan.pieces[0]
     if thick is None or root.shape != "block" or root.inside != "solid":
@@ -557,8 +560,8 @@ def wall_plate(plan: Plan, text: str) -> None:
         alone = len(plan.pieces) == 1
         lip = any(_LIP_NAME.search(p.id) for p in plan.pieces if p.on == host.id)
         # A plate with pegs that is planned lying on its back is right as it is.
-        if (cut.side in {"top", "bottom"} and (alone or not lip)) or (cut.side not in {"top", "bottom"}
-                                                         and through < 25):  # fmt: skip
+        from_above = cut.side in {"top", "bottom"}
+        if (alone or not lip) if from_above else through < 25:
             continue
         upright = [p for p in plan.pieces if p.shape == "block" and p.depth < 0.4 * p.height
                    and p.place == "back_edge"]  # fmt: skip

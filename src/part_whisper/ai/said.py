@@ -998,7 +998,7 @@ def quote(text: str, candidates: Iterable[str | None]) -> str | None:
     return None
 
 
-# --------------------------------------------------------------------------- over the edge of a thing
+# --------------------------------------------------------------------------- over an edge
 
 _OVER = re.compile(
     r"\b(?:hangs?|hooks?|hanging|clips?|fits?|sits?|slides?|goes|hung)\b[^.]{0,20}\b(?:over|around|onto)\b"

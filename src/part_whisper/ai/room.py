@@ -461,10 +461,10 @@ class _Room:
         if cut.arrange == "corners":
             needed = (cut.spacing or 2 * wide + 2) + wide + edge
             blocked = [room_for_two(self.plan, piece, cut, axis) for axis in (a, b)]
-            if not cut.spacing and max(blocked) > 0 and on_same_side(self.plan, piece, cut):
-                # Around what stands in the middle, one direction with room is enough.
-                if all(dims(piece)[i] < blocked[k] for k, i in enumerate((a, b))):
-                    self.grow(piece, a, blocked[0], None, why)
+            around = not cut.spacing and max(blocked) > 0 and on_same_side(self.plan, piece, cut)
+            # Around what stands in the middle, one direction with room is enough.
+            if around and all(dims(piece)[i] < blocked[k] for k, i in enumerate((a, b))):
+                self.grow(piece, a, blocked[0], None, why)
             for axis in (a, b):
                 self.grow(piece, axis, needed, None, why)
             return
@@ -758,9 +758,9 @@ class Free:
             reach = max(abs(value) for value in rect)
             inner = max(inner, 2 * reach if reach < room / 2 - ring * 0.8 else 0.0)
         for other in self.plan.cuts:
-            if other is not cut and other.into == cut.into and max(other.count, 1) == 1:
-                if AXIS_OF[other.side] == AXIS_OF[cut.side]:
-                    inner = max(inner, max(other.widths))
+            same = other.into == cut.into and AXIS_OF[other.side] == AXIS_OF[cut.side]
+            if other is not cut and same and other.count == 1:
+                inner = max(inner, *other.widths)
         if solid.room[a] is not None and solid.piece.shape == "round":
             inner = max(inner, maker.value(solid.room[a] or Lin()))
         if inner:

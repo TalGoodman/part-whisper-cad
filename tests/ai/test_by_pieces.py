@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from contextlib import suppress
 from typing import Any
 
 import pytest
@@ -141,10 +142,8 @@ def test_the_largest_plan_is_answered_quickly() -> None:
         for i in range(MOST_CUTS)
     )
     started = time.perf_counter()
-    try:
+    with suppress(DraftProblem):
         compiled(Plan.model_validate(plan(*pieces, cuts=cuts)), understood("a thing"), "a thing")
-    except DraftProblem:
-        pass
     assert time.perf_counter() - started < 10
 
 
@@ -213,10 +212,10 @@ def test_every_size_has_a_slider_and_the_fixed_faces_are_named() -> None:
     recipe = made("a plate with four M4 screw holes", answer).recipe
     assert recipe is not None
     assert {60, 40, 4} <= {p.value for p in recipe.parameters}
-    assert not recipe.requirements.fixed
+    assert not recipe.faces.fixed
     held = made("a plate to screw on that carries 2 kg", answer, load=LOAD).recipe
     assert held is not None
-    assert held.requirements.fixed
+    assert held.faces.fixed
 
 
 @pytest.mark.parametrize(
@@ -237,7 +236,8 @@ def test_every_size_has_a_slider_and_the_fixed_faces_are_named() -> None:
         ),
         (
             "a hexagon with a 5 mm hole",
-            plan(piece("h", "hexagon", (20, 20, 10)), cuts=(cut("x", "h", "top", "round_hole", 5),)),
+            plan(piece("h", "hexagon", (20, 20, 10)),
+                 cuts=(cut("x", "h", "top", "round_hole", 5),)),
             None, [5],
         ),
         (
@@ -352,6 +352,53 @@ def test_screws_go_through_the_foot_beside_the_block() -> None:
     assert widths(found) == pytest.approx([5.5, 5.5, 12.4], abs=0.15)
 
 
+def test_four_arms_around_a_hub_have_their_own_deep_holes() -> None:
+    answer = plan(
+        piece("hub", "block", (48, 48, 16)),
+        piece("arm", "block", (20, 20, 16), on="hub", side="center", count=4, arrange="circle"),
+        cuts=(cut("sockets", "arm", "front", "round_hole", 12, depth=20, for_thing=True),),
+    )
+    result = made("a connector for four 12 mm rods, each rod goes 20 mm deep", answer)
+    found = solid(result)
+    assert found.measurements
+    assert [(round(h.depth), h.through) for h in found.measurements.holes] == [(20, False)] * 4
+    assert "a hub and 4 arms" in result.message
+
+
+def test_a_bearing_gets_the_seat_that_the_plan_forgot() -> None:
+    answer = plan(
+        piece("foot", "block", (60, 30, 4)),
+        piece("block", "block", (20, 16, 15), on="foot", side="top"),
+    )
+    found = solid(made("a block that holds a 608 ball bearing, with a foot", answer))
+    assert found.measurements
+    (seat,) = found.measurements.holes
+    assert 22 < seat.diameter < 22.6
+    assert seat.depth >= 7
+
+
+def test_a_hanger_goes_around_the_door_and_its_hook_has_a_tip() -> None:
+    answer = plan(
+        piece("bridge", "block", (60, 5, 5)),
+        piece("arm", "block", (20, 15, 8), on="bridge", side="front", place="bottom_edge"),
+    )
+    result = made("something that hangs over a 40 mm thick door with a hook for a bag", answer)
+    found = solid(result)
+    assert fit.places(found, "bottom", 15, (40, 42)) == 1
+    assert fit.hooks(found) == 1
+    assert "Not done" not in result.message
+
+
+def test_steps_on_top_of_each_other_become_stairs() -> None:
+    answer = plan(
+        piece("step1", "block", (60, 30, 20)),
+        piece("step2", "block", (60, 30, 20), on="step1", side="left"),
+        piece("step3", "block", (60, 30, 20), on="step2", side="left"),
+    )
+    found = solid(made("three steps, each 20 mm high and 30 mm deep, 60 mm wide", answer))
+    assert size_of(found) == [60, 90, 60]
+
+
 def test_a_sentence_about_the_part_does_not_change_a_clear_plan() -> None:
     """Our rules fill gaps. Where the plan already has what the words want, it stays as it is."""
     text = "a plate for a light switch with a 60 mm opening and two M4 screws"
@@ -428,7 +475,8 @@ def test_a_motor_plate_has_the_holes_of_the_motor() -> None:
 def test_a_size_of_the_user_wins_over_the_standard() -> None:
     text = "a plate for a NEMA 17 motor with a 30 mm opening in the middle"
     answer = plan(
-        piece("plate", "block", (60, 60, 5)), cuts=(cut("opening", "plate", "top", "round_hole", 30),)
+        piece("plate", "block", (60, 60, 5)),
+        cuts=(cut("opening", "plate", "top", "round_hole", 30),),
     )  # fmt: skip
     assert 30 in widths(solid(made(text, answer)))
 
@@ -518,6 +566,7 @@ def test_the_sentence_follows_a_change() -> None:
     [
         ("A wall-mounted key rack that is 200 mm wide", "Wall-mounted key rack"),
         ("An aluminum plate to mount a NEMA 17 motor", "Plate to mount a NEMA 17 motor"),
+        ("A sign plate of PLA plastic for a door", "Sign plate for a door"),
         ("", "Part"),
     ],
 )

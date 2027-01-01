@@ -19,37 +19,37 @@ must_have: what makes this thing what it is, and every wish of the text. For eac
 the piece or cut that does it. Every name in "by" must be a piece or a cut below.
 pieces: simple solids that are joined to one part. The first one has "on": null.
 - shape: block. round = disc, rod or tube. cone = gets wider or narrower: width at the bottom, \
-top_width at the top. hexagon: width across the flats. wedge = slope, full height at the back, zero \
-at the front. point = flat piece that ends in a tip. rib = triangle that stiffens the corner \
+top_width at the top. hexagon: width across the flats. wedge = slope, full height at the back, \
+zero at the front. point = flat piece that ends in a tip. rib = triangle that stiffens the corner \
 between the piece it sits on and another one.
 - width, depth, height: outer size. A rod that sticks out to the front is long in depth, such as \
 12 x 45 x 12.
 - on, side, place: the piece it sits on, the side of that piece, and the edge of that side with \
-which it is flush. Side "inside" = stands on the floor of a hollow piece. Side "center" = crosses it \
-in its middle.
+which it is flush. Side "inside" = stands on the floor of a hollow piece. Side "center" = crosses \
+it in its middle.
 - inside: leave it out for a solid piece. open_top (cup, tray), open_bottom (cap, lid), open_both \
 (tube, sleeve, ring, funnel). wall = wall thickness.
 - thing_inside: width of the thing that this hollow piece goes around, such as the tube under a \
 cap. goes_into: width of the opening that this piece is put into. The program adds the play.
-- count, arrange, spacing: several equal pieces as row, two_sides, corners, circle or grid. spacing \
-= distance between their centers.
+- count, arrange, spacing: several equal pieces as row, two_sides, corners, circle or grid. \
+spacing = distance between their centers.
 cuts: what is taken away from a piece.
 - into, side: the piece, and the side where the tool enters.
 - kind: round_hole. screw_hole, widths [4] for M4. slot = long hole with round ends. rectangle. \
 groove = channel over the whole side.
 - widths: one number for all, or one for each if they differ. length: of a slot or rectangle. \
 depth: only if it does not go all the way through.
-- count, arrange: middle, row, two_sides = left and right, corners, circle, grid. spacing = distance \
-between centers, for circle its diameter. from_edge = center to the edge.
+- count, arrange: middle, row, two_sides = left and right, corners, circle, grid. spacing = \
+distance between centers, for circle its diameter. from_edge = center to the edge.
 - open_at: the edge where a slot is open, so that a thing can be pushed in from there.
 - for_thing: true if a thing of exactly this width goes in.
 cannot: wishes that need letters, pictures, threads, gear teeth or moving parts. They can't be made.
 
 Rules:
 - Every piece and every cut of the thing must be there. One block alone is hardly ever enough.
-- What holds something upright needs a wide foot and an upright piece. What carries a hanging thing \
-needs an arm with a raised tip. What hangs over an edge needs a piece in front of it, one above it \
-and one behind it. Things that are pushed in need slots that are open at one edge.
+- What holds something upright needs a wide foot and an upright piece. What carries a hanging \
+thing needs an arm with a raised tip. What hangs over an edge needs a piece in front of it, one \
+above it and one behind it. Things that are pushed in need slots that are open at one edge.
 - Use every size of the text unchanged. Choose usual sizes for the rest: plates 3 to 5 mm, walls 2 \
 to 3 mm.
 - Make only what the thing needs. Screw holes only where the thing is screwed on. No roundings.
@@ -90,7 +90,8 @@ PLAN_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
         "coat rail, board 300 mm wide with four pegs, with our logo",
         _plan(
             "It is screwed to a wall and coats hang on pegs in front. A board carries the pegs.",
-            {"board 300 mm wide": "board", "four pegs": "pegs", "screwed to the wall": "screw_holes"},
+            {"board 300 mm wide": "board", "four pegs": "pegs",
+             "screwed to the wall": "screw_holes"},
             [
                 _piece("board", "block", (300, 8, 60)),
                 _piece("pegs", "round", (12, 45, 12), "board", "front", count=4, arrange="row"),
@@ -102,8 +103,8 @@ PLAN_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
     (
         "wall holder for a garden hose nozzle with a 22 mm neck",
         _plan(
-            "The neck is pushed from the front into an open slot of a shelf. A plate at its back is "
-            "screwed to the wall.",
+            "The neck is pushed from the front into an open slot of a shelf. A plate at its back "
+            "is screwed to the wall.",
             {"carries the nozzle": "shelf", "neck 22 mm": "neck_slot", "sits at the wall":
              "wall_plate", "fixed": "screw_holes"},
             [
@@ -167,7 +168,8 @@ PLAN_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
             {"cone 40 to 90 mm": "cone", "goes over the 28 mm pipe": "sleeve"},
             [
                 _piece("cone", "cone", (40, 40, 50), top_width=90, inside="open_both", wall=2),
-                _piece("sleeve", "round", (33, 33, 25), "cone", "bottom", inside="open_both", wall=2,
+                _piece("sleeve", "round", (33, 33, 25), "cone", "bottom", inside="open_both",
+                       wall=2,
                        thing_inside=28),
             ],
         ),
@@ -217,7 +219,8 @@ PLAN_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
         _plan(
             "The brushes lie in notches that are open at the top of an upright wall. A foot keeps "
             "the wall from tipping over.",
-            {"carries the brushes": "wall", "six open places": "notches", "stands by itself": "foot"},
+            {"carries the brushes": "wall", "six open places": "notches",
+             "stands by itself": "foot"},
             [
                 _piece("foot", "block", (110, 50, 4)),
                 _piece("wall", "block", (110, 6, 35), "foot", "top"),
@@ -231,7 +234,8 @@ PLAN_EXAMPLES: list[tuple[str, dict[str, Any]]] = [
         _plan(
             "The punches stand in three holes of a block. A hollow box beside it holds the small "
             "parts.",
-            {"punches 8, 10 and 14 mm": "punch_holes", "carries them": "block", "small parts": "tray"},
+            {"punches 8, 10 and 14 mm": "punch_holes", "carries them": "block",
+             "small parts": "tray"},
             [
                 _piece("block", "block", (90, 40, 25)),
                 _piece("tray", "block", (60, 40, 25), "block", "right", "bottom_edge",

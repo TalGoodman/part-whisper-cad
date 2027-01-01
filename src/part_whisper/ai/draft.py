@@ -474,7 +474,8 @@ def _requirements(features: list[Any], facts: Understanding, text: str) -> Requi
 
 
 _THINGS_OF_METAL = re.compile(
-    r"\b(?:steel|metal|alumini?um|plastic|stahl|metall|kunststoff)[ -]?(?:\w+ )?(?:screws?|bolts?|nails?"
+    r"\b(?:steel|metal|alumini?um|plastic|stahl|metall|kunststoff)[ -]?(?:\w+ )?(?:screws?"
+    r"|bolts?|nails?"
     r"|rods?|pipes?|tubes?|balls?|wires?|cables?|ropes?|sheets?|bottles?|schrauben?|rohre?n?|stangen?)\b",
     re.IGNORECASE,
 )
@@ -482,7 +483,8 @@ _THINGS_OF_METAL = re.compile(
 
 
 _NOT_MATERIAL = re.compile(
-    r"(?:\b(?:not|no|without|instead of|rather than|nicht|kein\w*|statt|ohne)|(?<!\w)(?:לא|בלי|במקום))\s+"
+    r"(?:\b(?:not|no|without|instead of|rather than|nicht|kein\w*|statt|ohne)|(?<!\w)(?:לא|בלי"
+    r"|במקום))\s+"
     r"(?:(?:of|from|made|in|out|any|aus|מ)\s+){0,3}[^\W\d_]+",
     re.IGNORECASE,
 )

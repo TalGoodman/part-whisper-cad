@@ -35,7 +35,8 @@ class Standard:
         if self.spacing:
             middle = f", and a round opening of {self.opening:g} mm in the middle"
             return (
-                f"{self.name}: four {self.screw} screws in the corners of a square, {self.spacing:g} "
+                f"{self.name}: four {self.screw} screws in the corners of a square, "
+                f"{self.spacing:g} "
                 f"mm apart{middle if self.opening else ''}. Its own face is {self.face:g} x "
                 f"{self.face:g} mm"
             )
@@ -59,9 +60,9 @@ _VESA = {
     "75": Standard("VESA 75 screen mount", 75.0, "M4", 0.0, 90.0),
     "100": Standard("VESA 100 screen mount", 100.0, "M4", 0.0, 115.0),
 }
-# Distance between the mounting holes: https://en.wikipedia.org/wiki/Computer_fan. The holes of a fan
-# are 4.3 mm wide (https://graphicscardhub.com/pc-fan-screw-size/), so M4 fits. The opening in the
-# middle is a little smaller than the frame, which leaves room for the screws.
+# Distance between the mounting holes: https://en.wikipedia.org/wiki/Computer_fan. The holes of a
+# fan are 4.3 mm wide (https://graphicscardhub.com/pc-fan-screw-size/), so M4 fits. The opening in
+# the middle is a little smaller than the frame, which leaves room for the screws.
 _FANS = {
     "40": Standard("40 mm fan", 32.0, "M4", 37.0, 40.0),
     "80": Standard("80 mm fan", 71.5, "M4", 76.0, 80.0),
@@ -90,8 +91,8 @@ _BATTERIES = {
     "cr2032": Standard("CR2032 button cell", diameter=20, length=3.2),
 }
 # ISO 1222: the screw of a tripod is 1/4-20 UNC, which is 6.35 mm thick.
-# https://en.wikipedia.org/wiki/Tripod_(photography). 6.6 mm is the close clearance hole for 1/4 inch
-# of ASME B18.2.8, and also the medium hole for M6 in ISO 273.
+# https://en.wikipedia.org/wiki/Tripod_(photography). 6.6 mm is the close clearance hole for 1/4
+# inch of ASME B18.2.8, and also the medium hole for M6 in ISO 273.
 CAMERA = Standard("1/4 inch camera screw", diameter=6.35)
 CAMERA_HOLE = 6.6
 
@@ -100,12 +101,17 @@ _BEARING_SIZE = "|".join(_BEARINGS)
 _ZZ = r"(?:[- ]?(?:2?rs1?|zz|2?z|2rsh|2rsr))?"
 _RULES: list[tuple[str, dict[str, Standard]]] = [
     (r"\bnema[ -]?(14|17|23)\b", _MOTORS),
-    (r"\bvesa[ -]?(?:mis-?d[ -]?)?(75|100)\b|\b(75|100) ?(?:x ?(?:75|100) ?)?(?:mm )?vesa\b", _VESA),
-    (rf"\b({_FAN_SIZE}) ?-?(?:mm|millimeter)?[ -](?:\w+[ -])?(?:fans?|lüfter\w*|ventilator\w*)\b", _FANS),
+    (r"\bvesa[ -]?(?:mis-?d[ -]?)?(75|100)\b|\b(75|100) ?(?:x ?(?:75|100) ?)?(?:mm )?vesa\b",
+     _VESA),
+    (rf"\b({_FAN_SIZE}) ?-?(?:mm|millimeter)?[ -](?:\w+[ -])?(?:fans?|lüfter\w*|ventilator\w*)\b",
+     _FANS),
     (rf"\b(?:fans?|lüfter\w*|ventilator\w*)\b[^.\d]{{0,20}}\b({_FAN_SIZE}) ?mm", _FANS),
-    (rf"(?<![\w.,])({_BEARING_SIZE}){_ZZ}[ -](?:\w+ )?(?:bearings?|kugellager|rillenkugellager|lager)\b", _BEARINGS),
-    (rf"\b(?:bearings?|kugellager|lager|מיסב)\b[^.\d]{{0,15}}\b({_BEARING_SIZE}){_ZZ}\b", _BEARINGS),
-    (r"(?<![\w.,])(aaa|aa|18650)(?:[- ]?(?:size|cells?|batter\w*|akkus?|zellen?|סוללות|סוללה)\b)", _BATTERIES),
+    (rf"(?<![\w.,])({_BEARING_SIZE}){_ZZ}[ -](?:\w+ )?(?:bearings?|kugellager|rillenkugellager"
+     rf"|lager)\b", _BEARINGS),
+    (rf"\b(?:bearings?|kugellager|lager|מיסב)\b[^.\d]{{0,15}}\b({_BEARING_SIZE}){_ZZ}\b",
+     _BEARINGS),
+    (r"(?<![\w.,])(aaa|aa|18650)(?:[- ]?(?:size|cells?|batter\w*|akkus?|zellen?|סוללות|סוללה)\b)",
+     _BATTERIES),
     (r"\b(cr ?2032)\b", _BATTERIES),
     (r"\b(18650)s?\b", _BATTERIES),
 ]  # fmt: skip

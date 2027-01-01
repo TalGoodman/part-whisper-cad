@@ -86,8 +86,8 @@ def swallowed(made: Compiled) -> list[Gap]:
                 continue
             if all(a[0] - 1e-3 <= b[0] and b[1] <= a[1] + 1e-3
                    for a, b in zip(around, box, strict=True)):  # fmt: skip
-                gaps.append(Gap(f"{name} lies completely inside {other}, so nobody sees it. Give it "
-                                "another side or size"))  # fmt: skip
+                gaps.append(Gap(f"{name} lies completely inside {other}, so nobody sees it. Give "
+                                "it another side or size"))  # fmt: skip
     return gaps
 
 

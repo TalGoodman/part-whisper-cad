@@ -1,8 +1,8 @@
 """The sentence that the user reads about a part, written from the built part and its recipe.
 
 No sentence of an AI is used here. A small model gladly writes "with five open slots" about a plain
-block. So every word comes from our own lists, every number from the finished solid or from a feature
-that is really there.
+block. So every word comes from our own lists, every number from the finished solid or from a
+feature that is really there.
 """
 
 from __future__ import annotations
@@ -103,7 +103,12 @@ def _bodies(recipe: Recipe, layout: Layout) -> list[str]:
         if isinstance(feature, Block):
             size = [evaluate(side, values) for side in feature.size]
         found[_word(feature, size)] += layout.copies.get(feature.id, 1)
-    return [_plural(count, word) for word, count in found.items()]
+    # "A front arm, a right arm, a back arm and a left arm" are four arms.
+    last = Counter(word.split()[-1] for word in found)
+    short: Counter[str] = Counter()
+    for word, count in found.items():
+        short[word.split()[-1] if last[word.split()[-1]] > 2 else word] += count
+    return [_plural(count, word) for word, count in short.items()]
 
 
 def _holes(recipe: Recipe, built: BuildResult) -> list[str]:
@@ -119,8 +124,8 @@ def _holes(recipe: Recipe, built: BuildResult) -> list[str]:
             screws[feature.for_screw] += 1
         elif feature is None or not feature.id.endswith("inside"):
             plain.append(round(hole.diameter, 1))
-    found = [f"{_plural(count, 'hole')} for {size} screws" if count > 1 else f"a hole for an {size} "
-             "screw" for size, count in screws.items()]  # fmt: skip
+    found = [f"{_plural(count, 'hole')} for {size} screws" if count > 1 else f"a hole for an "
+             f"{size} screw" for size, count in screws.items()]  # fmt: skip
     if plain:
         sizes = sorted(set(plain))
         shown = _list([_mm(size) for size in sizes[:6]])
@@ -179,8 +184,8 @@ def _middle_is_free(built: BuildResult | None) -> bool:
 _BEFORE = re.compile(r"^(?:small|large|big|simple|custom|3d[- ]printed|printed)\s+", re.IGNORECASE)
 
 
-_OF_MATERIAL = re.compile(r"\b(?:of|in|from|out of) (\w+) ", re.IGNORECASE)
-"""The name of a "sign plate of plastic for a door" keeps no lonely "of" """
+_LONELY = re.compile(r"\b(?:out of|of|in|from) (?=(?:for|to|on|with|and|or)\b)", re.IGNORECASE)
+"""What stays of a "sign plate of plastic for a door" without its material"""
 
 
 def part_name(task: str, fallback: str = "Part") -> str:
@@ -190,9 +195,9 @@ def part_name(task: str, fallback: str = "Part") -> str:
         re.split(r"\b(?:made|from|joining|that|consisting|featuring)\b", task, maxsplit=1)[0]
     )
     name = name.replace("\xad", " ")
-    name = _OF_MATERIAL.sub(lambda m: "" if mentions_material(m[1]) else m[0], f"{name} ").strip()
     words = [w for w in name.split() if not mentions_material(w)]
     name = " ".join(words)
+    name = _LONELY.sub("", name)
     if not name or without_claims(f"{name} for that thing.") != f"{name} for that thing.":
         return fallback
     name = _BEFORE.sub("", name)
@@ -234,8 +239,9 @@ _SIZE = re.compile(r", \d+(?:\.\d+)?(?: x \d+(?:\.\d+)?){2} mm(?=[,.])")
 
 
 def refreshed(recipe: Recipe, built: BuildResult | None, before: str | None = None) -> str:
-    """The sentence after a slider or a wish has changed the part. `before` is the old sentence, when
-    the recipe has lost it. A sentence that our code has not written, as in old files, stays."""
+    """The sentence after a slider or a wish has changed the part. `before` is the old sentence,
+    when the recipe has lost it. A sentence that our code has not
+    written, as in old files, stays."""
     old = before or recipe.summary
     match = _SIZE.search(old)
     if match is None:

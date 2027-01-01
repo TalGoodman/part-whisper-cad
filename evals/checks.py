@@ -372,10 +372,11 @@ def places(
     sides: list[str],
     deep: float = 2.0,
     at_least: bool = False,
+    out: bool = False,
 ) -> Outcome:
     """So many openings of this width side by side, open toward one of these sides."""
     found = [
-        fit.places(built, side, deep, (width[0], width[1]))  # type: ignore[arg-type]
+        fit.places(built, side, deep, (width[0], width[1]), out)  # type: ignore[arg-type]
         for side in sides
         if built and built.ok
     ]
@@ -407,7 +408,7 @@ def stairs(
     result: ChatResult, built: BuildResult | None, count: int, rise: float, run: float
 ) -> Outcome:
     """Steps of the same height and depth."""
-    found = [level for level in fit.levels(built)] if built and built.ok else []
+    found = fit.levels(built) if built and built.ok else []
     steps = [(top, long) for top, long in found if long > 2]
     tops = sorted(top for top, _ in steps)
     ok = len(steps) == count and all(_near(long, run, 0.6) for _, long in steps)

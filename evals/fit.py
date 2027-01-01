@@ -152,10 +152,12 @@ def places(
     side: Literal["top", "bottom", "front", "back", "left", "right"],
     deep: float,
     width: tuple[float, float],
+    out: bool = False,
 ) -> int:
     """How many gaps of this width lie side by side, this deep below a side of the part.
 
-    Each gap is open toward the side, so that a thing can be put in from there.
+    Each gap is open toward the side, so that a thing can be put in from there. With `out`, it is
+    open at an end, too, so that a long thing such as a cable can lie in it.
     """
     if built.mesh is None:
         return 0
@@ -179,6 +181,12 @@ def places(
                 column = np.array([[middle[i] for i in range(3) if i != normal]])
                 (above,) = scan.material(normal, column)
                 free = all(run[1] <= level if up else run[0] >= level for run in above)
+                if out and free:
+                    spot = {normal: level, axis: middle[axis]}
+                    along = np.array([[spot[i] for i in range(3) if i != other]])
+                    (runs,) = scan.material(other, along)
+                    before = any(run[0] < place for run in runs)
+                    free = not (before and any(run[1] > place for run in runs))
                 count += free
             best = max(best, count)
     return best
