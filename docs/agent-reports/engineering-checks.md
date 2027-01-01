@@ -185,3 +185,32 @@ The pegboard hook and the phone stand have no screws. Both ways are extremes: a 
 **Time and memory in the real worker:** the thin-web shelf supports take 31, 41 and 49 seconds with about 3 of 20
 processor threads used by other programs, and 76 to 82 seconds beside a search for a lighter part. The limit is
 180. They reserve up to 6.2 GB of the 6.4 GB that the limit allows, and use less than 2 GB of it.
+
+### Tests
+
+- The whole suite: 1,501 passed in 535 seconds with 3 processes. It ran twice. The first run had one failure, the
+  false neck described above, and the code was changed after it.
+- The beam test, the plate with a hole, the bracket in under 30 seconds and all limits are unchanged.
+- Each fix was taken away once in a copy of the code, 16 times in all. The test that belongs to it failed every
+  time. Two tests did not fail at first and were replaced by better ones: a hole beside a corner, and a buckling
+  search that stops too early.
+- `scripts/check.py --only` passed for format, lint, types, private data and licenses.
+
+### Open issues
+
+- **Screws:** the owner has to decide if a held face with holes should be calculated differently.
+- **Narrow necks are judged up to about 30% too strictly.** One case far from the limit came out 20% too
+  favorable (7.1 instead of 5.9). The factor of 1.25 is an own decision from measurements.
+- **What the neck rule can't see** is listed in section 5 of docs/ENGINEERING.md. Examples: a neck between two
+  corners that both start with a thinner lip, and a neck next to the border of a held face.
+- **The direct solution comes close to the memory limit.** It reserves less when there is less, and the result
+  stays the same. On a computer with little memory the answer can be "could not check".
+- **The advised fillet may not fit.** Then it is made smaller when the part is built, and the app says so.
+- **A hole in a held face counts as a screw hole**, whatever it is for.
+
+### Needed from others
+
+- **Interface, `Results.tsx`, and server, `report.py`:** both still round the safety factor to the nearest tenth,
+  so 2.97 reads as 3.0 there. Please round down, as `words.times` does.
+- **Main session, `contracts.py`:** the comment of `StressResult.reason` says "Why it could not be checked or was
+  not rated". Now it also says what the verdict holds for.
