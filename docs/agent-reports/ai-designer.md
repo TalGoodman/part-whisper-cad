@@ -348,3 +348,76 @@ part.
 - "It must hold less, only 3 kg" and other free wordings are read as a new load, not as a difference.
 - The word lists know English, German and Hebrew only.
 - "Add a hole for a light switch cable" and the swing plate are as in the third round.
+
+## 2027-01-01, fifth round: parts that no fixed design covers
+
+- Model: Opus 5.6 (`claude-opus-5-6`), effort high.
+- Goal: free descriptions give the right part with the local model, and the message only says what is true.
+
+### The honest number first
+**2 of 10.** Ten practice descriptions were kept apart. Their checks were committed first, then they ran
+once (commit `8719105`). Right were the ruler stop and the laptop feet. Median 10.7 s, longest 28.9 s. The
+code before this round gives 1 of 10, median 27.8 s, longest 38.7 s. I had read seven of the ten texts
+earlier, but had not run them.
+
+Ten more descriptions of my own, seen by no rule before their run: **3 of 10** by the pictures (commit
+`268c50e`). Four of the wrong ones were not named in the message.
+
+All higher numbers below are for descriptions that the rules were tuned on.
+
+### What I did
+1. The AI names simple pieces and cuts (`plan.py`, `plan_prompt.py`). Our code places them and writes the
+   recipe with sliders, formulas and named faces (`pieces.py`, `room.py`, `linear.py`). Assumed sizes grow
+   when something does not fit. Sizes of the user never do.
+2. Our code checks the plan and the finished solid (`sense.py`, `by_pieces.py`). There are up to three
+   plans, and the best one wins. The old way, where the AI writes the features, is only the last resort.
+3. Repairs for what small models get wrong again and again: `intent.py`, `forms.py`, `inside.py`,
+   `inner.py`, `ends.py`. They act on clear words, or on a plan that can't be meant as it stands.
+4. `describe.py` writes the summary from the built part. No sentence of the AI reaches the user. What is
+   missing stands in "Not done as you asked", also letters and pictures.
+5. `standards.py`: motors, screens, bearings, batteries, tripod screws, with sources. `inside.py` has nuts.
+6. A named material is always used.
+
+### Results with qwen3.5:9b, every part built
+| Set | Before | Now | Median now | Longest now |
+| --- | --- | --- | --- | --- |
+| free shapes, 24 practice | 4 | 22, 22 and 24 in three runs | 10.8 s | 25.7 s |
+| free shapes, the other 10, after tuning | 1 | 7, 8 and 7 in three runs | 10.2 s | 24.2 s |
+| everyday (24) | 24 | 24 | 5.2 s | 9.9 s |
+| everyday_fair (16) | 16 | 16 | 5.0 s | 8.0 s |
+| everyday_second (16) | 16 | 16 | 5.0 s | 14.4 s |
+| descriptions (20) | 20 | 20 | 7.6 s | 17.5 s |
+| changes (6) | 6 | 6 | 1.9 s | 2.8 s |
+| precise (3) | 3 | 3 | 6.9 s | 8.5 s |
+| tricky (15) | 15 | 15 | 5.2 s | 13.2 s |
+
+- The three runs of the free shapes are on `11c92c6`, `79907fb` and `b0a59c3`, with small repairs between
+  them. Other cases failed each time, because the model plans differently. The other sets ran on
+  `b0a59c3`. After it came one wrapped comment and one rule for boxes with sizes for their inside.
+  `descriptions` and `precise`, which have such boxes, ran again on the last code.
+- `descriptions` had 19 of 20 in one run before that: the inch box had only one wall. Then it was wrong in
+  2 of 4 extra tries, and with the last rule right in 4 of 4.
+- **The Milestone 1 sentence** was worse for a while in this round: an arm of only 12 mm, and no set
+  showed it. Now 3 of 3 give a plate, an arm of 60 mm and a rib, in about 10 s. The project's own checks
+  on one of them: it holds 5 kg with 5.0 times the strength it needs, and prints without supports.
+
+### Tests
+- New: `test_by_pieces.py`, `test_forms.py`, `test_inside.py`, `test_ends.py`, `test_free_shapes.py`, with
+  made-up and hostile answers.
+- tests/ai, tests/evals, tests/server and tests/recipe, `-m "not ollama"`: 1117 passed. format, lint, types
+  and private pass. The other tests and the web tests did not run here.
+
+### Files
+- `src/part_whisper/ai/`, `evals/` (`checks.py`, `fit.py`, `cases/free_shapes.json`), `tests/ai/`,
+  `tests/evals/`. `merge-step-3` up to `0171e28` is merged in.
+
+### Open issues
+- **New descriptions are often still wrong**, about 2 or 3 of 10 right. Repairs help for the kinds of
+  mistakes seen so far, not for the next kind. A larger model for the plan is worth a try.
+- **Some wrong parts are not named as wrong.** Our code finds missing sizes, counts and holes, but not
+  a shape that makes no sense, such as a cable bridge whose slopes hang in the air.
+- Still changing from run to run: flask ring, key tag, sponge holder, cable comb, battery tray.
+- No set has the Milestone 1 sentence with a check of its shape. I suggest one: an arm of 40 mm or more.
+- After a slider moves, `recipe.summary` keeps the old sizes. `server/report.py` could call
+  `describe.refreshed(recipe, built)`.
+- The word lists know English, German and Hebrew only.

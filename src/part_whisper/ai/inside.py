@@ -94,7 +94,11 @@ def box_of_walls(plan: Plan, facts: Understanding, text: str) -> None:
     # A box with sizes for its inside is closed all around, unless the text wants a side open.
     inner = _A_BOX.search(text) and inner_sizes(text)
     alone = alone or bool(inner and len(walls) == len(plan.pieces) - 1 >= 1 and sides)
-    if not alone or base.shape != "block" or not lies(base) or base.inside != "solid":
+    if not alone or base.shape != "block":
+        return
+    # With a hollow floor the box is there already, and the wall on top of it is one too many.
+    hollow = inner and base.inside == "open_top"
+    if not hollow and (not lies(base) or base.inside != "solid"):
         return
     gone = {p.id for p in walls}
     if any(cut.into in gone for cut in plan.cuts):

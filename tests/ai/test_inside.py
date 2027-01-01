@@ -207,3 +207,12 @@ def test_a_box_that_is_open_at_one_side_keeps_its_walls() -> None:
     )
     text = "a box, 80 x 50 mm inside, open at the front"
     assert volume(solid(made(text, answer))) < 80 * 50 * 3 + 80 * 3 * 40 + 1000
+
+
+def test_a_hollow_box_gets_no_second_wall_on_top() -> None:
+    answer = plan(
+        piece("bottom", "block", (76.2, 50.8, 38.1), inside="open_top", wall=2),
+        piece("back_wall", "block", (76.2, 2, 38.1), on="bottom", place="back_edge"),
+    )
+    text = 'Small open box, inside 3" by 2" and 1.5" deep, walls 2 mm'
+    assert size_of(solid(made(text, answer))) == pytest.approx([80.2, 54.8, 40.1], abs=0.05)
