@@ -71,3 +71,36 @@ script in 72 random settings over all 12 examples, and "Make it lighter" on 8 ex
 
 Checked and found good: 8 examples with 4 slider settings each, with 31 times "Looks OK" and once
 "Borderline", hand calculations for necks, slender parts and buckling, and no crash in any run.
+
+## 2027-01-01: the AI part and its evaluation, second and third review
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`), xhigh effort
+- **Reviewed commits:** `75efa15` (second review) and `1b6c327` (third review)
+- **Result of the second review:** no blocker, 6 high, 7 medium, 5 low. All six high ones happened with
+  the real local model. Each time the AI's answer was usable, and our own rules spoiled it.
+- **Result of the third review:** 14 of these 18 are fixed, 4 partly. The fixes brought 3 new high
+  findings, so this commit was not ready to merge.
+
+| # | Severity | Finding of the second review | State in the third review |
+| --- | --- | --- | --- |
+| 1 | high | "80 x 60 x 40 mm" gave a box that stands on its end | fixed |
+| 2 | high | A cap for a square tube was round, and the table said "met" | fixed |
+| 3 | high | "No screws" still gave screw holes | partly, see N1 |
+| 4 | high | "Two 1/4 inch bolts" became four M4 screws | partly, see N2 |
+| 5 | high | A new load in the chat silently pointed down | partly, see N3 |
+| 6 | high | Usual designs dropped wishes without a word | partly, see N2 |
+| 7 to 13 | medium | Lighter search at the wrong time, locked values, texts that don't fit the part, "You said so" without the words, load ranges, load per hook, an evaluation that let useless parts pass | fixed |
+| 14 to 18 | low | Small mistakes in texts and waiting times | fixed |
+
+| # | Severity | New finding of the third review | State |
+| --- | --- | --- | --- |
+| N1 | high | "Screwed to the wall, not glued" removed the screw holes | the AI designer is working on it |
+| N2 | high | The first number before "screws" counted for all screws | the AI designer is working on it |
+| N3 | high | "It must hold 3 kg more" lowered the load to 3 kg | the AI designer is working on it |
+| N4 | medium | With two loads in one sentence, their sum was not offered | the AI designer is working on it |
+| N5 | medium | After "don't send", the app said that nothing was charged, although an earlier try had cost something | fixed in `3e3ae65` |
+| N6 | medium | "Add two M5 screw holes" made M4 holes | the AI designer is working on it |
+| N7 | low | One yes to the cost also covered the message after a question, and marks stayed after Undo | fixed in `3e3ae65` |
+| N8 | low | An overlooked load in a chat change, a needless question, and names that are cut | the AI designer is working on it |
+
+Tests in the third review: 1,095 Python tests and 135 tests of the interface passed.
