@@ -72,3 +72,47 @@ Size: 90 Python packages, about 375 MB to download (added up from `uv.lock`), 1.
    `[tool.uv] default-groups = []` in `pyproject.toml` would avoid that, and the guides would then need
    `uv sync --group dev` (main session).
 7. The README and CONTRIBUTING.md rely on the issue forms of feedback-builder.
+
+## 2027-01-01: guide for beginners (roadmap task R5)
+
+**Model:** I run as Sonnet 5.6 (`claude-sonnet-5-6`), as my agent file asks (sonnet).
+
+**Goal:** a guide with which somebody without CAD knowledge makes a first own part.
+
+### What was done
+
+- `docs/GUIDE.md`: start, first steps without an AI, a first own part with and without an AI, how to
+  read the checks, changing and saving, printing, problems, a small dictionary. It uses three
+  pictures from `docs/visual/pictures/` and has four screenshot requests as HTML comments.
+- One line in `README.md` near the top and one line in `CHANGELOG.md`.
+- `docs/index.html` only forwards to the gallery, so there is no index to link from.
+
+### Files
+
+`docs/GUIDE.md` (new), `README.md`, `CHANGELOG.md`, this report.
+
+### Checks
+
+- `scripts/check.py --only private`: run before the commit, see the hand-back.
+- All relative links in the guide, the README and the changelog point to existing files and headings.
+- No test suite and no build, as asked.
+- Tried against the real server with a script (no browser), with a settings folder of its own:
+  - Wall bracket, thickness 5 to 3 mm: 43 g to 29 g, "Looks OK" (4.4) to "Likely too weak" (1.1),
+    a new row "Thickness: 3 mm".
+  - "Make it lighter" on the wall bracket: 43 g to 37 g. 3MF export: works.
+  - Spacer with length 15 mm: all rows met, strength "Could not check".
+  - `qwen3.5:9b`: the guide's hook sentence and "Make it 40 mm wide" worked. "a holder for my things"
+    gave the two questions that the guide quotes.
+- The buttons and texts were compared with `web/src/i18n/en.ts` and the interface code.
+
+### Open issues
+
+1. Not tried by hand in a browser: mouse handling, the dialogs, saving a part, the downloads. Not
+   tried: opening the files in a slicer, printing, the paid AI services, Settings with Ollama.
+2. `qwen3.5:9b`, "A wall hook for a bag. It holds 3 kg. The bag strap is 40 mm wide. It is fixed with
+   two M4 screws. It must print without supports.": a 120 x 40 x 45 mm shape that needs supports. A
+   follow-up "Make the plate 90 mm high" changed "Arm height" (ai-designer).
+3. In that part the row "Strap slot width: 40 mm" says "Not measured" (ai-designer or geometry).
+4. The cable clip keeps the row "Room for the cable: at least 8 mm" when the slider is set for a
+   thinner cable. Without an AI the user can't change it, so the guide uses the spacer instead.
+5. The guide is about 2,500 words, so a little longer than five screens with its pictures.

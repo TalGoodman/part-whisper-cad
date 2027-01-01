@@ -25,3 +25,4 @@ All notable changes to this project are listed here. The format follows
 - The interface and the report in German and Hebrew. Hebrew runs from right to left.
 - A "Send feedback" button that opens a prefilled form on GitHub.
 - An evaluation set for AI models, in `evals/`.
+- A [guide for beginners](docs/GUIDE.md), for people who have never used a CAD program.
