@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from part_whisper.ai import forms, inner, inside, intent, said
+from part_whisper.ai import ends, forms, inner, inside, intent, said
 from part_whisper.ai.facts import Understanding, checked_sizes
 from part_whisper.ai.intent import letter_of
 from part_whisper.ai.plan import MOST_CUTS, MOST_PIECES, Cut, Piece, Plan
@@ -91,8 +91,17 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     inside.solid_plate(plan, text)
     inside.hexagonal_holes(plan, text)
     inside.slots_at_both_ends(plan)
+    inside.drains(plan, text)
     inside.open_to_the_front(plan, text)
     forms.both_sides(plan, text)
+    ends.on_board_edge(plan, text)
+    ends.pointed_strip(plan, facts, text)
+    ends.ring_is_open(plan, text)
+    ends.cross_handle(plan, text)
+    ends.square_socket(plan, text)
+    ends.many_holes(plan, text)
+    ends.round_ends(plan, text)
+    ends.hole_at_one_end(plan, text)
     forms.spacer(plan, facts, text)
     forms.solid_around_bore(plan)
     forms.rod_in_its_own_sleeve(plan)
@@ -130,7 +139,10 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     intent.wall_plate(plan, text)
     _lying_things(plan, facts, text)
     _stands_up(plan)
-    intent.cap(plan, facts, text, is_square(text))
+    # A cover of a fan is flat, and air goes through it.
+    flat = ends.MANY_HOLES.search(text) or any(thing.spacing for thing in known)
+    if not flat:
+        intent.cap(plan, facts, text, is_square(text))
     _exact_openings(plan, text)
     _standard_sizes(plan, facts, text, known)
     for cut in plan.cuts:
@@ -514,6 +526,14 @@ def _pattern(plan: Plan, facts: Understanding, text: str, thing: Standard) -> No
         width = named[0]
     if not fours and not _SCREWED_ON.search(text):
         return
+    disc = pieces[fours[0].into] if fours else plan.pieces[0]
+    wide = 1.4143 * thing.spacing + width + 3
+    if disc.shape == "round" and disc.width < wide:
+        if said.said_length(disc.width, text) and not facts.screws:
+            # A round part of this width ends before the corners of the pattern.
+            plan.cuts = [cut for cut in plan.cuts if not fours or cut is not fours[0]]
+            return
+        disc.width = disc.depth = float(round(wide + 1))
     if fours:
         cut = fours[0]
     else:
@@ -536,7 +556,7 @@ def _pattern(plan: Plan, facts: Understanding, text: str, thing: Standard) -> No
         size = dims(piece)[axis]
         if size < thing.spacing + 2 * width + 4:
             set_dim(piece, axis, round(thing.face + (0 if thing.opening else 15)))
-    if not thing.opening:
+    if not thing.opening or ends.MANY_HOLES.search(text):
         return
     around = [c for c in plan.cuts if c.into == cut.into and c is not cut
               and AXIS_OF[c.side] == AXIS_OF[cut.side] and max(c.count, len(c.widths)) == 1
@@ -760,6 +780,16 @@ def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Stand
         gaps.append(Gap("", "the V shape of the notch (its sides are straight)"))
     if _TILT.search(text) and all(p.shape not in {"wedge", "cone", "point"} for p in plan.pieces):
         gaps.append(Gap("", "the tilt (everything in it is upright)"))
+    if ends.POINTED.search(text) and all(
+        p.shape not in {"wedge", "cone", "point"} for p in plan.pieces
+    ):
+        gaps.append(
+            Gap("the text wants a pointed end. Use a piece of shape point", "a pointed end")
+        )
+    if ends.ROUND_ENDS.search(text) and not any(
+        p.has_round_ends or p.shape == "round" for p in plan.pieces
+    ):
+        gaps.append(Gap("", "round ends"))
     bent = any(c.kind == "round_hole" for c in plan.cuts) or any(
         p.inside != "solid" and p.shape == "round" for p in plan.pieces
     )

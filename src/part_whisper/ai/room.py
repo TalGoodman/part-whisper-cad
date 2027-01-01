@@ -386,7 +386,7 @@ class _Room:
             if between < dims(piece)[0] + 0.5 and not self.named(piece.spacing):
                 piece.spacing = None
         if piece.arrange == "circle" or parent.shape in {"round", "cone"}:
-            if piece.spacing and piece.spacing > dims(parent)[a]:
+            if piece.spacing and piece.spacing + sizes[a] > dims(parent)[a] + 0.01:
                 piece.spacing = None
             return
         if piece.arrange in {"corners", "grid"} and piece.count < 4:

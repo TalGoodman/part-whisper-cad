@@ -267,6 +267,16 @@ def open_to_the_front(plan: Plan, text: str) -> None:
             set_dim(host, normal, cut.length + 10)
 
 
+def drains(plan: Plan, text: str) -> None:
+    """Slots in the floor of a box let water out. They don't cut its walls open."""
+    if re.search(r"\bopen (?:at|to|on|in) (?:the )?(?:front|side)", text, re.IGNORECASE):
+        return
+    pieces = {p.id: p for p in plan.pieces}
+    for cut in plan.cuts:
+        if pieces[cut.into].inside == "open_top" and cut.side == "bottom":
+            cut.open_at = "none"
+
+
 def slots_at_both_ends(plan: Plan) -> None:
     """ "left_slot" and "right_slot" are open at the left and at the right."""
     slots = {c.id.split("_")[0]: c for c in plan.cuts if c.kind == "slot" and c.count == 1}
@@ -284,6 +294,7 @@ def slots_at_both_ends(plan: Plan) -> None:
 __all__ = [
     "box_of_walls",
     "compartments",
+    "drains",
     "hexagonal_holes",
     "open_to_the_front",
     "rim_around",

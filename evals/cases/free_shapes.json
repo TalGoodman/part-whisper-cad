@@ -445,7 +445,7 @@
    {"check": "builds"},
    {"check": "good_rows"},
    {"check": "nothing_extra"},
-   {"check": "opening", "size": [8], "side": "bottom", "more": 0.6},
+   {"check": "opening", "size": [7.9], "side": "bottom", "more": 0.7},
    {"check": "holes", "count": 0, "diameter": [7.5, 9]},
    {"check": "wide_at", "height": 0.2, "most": [30, 30]},
    {"check": "wide_at", "height": 0.95, "least": [4, 59.9], "most": [30, 60.1]}

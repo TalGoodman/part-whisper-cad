@@ -475,7 +475,9 @@ class _Maker:
             return
         axis = along_of(piece)
         name = piece.id
-        if piece.shape == "block":
+        if piece.shape == "block" and piece.has_round_ends:
+            self.round_ended(name, solid, owners)
+        elif piece.shape == "block":
             size = [s.formula() for s in solid.size]
             self.add({"type": "block", "id": name, "size": size, "at": solid.bottom}, *owners)
         elif piece.shape == "round":
@@ -508,6 +510,38 @@ class _Maker:
             )
         else:
             self.point(piece, solid, owners)
+
+    def round_ended(self, name: str, solid: Solid, owners: list[Solid]) -> None:
+        """A strip whose short sides are half circles."""
+        sizes = [self.value(size) for size in solid.size]
+        thin = min(range(3), key=lambda i: sizes[i])
+        u, v = (i for i in range(3) if i != thin)
+        long, short = (u, v) if sizes[u] >= sizes[v] else (v, u)
+        half, radius = solid.size[long] * 0.5, solid.size[short] * 0.5
+
+        def at(along: Lin, across: Lin) -> list[float | str]:
+            spot = {long: solid.middle[long] + along, short: solid.middle[short] + across}
+            return [spot[u].formula(), spot[v].formula()]
+
+        none = Lin()
+        segments = [
+            {"kind": "line", "to": at(half - radius, radius * -1)},
+            {"kind": "arc", "via": at(half, none), "to": at(half - radius, radius)},
+            {"kind": "line", "to": at(radius - half, radius)},
+            {"kind": "arc", "via": at(half * -1, none), "to": at(radius - half, radius * -1)},
+        ]
+        self.add(
+            {
+                "type": "extrude",
+                "id": name,
+                "plane": {0: "yz", 1: "xz", 2: "xy"}[thin],
+                "outline": {"start": at(radius - half, radius * -1), "segments": segments},
+                "length": solid.size[thin].formula(),
+                "offset": solid.edge(thin, -1).formula(),
+                "operation": "add",
+            },
+            *owners,
+        )
 
     def drawn(
         self,
@@ -849,7 +883,7 @@ class _Maker:
         return self.slider(f"{cut.id}_length", f"{words_of(cut.id)} length", round(value, 2))
 
     def face_name(self, piece: Piece, side: str) -> str:
-        if piece.shape == "hexagon" or piece.shape == "point":
+        if piece.shape in {"hexagon", "point"} or piece.has_round_ends:
             return "end" if sign_of(side) > 0 else "start"
         if piece.shape == "cone":
             return "edge_3" if side == "top" else "edge_1"
@@ -874,6 +908,12 @@ class _Maker:
         arrange = cut.arrange
         face_round = piece.shape in {"round", "cone", "hexagon"} and is_flat(piece, cut.side)
         if number == 1:
+            if cut.at_end and cut.from_edge:
+                axis, sign = AXIS_OF[cut.at_end], sign_of(cut.at_end)
+                name = f"{words_of(cut.id)}: distance to the end"
+                edge = self.slider(f"{cut.id}_edge", name, cut.from_edge)
+                where[0][axis] = (solid.size[axis] * 0.5 - edge) * sign
+                return [(where[0][a], where[0][b])]
             shift = self.free.single(self, cut, solid, sizes[0], a, b)
             if shift:
                 axis, place = shift
@@ -985,7 +1025,7 @@ class _Maker:
             value = cut.spacing or (min(rooms) / 2 - width / 2 - max(2.0, 0.06 * rooms[0])) / far
             value = min(value, (min(rooms) / 2 - width / 2 - 1.5) / far)
             pitch = self.slider(f"{cut.id}_spacing", label, math.floor(value * 10) / 10)
-            return [(pitch * round(u, 6), pitch * round(v, 6)) for u, v in shares]
+            return [(pitch * round(u, 6), pitch * round(v, 6)) for u, v in shares[:number]]
         columns, rows = _shape(number, rooms[0], rooms[1])
         found: list[tuple[Lin, Lin]] = []
         if cut.spacing:

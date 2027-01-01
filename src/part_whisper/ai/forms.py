@@ -19,7 +19,7 @@ def solid_around_bore(plan: Plan) -> None:
     """A small hole in the middle of a wide opening would be a hole in the air, so the piece is
     solid and has only the small hole."""
     for one in plan.pieces:
-        if one.inside != "open_both" or one.shape not in {"round", "block"}:
+        if one.inside != "open_both" or one.shape not in {"round", "block", "hexagon"}:
             continue
         along = along_of(one)
         across = [size for axis, size in enumerate(dims(one)) if axis != along]

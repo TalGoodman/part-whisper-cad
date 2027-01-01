@@ -1022,3 +1022,20 @@ def goes_over(text: str) -> float | None:
     """The thickness of a thing that the part hangs or sits on: "over a 40 mm thick door"."""
     match = _OVER.search(text)
     return next(iter(lengths_mm(match["size"] or match["dick"])), None) if match else None
+
+
+_MM = r"(\d+(?:[.,]\d+)?)"
+_BOARD_EDGE = re.compile(
+    rf"\b(?:push\w*|slides?|slid|clips?|clamp\w*|fits?|goes|pressed|sits|snaps?)\b[^.;]{{0,25}}?"
+    rf"\b(?:on ?to|on|over|to) (?:the )?(?:front |side |outer )?(?:edge|rim|border)[^.;]{{0,15}}?"
+    rf"{_MM} ?mm[- ]thick (?:\w+ )?(?:board|shelf|table|desk|plate|worktop|plank|panel)"
+    rf"|\bauf (?:die|eine) (?:\w+ )?kante[^.;]{{0,15}}?{_MM} ?mm (?:dick|stark)",
+    re.IGNORECASE,
+)
+
+
+def board_edge(text: str) -> float | None:
+    """The thickness of a board whose edge the part is pushed onto."""
+    match = _BOARD_EDGE.search(text)
+    found = next((group for group in match.groups() if group), None) if match else None
+    return float(found.replace(",", ".")) if found else None

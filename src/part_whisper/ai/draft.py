@@ -575,7 +575,10 @@ def unmet(recipe: Recipe, facts: Understanding, text: str) -> list[Missing]:
     lengths = [*(parameter.value for parameter in recipe.parameters), *layout.size]
     for size in checked_sizes(facts, text):
         # A hole for a 6 mm shaft may be a little wider.
-        inside = _GOES_INSIDE.search(size.of.replace("_", " ")) or size.mm == said.goes_over(text)
+        inside = _GOES_INSIDE.search(size.of.replace("_", " ")) or size.mm in {
+            said.goes_over(text),
+            said.board_edge(text),
+        }
         room = 1.0 if inside else 0.0
         if not any(-0.06 < value - size.mm < room + 0.06 for value in lengths):
             missing.append(

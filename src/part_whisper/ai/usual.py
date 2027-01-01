@@ -825,6 +825,7 @@ def name_from(task: str) -> str:
         "",
         text,
     )
+    text = re.sub(r"\ban (?=(?:round|square|flat|[bcdfgjklmnpqrstvwxz])[a-z])", "a ", text)
     text = re.split(
         r"[,.;(]|(?<!-)\b(?:with|that|which|measuring|having|of \d|is|are|using|mounted|secured"
         r"|whose|where)\b"

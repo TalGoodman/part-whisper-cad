@@ -143,7 +143,9 @@ def long_round(one: Piece, text: str) -> None:
     its length."""
     if one.shape not in {"cone", "round", "hexagon"} or one.on or abs(one.width - one.depth) < 0.5:
         return
-    if said.said_length(one.depth, text) and not said.said_length(one.height, text):
+    # A rod is as high as wide when it lies, and then its depth is the length.
+    free = not said.said_length(one.height, text) or abs(one.height - one.width) < 0.01
+    if said.said_length(one.depth, text) and free:
         one.height, one.depth = one.depth, one.width
 
 
