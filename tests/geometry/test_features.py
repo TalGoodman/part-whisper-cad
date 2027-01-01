@@ -332,6 +332,14 @@ def test_cut_bodies() -> None:
         ([{**BLOCK, "size": ["1 / 0", 1, 1]}], "bad_formula"),
         ([BLOCK, {**BLOCK, "id": "b", "at": [100, 0, 0]}], "separate_pieces"),
         ([BLOCK, {**BLOCK, "id": "b", "operation": "cut"}], "empty"),
+        (
+            [
+                BLOCK,
+                {"id": "all", "type": "hole", "on": "body.top", "diameter": 90},
+                {"id": "next", "type": "hole", "on": "body.top", "diameter": 4},
+            ],
+            "empty",
+        ),
         ([BLOCK, {"id": "h", "type": "hole", "on": "body.lid", "diameter": 1}], "unknown_face"),
     ],
 )
