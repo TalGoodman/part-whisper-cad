@@ -24,7 +24,6 @@ from part_whisper.recipe.formula import evaluate
 from part_whisper.recipe.schema import (
     Block,
     Boss,
-    Cylinder,
     Extrude,
     Hole,
     Hollow,
@@ -42,7 +41,9 @@ _NAMES = (
     "|strip|rail|tray|box|cup|pin|column|roof|tongue|socket|collar|neck|tab|stop|fin|corner"
 )
 """Words for pieces that say where or what they are, and promise nothing"""
-_FIRST = re.compile(r"^(?:front|back|side|top|bottom|upper|lower|left|right|middle|outer|inner|cross)$")
+_FIRST = re.compile(
+    r"^(?:front|back|side|top|bottom|upper|lower|left|right|middle|outer|inner|cross)$"
+)
 _LAST = re.compile(rf"^(?:{_NAMES})s?$")
 _SHAPES = {"cylinder": "round piece", "revolve": "cone", "rib": "rib", "boss": "raised ring"}
 
@@ -51,8 +52,14 @@ def _plural(count: int, word: str) -> str:
     if count == 1:
         article = "an" if word[0] in "aeiou" else "a"
         return f"{article} {word}"
-    many = {"foot": "feet", "shelf": "shelves", "box": "boxes", "body": "bodies", "recess": "recesses",
-            "cross": "crosses"}
+    many = {
+        "foot": "feet",
+        "shelf": "shelves",
+        "box": "boxes",
+        "body": "bodies",
+        "recess": "recesses",
+        "cross": "crosses",
+    }
     head, _, last = word.rpartition(" ")
     last = many.get(last, last if last.endswith("s") else f"{last}s")
     return f"{count} {head} {last}".replace("  ", " ") if head else f"{count} {last}"
@@ -175,7 +182,9 @@ _BEFORE = re.compile(r"^(?:small|large|big|simple|custom|3d[- ]printed|printed)\
 def part_name(task: str, fallback: str = "Part") -> str:
     """What the user wants to make, without praise and without a material."""
     task = re.sub(r"\b(NEMA|VESA|CR|AA|AAA) (?=\d)", "\\1\xad", task)  # no cut at this number
-    name = name_from(re.split(r"\b(?:made|from|joining|that|consisting|featuring)\b", task, maxsplit=1)[0])
+    name = name_from(
+        re.split(r"\b(?:made|from|joining|that|consisting|featuring)\b", task, maxsplit=1)[0]
+    )
     name = name.replace("\xad", " ")
     words = [w for w in name.split() if not mentions_material(w)]
     name = " ".join(words)

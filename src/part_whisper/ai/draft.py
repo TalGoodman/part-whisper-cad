@@ -479,17 +479,30 @@ _THINGS_OF_METAL = re.compile(
 """Other things that are made of it: "with two steel screws" """
 
 
+_NOT_MATERIAL = re.compile(
+    r"(?:\b(?:not|no|without|instead of|rather than|nicht|kein\w*|statt|ohne)|(?<!\w)(?:לא|בלי|במקום))\s+"
+    r"(?:(?:of|from|made|in|out|any|aus|מ)\s+){0,3}[^\W\d_]+",
+    re.IGNORECASE,
+)
+_EITHER = re.compile(
+    r"\b(?:pla|petg|abs|plastic|alumini?um|steel|metal|stahl|metall)\s+(?:or|oder)\s+",
+    re.IGNORECASE,
+)
+
+
 def chosen_material(facts: Understanding, text: str) -> tuple[Material, bool]:
     """The material, and whether the user has named it. What the text says counts, also when the AI
     left the field empty. Any plastic is fine for PLA, and "metal" means aluminum."""
-    own = _THINGS_OF_METAL.sub(" ", text)
+    own = _THINGS_OF_METAL.sub(" ", _NOT_MATERIAL.sub(" ", text))
     named: list[Material] = [
         m for m in MATERIAL_NAMES if mentions_material(own) and names_material(own, m)
     ]
     if facts.material in named:
         return facts.material, True
     if named:
-        return named[0], True
+        # "Aluminum or steel" leaves it open, so the choice is shown as an assumption.
+        metals = [m for m in named if m in {"AL6061", "S235"}]
+        return named[0], len(metals) in {0, len(named)} and not _EITHER.search(own)
     if facts.material and not mentions_material(text):
         # Nobody spoke of a material, or the AI read it in words that we don't know.
         return facts.material, False

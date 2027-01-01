@@ -93,7 +93,9 @@ def _rename(plan: Plan) -> None:
             continue
         name = _TAKEN.sub("", piece.id).strip("_") or "piece"
         name = name if name[0].isalpha() else f"piece_{name}"
-        name = next(n for n in (name, *(f"{name[:21]}_{i}" for i in range(2, 99))) if n not in taken)
+        name = next(
+            n for n in (name, *(f"{name[:21]}_{i}" for i in range(2, 99))) if n not in taken
+        )
         taken.add(name)
         new[piece.id] = name
     for piece in plan.pieces:
@@ -283,7 +285,8 @@ class _Maker:
                 key = ("thickness", round(value, 3))
                 if key not in self.shared:
                     used = sum(
-                        1 for p in self.plan.pieces
+                        1
+                        for p in self.plan.pieces
                         if value in (p.width, p.depth, p.height) and p.shape in {"block", "point"}
                     )
                     label = "Thickness" if used > 1 else name_it("thickness")
@@ -339,9 +342,10 @@ class _Maker:
                 # A round side has no flat face, so the piece starts in the middle of it.
                 inner = self.start_in(parent, solid, normal)
                 size[normal] = size[normal] + inner
-                solid.middle[normal] = parent.middle[normal] + (
-                    parent.size[normal] * 0.5 - inner + size[normal] * 0.5
-                ) * sign
+                solid.middle[normal] = (
+                    parent.middle[normal]
+                    + (parent.size[normal] * 0.5 - inner + size[normal] * 0.5) * sign
+                )
         self.flush(solid, parent, normal)
         if piece.count > 1:
             self.repeat(solid, parent, normal)
@@ -402,9 +406,7 @@ class _Maker:
         step |= {"axis": "xyz"[axis], "count": count, "spacing": apart.formula()}
         solid.step = step
 
-    def apart(
-        self, solid: Solid, parent: Solid, axis: int, count: int, *, spread: bool
-    ) -> Lin:
+    def apart(self, solid: Solid, parent: Solid, axis: int, count: int, *, spread: bool) -> Lin:
         """The distance from one piece to the next one."""
         piece = solid.piece
         outer = parent.size[axis]
@@ -428,8 +430,10 @@ class _Maker:
                 f"{piece.id}_circle", f"Circle of the {words_of(piece.id).lower()}", piece.spacing
             )
         else:
-            outer = parent.size[a] if self.value(parent.size[a]) <= self.value(parent.size[b]) else (
-                parent.size[b]
+            outer = (
+                parent.size[a]
+                if self.value(parent.size[a]) <= self.value(parent.size[b])
+                else (parent.size[b])
             )
             across = outer - solid.size[a]
         solid.middle[a] = parent.middle[a] + across * 0.5
@@ -479,7 +483,11 @@ class _Maker:
             y, z = solid.middle[1], solid.edge(2, -1)
             half = solid.size[1] * 0.5
             self.drawn(
-                name, solid, 0, [(y - half, z), (y + half, z), (y + half, z + solid.size[2])], owners
+                name,
+                solid,
+                0,
+                [(y - half, z), (y + half, z), (y + half, z + solid.size[2])],
+                owners,
             )
         else:
             self.point(piece, solid, owners)
@@ -562,7 +570,8 @@ class _Maker:
         others = [
             self.solids[n]
             for n in reversed(names[: names.index(piece.id)])
-            if n != one.piece.id and self.solids[n].piece.shape == "block"
+            if n != one.piece.id
+            and self.solids[n].piece.shape == "block"
             and n in {one.piece.on, *(p.id for p in self.children(one.piece))}
         ]
         normal, sign = AXIS_OF.get(piece.side, 2), sign_of(piece.side)
@@ -583,9 +592,7 @@ class _Maker:
         low = self.slider(f"{piece.id}_height", f"{words_of(piece.id)} height", round(room * 0.7))
         out = self.slider(f"{piece.id}_length", f"{words_of(piece.id)} length", round(reach * 0.7))
         thick = max(3.0, min(piece.width, piece.depth, piece.height, 8.0))
-        thickness = self.slider(
-            f"{piece.id}_thickness", f"{words_of(piece.id)} thickness", thick
-        )
+        thickness = self.slider(f"{piece.id}_thickness", f"{words_of(piece.id)} thickness", thick)
         along = 3 - normal - axis
         offset = Lin()
         if piece.place.removesuffix("_edge") in ENDS[along]:
@@ -884,8 +891,11 @@ class _Maker:
         least = pitch_of(cut, [self.value(size) for size in sizes])
         number = len(sizes)
         if cut.spacing:
-            return self.slider(f"{cut.id}_spacing", "Distance between the centers of the "
-                               f"{words_of(cut.id).lower()}", max(cut.spacing, 0.01))
+            return self.slider(
+                f"{cut.id}_spacing",
+                f"Distance between the centers of the {words_of(cut.id).lower()}",
+                max(cut.spacing, 0.01),
+            )
         if cut.arrange == "two_sides" or cut.kind == "screw_hole":
             edge = self.edge(cut, solid, sizes[0], axis)
             return (solid.size[axis] - edge * 2) * (1 / (number - 1))
@@ -969,8 +979,12 @@ class _Maker:
         if screws:
             held = self.solids[screws[0].into]
             axis = AXIS_OF[screws[0].side]
-            side = "back" if axis == 1 else "bottom" if axis == 2 else (
-                "right" if screws[0].side == "left" else "left"
+            side = (
+                "back"
+                if axis == 1
+                else "bottom"
+                if axis == 2
+                else ("right" if screws[0].side == "left" else "left")
             )
         else:
             held = min(solids, key=lambda s: self.value(s.edge(2, -1)) if s.ids else 1e9)

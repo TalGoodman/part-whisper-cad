@@ -21,6 +21,7 @@ from part_whisper.ai.room import (
     dims,
     face_axes,
     is_flat,
+    is_height_of_a_piece,
     set_dim,
     sign_of,
 )
@@ -30,7 +31,8 @@ from part_whisper.ai.wishes import is_square
 # --------------------------------------------------------------------------- letters and pictures
 
 _LETTERS = re.compile(
-    r"\b(?:letters?|lettering|letter\w*|text|words?|writing|written|engrav\w*|emboss\w*|inscription"
+    r"\b(?:letters?(?! (?:box|tray|holder|opener|rack|slot|stand|sorter|[LTUH]\b))|lettering|text"
+    r"|(?<!other )words?|writing|written|engrav\w*|emboss\w*|inscription"
     r"|initials?|numbers? on|digits?|labell?ed|monogram"
     r"|schrift\w*|beschrift\w*|buchstaben?|gravur|graviert\w*|aufschrift|initialen"
     r")\b|\b(?:names?|namen?)\b(?! of)|(?:אותיות|כיתוב|חריטה|חרוט|טקסט|כתוב|(?<!\w)ה?שם(?!\w))",
@@ -42,7 +44,7 @@ _SAYS = re.compile(
 )
 _PICTURE = re.compile(
     r"\b(?:logos?|pictures?|photos?|images?|drawings?|icons?|emblems?|symbols?|silhouettes?|motifs?"
-    r"|qr[- ]?codes?|bilde?r?|fotos?|motiv\w*|wappen)\b(?! (?:frame|ledge|rail|hook|hanger|shelf))"
+    r"|qr[- ]?codes?|bilde?r?|fotos?|motiv\w*|wappen)\b(?! (?:frame|ledge|rail|hook|hanger|shelf|holder|stand|wire))"
     r"|לוגו|(?<!\w)ציור",
     re.IGNORECASE,
 )
@@ -80,7 +82,7 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     _without_hole_of_thing(plan, text)
     _one_row(plan)
     _cuts_in_a_row(plan)
-    _through_the_face(plan)
+    _through_the_face(plan, text)
     _stairs(plan, text)
     intent.holes_in_large_faces(plan)
     _flat_shape(plan, text)
@@ -90,12 +92,16 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
     intent.raised_edge(plan, text)
     intent.raised_edges(plan)
     intent.walls_on_floor(plan)
+    intent.walls_along_edges(plan)
+    intent.flat_base(plan, text)
+    intent.holes_in_the_foot(plan)
+    intent.boards(plan, text)
     intent.wall_plate(plan, text)
     _lying_things(plan, facts, text)
     _stands_up(plan)
     intent.cap(plan, facts, text, is_square(text))
     _exact_openings(plan, text)
-    _standard_sizes(plan, known)
+    _standard_sizes(plan, facts, text, known)
     for cut in plan.cuts:
         _right_kind(cut)
     _depths(plan, facts, text)
@@ -104,22 +110,29 @@ def sensible(plan: Plan, facts: Understanding, text: str, known: list[Standard])
 
 def _without_writing(plan: Plan) -> None:
     """Holes in the shape of nothing where the name should be are worse than an empty plate."""
-    plan.cuts = [cut for cut in plan.cuts if not _WRITTEN.search(cut.id)]
+    plan.cuts = [
+        c for c in plan.cuts if "hole" in c.kind or "hole" in c.id or not _WRITTEN.search(c.id)
+    ]
     used = {piece.on for piece in plan.pieces}
     kept = [p for p in plan.pieces if p.on is None or p.id in used or not _WRITTEN.search(p.id)]
     plan.pieces = kept
 
 
 _HOLE_OF_THING = re.compile(
-    r"\b(?:has|have|hat|haben)\b[^.]{0,25}?\b(?:hole|bore|opening|core|loch|bohrung|öffnung|kern)\b"
-    r"|\b(?:hole|bore|core) of (?:the|a) \w+",
+    r"\b(?P<thing>[^\W\d_]{3,})\s+(?:has|have|hat|haben)\b[^.]{0,25}?"
+    r"\b(?:hole|bore|opening|core|loch|bohrung|öffnung|kern)\b",
     re.IGNORECASE,
 )
+_HELD = r"\b(?:for|holds?|carries|für|hält)\s+(?:[^\W\d_]+\s+){0,5}?"
 
 
 def hole_of_thing(text: str) -> float | None:
-    """ "The roll has a 40 mm hole": this hole is in the roll, and a rod goes into it."""
+    """ "A stand for a roll. The roll has a 40 mm hole": this hole is in the roll. "The plate has a
+    40 mm hole" is a wish for the part, so the thing must stand after "for" before."""
     for match in _HOLE_OF_THING.finditer(text):
+        before = text[: match.start()]
+        if not re.search(rf"{_HELD}{re.escape(match['thing'])}\b", before, re.IGNORECASE):
+            continue
         sizes = list(said.lengths_mm(match[0]))
         if len(sizes) == 1:
             return sizes[0]
@@ -193,7 +206,12 @@ def _cuts_in_a_row(plan: Plan) -> None:
             need.by = first.id if need.by in gone else need.by
 
 
-def _through_the_face(plan: Plan) -> None:
+_IN_THE_EDGE = re.compile(
+    r"\b(?:in|into|along|on) (?:the |its |one |each )?(?:\w+ )?edges?\b", re.I
+)
+
+
+def _through_the_face(plan: Plan, text: str) -> None:
     """A slot that is cut into the narrow edge of a plate belongs into its large face."""
     pieces = {piece.id: piece for piece in plan.pieces}
     turned: dict[tuple[object, ...], list[Cut]] = {}
@@ -205,6 +223,8 @@ def _through_the_face(plan: Plan) -> None:
         flat = piece.shape == "block" and sizes[thin] < 0.35 * sorted(sizes)[1]
         through_it = cut.depth is None and cut.kind in {"slot", "rectangle", "screw_hole"}
         if not flat or normal == thin or not through_it or cut.count > 1:
+            continue
+        if _IN_THE_EDGE.search(text):
             continue
         if thin in {AXIS_OF.get(cut.open_at, -1)}:
             cut.open_at = "none"
@@ -255,9 +275,9 @@ def _stands_up(plan: Plan) -> None:
         sizes = dims(piece)
         across = sizes[3 - along - normal] if along != normal else 0
         lies = along != normal and is_flat(parent, piece.side)
+        if lies and dims(parent)[along] < 0.5 * sizes[along]:
+            continue  # a bar across the end of a post
         if lies and dims(parent)[3 - along - normal] >= across and sizes[along] > across:
-            if dims(parent)[along] < 0.5 * sizes[along] and parent.shape == "round":
-                continue  # a bar across the end of a post
             sizes[along], sizes[normal] = sizes[normal], sizes[along]
             for axis in range(3):
                 set_dim(piece, axis, sizes[axis])
@@ -316,7 +336,11 @@ def _lying_things(plan: Plan, facts: Understanding, text: str) -> None:
             return
         cut.into = base.id
         # What stands on the places for the things would be in their way.
-        gone = {p.id for p in plan.pieces if p.on == base.id and p.side == "top"}
+        walls = re.compile(r"wall|divider|side|rim|edge")
+        gone = {
+            p.id for p in plan.pieces
+            if p.on == base.id and p.side == "top" and walls.search(p.id)
+        }  # fmt: skip
         if not any(p.on in gone for p in plan.pieces) and len(plan.cuts) == 1:
             plan.pieces = [p for p in plan.pieces if p.id not in gone]
             intent.rename_needs(plan, gone, base.id)
@@ -343,25 +367,45 @@ def _exact_openings(plan: Plan, text: str) -> None:
             cut.for_thing = False
 
 
-def _standard_sizes(plan: Plan, known: list[Standard]) -> None:
-    """Hole patterns of motors, fans and screens, and the widths of bearings and batteries."""
+def _standard_sizes(plan: Plan, facts: Understanding, text: str, known: list[Standard]) -> None:
+    """Hole patterns of motors, fans and screens, and the widths of bearings and batteries.
+
+    A size that the user names always wins over the standard.
+    """
     for thing in known:
         if thing.spacing:
-            _pattern(plan, thing)
+            _pattern(plan, facts, text, thing)
         elif thing is CAMERA:
             for cut in plan.cuts:
                 if cut.kind in {"round_hole", "screw_hole"} and 5.5 < cut.widths[0] < 7:
                     cut.kind, cut.widths, cut.for_thing = "round_hole", [CAMERA_HOLE], False
         else:
-            _room_for(plan, thing)
+            _room_for(plan, text, thing)
 
 
-def _pattern(plan: Plan, thing: Standard) -> None:
+_SCREWED_ON = re.compile(
+    r"\bmount|\bplate\b|\bbracket|\badapt|\bguard\b|\bgrill|\bscrew|\battach|\bfix|halter|platte"
+    r"|befestig|schraub|תושבת|פלטה|מתאם",
+    re.IGNORECASE,
+)
+_ELSEWHERE = re.compile(r"wall|frame|desk|table|base|foot|rail|ceiling|side")
+
+
+def _pattern(plan: Plan, facts: Understanding, text: str, thing: Standard) -> None:
     pieces = {piece.id: piece for piece in plan.pieces}
     fours = [c for c in plan.cuts if max(c.count, len(c.widths)) == 4 and "hole" in c.kind]
     words = re.compile(r"motor|nema|fan|vesa|monitor|screen|mount")
+    # Four holes for the wall or the frame are no holes for the motor.
+    fours = [c for c in fours if words.search(c.id) or not _ELSEWHERE.search(c.id)]
     fours.sort(key=lambda c: (not words.search(c.id), c.kind != "screw_hole"))
     width = float(thing.screw[1:])
+    if fours and fours[0].spacing and said.said_length(fours[0].spacing, text):
+        return
+    named = [float(s.size[1:]) for s in facts.screws if said.names_screw(text, s.size)]
+    if fours and len(named) == 1 and abs(fours[0].widths[0] - named[0]) < 0.6:
+        width = named[0]
+    if not fours and not _SCREWED_ON.search(text):
+        return
     if fours:
         cut = fours[0]
     else:
@@ -389,6 +433,8 @@ def _pattern(plan: Plan, thing: Standard) -> None:
     around = [c for c in plan.cuts if c.into == cut.into and c is not cut
               and AXIS_OF[c.side] == AXIS_OF[cut.side] and max(c.count, len(c.widths)) == 1
               and c.kind == "round_hole"]  # fmt: skip
+    if around and said.said_length(around[0].widths[0], text):
+        return
     if around:
         around[0].widths, around[0].for_thing = [thing.opening], False
         around[0].depth = None
@@ -401,7 +447,7 @@ def _pattern(plan: Plan, thing: Standard) -> None:
         )  # fmt: skip
 
 
-def _room_for(plan: Plan, thing: Standard) -> None:
+def _room_for(plan: Plan, text: str, thing: Standard) -> None:
     """A hole that is nearly as wide as the bearing or battery gets its true width."""
     for cut in plan.cuts:
         if cut.kind not in {"round_hole", "rectangle", "slot"}:
@@ -415,7 +461,8 @@ def _room_for(plan: Plan, thing: Standard) -> None:
     if thing.bore and not fits and not inside:
         # The AI has made a hole for the shaft. The bearing itself needs a place, too.
         for cut in plan.cuts:
-            if cut.kind == "round_hole" and cut.count == 1 and len(cut.widths) == 1:
+            single = cut.kind == "round_hole" and cut.count == 1 and len(cut.widths) == 1
+            if single and not said.said_length(cut.widths[0], text):
                 cut.widths, cut.for_thing, cut.depth = [thing.diameter], True, None
                 break
     for cut in plan.cuts:
@@ -433,6 +480,12 @@ def _right_kind(cut: Cut) -> None:
             cut.length = None
 
 
+_GOES_DEEP = re.compile(
+    r"\b(?:go|push|insert|sit|reach|plug|hole|socket|bore|slide|steck|loch|bohrung)\w*\b[^.]{0,40}"
+    r"\b(?:deep|tief)\b|\bdeep (?:holes?|sockets?)|עומק",
+    re.IGNORECASE,
+)
+""" "Each rod goes 20 mm deep" is about a hole, "a shelf 50 mm deep" is not"""
 _DEEP = re.compile(r"\bdeep\b|\bdepth\b|\btief\w*|עומק", re.IGNORECASE)
 _KEEPS = re.compile(
     r"\btray|\bholder|\bstand\b|\brack\b|\borgani[sz]er|\bbox\b|\bblock\b|\bcase\b|\bdish|\bnest\b"
@@ -455,7 +508,7 @@ def _depths(plan: Plan, facts: Understanding, text: str) -> None:
         if cut.depth is not None or cut.kind in {"screw_hole", "groove"}:
             continue
         for_things = cut.for_thing or re.search(r"socket|tube|rod|dowel|pin", cut.id)
-        if cut.kind == "round_hole" and deep and (for_things or len(deep) == 1):
+        if cut.kind == "round_hole" and deep and for_things and _GOES_DEEP.search(text):
             cut.depth = deep[0]
             continue
         facing = [
@@ -472,6 +525,10 @@ def _depths(plan: Plan, facts: Understanding, text: str) -> None:
             lies = cut.kind in {"rectangle", "slot"} and (cut.length or 0) > 1.5 * narrow
             if lies and cut.for_thing:
                 cut.depth = round(0.6 * narrow, 1)
+                if thick < cut.depth + 2 and not said.said_length(thick, text):
+                    # A tray needs a floor below the things.
+                    thick = float(round(cut.depth + 3))
+                    set_dim(piece, normal, thick)
             elif cut.for_thing and _KEEPS.search(text) and piece.on is None and narrow < 60:
                 cut.depth = round(max(thick - 3.0, min(1.2 * narrow, 25.0)), 1)
         if _cuts_in_two(piece, cut):
@@ -532,13 +589,12 @@ _PARTS = re.compile(
     re.IGNORECASE,
 )
 _CUT_THINGS = re.compile(
-    r"hole|slot|notch|slit|groove|compartment|pocket|socket|opening|cutout|löcher|schlitz|fächer", re.I
+    r"hole|slot|notch|slit|groove|compartment|pocket|socket|opening|cutout|löcher|schlitz|fächer",
+    re.I,
 )
 
 
-def plan_problems(
-    plan: Plan, facts: Understanding, text: str, known: list[Standard]
-) -> list[Gap]:
+def plan_problems(plan: Plan, facts: Understanding, text: str, known: list[Standard]) -> list[Gap]:
     """What the plan leaves out, each in one sentence for the AI."""
     gaps: list[Gap] = []
     gaps += _unmade_needs(plan, bool(cannot_do(text)))
@@ -568,7 +624,15 @@ def plan_problems(
             )
     size = intent.hole_to_fill(text)
     if size and not any(w == size for cut in plan.cuts for w in cut.widths):
-        gaps += _fits_a_hole(plan, size)
+        gaps += _fits_a_hole(plan, size, text)
+    gaps += _places_for(plan, known)
+    gaps += _too_high(plan, text)
+    if thick := intent.goes_around(plan, text):
+        gaps.append(
+            Gap(f"nothing leaves room for the {thick:g} mm. Plan a bridge that is {thick + 0.5:g} mm "
+                "deep, a plate that hangs down behind it and one in front of it",
+                f"room for the {thick:g} mm")
+        )  # fmt: skip
     if (hole := hole_of_thing(text)) and not any(
         min(dims(p)[i] for i in range(3) if i != along_of(p)) < hole for p in plan.pieces
         if p.on and p.shape in {"round", "block", "hexagon"}
@@ -582,6 +646,35 @@ _PIECE_WORD = re.compile(
     r"(?:^|_)(?:wall|plate|foot|base|arm|tip|lip|rim|post|rod|hook|peg|pegs|shelf|bar|spout|collar"
     r"|flange|hole|holes|slot|slots|notch|notches|groove|grooves|socket|sockets)$"
 )
+
+
+def _too_high(plan: Plan, text: str) -> list[Gap]:
+    """ "A bookend, 120 mm high" is 120 mm high as a whole."""
+    heights = {mm for name, mm in said.named_sizes(text) if name == "height"}
+    if len(heights) != 1 or is_height_of_a_piece(text) or len(plan.pieces) < 2:
+        return []
+    high, whole = next(iter(heights)), extent(plan)[2]
+    if whole <= 1.2 * high:
+        return []
+    return [Gap(f"the whole part is {whole:.0f} mm high, but the text says {high:g} mm. The heights "
+                "of pieces that stand on each other add up")]  # fmt: skip
+
+
+def _places_for(plan: Plan, known: list[Standard]) -> list[Gap]:
+    """A bearing or a battery needs an opening of its own width."""
+    gaps = []
+    for thing in known:
+        if thing.spacing or thing is CAMERA:
+            continue
+        sizes = [w for cut in plan.cuts for w in cut.widths]
+        sizes += [v for p in plan.pieces for v in (p.thing_inside, p.goes_into) if v]
+        wanted = [v for v in (thing.diameter, thing.bore) if v]
+        if not any(abs(size - value) < 0.6 for size in sizes for value in wanted):
+            gaps.append(
+                Gap(f"there is no place for it: {thing.sentence}. Cut an opening of "
+                    f"{thing.diameter:g} mm with for_thing true", f"a place for the {thing.name}")
+            )  # fmt: skip
+    return gaps
 
 
 def _unmade_needs(plan: Plan, letters: bool) -> list[Gap]:
@@ -623,7 +716,10 @@ def _numbers(plan: Plan) -> list[float]:
             found += [size - 2 * wall for size in dims(piece)]
             found += [size - wall for size in dims(piece)]
     for cut in plan.cuts:
-        found += [*cut.widths, *(v for v in (cut.length, cut.depth, cut.spacing, cut.from_edge) if v)]
+        found += [
+            *cut.widths,
+            *(v for v in (cut.length, cut.depth, cut.spacing, cut.from_edge) if v),
+        ]
     return found
 
 
@@ -658,9 +754,7 @@ def extent(plan: Plan) -> list[float]:
     ]
 
 
-def _unused_sizes(
-    plan: Plan, facts: Understanding, text: str, known: list[Standard]
-) -> list[Gap]:
+def _unused_sizes(plan: Plan, facts: Understanding, text: str, known: list[Standard]) -> list[Gap]:
     numbers = [*_numbers(plan), *extent(plan)]
     bounds = {facts.max_size.x, facts.max_size.y, facts.max_size.z} if facts.max_size else set()
     standard = {thing.face for thing in known} | {CAMERA.diameter if CAMERA in known else 0}
@@ -677,7 +771,9 @@ def _unused_sizes(
         if any(-0.6 <= number - value <= 1.1 for number in numbers_here for value in near[:2]):
             continue
         gaps.append(
-            Gap(f"the size {size.mm:g} mm ({size.of}) of the text is in no piece and no cut. Use it")
+            Gap(
+                f"the size {size.mm:g} mm ({size.of}) of the text is in no piece and no cut. Use it"
+            )
         )
     return gaps
 
@@ -690,7 +786,9 @@ def _letter_shape(plan: Plan, text: str) -> list[Gap]:
     if letter == "+":
         if joined >= 2:
             return []
-        return [Gap("the text wants a cross. Plan two bars that cross, the second with side center")]
+        return [
+            Gap("the text wants a cross. Plan two bars that cross, the second with side center")
+        ]
     needed = 3 if letter in {"U", "H"} else 2
     if joined >= needed:
         return []
@@ -737,7 +835,9 @@ def _unnamed_pieces(plan: Plan, text: str) -> list[Gap]:
         piece = match["piece"].lower()
         if any(re.search(_PIECES[piece], name) for name in names):
             continue
-        gaps.append(Gap(f"the text wants a {piece}. Plan a piece for it and call it {piece}", f"a {piece}"))
+        gaps.append(
+            Gap(f"the text wants a {piece}. Plan a piece for it and call it {piece}", f"a {piece}")
+        )
     return gaps
 
 
@@ -769,9 +869,9 @@ def _counted(plan: Plan, text: str) -> list[Gap]:
     return gaps
 
 
-def _fits_a_hole(plan: Plan, size: float) -> list[Gap]:
+def _fits_a_hole(plan: Plan, size: float, text: str) -> list[Gap]:
     """A bushing for a hole needs a body that goes in, and a rim that stays out."""
-    if intent.fits_hole(plan, size):
+    if intent.fits_hole(plan, size, needs_body=bool(intent.GOES_IN.search(text))):
         return []
     return [
         Gap(

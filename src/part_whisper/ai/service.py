@@ -472,10 +472,17 @@ class _Service:
             gaps = [Gap(wish.for_ai, wish.for_user) for wish in wishes if wish.for_ai]
             if facts.shape in {"cup", "box"} and plain.shape == "outline" and part.built:
                 closed = Purpose(closed=True, holes_allowed=asks_hole(text))
-                named = purpose_of(facts.model_copy(update={"shape": kind_of(_TYPICAL, text)}), "", text)
+                named = purpose_of(
+                    facts.model_copy(update={"shape": kind_of(_TYPICAL, text)}), "", text
+                )
                 wrong = closed.problem(part.built) if named.opening else None
                 gaps += [Gap(wrong)] if wrong else []
-            return part.recipe, part.built, [*gaps, *(Gap(row) for row in part.rows)], len(part.rows)
+            return (
+                part.recipe,
+                part.built,
+                [*gaps, *(Gap(row) for row in part.rows)],
+                len(part.rows),
+            )
 
         found = await best_by_pieces(
             plan_ask(facts, text, answers),
@@ -574,7 +581,10 @@ class _Service:
         names = [wish.for_user for wish in wishes if wish.for_user]
         if written := cannot_do(text):
             open_wishes = [wish for wish in open_wishes if not cannot_do(wish)]
-            names = [*written, *(name for name in names if not name.startswith("text or a picture"))]
+            names = [
+                *written,
+                *(name for name in names if not name.startswith("text or a picture")),
+            ]
         names = list(dict.fromkeys(names))
         note = f" Not done as you asked: {cut('; '.join(names), 300)}." if names else ""
         if open_wishes:

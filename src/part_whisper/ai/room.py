@@ -201,6 +201,18 @@ _OF_A_PIECE = re.compile(
 """ "A 10 mm high edge" is the height of the edge alone"""
 
 
+_PIECE_BEFORE = re.compile(
+    r"(?<!^)(?<!^a )(?<!^an )\b(?:post|rod|pole|wall|back|arm|column|stange|wand)\b[^.]{0,20}"
+    r"\d ?(?:mm|cm) (?:high|tall|hoch)\b",
+    re.IGNORECASE,
+)
+""" "On it a post, 80 mm high" is the height of the post"""
+
+
+def is_height_of_a_piece(text: str) -> bool:
+    return bool(_OF_A_PIECE.search(text) or _PIECE_BEFORE.search(text))
+
+
 class _Room:
     def __init__(self, plan: Plan, text: str) -> None:
         self.plan = plan
@@ -485,7 +497,8 @@ class _Room:
             cut.arrange, cut.spacing = "grid", None
             return
         self.shrink(piece, axis, needed)
-        self.shrink(piece, across, max(wide + edge, 0.35 * needed, 15.0))
+        long = (cut.length or 0) + edge if long_hole else 0.0
+        self.shrink(piece, across, max(wide + edge, long, 0.35 * needed, 15.0))
         self.grow(piece, axis, needed, None, why)
         if not long_hole:
             self.grow(piece, across, wide + edge, cut.widths[0], why)
@@ -524,13 +537,11 @@ class _Room:
 
     def whole_height(self) -> None:
         """ "120 mm high" is the height of the part, not of the piece that stands on a foot."""
-        heights = [
-            mm for name, mm in said.named_sizes(self.text) if name == "height"
-        ]
+        heights = [mm for name, mm in said.named_sizes(self.text) if name == "height"]
         if len(set(heights)) != 1 or re.search(r"\b(?:each|je|every)\b", self.text, re.IGNORECASE):
             return
         high = heights[0]
-        if _OF_A_PIECE.search(self.text):
+        if is_height_of_a_piece(self.text):
             return
         for piece in self.plan.pieces:
             parent = self.pieces.get(piece.on or "")
@@ -609,7 +620,9 @@ class Free:
             u, v = (maker.value(other.middle[i] - solid.middle[i]) for i in (a, b))
             half = [maker.value(other.size[i]) / 2 for i in (a, b)]
             for du, dv in self.moves(maker, other.step, a, b, (u, v)):
-                found.append((u + du - half[0], u + du + half[0], v + dv - half[1], v + dv + half[1]))
+                found.append(
+                    (u + du - half[0], u + du + half[0], v + dv - half[1], v + dv + half[1])
+                )
         return found
 
     @staticmethod
@@ -728,9 +741,7 @@ class Free:
                 return axis, place
         return None
 
-    def circle(
-        self, maker: _Maker, cut: Cut, solid: Solid, width: float, a: int, b: int
-    ) -> float:
+    def circle(self, maker: _Maker, cut: Cut, solid: Solid, width: float, a: int, b: int) -> float:
         """The diameter of a circle of holes: between the middle and the edge."""
         room = min(maker.value(solid.size[a]), maker.value(solid.size[b]))
         ring = head_room(cut, width)
