@@ -95,8 +95,14 @@ class _Job:
     name: str
     done: asyncio.Future[bytes]
     progress: Progress | None
+    begun: bool = False
+    """True when the process has read the job"""
     answered: asyncio.Event = field(default_factory=asyncio.Event)
     """Set when the process is free again, or gone"""
+
+
+class _NotBegun(Exception):
+    """The process was gone before it read the job, so it is not the fault of the job."""
 
 
 class _Process:
@@ -303,6 +309,9 @@ class _Worker:
             self._answer(job, message)
 
     def _answer(self, job: _Job, message: dict[str, Any]) -> None:
+        job.begun = True
+        if "begun" in message:
+            return
         if "progress" in message:
             if job.progress is not None and not job.done.done():
                 job.progress(message["progress"], message["text"])
@@ -331,13 +340,16 @@ class _Worker:
         if process.reason not in {"stopped", "cancelled"}:
             process.report()
         full = process.reason == "memory" or process.was_full()
+        by_itself = not process.reason
         process.end("stopped")
         if self._ready is not None and not self._ready.done():
             self._ready.set_exception(_failure("no_worker", _NO_START))
         job = self._job
         if job is not None:
             if not job.done.done():
-                if full:
+                if not job.begun and by_itself:
+                    job.done.set_exception(_NotBegun())
+                elif full:
                     job.done.set_exception(self._memory_failure(job.name))
                 else:
                     job.done.set_exception(
@@ -365,6 +377,14 @@ class _Worker:
         self, name: str, request: dict[str, Any], seconds: float, progress: Progress | None = None
     ) -> bytes:
         """Run one job. Raises WorkerError with one clear sentence when there is no result."""
+        for _ in range(2):
+            with contextlib.suppress(_NotBegun):
+                return await self._try(name, request, seconds, progress)
+        raise _failure("no_worker", _NO_START)
+
+    async def _try(
+        self, name: str, request: dict[str, Any], seconds: float, progress: Progress | None
+    ) -> bytes:
         await self._turn.acquire()
         job: _Job | None = None
         try:
@@ -374,13 +394,9 @@ class _Worker:
             done.add_done_callback(_look_at)
             job = self._job = _Job(self._number, name, done, progress)
             self._has_result = False
-            try:
+            # When this fails, the process is gone, and the end of its messages says so.
+            with contextlib.suppress(OSError):
                 process.send({"id": job.number, "do": name, "seconds": seconds, **request})
-            except OSError:
-                process.end("stopped")
-                raise _failure(
-                    "crashed", "The CAD engine stopped and was started again. Please try again."
-                ) from None
             return await self._wait(process, job, seconds)
         finally:
             if job is None or job.answered.is_set() or self._stopped:

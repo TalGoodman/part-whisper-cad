@@ -140,7 +140,7 @@ class Meter:
         if self.plan.shape is None or not self.plan.shape.isSame(self.solid):
             self.plan = copy.copy(tracked.plan)
             self.plan._set(self.solid)
-        self.low, self.high = _box(self.solid)
+        self.low, self.high = outer_box(self.solid)
         self.centre = (self.low + self.high) * 0.5
         self.surfaces = self.plan.surfaces()
         self.names: dict[int, list[str]] = {}
@@ -506,7 +506,7 @@ class Meter:
                 low = cq.Vector(*(min(p.toTuple()[i] for p in points) for i in range(3)))
                 high = cq.Vector(*(max(p.toTuple()[i] for p in points) for i in range(3)))
                 return (low + high) * 0.5
-        low, high = _box(cq.Compound.makeCompound([surface.face for surface in pieces]))
+        low, high = outer_box(cq.Compound.makeCompound([surface.face for surface in pieces]))
         middle = (low + high) * 0.5
         return middle + tool.axis * (tool.origin - middle).dot(tool.axis)
 
@@ -857,7 +857,7 @@ def _extent(
     return min(ends) - base, max(ends) - base
 
 
-def _box(shape: cq.Shape) -> tuple[cq.Vector, cq.Vector]:
+def outer_box(shape: cq.Shape) -> tuple[cq.Vector, cq.Vector]:
     """Lowest and highest corner of the exact outer box.
 
     The triangles of the 3D view must not be used for it, because they make round parts larger.

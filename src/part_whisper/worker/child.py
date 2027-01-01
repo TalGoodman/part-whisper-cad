@@ -119,6 +119,7 @@ class Child:
 
     def _work(self, job: dict[str, Any]) -> None:
         number = job["id"]
+        self.send({"id": number, "begun": True})
         try:
             if number in self._cancelled:
                 raise Cancelled

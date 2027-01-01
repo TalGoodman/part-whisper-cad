@@ -634,6 +634,7 @@ class Part:
             for shape in shapes:
                 items.Append(shape.wrapped)
             setter(items)
+        operation.SetRunParallel(True)
         operation.Build()
         if not operation.IsDone() or operation.Shape().IsNull():
             raise PartError("The shapes can't be joined.", code="cad_failed")
@@ -1185,6 +1186,9 @@ class Part:
                 if kind == "between"
                 else [surface for surface in self.surfaces() if surface not in first]
             )
+        # When copies get the same chamfer later, the edges of the first chamfer stay as they are.
+        done = self.find(f"{feature}.surface") if f"{feature}.surface" in self.made else []
+        second = [surface for surface in second if surface not in done]
         found: list[cq.Edge] = []
         for one in first:
             for edge in one.edges:
