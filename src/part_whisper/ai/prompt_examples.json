@@ -1,0 +1,367 @@
+{
+ "plate": {
+  "description": "a cover plate 70 by 45 mm, 3 mm thick, with 4 countersunk M3 holes in the corners",
+  "draft": {
+   "name": "Cover plate",
+   "summary": "A flat plate with rounded corners and four countersunk screw holes.",
+   "parameters": [
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 70,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "depth",
+     "label": "Depth",
+     "value": 45,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "thickness",
+     "label": "Thickness",
+     "value": 3,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "corner_radius",
+     "label": "Corner rounding",
+     "value": 4,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_edge",
+     "label": "Hole to edge",
+     "value": 7,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 3.4,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "body",
+     "size": [
+      "width",
+      "depth",
+      "thickness"
+     ]
+    },
+    {
+     "type": "fillet",
+     "id": "corners",
+     "edges": [
+      {
+       "kind": "along",
+       "feature": "body",
+       "axis": "z"
+      }
+     ],
+     "radius": "corner_radius"
+    },
+    {
+     "type": "hole",
+     "id": "screw_holes",
+     "on": "body.top",
+     "at": [
+      [
+       "hole_edge - width / 2",
+       "hole_edge - depth / 2"
+      ],
+      [
+       "width / 2 - hole_edge",
+       "hole_edge - depth / 2"
+      ],
+      [
+       "width / 2 - hole_edge",
+       "depth / 2 - hole_edge"
+      ],
+      [
+       "hole_edge - width / 2",
+       "depth / 2 - hole_edge"
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "style": "countersunk",
+     "head_diameter": "hole_diameter * 2",
+     "for_screw": "M3"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The corners are rounded."
+   ]
+  }
+ },
+ "tray": {
+  "description": "small open tray, inside 90 x 50 mm, 20 mm high, walls at least 2 mm",
+  "draft": {
+   "name": "Open tray",
+   "summary": "An open tray with rounded corners.",
+   "parameters": [
+    {
+     "id": "inner_length",
+     "label": "Inner length",
+     "value": 90,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "inner_width",
+     "label": "Inner width",
+     "value": 50,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 20,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "wall",
+     "label": "Wall thickness",
+     "value": 2,
+     "unit": "mm",
+     "asked": "at_least"
+    },
+    {
+     "id": "corner_radius",
+     "label": "Corner rounding",
+     "value": 4,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "body",
+     "size": [
+      "inner_length + 2 * wall",
+      "inner_width + 2 * wall",
+      "height"
+     ]
+    },
+    {
+     "type": "fillet",
+     "id": "corners",
+     "edges": [
+      {
+       "kind": "along",
+       "feature": "body",
+       "axis": "z"
+      }
+     ],
+     "radius": "corner_radius"
+    },
+    {
+     "type": "hollow",
+     "id": "shell",
+     "wall": "wall",
+     "open": [
+      "body.top"
+     ]
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The height is measured outside."
+   ]
+  }
+ },
+ "channel": {
+  "description": "U profile 120 mm long, 30 mm wide outside, 25 mm high, 3 mm thick, with a 6 mm hole through both walls",
+  "draft": {
+   "name": "U channel",
+   "summary": "A U-shaped channel with a cross hole through both walls.",
+   "parameters": [
+    {
+     "id": "length",
+     "label": "Length",
+     "value": 120,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 30,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 25,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "thickness",
+     "label": "Thickness",
+     "value": 3,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Cross hole",
+     "value": 6,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "hole_height",
+     "label": "Hole above the middle",
+     "value": 4,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "profile",
+     "id": "body",
+     "shape": "u",
+     "width": "width",
+     "depth": "length",
+     "height": "height",
+     "thickness": "thickness"
+    },
+    {
+     "type": "hole",
+     "id": "cross_hole",
+     "on": "body.left",
+     "at": [
+      [
+       0,
+       "hole_height"
+      ]
+     ],
+     "diameter": "hole_diameter"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [],
+   "assumptions": [
+    "The hole is in the middle of the length."
+   ]
+  }
+ },
+ "bearing_block": {
+  "description": "block for a 12 mm shaft, 2 inches wide, with two M6 holes from above",
+  "draft": {
+   "name": "Shaft block",
+   "summary": "A solid block with a bore for a shaft and two screw holes.",
+   "parameters": [
+    {
+     "id": "width",
+     "label": "Width",
+     "value": 2,
+     "unit": "in",
+     "asked": "exact"
+    },
+    {
+     "id": "depth",
+     "label": "Depth",
+     "value": 20,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "height",
+     "label": "Height",
+     "value": 26,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "bore",
+     "label": "Shaft bore",
+     "value": 12,
+     "unit": "mm",
+     "asked": "exact"
+    },
+    {
+     "id": "hole_distance",
+     "label": "Distance of the holes",
+     "value": 38,
+     "unit": "mm",
+     "asked": "no"
+    },
+    {
+     "id": "hole_diameter",
+     "label": "Screw hole",
+     "value": 6.6,
+     "unit": "mm",
+     "asked": "no"
+    }
+   ],
+   "features": [
+    {
+     "type": "block",
+     "id": "body",
+     "size": [
+      "width",
+      "depth",
+      "height"
+     ]
+    },
+    {
+     "type": "hole",
+     "id": "shaft_bore",
+     "on": "body.front",
+     "diameter": "bore"
+    },
+    {
+     "type": "hole",
+     "id": "screw_holes",
+     "on": "body.top",
+     "at": [
+      [
+       "0 - hole_distance / 2",
+       0
+      ],
+      [
+       "hole_distance / 2",
+       0
+      ]
+     ],
+     "diameter": "hole_diameter",
+     "for_screw": "M6"
+    }
+   ],
+   "fixed_faces": [
+    "body.bottom"
+   ],
+   "load_faces": [
+    "shaft_bore.wall"
+   ],
+   "assumptions": [
+    "The shaft runs from front to back."
+   ]
+  }
+ }
+}

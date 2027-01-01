@@ -1,0 +1,442 @@
+"""From a message of the user to a recipe, a change, a question or an honest "no"."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from pydantic import BaseModel, ValidationError
+
+from part_whisper.ai import edits, keys, prompts, recorded, replies
+from part_whisper.ai.draft import Draft, DraftProblem, Missing, complete, cut, validation_problems
+from part_whisper.ai.facts import Understanding
+from part_whisper.ai.prices import in_words, tokens_in
+from part_whisper.ai.providers.anthropic import SUGGESTED, Anthropic
+from part_whisper.ai.providers.base import AiError, Ask, Provider, Turn
+from part_whisper.ai.providers.ollama import DEFAULT_MODEL, Ollama
+from part_whisper.ai.providers.openai_compatible import OpenAiCompatible
+from part_whisper.ai.schemas import slim, without_nulls
+from part_whisper.contracts import (
+    BuildResult,
+    ChatRequest,
+    ChatResult,
+    Choice,
+    Question,
+    Usage,
+)
+from part_whisper.recipe.schema import Recipe
+from part_whisper.server.models import AppSettings, ProviderStatus
+
+TRIES = 3
+"""The first answer, and at most two corrections"""
+
+EXPECTED_OUTPUT = {"understand": 900, "design": 3000, "edit": 1500}
+"""Tokens of a usual answer, thinking included"""
+
+TryBuild = Callable[[Recipe], Awaitable[BuildResult]]
+
+_LIGHTER = re.compile(
+    r"(?:please |can you |could you |now |and )*(?:make|get) (?:it|this|the \w+(?: \w+)?)"
+    r"(?: (?:a )?(?:bit|little|lot|much|even))* lighter(?: (?:please|now))?"
+    r"|(?:a (?:bit|little) |even )?lighter(?: please)?"
+    r"|(?:reduce|lower|cut|save)(?: (?:the|its|some))? weight|less weight"
+    r"|(?:mach\w*|bitte) (?:es|das|ihn|sie|das teil)(?: (?:etwas|noch|bitte|viel))* leichter"
+    r"(?: machen)?"
+    r"|(?:etwas )?leichter(?: bitte)?|(?:das )?gewicht (?:sparen|reduzieren)"
+    r"|(?:תעשה|תעשי|עשה|תהפוך)(?: את)?(?: זה| החלק| אותו)?(?: ל?יותר)? ל?קל(?:ה)?(?: יותר)?",
+    re.IGNORECASE,
+)
+
+
+def wants_lighter(text: str) -> bool:
+    """ "Make it lighter" in so many words needs no AI at all."""
+    return bool(_LIGHTER.fullmatch(" ".join(re.sub(r"[.!?,]", " ", text).split())))
+
+
+def connect(settings: AppSettings) -> Provider:
+    """The provider from the settings. Raises AiError when something is missing."""
+    if settings.provider == "ollama":
+        return Ollama(settings.model)
+    if settings.provider == "anthropic":
+        key = keys.get("anthropic")
+        if not key:
+            raise AiError(replies.NO_KEY)
+        return Anthropic(key, settings.model)
+    if settings.provider == "openai_compatible":
+        key = keys.get("openai_compatible")
+        return OpenAiCompatible(settings.base_url, key, settings.model)
+    raise AiError(replies.NO_AI)
+
+
+class _TooExpensive(Exception):
+    def __init__(self, usd: float | None, spent: bool) -> None:
+        super().__init__()
+        self.usd = usd
+        self.spent = spent
+
+
+@dataclass(slots=True)
+class _Talk:
+    """One message of the user: the requests it takes, their tokens and their cost."""
+
+    provider: Provider
+    limit_usd: float
+    confirmed: bool
+    started: float = field(default_factory=time.perf_counter)
+    input_tokens: int = 0
+    output_tokens: int = 0
+    requests: int = 0
+
+    def usage(self, usd: float | None = None) -> Usage:
+        price = self.provider.price
+        if usd is None and price and self.provider.name != "ollama":
+            usd = price.cost(self.input_tokens, self.output_tokens)
+        return Usage(
+            provider=self.provider.name,
+            model=self.provider.model,
+            input_tokens=self.input_tokens,
+            output_tokens=self.output_tokens,
+            estimated_usd=None if usd is None else round(usd, 5),
+            seconds=round(time.perf_counter() - self.started, 2),
+        )
+
+    def estimate(self, ask: Ask) -> float | None:
+        if self.provider.price is None:
+            return None
+        text = ask.system + "".join(turn.text for turn in ask.turns)
+        if self.provider.sends_schema_as_text:
+            text += json.dumps(ask.schema)
+        return self.provider.price.cost(tokens_in(text), EXPECTED_OUTPUT[ask.name])
+
+    def check_cost(self, *coming: Ask) -> None:
+        """Ask the user before spending more than the limit, or an unknown amount."""
+        if self.confirmed:
+            return
+        spent = self.usage().estimated_usd or 0.0
+        costs = [self.estimate(ask) for ask in coming]
+        if any(cost is None for cost in costs):
+            raise _TooExpensive(None, self.requests > 0)
+        total = spent + sum(cost for cost in costs if cost is not None)
+        if total > self.limit_usd:
+            raise _TooExpensive(total, self.requests > 0)
+
+    async def ask(self, ask: Ask) -> str:
+        self.check_cost(ask)
+        reply = await self.provider.ask(ask)
+        self.requests += 1
+        self.input_tokens += reply.input_tokens
+        self.output_tokens += reply.output_tokens
+        return reply.text
+
+    async def correct[Model: BaseModel](
+        self, ask: Ask, model: type[Model], use: Callable[[Model], Awaitable[Any]]
+    ) -> Any:
+        """Ask, check and, if needed, send the errors back at most twice.
+
+        `use` may raise DraftProblem. The last DraftProblem is raised when nothing helped.
+        """
+        turns = list(ask.turns)
+        problem = DraftProblem(["no answer"])
+        for _ in range(TRIES):
+            text = await self.ask(Ask(ask.name, ask.system, turns, ask.schema))
+            try:
+                return await use(parse(model, text))
+            except DraftProblem as error:
+                problem = error
+            turns = [
+                *ask.turns,
+                Turn("assistant", text or "{}"),
+                Turn("user", prompts.correction(problem.problems)),
+            ]
+        raise problem
+
+
+def parse[Model: BaseModel](model: type[Model], text: str) -> Model:
+    try:
+        return model.model_validate(without_nulls(json.loads(text)))
+    except ValidationError as error:
+        raise DraftProblem(validation_problems(error)) from None
+    except (ValueError, RecursionError):
+        raise DraftProblem(["the answer was not valid JSON"]) from None
+
+
+# --------------------------------------------------------------------------- the two ways
+
+
+@dataclass(slots=True)
+class _Service:
+    talk: _Talk
+    request: ChatRequest
+    try_build: TryBuild | None
+
+    def result(
+        self,
+        kind: Literal["recipe", "questions", "not_understood", "out_of_scope"],
+        message: str,
+        **more: Any,
+    ) -> ChatResult:
+        return ChatResult(kind=kind, message=message, usage=self.talk.usage(), **more)
+
+    def refusal(self, wish: str) -> ChatResult:
+        message, alternative = replies.OUT_OF_SCOPE[wish]
+        return self.result("out_of_scope", message, alternative=alternative)
+
+    async def built_problems(self, recipe: Recipe) -> list[str]:
+        """What the CAD core says about the part, when the server lets us try."""
+        if self.try_build is None:
+            return []
+        result = await self.try_build(recipe)
+        if result.ok:
+            return []
+        errors = [
+            f"{p.feature}: {p.message}" if p.feature else p.message
+            for p in result.problems
+            if p.level == "error"
+        ]
+        return errors[:5] or ["the part can't be built"]
+
+    # ------------------------------------------------------------------ a new part
+
+    def description(self) -> str:
+        """Everything the user has said about this part so far."""
+        said = [m.text for m in self.request.history if m.role == "user"]
+        if self.request.recipe is not None:
+            said = []
+        if self.request.message not in said:
+            said.append(self.request.message)
+        return prompts.clean(" . ".join(said[-4:]))
+
+    async def new_part(self) -> ChatResult:
+        answers = dict(list(self.request.answers.items())[:4])
+        description = self.description()
+        # Numbers in an answer count as said by the user.
+        text = " . ".join([description, *(prompts.clean(a) for a in answers.values())])
+        may_ask = not answers and not any(m.role == "assistant" for m in self.request.history)
+
+        ask = self.understand_ask(text, may_ask or self.request.recipe is not None)
+        self.talk.check_cost(ask, self.design_ask(_TYPICAL, text, answers))
+
+        async def keep(facts: Understanding) -> Understanding:
+            return facts
+
+        facts: Understanding = await self.talk.correct(ask, Understanding, keep)
+        if facts.wish in replies.OUT_OF_SCOPE:
+            return self.refusal(facts.wish)
+        if facts.wish == "not_a_part":
+            return self.result("not_understood", replies.NOT_A_PART)
+        questions = as_questions(facts) if may_ask else []
+        if questions:
+            return self.result("questions", "One thing first.", questions=questions)
+        if facts.wish == "unclear":
+            return self.result("not_understood", replies.UNCLEAR)
+        if facts.conflict:
+            message = f"Two of your wishes do not fit together. {cut(facts.conflict, 300)}"
+            return self.result("not_understood", message)
+        return await self.design(facts, text, answers)
+
+    def understand_ask(self, text: str, may_ask: bool) -> Ask:
+        schema = slim(Understanding, answer_all=True)
+        system = prompts.UNDERSTAND
+        if may_ask:
+            system += prompts.QUESTIONS
+        else:
+            del schema["properties"]["questions"], schema["$defs"]["Ask"]
+            schema["required"].remove("questions")
+        for message, answer in prompts.UNDERSTAND_EXAMPLES:
+            if may_ask or not answer["questions"]:
+                shown = answer if may_ask else {k: v for k, v in answer.items() if k != "questions"}
+                system += f"\nExample: {message}\n{prompts.compact(shown)}\n"
+        return Ask("understand", system, [Turn("user", f"<user>{text}</user>")], schema)
+
+    def design_ask(self, facts: Understanding, text: str, answers: dict[str, str]) -> Ask:
+        return Ask(
+            "design",
+            prompts.design_system(facts),
+            [Turn("user", prompts.design_task(facts, text, answers))],
+            slim(Draft, set(prompts.FEATURES[facts.shape])),
+        )
+
+    async def design(self, facts: Understanding, text: str, answers: dict[str, str]) -> ChatResult:
+        best: list[tuple[int, Recipe, list[Missing]]] = []
+
+        async def use(draft: Draft) -> Recipe:
+            recipe, missing = complete(draft, facts, text)
+            if problems := await self.built_problems(recipe):
+                raise DraftProblem(problems)
+            if missing:
+                best.append((len(missing), recipe, missing))
+                raise DraftProblem([wish.for_ai for wish in missing])
+            return recipe
+
+        note = ""
+        try:
+            recipe = await self.talk.correct(self.design_ask(facts, text, answers), Draft, use)
+        except DraftProblem as problem:
+            if not best:
+                return self.result("not_understood", gave_up(problem))
+            # A valid part that misses a wish is still useful. The table shows what is missing.
+            _, recipe, missing = min(best, key=lambda item: item[0])
+            left_out = "; ".join(wish.for_user for wish in missing)
+            note = f" Not done as you asked: {cut(left_out, 200)}."
+        return self.result(
+            "recipe",
+            f"{edits.one_sentence(recipe.summary)}{note}",
+            recipe=recipe,
+            changed_parameters=[parameter.id for parameter in recipe.parameters],
+        )
+
+    # ------------------------------------------------------------------ a change
+
+    async def change(self, recipe: Recipe) -> ChatResult:
+        text = prompts.clean(self.request.message)
+        earlier = [m.text for m in self.request.history if m.role == "user"]
+        ask = Ask(
+            "edit",
+            prompts.edit_system(),
+            [Turn("user", prompts.edit_task(recipe, text, earlier))],
+            slim(edits.Edit),
+        )
+
+        async def use(edit: edits.Edit) -> ChatResult | str:
+            if edit.wish in replies.OUT_OF_SCOPE:
+                return self.refusal(edit.wish)
+            if edit.wish == "make_lighter":
+                return self.lighter()
+            if edit.wish == "new_part":
+                return "new_part"
+            if edit.wish == "unclear":
+                question = edits.one_sentence(edit.message) if edit.message else ""
+                return self.result("not_understood", question or replies.UNCLEAR_CHANGE)
+            new, sentence = edits.apply(recipe, edit, text)
+            if problems := await self.built_problems(new):
+                raise DraftProblem(problems)
+            changed = edits.changed_parameters(recipe, new)
+            return self.result("recipe", sentence, recipe=new, changed_parameters=changed)
+
+        try:
+            answer = await self.talk.correct(ask, edits.Edit, use)
+        except edits.LockedValue as problem:
+            reason = problem.problems[0].split(", because", 1)[0]
+            return self.result(
+                "not_understood",
+                f"{reason}, because you asked for it. Say a new value if it should change.",
+            )
+        except DraftProblem as problem:
+            return self.result("not_understood", gave_up(problem))
+        return await self.new_part() if answer == "new_part" else answer
+
+    def lighter(self) -> ChatResult:
+        return ChatResult(
+            kind="recipe",
+            message=replies.LIGHTER,
+            recipe=self.request.recipe,
+            action="make_lighter",
+            usage=self.talk.usage(),
+        )
+
+
+_TYPICAL = Understanding(wish="part", shape="bracket", task="")
+
+
+def as_questions(facts: Understanding) -> list[Question]:
+    """The choices carry their own text as id, because the server keeps no questions."""
+    found: list[Question] = []
+    for ask in facts.questions[:2]:
+        labels = list(dict.fromkeys(cut(choice, 80) for choice in ask.choices if choice.strip()))
+        if len(labels) >= 2 and ask.text.strip():
+            about = cut(ask.about, 60) or "question"
+            if any(question.id == about for question in found):
+                about = f"{about} 2"
+            choices = [Choice(id=label, label=label) for label in labels]
+            found.append(Question(id=about, text=cut(ask.text, 200), choices=choices))
+    return found
+
+
+def gave_up(problem: DraftProblem) -> str:
+    return (
+        "I did not manage to make a valid part from this. The last problem was: "
+        f"{cut(problem.problems[0], 200)}. Try it in simpler words, with the main sizes."
+    )
+
+
+# --------------------------------------------------------------------------- for the server
+
+
+async def chat(
+    request: ChatRequest,
+    settings: AppSettings,
+    *,
+    try_build: TryBuild | None = None,
+    provider: Provider | None = None,
+) -> ChatResult:
+    """Answer one message. Never raises for anything the AI or the network does wrong.
+
+    `try_build` lets the AI correct a part that the CAD core can't build. `provider` replaces the
+    one from the settings, for tests and the evaluation.
+    """
+    if wants_lighter(request.message):
+        if request.recipe is None:
+            return ChatResult(kind="not_understood", message=replies.NO_PART_YET)
+        return ChatResult(
+            kind="recipe", message=replies.LIGHTER, recipe=request.recipe, action="make_lighter"
+        )
+    if provider is None and settings.provider == "none":
+        return recorded.answer(request) or ChatResult(kind="error", message=replies.NO_AI)
+    try:
+        provider = provider or connect(settings)
+    except AiError as error:
+        return ChatResult(kind="error", message=str(error))
+
+    talk = _Talk(provider, settings.ask_above_usd, request.cost_confirmed)
+    service = _Service(talk, request, try_build)
+    try:
+        if request.recipe is not None:
+            return await service.change(request.recipe)
+        return await service.new_part()
+    except DraftProblem:
+        message = "The AI did not answer in a form that PartWhisper can read. Try again."
+        return ChatResult(kind="not_understood", message=message, usage=talk.usage())
+    except AiError as error:
+        return ChatResult(kind="error", message=str(error), usage=talk.usage())
+    except _TooExpensive as stop:
+        return ChatResult(
+            kind="confirm_cost",
+            message=cost_question(stop, provider.model, settings.ask_above_usd),
+            usage=talk.usage(stop.usd),
+        )
+
+
+def cost_question(stop: _TooExpensive, model: str, limit: float) -> str:
+    if stop.usd is None:
+        return f"The price of {model} is not known to PartWhisper. Send the request anyway?"
+    first = "The first answer did not work. Another try" if stop.spent else "This request"
+    return (
+        f"{first} will cost about {in_words(stop.usd)} with {model}. "
+        f"Your limit is {in_words(limit)}. Send it anyway?"
+    )
+
+
+async def provider_status(settings: AppSettings) -> ProviderStatus:
+    """Whether the chosen AI can be reached, in words for the user. Costs nothing."""
+    name = settings.provider
+    if name == "none":
+        return ProviderStatus(provider=name, reachable=True, message="No AI is connected.")
+    suggested = SUGGESTED if name == "anthropic" else []
+    try:
+        provider = connect(settings)
+        models = await provider.models()
+    except AiError as error:
+        return ProviderStatus(provider=name, reachable=False, message=str(error), models=suggested)
+    if name == "ollama":
+        wanted = settings.model or DEFAULT_MODEL
+        if wanted not in models and f"{wanted}:latest" not in models:
+            message = f"Ollama runs, but the model {wanted} is missing. Run: ollama pull {wanted}"
+            return ProviderStatus(provider=name, reachable=False, message=message, models=models)
+    message = (
+        f"Connected with {provider.model}." if provider.model else "Connected. Choose a model."
+    )
+    return ProviderStatus(provider=name, reachable=True, message=message, models=models)
