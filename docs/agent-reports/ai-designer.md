@@ -474,7 +474,7 @@ All higher numbers below are for descriptions that the rules were tuned on.
 
 ### Tests
 - New: `tests/ai/test_good_plans.py`, 158 cases. Before the fixes 77 of its first 125 cases failed, and
-  20 of the 25 that came later for the other findings. The cases for round ends and the board came from
+  19 of the 24 that came later for the other findings. The cases for round ends and the board came from
   recorded plans that were wrong.
 - 33,000 random plans in total raise nothing but a normal plan problem, about 7 ms to 18 ms each.
 - All 482 recorded plans: 478 give a part, 4 are refused. The guard takes back one rule, and rightly.
