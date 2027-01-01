@@ -105,7 +105,8 @@ def _checks(checks: ChecksResult | None, recipe: Recipe) -> str:
     if stress.weak_spot:
         facts.append(escape(f"{stress.weak_spot.sentence} {stress.weak_spot.suggestion}"))
     facts.append(f"<strong>Printing: {escape(printing.headline)}</strong>")
-    facts += [escape(text) for text in (printing.reason, printing.explanation) if text]
+    texts = [printing.reason, printing.explanation, *(p.message for p in printing.problems)]
+    facts += [escape(text) for text in dict.fromkeys(texts) if text]
     text = "".join(f"<p>{fact}</p>" for fact in facts)
     if others := [w for w in stress.warnings if not w.startswith("Uncertain:")]:
         text += _list(others)

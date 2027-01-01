@@ -32,6 +32,7 @@ from part_whisper.recipe.schema import Recipe
 from part_whisper.server import jobs as server_jobs
 from part_whisper.server.app import create_app
 from part_whisper.server.models import ProviderStatus
+from part_whisper.server.report import make_report
 from part_whisper.server.store import SettingsStore, load_examples
 from part_whisper.worker import WorkerError
 
@@ -342,6 +343,25 @@ def test_a_report_repeats_no_promise_from_a_file(
     assert f"<p>{body['recipe']['name']}, " in page
     assert "500 kg" not in page
     assert "climbing" not in page
+
+
+def test_a_report_names_every_print_problem(client: TestClient, body: dict[str, Any]) -> None:
+    thin = "One wall is only 0.6 mm thick."
+    printing = PrintResult(
+        recipe_hash="",
+        status="warning",
+        headline="Needs supports",
+        reason="An edge hangs in the air.",
+        problems=[Problem(level="warning", code="thin_wall", message=thin)],
+    )
+    stress = StressResult(
+        recipe_hash="", verdict="could_not_check", headline="Could not check", material="PLA"
+    )
+    checks = ChecksResult(recipe_hash="", stress=stress, printing=printing)
+    built = BuildResult.model_validate(client.post("/api/build", json=body).json())
+    page = make_report(Recipe.model_validate(body["recipe"]), built, checks, [])
+    assert "An edge hangs in the air." in page
+    assert page.count(thin) == 1
 
 
 def test_a_report_describes_the_part_with_its_newest_sizes(
