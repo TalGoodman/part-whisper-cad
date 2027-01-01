@@ -1,0 +1,121 @@
+# Texts in the source that no user of the app sees in another language. One per line.
+# "file: name" leaves out a whole file, and "file: folder/" a whole folder.
+
+# ---- written for the AI
+file: ai/prompts.py
+file: ai/plan_prompt.py
+file: ai/plan.py
+file: ai/schemas.py
+file: ai/layout.py
+file: ai/said.py
+file: ai/forms.py
+file: ai/linear.py
+file: ai/place.py
+file: ai/intent.py
+file: ai/inside.py
+
+# ---- written for the console, for files and for other programs
+file: cli.py
+file: export/script.py
+file: export/files.py
+file: i18n/
+file: worker/limits.py
+
+# ---- notes to the AI inside files that also write to the user, and parts of its answers
+the answer was far too long
+Use fewer pieces
+for that thing
+head diameter
+countersunk holes
+beveled edges
+fixed_faces is empty
+Name the face that is fixed, such as body.back
+load_faces is empty
+Name the face that carries the load
+such as "at":[[0,0]]
+Value error
+adds material
+Use a "hole" feature, or "operation":"cut"
+such as "at"
+with a and b smaller than half the face
+but width x depth x height must be
+To change the screw size use set_screws
+To round an edge use add_feature with a fillet
+To bevel an edge use add_feature with a chamfer
+To change the load use set_load
+To change the material use set_material
+because the user asked for it and the new message does not change it
+Leave it as it is and use other values
+Answer with one JSON object and nothing else
+Its JSON schema
+it must be open from the bottom to the top
+a hole goes all the way through, so the part closes nothing
+It must be closed at one end
+Give the large hole a depth that is smaller than the height
+the part is solid
+It must be hollow and open at the
+Use a hole with a depth that is smaller than the height
+and open at the
+its wall and its hollow
+a stem and a second bar across its end
+two bars that meet at their ends
+a middle bar and one bar at each of its ends
+two long bars and one between them
+the part can't be built
+the summary names
+The outer diameter is
+the inner diameter
+and the height
+outer diameter
+inner diameter
+Width, depth and height are
+linear pattern
+the user wants no bottom
+the part must be open from end to end
+the user wants four corners, the part is round
+Use a block and a hollow or pocket
+the user also wants
+Add a feature for it, with its name in the id
+the user wants
+places, the part has
+hooks, the part has
+does not touch
+cuts nothing
+
+# ---- mistakes in a recipe that only an AI or a changed file can make. The interface puts its own
+# sentence in front of them.
+a formula may only hold numbers, parameter names, + - * / ( ) , min, max
+a dot may only stand between two digits of a number
+put an operator between a number and a name
+min and max need values in brackets
+give either mass_kg or force_n
+the load direction must not be zero
+min and max can't be parameter names
+the first feature must be a body that adds material
+is defined twice
+value must lie between min and max
+lengths are limited to
+a count must be a whole number
+hole needs head_diameter
+a counterbored hole needs head_depth
+give target, at_least or at_most
+unknown parameter
+must be an earlier feature
+unknown feature
+
+# ---- HTTP headers, CSS, notes inside 3MF files and mistakes that only a log shows
+the equations of this solution are gone
+a face of the part has no surface
+unknown kind of file
+not needed
+The part lies here as it should be printed
+Print it with
+Supports are
+text/x-python; charset=utf-8
+attachment; filename="
+text/html; charset=utf-8
+root{color-scheme:light}body{font:15px/1.5 system-ui,sans-serif;color:#1d2528;background:#fff; max-width:960px;margin:2rem auto;padding:0 1.25rem}h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem; margin:1.8rem 0 .5rem}p{margin:.3rem 0}table{border-collapse:collapse;width:100%}th,td{text-align:left; padding:.4rem .6rem;border-bottom:1px solid #d8dfe1;vertical-align:top}th{font-weight:600} .views{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;border:1px solid #d8dfe1; border-radius:8px;overflow:hidden}figure img{width:100%;display:block}figcaption{padding:.35rem .6rem; color:#4c5a5f}.good{color:#1b6b3a}.warn{color:#7a4b00}.bad{color:#a32020}.muted{color:#4c5a5f} @media print{body{margin:0;max-width:none}h2{break-after:avoid}figure,tr{break-inside:avoid}}
+default-src 'none'; img-src data:; style-src 'unsafe-inline'
+Application Support
+Loads the CAD libraries before the first real part
+unknown job

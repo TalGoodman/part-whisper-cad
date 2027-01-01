@@ -11,8 +11,10 @@ An entry is one line per language:
   the catalog knows it, and stays as it is when not.
 - `{file:raw}` stays as it is. `{size:code}` does too and runs from left to right, such as `M4`.
   `{reason:text}` is a whole text of its own.
-- `{what:list}` is "a, b and c", where each item is a label.
-- `{where:place}` is one of the entries below the heading `[place]`.
+- `{wide:sizes}` is "4, 5 and 6 mm", and `{price:money}` is "$0.06".
+- `{where:place}` is one of the entries below the heading `[place]`. `{parts:body+}` is a list of
+  them, such as "a, b and c". `{what:change;}` is the same with ";" between the items, and with
+  `{what:wish~}` an unknown item stays as it is.
 - `[is|are]` in the English line stands for one of these words, and `[s|]` for an optional letter.
 - `{count#eine Schraube|# Schrauben}` picks by number: German has two forms, Hebrew has three (one,
   two, more). `#` is the number.
@@ -39,20 +41,20 @@ PLURAL_FORMS: dict[Language, int] = {"en": 2, "de": 2, "he": 3}
 
 NUMBER = r"[-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:e[-+]?\d+)?"
 UNIT = (
-    r"(?: ?(?:mm²|mm³|mm|cm|kg|g|MPa|N(?![\w])|°C|°|%|newtons?|degrees)(?![\w²³])"
+    r"(?: ?(?:mm²|mm³|mm|cm|m|kg|g|lbs?|oz|MPa|kN|N|°C|°|%|newtons?|degrees)(?![\w²³])"
     r"| in(?= (?:wide|high|radius|thick|long|instead|in |lies|apart|deep)|[.,;:)”]|$))"
 )
 AMOUNT = rf"(?:under )?{NUMBER}(?: x {NUMBER})*{UNIT}?"
 _KINDS = {
     "number": AMOUNT,
-    "label": r"[^“”\n]{1,120}?",
+    "label": r"(?:(?![.!?] )[^“”\n]){1,120}?",
     "raw": r".+?",
     "code": r"\S+?",
     "text": r".+?",
-    "list": r"[^“”\n]+?",
+    "sizes": rf"{NUMBER}(?:(?:, | and ){NUMBER})*{UNIT}",
     "money": r"\$\d[\d,]*(?:\.\d+)?",
 }
-_PLACEHOLDER = re.compile(r"\{(\w+)(?::(\w+))?\}")
+_PLACEHOLDER = re.compile(r"\{(\w+)(?::(\w+[+;~]?))?\}")
 _TARGET = re.compile(r"\{(\^?)(\w+)(?:\.(\w+))?(?:#([^{}]*))?\}")
 _EITHER = re.compile(r"\[([^\[\]]*\|[^\[\]]*)\]")
 
@@ -124,6 +126,8 @@ class Catalog:
         return "".join([*parts, re.escape(text[end:])])
 
     def _kind(self, kind: str) -> str:
+        if kind[-1] in "+;~":
+            return r".+?"  # the engine reads the items one by one
         if kind in _KINDS:
             return _KINDS[kind]
         members = sorted(self.groups[kind], key=lambda entry: -entry.weight)
@@ -167,7 +171,9 @@ def parse(text: str, name: str, groups: dict[str, list[Entry]]) -> None:
         }
         entry = Entry(group, english, kinds=kinds, place=started)
         for language, line in lines.items():
-            base = next((name for name in TRANSLATED if name == language[:2]), None)
+            base: Language | None = next(
+                (name for name in TRANSLATED if name == language[:2]), None
+            )
             if base is None:
                 raise CatalogError(f"{started}: {language} is not a language of PartWhisper")
             entry.lines[language] = _target(line, base, started)
@@ -204,7 +210,7 @@ def check(groups: dict[str, list[Entry]]) -> None:
     for entries in groups.values():
         for entry in entries:
             for kind in entry.kinds.values():
-                if kind not in _KINDS and kind not in groups:
+                if kind not in _KINDS and kind.rstrip("+;~") not in groups:
                     raise CatalogError(f"{entry.place}: there is no group [{kind}]")
             for language in TRANSLATED:
                 if language not in entry.lines:

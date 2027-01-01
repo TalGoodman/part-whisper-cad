@@ -17,9 +17,12 @@ from part_whisper.i18n.catalog import (
     catalog,
 )
 
+PIECE = "piece"
+"""Words for the pieces of a part. They are labels too: "Arm thickness" """
 LONGEST = 6000
 """Characters. Longer texts are not ours, and searching them would take long."""
 _LTR, _AUTO, _END = "\u2066", "\u2068", "\u2069"
+_MARKS = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _RIGHT_TO_LEFT = re.compile(r"[\u0590-\u08ff]")
 _BETWEEN = re.compile(r"(?<=[.!?”])[ ]+(?=[^a-z])")
 _UNDER = {"de": "unter ", "he": "פחות מ־"}
@@ -46,25 +49,42 @@ def _translate(text: str, language: Language) -> tuple[str, tuple[str, ...]]:
         return text, ()
     missing: list[str] = []
     done = "\n".join(_line(line, language, missing) for line in text.split("\n"))
-    return (text if text in missing else done), tuple(missing)
+    nothing_known = len(missing) == 1 and missing[0].rstrip(".") == text.strip().rstrip(".")
+    return (text if nothing_known else done), tuple(missing)
 
 
 def _line(text: str, language: Language, missing: list[str]) -> str:
     plain = text.strip()
     if not plain:
         return text
-    if (whole := _whole(plain, language, missing)) is not None:
+    gaps_whole: list[str] = []
+    whole = _whole(plain, language, gaps_whole)
+    if whole is not None and not gaps_whole:
         return whole
-    pieces = _BETWEEN.split(plain)
+    gaps_split: list[str] = []
+    split = _sentences(plain, language, gaps_split)
+    if whole is not None and sum(map(len, gaps_whole)) <= sum(map(len, gaps_split)):
+        missing += gaps_whole
+        return whole
+    missing += gaps_split
+    return split
+
+
+def _sentences(text: str, language: Language, missing: list[str]) -> str:
+    """Sentence by sentence, where several sentences can be one entry."""
+    pieces = _BETWEEN.split(text)
     if len(pieces) == 1:
-        missing.append(plain)
-        return plain
+        missing.append(text)
+        return text
     done: list[str] = []
     start = 0
     while start < len(pieces):
-        for end in range(len(pieces), start, -1):
-            part = " ".join(pieces[start:end])
-            if (found := _whole(part, language, missing)) is not None:
+        longest = len(pieces) if start else len(pieces) - 1
+        for end in range(longest, start, -1):
+            inner: list[str] = []
+            found = _whole(" ".join(pieces[start:end]), language, inner)
+            if found is not None and (not inner or end == start + 1):
+                missing += inner
                 done.append(found)
                 start = end
                 break
@@ -109,19 +129,27 @@ def _find(
     form: str,
     missing: list[str],
 ) -> str | None:
+    """The entry that knows every word. Otherwise the most exact one that fits."""
     fixed, moving = entries
     if text in fixed:
         return _write(fixed[text], {}, language, form, missing)
+    best: tuple[str, list[str]] | None = None
     for entry in moving:
-        if text.startswith(entry.start):
-            match = catalog().pattern(entry).fullmatch(text)
-            if match:
-                inner: list[str] = []
-                done = _write(entry, match.groupdict(), language, form, inner)
-                if done is not None:
-                    missing += inner
-                    return done
-    return None
+        if not text.startswith(entry.start):
+            continue
+        match = catalog().pattern(entry).fullmatch(text)
+        if match is None:
+            continue
+        inner: list[str] = []
+        done = _write(entry, match.groupdict(), language, form, inner)
+        if done is not None and not inner:
+            return done
+        if done is not None and best is None:
+            best = done, inner
+    if best is None:
+        return None
+    missing += best[1]
+    return best[0]
 
 
 def _write(
@@ -139,9 +167,7 @@ def _write(
     return "".join(parts)
 
 
-def _value(
-    kind: str, text: str, hole: Hole, language: Language, missing: list[str]
-) -> str | None:
+def _value(kind: str, text: str, hole: Hole, language: Language, missing: list[str]) -> str | None:
     match kind:
         case "number":
             return _plural(text, hole.plural, language) if hole.plural else number(text, language)
@@ -158,38 +184,89 @@ def _value(
             return _isolated(done, language, _AUTO) if text in inner else done
         case "label":
             return _label(text, language, hole.form, missing)
-        case "list":
-            return _list(text, language, missing)
+        case "sizes":
+            return _sizes(text, language)
+        case _ if kind.endswith("+"):
+            return _list(text, kind[:-1], language, missing)
+        case _ if kind[-1] in ";~":
+            return _items(text, kind, language, missing)
         case _:
             return _find(text, _group(kind), language, hole.form, missing)
 
 
 def _label(text: str, language: Language, form: str, missing: list[str]) -> str:
     """A label that starts in lower case in the middle of a sentence is found too."""
-    for word in dict.fromkeys((text, text[:1].upper() + text[1:])):
-        found = _find(word, _group(LABEL), language, form, missing)
-        if found is not None:
-            return found
+    for word in dict.fromkeys((text, text[:1].upper() + text[1:], text.lower())):
+        for group in (LABEL, PIECE):
+            found = _find(word, _group(group), language, form, missing)
+            if found is not None:
+                return found
     if re.search(r"[^\W\d_]{2}", text):
         missing.append(text)
     return _isolated(text, language, _AUTO)
 
 
-def _list(text: str, language: Language, missing: list[str]) -> str:
-    items = re.split(r", and |, | and ", text)
-    done = [_label(item, language, "", missing) for item in items]
-    return join(done, language)
+def _items(text: str, kind: str, language: Language, missing: list[str]) -> str | None:
+    """ "a; b; c" """
+    done: list[str] = []
+    for item in text.split("; "):
+        found = _find(item, _group(kind[:-1]), language, "", missing)
+        if found is None and kind.endswith(";"):
+            return None
+        if found is None:
+            found = _whole(item, language, missing) or _label(item, language, "", missing)
+        done.append(found)
+    return "; ".join(done)
 
 
-def join(items: list[str], language: Language) -> str:
-    """ "a, b and c" """
-    if len(items) < 2:
-        return "".join(items)
-    last = items[-1]
+_SEPARATOR = re.compile(r",{1,2} and |,{1,2} | and ")
+
+
+def _list(text: str, group: str, language: Language, missing: list[str]) -> str | None:
+    """ "a, b and c", where an item can hold a comma of its own."""
+    cuts = [(0, 0, ""), *((m.start(), m.end(), m[0]) for m in _SEPARATOR.finditer(text))]
+    ends = [*(start for start, _, _ in cuts[1:]), len(text)]
+    hopeless: set[int] = set()
+
+    def read(first: int) -> list[tuple[str, str]] | None:
+        if first == len(cuts):
+            return []
+        if first in hopeless:
+            return None
+        for last in range(first, len(cuts)):
+            inner: list[str] = []
+            item = text[cuts[first][1] : ends[last]]
+            found = _find(item, _group(group), language, "", inner)
+            if found is not None and (rest := read(last + 1)) is not None:
+                missing.extend(inner)
+                return [(cuts[first][2], found), *rest]
+        hopeless.add(first)
+        return None
+
+    items = read(0)
+    if items is None:
+        return None
+    done = items[0][1]
+    for between, item in items[1:]:
+        done += _and(item, language) if "and" in between else f", {item}"
+    return done
+
+
+def _and(item: str, language: Language) -> str:
     if language == "he":
-        hebrew = _RIGHT_TO_LEFT.match(last)
-        return ", ".join(items[:-1]) + (" ו" if hebrew else " ו־") + last
-    return ", ".join(items[:-1]) + (" und " if language == "de" else " and ") + last
+        return f" ו{item}" if _RIGHT_TO_LEFT.match(item) else f" ו־{item}"
+    return f" {'und' if language == 'de' else 'and'} {item}"
+
+
+def _sizes(text: str, language: Language) -> str:
+    """ "4, 5 and 6 mm" """
+    numbers = re.findall(NUMBER, text)
+    unit = re.search(r"[^\d]*$", text)
+    shown = [number(value, language) for value in numbers]
+    end = unit[0] if unit else ""
+    if language == "he":
+        return _isolated(", ".join(shown) + end, language, _LTR)
+    return ", ".join(shown[:-1]) + (_and(shown[-1], language) if shown[:-1] else shown[0]) + end
 
 
 def _plural(text: str, forms: tuple[str, ...], language: Language) -> str:
@@ -229,7 +306,7 @@ def money(text: str, language: Language) -> str:
 
 
 def _isolated(text: str, language: Language, mark: str) -> str:
-    """Keeps the direction of a piece apart from the text around it."""
+    """Keeps the direction of a piece apart from the text around it, whatever marks it holds."""
     if language == "he" or (mark == _AUTO and _RIGHT_TO_LEFT.search(text)):
-        return f"{mark}{text}{_END}"
+        return f"{mark}{_MARKS.sub('', text)}{_END}"
     return text

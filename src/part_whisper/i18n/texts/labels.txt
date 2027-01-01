@@ -1,0 +1,2628 @@
+# Labels of sliders, groups, pieces and features, and the names and sentences of our own parts:
+# examples/, src/part_whisper/ai/usual.py, prompt_examples.json and the recorded chat. Labels that
+# our code puts together from the name of a piece are at the end of [label].
+
+[label]
+
+# ---- materials
+
+en: PLA
+de: PLA
+he: PLA
+
+en: PETG
+de: PETG
+he: PETG
+
+en: ABS
+de: ABS
+he: ABS
+
+en: aluminum 6061
+de: Aluminium 6061
+he: אלומיניום 6061
+
+en: S235 steel
+de: Stahl S235
+he: פלדת S235
+
+en: AL6061
+de: Aluminium 6061
+he: אלומיניום 6061
+
+en: S235
+de: Stahl S235
+he: פלדת S235
+
+# ---- groups of sliders
+
+en: Size
+de: Größe
+he: גודל
+
+en: Rib
+de: Rippe
+he: צלע חיזוק
+
+en: Screws
+de: Schrauben
+he: ברגים
+
+en: Screw
+de: Schraube
+he: בורג
+
+en: Foot
+de: Fuß
+he: רגל
+
+en: Edges
+de: Kanten
+he: פינות
+
+en: Posts
+de: Zapfen
+he: עמודונים
+
+en: Openings
+de: Öffnungen
+he: פתחים
+
+en: Holes
+de: Löcher
+he: חורים
+
+en: Hub
+de: Nabe
+he: טבור
+
+en: Bolts
+de: Schrauben
+he: ברגים
+
+en: Arm
+de: Arm
+he: זרוע
+
+en: Grip
+de: Griff
+he: אחיזה
+
+en: Shaft
+de: Welle
+he: ציר
+
+en: Board
+de: Platte
+he: לוח
+
+en: Hook
+de: Haken
+he: וו
+
+en: Phone
+de: Handy
+he: טלפון
+
+en: Feet
+de: Füße
+he: רגליות
+
+en: Web
+de: Steg
+he: דופן חיזוק
+
+# ---- sliders
+
+en: Width
+de: Breite
+he: רוחב
+
+en: Height
+de: Höhe
+he: גובה
+
+en: Depth
+de: Tiefe
+he: עומק
+
+en: Length
+de: Länge
+he: אורך
+
+en: Thickness
+de: Dicke
+he: עובי
+
+en: Diameter
+de: Durchmesser
+he: קוטר
+
+en: Radius
+de: Radius
+he: רדיוס
+
+en: Reach
+de: Ausladung
+he: בליטה
+
+en: Bore
+de: Bohrung
+he: קדח
+
+en: Lean
+de: Neigung
+he: הטיה
+
+en: Bevel
+de: Fase
+he: קיטום
+
+en: Shelf depth
+de: Tiefe der Ablage
+he: עומק המדף
+
+en: Rib thickness
+de: Dicke der Rippe
+he: עובי צלע החיזוק
+
+en: Screw hole
+de: Schraubenloch
+he: חור לבורג
+
+en: Screw holes
+de: Schraubenlöcher
+he: חורים לברגים
+
+en: Hole to side edge
+de: Loch bis Seitenkante
+he: מהחור לקצה הצדדי
+
+en: Hole to top edge
+de: Loch bis Oberkante
+he: מהחור לקצה העליון
+
+en: Hole to edge
+de: Loch bis Kante
+he: מהחור לקצה
+
+en: Inner corner radius
+de: Radius der Innenecke
+he: רדיוס הפינה הפנימית
+
+en: Cable opening
+de: Kabelöffnung
+he: פתח לכבל
+
+en: Wall thickness
+de: Wandstärke
+he: עובי דופן
+
+en: Clip width
+de: Breite der Schelle
+he: רוחב התפס
+
+en: Foot length
+de: Länge des Fußes
+he: אורך הרגל
+
+en: Foot thickness
+de: Dicke des Fußes
+he: עובי הרגל
+
+en: Screw distance
+de: Abstand der Schrauben
+he: מרחק בין הברגים
+
+en: Distance from the drawer
+de: Abstand zur Schublade
+he: מרחק מהמגירה
+
+en: Bar thickness
+de: Dicke der Stange
+he: עובי המוט
+
+en: Post width
+de: Breite der Zapfen
+he: רוחב העמודון
+
+en: Handle height
+de: Höhe des Griffs
+he: גובה הידית
+
+en: Corner rounding
+de: Eckenrundung
+he: עיגול הפינות
+
+en: Edge bevel
+de: Kantenfase
+he: קיטום הקצוות
+
+en: Screw hole depth
+de: Tiefe der Schraubenlöcher
+he: עומק החור לבורג
+
+en: Post diameter
+de: Durchmesser der Zapfen
+he: קוטר העמודון
+
+en: Post height
+de: Höhe der Zapfen
+he: גובה העמודון
+
+en: Post to outer edge
+de: Zapfen bis Außenkante
+he: מהעמודון לקצה החיצוני
+
+en: Plate diameter
+de: Durchmesser der Platte
+he: קוטר הלוח
+
+en: Plate thickness
+de: Dicke der Platte
+he: עובי הלוח
+
+en: Plate width
+de: Breite der Platte
+he: רוחב הלוח
+
+en: Hub diameter
+de: Durchmesser der Nabe
+he: קוטר הטבור
+
+en: Total height
+de: Gesamthöhe
+he: גובה כולל
+
+en: Bolt circle
+de: Lochkreis
+he: מעגל הברגים
+
+en: Bolt hole
+de: Schraubenloch
+he: חור לבורג
+
+en: Edge chamfer
+de: Kantenfase
+he: קיטום הקצה
+
+en: Arm above lower end
+de: Arm über dem unteren Ende
+he: הזרוע מעל הקצה התחתון
+
+en: Arm thickness at the tip
+de: Dicke des Arms an der Spitze
+he: עובי הזרוע בקצה
+
+en: Arm thickness
+de: Dicke des Arms
+he: עובי הזרוע
+
+en: Arm length
+de: Länge des Arms
+he: אורך הזרוע
+
+en: Tip height
+de: Höhe der Spitze
+he: גובה הקצה
+
+en: Tip thickness
+de: Dicke der Spitze
+he: עובי הקצה
+
+en: Inner rounding
+de: Innenrundung
+he: עיגול פנימי
+
+en: Upper hole to top edge
+de: Oberes Loch bis Oberkante
+he: מהחור העליון לקצה העליון
+
+en: Distance between holes
+de: Abstand der Löcher
+he: מרחק בין החורים
+
+en: Distance between the holes
+de: Abstand der Löcher
+he: מרחק בין החורים
+
+en: Distance of the holes
+de: Abstand der Löcher
+he: מרחק בין החורים
+
+en: Number of grips
+de: Anzahl der Griffmulden
+he: מספר שקעי האחיזה
+
+en: Grip width
+de: Breite der Griffmulden
+he: רוחב שקעי האחיזה
+
+en: Shaft hole
+de: Loch für die Welle
+he: חור לציר
+
+en: Flat side to opposite side
+de: Flache Seite bis Gegenseite
+he: מהצד השטוח לצד הנגדי
+
+en: Shaft hole depth
+de: Tiefe des Lochs für die Welle
+he: עומק החור לציר
+
+en: Edge rounding
+de: Kantenrundung
+he: עיגול הקצוות
+
+en: Hook width
+de: Breite des Hakens
+he: רוחב הוו
+
+en: Hole spacing
+de: Lochabstand
+he: מרחק בין החורים
+
+en: Thickest board
+de: Dickste Platte
+he: הלוח העבה ביותר
+
+en: Peg height
+de: Höhe des Stifts
+he: גובה הפין
+
+en: Room for the phone
+de: Platz für das Handy
+he: מקום לטלפון
+
+en: Room for the plug
+de: Platz für den Stecker
+he: מקום לתקע
+
+en: Lip height
+de: Höhe der Kante
+he: גובה השפה
+
+en: Lip thickness
+de: Dicke der Kante
+he: עובי השפה
+
+en: Base thickness
+de: Dicke des Bodens
+he: עובי הבסיס
+
+en: Back rest thickness
+de: Dicke der Rückenlehne
+he: עובי משענת הגב
+
+en: Base behind the phone
+de: Boden hinter dem Handy
+he: הבסיס מאחורי הטלפון
+
+en: Cable gap
+de: Spalt für das Kabel
+he: מרווח לכבל
+
+en: Pipe diameter
+de: Durchmesser des Rohrs
+he: קוטר הצינור
+
+en: Clamp width
+de: Breite der Schelle
+he: רוחב החבק
+
+en: Web thickness
+de: Dicke des Stegs
+he: עובי דופן החיזוק
+
+en: Wall screw hole
+de: Schraubenloch zur Wand
+he: חור לבורג קיר
+
+en: Lower hole to lower end
+de: Unteres Loch bis unteres Ende
+he: מהחור התחתון לקצה התחתון
+
+en: Upper hole to top
+de: Oberes Loch bis oben
+he: מהחור העליון למעלה
+
+en: Shelf screw hole
+de: Schraubenloch zum Regalbrett
+he: חור לבורג המדף
+
+en: Outer diameter
+de: Außendurchmesser
+he: קוטר חיצוני
+
+en: Inner diameter
+de: Innendurchmesser
+he: קוטר פנימי
+
+en: Room for the cable
+de: Platz für das Kabel
+he: מקום לכבל
+
+en: Peg fits the hole (side)
+de: Stift passt ins Loch (seitlich)
+he: הפין נכנס לחור (בצד)
+
+en: Peg fits the hole (width)
+de: Stift passt ins Loch (Breite)
+he: הפין נכנס לחור (ברוחב)
+
+en: Room for the plug under the phone
+de: Platz für den Stecker unter dem Handy
+he: מקום לתקע מתחת לטלפון
+
+# ---- sliders of usual designs
+
+en: Inner length
+de: Innere Länge
+he: אורך פנימי
+
+en: Inner width
+de: Innere Breite
+he: רוחב פנימי
+
+en: Width inside
+de: Breite innen
+he: רוחב פנימי
+
+en: Depth inside
+de: Tiefe innen
+he: עומק פנימי
+
+en: Height inside
+de: Höhe innen
+he: גובה פנימי
+
+en: Length inside
+de: Länge innen
+he: אורך פנימי
+
+en: Diameter inside
+de: Durchmesser innen
+he: קוטר פנימי
+
+en: Cross hole
+de: Querloch
+he: חור רוחבי
+
+en: Hole above the middle
+de: Loch über der Mitte
+he: החור מעל האמצע
+
+en: Shaft bore
+de: Bohrung für die Welle
+he: קדח לציר
+
+en: Height of the plate
+de: Höhe der Platte
+he: גובה הלוח
+
+en: Reach from the wall
+de: Abstand zur Wand
+he: בליטה מהקיר
+
+en: Rod
+de: Stange
+he: מוט
+
+en: Room around the rod
+de: Spiel um die Stange
+he: מרווח סביב המוט
+
+en: Length of the box
+de: Länge der Box
+he: אורך הקופסה
+
+en: Width of the box
+de: Breite der Box
+he: רוחב הקופסה
+
+en: Room around the box
+de: Spiel um die Box
+he: מרווח סביב הקופסה
+
+en: Hole in the panel
+de: Loch in der Platte
+he: החור בלוח
+
+en: Room in the hole
+de: Spiel im Loch
+he: מרווח בתוך החור
+
+en: Depth in the hole
+de: Tiefe im Loch
+he: עומק בתוך החור
+
+en: Rim width
+de: Breite des Rands
+he: רוחב השוליים
+
+en: Rim height
+de: Höhe des Rands
+he: גובה השוליים
+
+en: First pipe
+de: Erstes Rohr
+he: צינור ראשון
+
+en: Second pipe
+de: Zweites Rohr
+he: צינור שני
+
+en: Room around the pipes
+de: Spiel um die Rohre
+he: מרווח סביב הצינורות
+
+en: Depth of each socket
+de: Tiefe jeder Aufnahme
+he: עומק כל שקע
+
+en: Stop between the pipes
+de: Anschlag zwischen den Rohren
+he: מעצור בין הצינורות
+
+en: First hose
+de: Erster Schlauch
+he: צינור גמיש ראשון
+
+en: Second hose
+de: Zweiter Schlauch
+he: צינור גמיש שני
+
+en: Room in the hoses
+de: Spiel in den Schläuchen
+he: מרווח בתוך הצינורות
+
+en: Length of each end
+de: Länge jedes Endes
+he: אורך כל קצה
+
+en: Room around the shaft
+de: Spiel um die Welle
+he: מרווח סביב הציר
+
+en: Depth of the shaft hole
+de: Tiefe des Lochs für die Welle
+he: עומק החור לציר
+
+en: Recess for the screw head
+de: Vertiefung für den Schraubenkopf
+he: שקע לראש הבורג
+
+en: Depth of the recess
+de: Tiefe der Vertiefung
+he: עומק השקע
+
+en: Distance of the screws
+de: Abstand der Schrauben
+he: מרחק בין הברגים
+
+en: Width of each foot
+de: Breite jedes Fußes
+he: רוחב כל רגל
+
+en: Height of the feet
+de: Höhe der Füße
+he: גובה הרגליות
+
+en: Room for the fingers
+de: Platz für die Finger
+he: מקום לאצבעות
+
+en: Thickness of the bar
+de: Dicke der Stange
+he: עובי המוט
+
+en: Depth of the screw holes
+de: Tiefe der Schraubenlöcher
+he: עומק החורים לברגים
+
+en: Height of the tip
+de: Höhe der Spitze
+he: גובה הקצה
+
+en: Marker
+de: Stift
+he: טוש
+
+en: Room around each marker
+de: Spiel um jeden Stift
+he: מרווח סביב כל טוש
+
+en: Distance between the markers
+de: Abstand der Stifte
+he: מרחק בין הטושים
+
+en: Depth of the holes
+de: Tiefe der Löcher
+he: עומק החורים
+
+en: Thickness of the book
+de: Dicke des Buchs
+he: עובי הספר
+
+en: Room in the slot
+de: Spiel im Schlitz
+he: מרווח בתוך החריץ
+
+en: Thickness of the back
+de: Dicke der Rückwand
+he: עובי הגב
+
+en: How far it leans back
+de: Wie weit es sich zurücklehnt
+he: מידת ההטיה לאחור
+
+en: Width of the foot
+de: Breite des Fußes
+he: רוחב הבסיס
+
+en: Ring thickness
+de: Dicke des Rings
+he: עובי הטבעת
+
+en: Tool
+de: Werkzeug
+he: כלי
+
+en: Room around each tool
+de: Spiel um jedes Werkzeug
+he: מרווח סביב כל כלי
+
+en: Distance between the tools
+de: Abstand der Werkzeuge
+he: מרחק בין הכלים
+
+en: Width of what goes inside
+de: Breite des Gegenstands innen
+he: רוחב מה שנכנס פנימה
+
+en: Depth of what goes inside
+de: Tiefe des Gegenstands innen
+he: עומק מה שנכנס פנימה
+
+en: Room around it
+de: Spiel rundherum
+he: מרווח מסביב
+
+en: Hole in the middle
+de: Loch in der Mitte
+he: חור באמצע
+
+en: Width of the hole
+de: Breite des Lochs
+he: רוחב החור
+
+en: Depth of the hole
+de: Tiefe des Lochs
+he: עומק החור
+
+en: Hole to close
+de: Loch, das verschlossen wird
+he: החור שצריך לסגור
+
+en: Opening for the charging plug
+de: Öffnung für den Ladestecker
+he: פתח לתקע הטעינה
+
+en: Width of each thing
+de: Breite jedes Gegenstands
+he: רוחב כל פריט
+
+en: Length of each thing
+de: Länge jedes Gegenstands
+he: אורך כל פריט
+
+en: Room around each thing
+de: Spiel um jeden Gegenstand
+he: מרווח סביב כל פריט
+
+en: Width of the handle
+de: Breite des Griffs
+he: רוחב הידית
+
+en: Thickness of the handle
+de: Dicke des Griffs
+he: עובי הידית
+
+en: Height of the handle
+de: Höhe des Griffs
+he: גובה הידית
+
+en: Drain holes
+de: Ablauflöcher
+he: חורי ניקוז
+
+en: Distance of the drain holes
+de: Abstand der Ablauflöcher
+he: מרחק בין חורי הניקוז
+
+en: Distance between the hooks
+de: Abstand der Haken
+he: מרחק בין הווים
+
+en: Length of each side
+de: Länge jeder Seite
+he: אורך כל צד
+
+en: Distance of the holes side by side
+de: Abstand der Löcher nebeneinander
+he: מרחק בין החורים זה לצד זה
+
+en: Width at the top
+de: Breite oben
+he: רוחב למעלה
+
+en: Head diameter
+de: Kopfdurchmesser
+he: קוטר הראש
+
+en: Corner radius
+de: Eckenradius
+he: רדיוס הפינות
+
+en: Fits around
+de: Passt um
+he: מתאים סביב
+
+en: Play around it
+de: Spiel rundherum
+he: מרווח מסביב
+
+en: Goes into
+de: Passt in
+he: נכנס אל
+
+en: Play in it
+de: Spiel darin
+he: מרווח בפנים
+
+en: Fillet radius
+de: Verrundungsradius
+he: רדיוס העיגול
+
+# ---- names of features
+
+en: body
+de: Körper
+he: גוף
+
+en: screw hole
+de: Schraubenloch
+he: חור לבורג
+
+en: screw holes
+de: Schraubenlöcher
+he: חורים לברגים
+
+en: corners
+de: Ecken
+he: פינות
+
+en: bevels
+de: Fasen
+he: קיטומים
+
+en: other side
+de: andere Seite
+he: הצד השני
+
+en: shell
+de: Hülle
+he: מעטפת
+
+en: posts
+de: Zapfen
+he: עמודונים
+
+en: cable opening
+de: Kabelöffnung
+he: פתח לכבל
+
+en: label area
+de: Feld für das Etikett
+he: שטח לתווית
+
+en: plate
+de: Platte
+he: לוח
+
+en: hub
+de: Nabe
+he: טבור
+
+en: hub edge
+de: Kante der Nabe
+he: קצה הטבור
+
+en: bolt holes
+de: Schraubenlöcher
+he: חורים לברגים
+
+en: bolt ring
+de: Lochkreis
+he: מעגל הברגים
+
+en: arm corner
+de: Ecke am Arm
+he: פינת הזרוע
+
+en: tip corner
+de: Ecke an der Spitze
+he: פינת הקצה
+
+en: tip rounding
+de: Rundung der Spitze
+he: עיגול הקצה
+
+en: top edge
+de: Oberkante
+he: הקצה העליון
+
+en: grip ring
+de: Ring der Griffmulden
+he: טבעת האחיזה
+
+en: shaft hole
+de: Loch für die Welle
+he: חור לציר
+
+en: shaft flat
+de: flache Seite der Welle
+he: הצד השטוח של הציר
+
+en: pointer
+de: Markierung
+he: סמן
+
+en: upper peg
+de: oberer Stift
+he: הפין העליון
+
+en: peg end
+de: Ende des Stifts
+he: קצה הפין
+
+en: inner corner
+de: Innenecke
+he: הפינה הפנימית
+
+en: lip rounding
+de: Rundung der Kante
+he: עיגול השפה
+
+en: cable cut
+de: Ausschnitt für das Kabel
+he: חיתוך לכבל
+
+en: web plate
+de: Stegplatte
+he: דופן החיזוק
+
+en: front corners
+de: vordere Ecken
+he: הפינות הקדמיות
+
+en: wall holes
+de: Löcher zur Wand
+he: חורים לקיר
+
+en: shelf holes
+de: Löcher zum Regalbrett
+he: חורים למדף
+
+en: cross hole
+de: Querloch
+he: חור רוחבי
+
+en: shaft bore
+de: Bohrung für die Welle
+he: קדח לציר
+
+en: wall plate
+de: Wandplatte
+he: לוח קיר
+
+en: recess
+de: Vertiefung
+he: שקע
+
+en: inside
+de: Innenraum
+he: חלל פנימי
+
+en: stem
+de: Schaft
+he: צוואר
+
+en: socket one
+de: erste Aufnahme
+he: שקע ראשון
+
+en: socket two
+de: zweite Aufnahme
+he: שקע שני
+
+en: passage
+de: Durchgang
+he: מעבר
+
+en: wide
+de: breites Ende
+he: קצה רחב
+
+en: narrow
+de: schmales Ende
+he: קצה צר
+
+en: left foot
+de: linker Fuß
+he: רגל שמאל
+
+en: marker holes
+de: Löcher für die Stifte
+he: חורים לטושים
+
+en: rod hole
+de: Loch für die Stange
+he: חור למוט
+
+en: mouth
+de: Öffnung
+he: פתח
+
+en: tool holes
+de: Löcher für die Werkzeuge
+he: חורים לכלים
+
+en: middle hole
+de: Loch in der Mitte
+he: חור באמצע
+
+en: drain holes
+de: Ablauflöcher
+he: חורי ניקוז
+
+en: fillet
+de: Verrundung
+he: עיגול פינה
+
+en: chamfer
+de: Fase
+he: קיטום
+
+# ---- names of faces
+
+en: slope
+de: Schräge
+he: משטח משופע
+
+en: inner wall
+de: innere Wand
+he: דופן פנימית
+
+en: inner floor
+de: innerer Boden
+he: רצפה פנימית
+
+en: inner bottom
+de: Boden innen
+he: תחתית פנימית
+
+en: inner top
+de: Decke innen
+he: תקרה פנימית
+
+en: inner left
+de: linke Wand innen
+he: דופן שמאלית פנימית
+
+en: inner right
+de: rechte Wand innen
+he: דופן ימנית פנימית
+
+en: inner front
+de: vordere Wand innen
+he: דופן קדמית פנימית
+
+en: inner back
+de: hintere Wand innen
+he: דופן אחורית פנימית
+
+en: floor front
+de: Vorderkante des Bodens
+he: חזית הרצפה
+
+en: floor back
+de: Hinterkante des Bodens
+he: גב הרצפה
+
+en: wall front
+de: Vorderseite der Wand
+he: חזית הדופן
+
+en: wall back
+de: Rückseite der Wand
+he: גב הדופן
+
+en: top left
+de: oben links
+he: למעלה משמאל
+
+en: top right
+de: oben rechts
+he: למעלה מימין
+
+en: surface
+de: Oberfläche
+he: משטח
+
+en: left
+de: linke Seite
+he: צד שמאל
+
+en: right
+de: rechte Seite
+he: צד ימין
+
+en: back side
+de: Rückseite
+he: צד אחורי
+
+# ---- labels that our code puts together
+
+en: {piece:label} width at the top
+de: {piece}: Breite oben
+he: {piece}: רוחב למעלה
+
+en: Distance between the centers of the {pieces:label}
+de: Abstand der Mitten: {pieces}
+he: מרחק בין המרכזים: {pieces}
+
+en: Distance between the {pieces:label}
+de: Abstand: {pieces}
+he: מרחק: {pieces}
+
+en: Circle of the {pieces:label}
+de: Kreis: {pieces}
+he: מעגל: {pieces}
+
+en: {piece:label}: distance to the end
+de: {piece}: Abstand zum Ende
+he: {piece}: מרחק עד הקצה
+
+en: {piece:label}: distance to the edge
+de: {piece}: Abstand zur Kante
+he: {piece}: מרחק עד הצד
+
+en: {piece:label}: distance from the middle
+de: {piece}: Abstand zur Mitte
+he: {piece}: מרחק מהאמצע
+
+en: {piece:label}: distance side by side
+de: {piece}: Abstand nebeneinander
+he: {piece}: מרחק זה לצד זה
+
+en: {piece:label}: distance one above the other
+de: {piece}: Abstand übereinander
+he: {piece}: מרחק זה מעל זה
+
+en: {piece:label}: play
+de: {piece}: Spiel
+he: {piece}: מרווח
+
+en: {piece:label} fits around
+de: {piece} passt um
+he: {piece} מתאים סביב
+
+en: {piece:label} play around it
+de: {piece}: Spiel rundherum
+he: {piece}: מרווח מסביב
+
+en: {piece:label} goes into
+de: {piece} passt in
+he: {piece} נכנס אל
+
+en: {piece:label} play in it
+de: {piece}: Spiel darin
+he: {piece}: מרווח בפנים
+
+en: {piece:label} wall thickness
+de: {piece}: Wandstärke
+he: {piece}: עובי דופן
+
+en: {piece:label} diameter inside
+de: {piece}: Durchmesser innen
+he: {piece}: קוטר פנימי
+
+en: {piece:label} width inside
+de: {piece}: Breite innen
+he: {piece}: רוחב פנימי
+
+en: {piece:label} depth inside
+de: {piece}: Tiefe innen
+he: {piece}: עומק פנימי
+
+en: {piece:label} length inside
+de: {piece}: Länge innen
+he: {piece}: אורך פנימי
+
+en: {piece:label} height inside
+de: {piece}: Höhe innen
+he: {piece}: גובה פנימי
+
+en: {piece:label} diameter {size}
+de: {piece}: Durchmesser {size}
+he: {piece}: קוטר {size}
+
+en: {piece:label} width {size}
+de: {piece}: Breite {size}
+he: {piece}: רוחב {size}
+
+en: {piece:label} diameter
+de: {piece}: Durchmesser
+he: {piece}: קוטר
+
+en: {piece:label} thickness
+de: {piece}: Dicke
+he: {piece}: עובי
+
+en: {piece:label} width
+de: {piece}: Breite
+he: {piece}: רוחב
+
+en: {piece:label} height
+de: {piece}: Höhe
+he: {piece}: גובה
+
+en: {piece:label} depth
+de: {piece}: Tiefe
+he: {piece}: עומק
+
+en: {piece:label} length
+de: {piece}: Länge
+he: {piece}: אורך
+
+en: {piece:label} radius
+de: {piece}: Radius
+he: {piece}: רדיוס
+
+en: {piece:label} size
+de: {piece}: Größe
+he: {piece}: גודל
+
+en: {piece:label} legs {number}
+de: {piece}: Seitenlänge {number}
+he: {piece}: אורך צלע {number}
+
+en: {piece:label} {number}
+de: {piece} {number}
+he: {piece} {number}
+
+[piece]
+
+en: foot
+de: Fuß
+he: רגל
+
+en: feet
+de: Füße
+he: רגליים
+
+en: divider
+de: Trennwand
+he: מחיצה
+
+en: dividers
+de: Trennwände
+he: מחיצות
+
+en: base
+de: Boden
+he: בסיס
+
+en: bases
+de: Böden
+he: בסיסים
+
+en: floor
+de: Boden
+he: רצפה
+
+en: floors
+de: Böden
+he: רצפות
+
+en: wall
+de: Wand
+he: דופן
+
+en: walls
+de: Wände
+he: דפנות
+
+en: plate
+de: Platte
+he: לוח
+
+en: plates
+de: Platten
+he: לוחות
+
+en: board
+de: Brett
+he: לוח
+
+en: boards
+de: Bretter
+he: לוחות
+
+en: panel
+de: Platte
+he: פנל
+
+en: panels
+de: Platten
+he: פנלים
+
+en: shelf
+de: Ablage
+he: מדף
+
+en: shelves
+de: Ablagen
+he: מדפים
+
+en: post
+de: Zapfen
+he: עמודון
+
+en: posts
+de: Zapfen
+he: עמודונים
+
+en: pole
+de: Stange
+he: מוט
+
+en: poles
+de: Stangen
+he: מוטות
+
+en: rod
+de: Stange
+he: מוט
+
+en: rods
+de: Stangen
+he: מוטות
+
+en: arm
+de: Arm
+he: זרוע
+
+en: arms
+de: Arme
+he: זרועות
+
+en: tip
+de: Spitze
+he: קצה
+
+en: tips
+de: Spitzen
+he: קצוות
+
+en: bridge
+de: Brücke
+he: גשר
+
+en: bridges
+de: Brücken
+he: גשרים
+
+en: peg
+de: Stift
+he: פין
+
+en: pegs
+de: Stifte
+he: פינים
+
+en: lip
+de: Kante
+he: שפה
+
+en: lips
+de: Kanten
+he: שפות
+
+en: rim
+de: Rand
+he: שוליים
+
+en: rims
+de: Ränder
+he: שוליים
+
+en: edge
+de: Kante
+he: קצה
+
+en: edges
+de: Kanten
+he: קצוות
+
+en: ring
+de: Ring
+he: טבעת
+
+en: rings
+de: Ringe
+he: טבעות
+
+en: hub
+de: Nabe
+he: טבור
+
+en: hubs
+de: Naben
+he: טבורים
+
+en: sleeve
+de: Hülse
+he: שרוול
+
+en: sleeves
+de: Hülsen
+he: שרוולים
+
+en: tube
+de: Rohr
+he: צינור
+
+en: tubes
+de: Rohre
+he: צינורות
+
+en: bar
+de: Stange
+he: מוט
+
+en: bars
+de: Stangen
+he: מוטות
+
+en: block
+de: Block
+he: בלוק
+
+en: blocks
+de: Blöcke
+he: בלוקים
+
+en: stem
+de: Schaft
+he: צוואר
+
+en: stems
+de: Schäfte
+he: צווארים
+
+en: flange
+de: Flansch
+he: אוגן
+
+en: flanges
+de: Flansche
+he: אוגנים
+
+en: step
+de: Stufe
+he: מדרגה
+
+en: steps
+de: Stufen
+he: מדרגות
+
+en: leg
+de: Bein
+he: רגל
+
+en: legs
+de: Beine
+he: רגליים
+
+en: rib
+de: Rippe
+he: צלע חיזוק
+
+en: ribs
+de: Rippen
+he: צלעות חיזוק
+
+en: body
+de: Körper
+he: גוף
+
+en: bodies
+de: Körper
+he: גופים
+
+en: front
+de: Vorderseite
+he: חזית
+
+en: fronts
+de: Vorderseiten
+he: חזיתות
+
+en: back
+de: Rückwand
+he: גב
+
+en: backs
+de: Rückwände
+he: גבים
+
+en: side
+de: Seite
+he: צד
+
+en: sides
+de: Seiten
+he: צדדים
+
+en: top
+de: Oberseite
+he: חלק עליון
+
+en: tops
+de: Oberseiten
+he: חלקים עליונים
+
+en: bottom
+de: Unterseite
+he: תחתית
+
+en: bottoms
+de: Unterseiten
+he: תחתיות
+
+en: cone
+de: Kegel
+he: חרוט
+
+en: cones
+de: Kegel
+he: חרוטים
+
+en: disc
+de: Scheibe
+he: דיסקה
+
+en: discs
+de: Scheiben
+he: דיסקות
+
+en: strip
+de: Streifen
+he: רצועה
+
+en: strips
+de: Streifen
+he: רצועות
+
+en: rail
+de: Leiste
+he: מסילה
+
+en: rails
+de: Leisten
+he: מסילות
+
+en: tray
+de: Schale
+he: מגש
+
+en: trays
+de: Schalen
+he: מגשים
+
+en: box
+de: Box
+he: קופסה
+
+en: boxes
+de: Boxen
+he: קופסאות
+
+en: cup
+de: Becher
+he: כוס
+
+en: cups
+de: Becher
+he: כוסות
+
+en: pin
+de: Stift
+he: פין
+
+en: pins
+de: Stifte
+he: פינים
+
+en: column
+de: Säule
+he: עמוד
+
+en: columns
+de: Säulen
+he: עמודים
+
+en: roof
+de: Dach
+he: גג
+
+en: roofs
+de: Dächer
+he: גגות
+
+en: tongue
+de: Zunge
+he: לשונית
+
+en: tongues
+de: Zungen
+he: לשוניות
+
+en: socket
+de: Aufnahme
+he: שקע
+
+en: sockets
+de: Aufnahmen
+he: שקעים
+
+en: collar
+de: Kragen
+he: צווארון
+
+en: collars
+de: Kragen
+he: צווארונים
+
+en: neck
+de: Hals
+he: צוואר
+
+en: necks
+de: Hälse
+he: צווארים
+
+en: tab
+de: Lasche
+he: לשונית
+
+en: tabs
+de: Laschen
+he: לשוניות
+
+en: stop
+de: Anschlag
+he: מעצור
+
+en: stops
+de: Anschläge
+he: מעצורים
+
+en: fin
+de: Lamelle
+he: סנפיר
+
+en: fins
+de: Lamellen
+he: סנפירים
+
+en: corner
+de: Ecke
+he: פינה
+
+en: corners
+de: Ecken
+he: פינות
+
+en: hook
+de: Haken
+he: וו
+
+en: hooks
+de: Haken
+he: ווים
+
+en: handle
+de: Griff
+he: ידית
+
+en: handles
+de: Griffe
+he: ידיות
+
+en: spout
+de: Ausguss
+he: זרבובית
+
+en: spouts
+de: Ausgüsse
+he: זרבוביות
+
+en: hole
+de: Loch
+he: חור
+
+en: holes
+de: Löcher
+he: חורים
+
+en: slot
+de: Schlitz
+he: חריץ
+
+en: slots
+de: Schlitze
+he: חריצים
+
+en: opening
+de: Öffnung
+he: פתח
+
+en: openings
+de: Öffnungen
+he: פתחים
+
+en: groove
+de: Nut
+he: תעלה
+
+en: grooves
+de: Nuten
+he: תעלות
+
+en: notch
+de: Kerbe
+he: חריץ
+
+en: notches
+de: Kerben
+he: חריצים
+
+en: pocket
+de: Vertiefung
+he: שקע
+
+en: pockets
+de: Vertiefungen
+he: שקעים
+
+en: bore
+de: Bohrung
+he: קדח
+
+en: bores
+de: Bohrungen
+he: קדחים
+
+en: head
+de: Kopf
+he: ראש
+
+en: heads
+de: Köpfe
+he: ראשים
+
+en: lid
+de: Deckel
+he: מכסה
+
+en: lids
+de: Deckel
+he: מכסים
+
+en: frame
+de: Rahmen
+he: מסגרת
+
+en: frames
+de: Rahmen
+he: מסגרות
+
+en: round piece
+de: rundes Stück
+he: גוף עגול
+
+en: round pieces
+de: runde Stücke
+he: גופים עגולים
+
+en: raised ring
+de: erhöhter Ring
+he: טבעת מוגבהת
+
+en: raised rings
+de: erhöhte Ringe
+he: טבעות מוגבהות
+
+en: flat piece
+de: flaches Stück
+he: גוף שטוח
+
+en: flat pieces
+de: flache Stücke
+he: גופים שטוחים
+
+en: L-shaped piece
+de: L-förmiges Stück
+he: גוף בצורת L
+
+en: L-shaped pieces
+de: L-förmige Stücke
+he: גופים בצורת L
+
+en: U-shaped piece
+de: U-förmiges Stück
+he: גוף בצורת U
+
+en: U-shaped pieces
+de: U-förmige Stücke
+he: גופים בצורת U
+
+en: T-shaped piece
+de: T-förmiges Stück
+he: גוף בצורת T
+
+en: T-shaped pieces
+de: T-förmige Stücke
+he: גופים בצורת T
+
+en: round post
+de: runder Zapfen
+he: עמודון עגול
+
+en: round posts
+de: runde Zapfen
+he: עמודונים עגולים
+
+en: piece
+de: Stück
+he: גוף
+
+en: pieces
+de: Stücke
+he: גופים
+
+[label]
+
+# ---- names of our own parts
+
+en: Part
+de: Teil
+he: חלק
+
+en: Wall bracket
+de: Wandwinkel
+he: זווית לקיר
+
+en: Cable clip
+de: Kabelschelle
+he: תפס לכבל
+
+en: Drawer handle
+de: Schubladengriff
+he: ידית למגירה
+
+en: Open electronics box
+de: Offene Elektronikbox
+he: קופסה פתוחה לאלקטרוניקה
+
+en: Flange
+de: Flansch
+he: אוגן
+
+en: Coat hook
+de: Garderobenhaken
+he: וו למעילים
+
+en: Knob
+de: Drehknopf
+he: כפתור סיבובי
+
+en: Pegboard hook
+de: Haken für Lochplatte
+he: וו ללוח מחורר
+
+en: Phone stand
+de: Handyständer
+he: מעמד לטלפון
+
+en: Pipe clamp
+de: Rohrschelle
+he: חבק לצינור
+
+en: Shelf support
+de: Regalträger
+he: תומך מדף
+
+en: Spacer
+de: Abstandshalter
+he: שומר מרווח
+
+en: Cover plate
+de: Abdeckplatte
+he: לוח כיסוי
+
+en: Open tray
+de: Offene Schale
+he: מגש פתוח
+
+en: U channel
+de: U-Profil
+he: פרופיל U
+
+en: Shaft block
+de: Wellenblock
+he: בלוק לציר
+
+en: Towel hook
+de: Handtuchhaken
+he: וו למגבת
+
+en: End cap
+de: Endkappe
+he: מכסה קצה
+
+en: Brush cup
+de: Pinselbecher
+he: כוס למברשות
+
+en: Box lid
+de: Boxdeckel
+he: מכסה לקופסה
+
+en: Plug
+de: Stopfen
+he: פקק
+
+en: Bush
+de: Buchse
+he: תותב
+
+en: Pipe adapter
+de: Rohradapter
+he: מתאם לצינור
+
+en: Hose adapter
+de: Schlauchadapter
+he: מתאם לצינור גמיש
+
+en: Foot
+de: Fuß
+he: רגלית
+
+en: Wedge
+de: Keil
+he: טריז
+
+en: Marker stand
+de: Stifteständer
+he: מעמד לטושים
+
+en: Book stand
+de: Buchständer
+he: מעמד לספר
+
+en: Partition
+de: Trennwand
+he: מחיצה
+
+en: Rod clip
+de: Stangenclip
+he: תפס למוט
+
+en: Wall rack
+de: Wandhalter
+he: מתלה קיר
+
+en: Corner bracket
+de: Eckwinkel
+he: זווית פינתית
+
+# ---- categories of the examples
+
+en: Holders
+de: Halter
+he: מתקני אחיזה
+
+en: Handles
+de: Griffe
+he: ידיות
+
+en: Boxes
+de: Boxen
+he: קופסאות
+
+en: Machine parts
+de: Maschinenteile
+he: חלקי מכונה
+
+en: Hooks
+de: Haken
+he: ווים
+
+en: Brackets
+de: Winkel
+he: זוויות
+
+[sentence]
+
+# ---- what the examples are for
+
+en: A clip that holds an {cable} cable on a wall with one {screw:code} screw.
+de: Eine Schelle, die ein {cable}-Kabel mit einer {screw}-Schraube an der Wand hält.
+he: תפס שמחזיק כבל של {cable} על הקיר עם בורג {screw} אחד.
+
+en: A drawer handle for two {screw:code} screws, {apart} apart.
+de: Ein Schubladengriff für zwei {screw}-Schrauben im Abstand von {apart}.
+he: ידית למגירה לשני בורגי {screw}, במרחק {apart} זה מזה.
+
+en: An open box for a small circuit board, {size} outside, with four posts, a cable opening and a field for a label.
+de: Eine offene Box für eine kleine Platine, außen {size}, mit vier Zapfen, einer Kabelöffnung und einem Feld für ein Etikett.
+he: קופסה פתוחה למעגל אלקטרוני קטן, {size} מבחוץ, עם ארבעה עמודונים, פתח לכבל ומקום לתווית.
+
+en: An aluminum flange with a {bore} bore and four {screw:code} bolts on a {circle} circle.
+de: Ein Aluminiumflansch mit einer {bore}-Bohrung und vier {screw}-Schrauben auf einem Lochkreis von {circle}.
+he: אוגן אלומיניום עם קדח של {bore} וארבעה בורגי {screw} על מעגל של {circle}.
+
+en: A coat hook for the wall, holding {load}, with two {screw:code} countersunk screws.
+de: Ein Garderobenhaken für die Wand, der {load} trägt, mit zwei {screw}-Senkkopfschrauben.
+he: וו למעילים לקיר, שמחזיק {load}, עם שני בורגי {screw} שקועים.
+
+en: A {wide} knob for a {shaft} shaft with a flat side, with finger grips.
+de: Ein {wide}-Drehknopf mit Griffmulden für eine {shaft}-Welle mit flacher Seite.
+he: כפתור סיבובי של {wide} לציר של {shaft} עם צד שטוח, עם שקעים לאצבעות.
+
+en: A hook for a pegboard with {hole} holes, {apart} apart, holding {load}.
+de: Ein Haken für eine Lochplatte mit {hole}-Löchern im Abstand von {apart}, der {load} trägt.
+he: וו ללוח מחורר עם חורים של {hole} במרחק {apart} זה מזה, שמחזיק {load}.
+
+en: A stand that leans a phone back, with room for a charging cable.
+de: Ein Ständer, der ein Handy nach hinten lehnt, mit Platz für ein Ladekabel.
+he: מעמד שמטה את הטלפון לאחור, עם מקום לכבל טעינה.
+
+en: A clamp that holds a {pipe} pipe on a wall with two {screw:code} screws.
+de: Eine Schelle, die ein {pipe}-Rohr mit zwei {screw}-Schrauben an der Wand hält.
+he: חבק שמחזיק צינור של {pipe} על הקיר עם שני בורגי {screw}.
+
+en: A support for a {deep} deep shelf, holding {load}, with two {screw:code} screws for the wall.
+de: Ein Träger für ein {deep} tiefes Regalbrett, der {load} trägt, mit zwei {screw}-Schrauben für die Wand.
+he: תומך למדף בעומק {deep}, שמחזיק {load}, עם שני בורגי {screw} לקיר.
+
+en: A round spacer, {long} long and {wide} wide, for an {screw:code} screw.
+de: Ein runder Abstandshalter, {long} lang und {wide} breit, für eine {screw}-Schraube.
+he: שומר מרווח עגול, אורך {long} ורוחב {wide}, לבורג {screw}.
+
+en: A wall bracket holding {load}, with two {screw:code} screw holes, 3D-printable without supports.
+de: Ein Wandwinkel, der {load} trägt, mit zwei Löchern für {screw}-Schrauben, 3D-druckbar ohne Stützmaterial.
+he: זווית לקיר שמחזיקה {load}, עם שני חורים לבורגי {screw}, להדפסת תלת־ממד בלי תמיכות.
+
+# ---- assumptions of the examples
+
+en: The shelf is {wide} wide and {deep} deep.
+de: Die Ablage ist {wide} breit und {deep} tief.
+he: המדף ברוחב {wide} ובעומק {deep}.
+
+en: The load stays on the bracket all the time.
+de: Die Last bleibt die ganze Zeit auf dem Winkel.
+he: העומס נשאר על הזווית כל הזמן.
+
+en: The material is PETG, because it bends a little without breaking.
+de: Das Material ist PETG, weil es sich ein wenig biegt, ohne zu brechen.
+he: החומר הוא PETG, כי הוא מתכופף מעט בלי להישבר.
+
+en: The cable gets {room} of extra room.
+de: Das Kabel bekommt {room} zusätzlichen Platz.
+he: לכבל יש מרווח נוסף של {room}.
+
+en: You pull with up to {force}.
+de: Sie ziehen mit bis zu {force}.
+he: המשיכה היא בכוח של עד {force}.
+
+en: The {screw:code} screws cut their own thread into holes of {wide}.
+de: Die {screw}-Schrauben schneiden ihr eigenes Gewinde in Löcher von {wide}.
+he: בורגי {screw} חותכים את ההברגה שלהם בחורים של {wide}.
+
+en: The posts take {screw:code} self-tapping screws.
+de: In die Zapfen passen selbstschneidende {screw}-Schrauben.
+he: העמודונים מתאימים לבורגי {screw} שחותכים הברגה בעצמם.
+
+en: The box has no lid.
+de: Die Box hat keinen Deckel.
+he: לקופסה אין מכסה.
+
+en: A sideways force of {force} acts on the top of the hub.
+de: Oben auf die Nabe wirkt eine seitliche Kraft von {force}.
+he: כוח צידי של {force} פועל על החלק העליון של הטבור.
+
+en: The plate is {thick} thick.
+de: Die Platte ist {thick} dick.
+he: עובי הלוח הוא {thick}.
+
+en: The hook is {wide} wide and reaches {far} from the wall.
+de: Der Haken ist {wide} breit und ragt {far} von der Wand ab.
+he: רוחב הוו הוא {wide} והוא בולט {far} מהקיר.
+
+en: The screws go in from the front, above the arm.
+de: Die Schrauben kommen von vorne hinein, über dem Arm.
+he: הברגים נכנסים מלפנים, מעל הזרוע.
+
+en: The shaft is {wide} wide, and {flat} where it is flat. The hole gets {room} of extra room.
+de: Die Welle ist {wide} breit, und {flat} an der flachen Stelle. Das Loch bekommt {room} zusätzlichen Platz.
+he: רוחב הציר הוא {wide}, ו־{flat} במקום השטוח. לחור יש מרווח נוסף של {room}.
+
+en: The line on the top shows where the knob points.
+de: Die Linie oben zeigt, wohin der Knopf weist.
+he: הקו שלמעלה מראה לאן הכפתור מצביע.
+
+en: The board is at most {thick} thick, with about {space} of free space behind it.
+de: Die Platte ist höchstens {thick} dick, mit etwa {space} freiem Platz dahinter.
+he: עובי הלוח הוא לכל היותר {thick}, עם מרווח פנוי של {space} בערך מאחוריו.
+
+en: To hang the hook, tilt it, push the curved peg into the upper hole and swing it down.
+de: Zum Einhängen kippen Sie den Haken, schieben den gebogenen Stift in das obere Loch und schwenken ihn nach unten.
+he: כדי לתלות את הוו יש להטות אותו, להכניס את הפין המעוקל לחור העליון ולסובב כלפי מטה.
+
+en: The phone is up to {thick} thick with its case.
+de: Das Handy ist mit Hülle bis zu {thick} dick.
+he: עובי הטלפון עם הכיסוי הוא עד {thick}.
+
+en: The plug and the bend of the cable need about {space} below the phone.
+de: Der Stecker und die Biegung des Kabels brauchen etwa {space} unter dem Handy.
+he: לתקע ולכיפוף של הכבל דרושים בערך {space} מתחת לטלפון.
+
+en: The phone leans against the back rest with about {force}.
+de: Das Handy lehnt mit etwa {force} an der Rückenlehne.
+he: הטלפון נשען על משענת הגב בכוח של {force} בערך.
+
+en: The channel is {wider} wider than the pipe, and {lower} lower, so that the screws press the pipe to the wall.
+de: Der Kanal ist {wider} breiter als das Rohr und {lower} niedriger, damit die Schrauben das Rohr an die Wand drücken.
+he: התעלה רחבה מהצינור ב־{wider} ונמוכה ממנו ב־{lower}, כדי שהברגים ילחצו את הצינור לקיר.
+
+en: The pipe pulls away from the wall with up to {force}.
+de: Das Rohr zieht mit bis zu {force} von der Wand weg.
+he: הצינור מושך מהקיר החוצה בכוח של עד {force}.
+
+en: One support holds the full {load} alone.
+de: Ein Träger hält die ganzen {load} allein.
+he: תומך אחד מחזיק לבדו את כל ה־{load}.
+
+en: The arm is {long} long, so it ends {before} before the front of the shelf.
+de: Der Arm ist {long} lang und endet deshalb {before} vor der Vorderkante des Regalbretts.
+he: אורך הזרוע הוא {long}, ולכן היא מסתיימת {before} לפני החזית של המדף.
+
+en: The ends have a small bevel, so the edges are not sharp.
+de: Die Enden haben eine kleine Fase, damit die Kanten nicht scharf sind.
+he: בקצוות יש קיטום קטן, כדי שהשוליים לא יהיו חדים.
+
+# ---- assumptions of the usual designs
+
+en: The height is measured outside.
+de: Die Höhe ist außen gemessen.
+he: הגובה נמדד מבחוץ.
+
+en: The hole is in the middle of the length.
+de: Das Loch sitzt in der Mitte der Länge.
+he: החור נמצא באמצע האורך.
+
+en: The shaft runs from front to back.
+de: Die Welle verläuft von vorne nach hinten.
+he: הציר עובר מלפנים לאחור.
+
+en: The arm is at the lower end of the plate.
+de: Der Arm sitzt am unteren Ende der Platte.
+he: הזרוע נמצאת בקצה התחתון של הלוח.
+
+en: The rod goes in from below.
+de: Die Stange kommt von unten hinein.
+he: המוט נכנס מלמטה.
+
+en: The width is measured outside.
+de: Die Breite ist außen gemessen.
+he: הרוחב נמדד מבחוץ.
+
+en: The lid goes over the outside of the box.
+de: Der Deckel geht außen über die Box.
+he: המכסה מתלבש על הקופסה מבחוץ.
+
+en: The rim lies on the panel.
+de: Der Rand liegt auf der Platte.
+he: השוליים מונחים על הלוח.
+
+en: The top of the knob is closed.
+de: Der Knopf ist oben geschlossen.
+he: החלק העליון של הכפתור סגור.
+
+en: The screw goes up into the furniture.
+de: Die Schraube geht nach oben in das Möbelstück.
+he: הבורג נכנס כלפי מעלה לתוך הרהיט.
+
+en: The screws come from behind and cut their thread into the feet.
+de: Die Schrauben kommen von hinten und schneiden ihr Gewinde in die Füße.
+he: הברגים מגיעים מאחור וחותכים את ההברגה שלהם ברגליות.
+
+en: The base reaches far back, so that it does not tip over.
+de: Der Boden reicht weit nach hinten, damit es nicht umkippt.
+he: הבסיס מגיע רחוק לאחור, כדי שהמעמד לא יתהפך.
+
+en: The foot keeps it upright.
+de: Der Fuß hält es aufrecht.
+he: הבסיס שומר שהוא יעמוד זקוף.
+
+en: The rod runs upright.
+de: Die Stange verläuft senkrecht.
+he: המוט עומד זקוף.
+
+en: The cap goes over the outside.
+de: Die Kappe geht außen darüber.
+he: המכסה מתלבש מבחוץ.
+
+en: The screw comes from behind and cuts its thread.
+de: Die Schraube kommt von hinten und schneidet ihr Gewinde.
+he: הבורג מגיע מאחור וחותך את ההברגה שלו.
+
+en: The sizes are measured outside.
+de: Die Maße sind außen gemessen.
+he: המידות נמדדות מבחוץ.
+
+en: The sizes are measured inside.
+de: Die Maße sind innen gemessen.
+he: המידות נמדדות מבפנים.
+
+en: Both sides of the angle have the same length.
+de: Beide Seiten des Winkels sind gleich lang.
+he: שני הצדדים של הזווית באותו אורך.
+
+# ---- the recorded chat
+
+en: A wall bracket holding {load}, with two {screw:code} screw holes, 3D-printable without supports
+de: Ein Wandwinkel, der {load} trägt, mit zwei Löchern für {screw}-Schrauben, 3D-druckbar ohne Stützmaterial
+he: זווית לקיר שמחזיקה {load}, עם שני חורים לבורגי {screw}, להדפסת תלת־ממד בלי תמיכות
+
+en: make it lighter
+de: mach es leichter
+he: להפוך אותו לקל יותר
+
+en: add a fillet
+de: füge eine Verrundung hinzu
+he: להוסיף עיגול פינה
+
+en: Here is an L-shaped bracket for {load} with a stiffening rib on its left side and two {screw:code} holes. I chose the sizes and the material, they are listed under assumptions.
+de: Hier ist ein L-förmiger Winkel für {load} mit einer Versteifungsrippe auf der linken Seite und zwei {screw}-Löchern. Die Maße und das Material habe ich gewählt, sie stehen unter den Annahmen.
+he: הנה זווית בצורת L ל־{load}, עם צלע חיזוק בצד שמאל ושני חורים ל־{screw}. המידות והחומר נבחרו עבורך, והם מופיעים תחת ההנחות.
+
+en: I rounded the inner corner between the wall and the shelf with a radius of {radius}, because the stress is highest there.
+de: Ich habe die Innenecke zwischen Wand und Ablage mit einem Radius von {radius} abgerundet, weil die Belastung dort am höchsten ist.
+he: הפינה הפנימית בין הקיר למדף עוגלה ברדיוס של {radius}, כי המאמץ שם הוא הגבוה ביותר.
+
+en: The inner corner is now rounded.
+de: Die Innenecke ist jetzt abgerundet.
+he: הפינה הפנימית מעוגלת עכשיו.
+
+[summary]
+
+# ---- without the dot at the end. Each sentence is an entry of its own.
+
+en: An L-shaped bracket with a stiffening rib on its left side and two screw holes
+de: Ein L-förmiger Winkel mit einer Versteifungsrippe auf der linken Seite und zwei Schraubenlöchern
+he: זווית בצורת L עם צלע חיזוק בצד שמאל ושני חורים לברגים
+
+en: A rounded bridge over the cable with a flat foot for one screw
+de: Eine gerundete Brücke über dem Kabel mit einem flachen Fuß für eine Schraube
+he: גשר מעוגל מעל הכבל עם רגל שטוחה לבורג אחד
+
+en: A straight bar on two posts
+de: Eine gerade Stange auf zwei Zapfen
+he: מוט ישר על שני עמודונים
+
+en: The screws come from inside the drawer
+de: Die Schrauben kommen aus dem Inneren der Schublade
+he: הברגים מגיעים מתוך המגירה
+
+en: A box without a lid, with four screw posts, a cable opening and a label area
+de: Eine Box ohne Deckel, mit vier Schraubzapfen, einer Kabelöffnung und einem Feld für ein Etikett
+he: קופסה בלי מכסה, עם ארבעה עמודונים לברגים, פתח לכבל ומקום לתווית
+
+en: A round plate with a raised hub, a bore and bolt holes on a circle
+de: Eine runde Platte mit erhöhter Nabe, einer Bohrung und Schraubenlöchern auf einem Lochkreis
+he: לוח עגול עם טבור מוגבה, קדח וחורים לברגים על מעגל
+
+en: A hook with a wall plate, an arm that gets thicker toward the wall, and a raised tip
+de: Ein Haken mit Wandplatte, einem Arm, der zur Wand hin dicker wird, und einer hochgezogenen Spitze
+he: וו עם לוח קיר, זרוע שמתעבה לכיוון הקיר וקצה מורם
+
+en: A round knob with ten finger grips, a hole for a shaft with a flat side and a pointer line
+de: Ein runder Knopf mit zehn Griffmulden, einem Loch für eine Welle mit flacher Seite und einer Markierungslinie
+he: כפתור עגול עם עשרה שקעים לאצבעות, חור לציר עם צד שטוח וקו סימון
+
+en: A hook with two pegs
+de: Ein Haken mit zwei Stiften
+he: וו עם שני פינים
+
+en: The upper peg is curved, so that it swings through its hole and holds behind the board
+de: Der obere Stift ist gebogen, damit er durch sein Loch schwenkt und hinter der Platte hält
+he: הפין העליון מעוקל, כך שהוא נכנס דרך החור בסיבוב ונתפס מאחורי הלוח
+
+en: A base with a leaning back rest and a raised ledge
+de: Ein Boden mit geneigter Rückenlehne und einer erhöhten Auflage
+he: בסיס עם משענת גב נטויה ומדף קטן מוגבה
+
+en: Below the ledge is room for the plug of a charging cable
+de: Unter der Auflage ist Platz für den Stecker eines Ladekabels
+he: מתחת למדף הקטן יש מקום לתקע של כבל טעינה
+
+en: A round bridge over the pipe with a foot on each side
+de: Eine runde Brücke über dem Rohr mit einem Fuß auf jeder Seite
+he: גשר עגול מעל הצינור עם רגל בכל צד
+
+en: A long arm under the shelf with a large side web and two holes for wall screws
+de: Ein langer Arm unter dem Regalbrett mit einem großen seitlichen Steg und zwei Löchern für Wandschrauben
+he: זרוע ארוכה מתחת למדף עם דופן חיזוק גדולה בצד ושני חורים לברגי קיר
+
+en: A short tube with slightly beveled ends
+de: Ein kurzes Rohr mit leicht abgeschrägten Enden
+he: צינור קצר עם קצוות קטומים מעט
+
+en: A flat plate with four countersunk screw holes
+de: Eine flache Platte mit vier versenkten Schraubenlöchern
+he: לוח שטוח עם ארבעה חורים שקועים לברגים
+
+en: An open tray
+de: Eine offene Schale
+he: מגש פתוח
+
+en: A U-shaped channel with a cross hole through both walls
+de: Ein U-förmiges Profil mit einem Querloch durch beide Wände
+he: פרופיל בצורת U עם חור רוחבי דרך שתי הדפנות
+
+en: A solid block with a bore for a shaft and two screw holes
+de: Ein massiver Block mit einer Bohrung für eine Welle und zwei Schraubenlöchern
+he: בלוק מלא עם קדח לציר ושני חורים לברגים
+
+en: A wall plate with an arm that ends in a raised tip
+de: Eine Wandplatte mit einem Arm, der in einer hochgezogenen Spitze endet
+he: לוח קיר עם זרוע שמסתיימת בקצה מורם
+
+en: A round cap, closed on top and open below
+de: Eine runde Kappe, oben geschlossen und unten offen
+he: מכסה עגול, סגור למעלה ופתוח למטה
+
+en: A round cup, closed at the bottom and open on top
+de: Ein runder Becher, unten geschlossen und oben offen
+he: כוס עגולה, סגורה למטה ופתוחה למעלה
+
+en: A lid, closed on top and open below
+de: Ein Deckel, oben geschlossen und unten offen
+he: מכסה, סגור למעלה ופתוח למטה
+
+en: A round plug with a wider rim on top
+de: Ein runder Stopfen mit einem breiteren Rand oben
+he: פקק עגול עם שוליים רחבים יותר למעלה
+
+en: A round bush with a hole through the centre
+de: Eine runde Buchse mit einem Loch durch die Mitte
+he: תותב עגול עם חור דרך המרכז
+
+en: A round adapter, open from end to end, with a wide and a narrow socket
+de: Ein runder Adapter, durchgehend offen, mit einer weiten und einer engen Aufnahme
+he: מתאם עגול, פתוח מקצה לקצה, עם שקע רחב ושקע צר
+
+en: A round adapter, open from end to end, with a wide and a narrow end
+de: Ein runder Adapter, durchgehend offen, mit einem weiten und einem engen Ende
+he: מתאם עגול, פתוח מקצה לקצה, עם קצה רחב וקצה צר
+
+en: A round knob with a hole for the shaft from below
+de: Ein runder Knopf mit einem Loch für die Welle von unten
+he: כפתור עגול עם חור לציר מלמטה
+
+en: A round foot with a screw hole
+de: Ein runder Fuß mit einem Schraubenloch
+he: רגלית עגולה עם חור לבורג
+
+en: The screw head disappears in the bottom
+de: Der Schraubenkopf verschwindet in der Unterseite
+he: ראש הבורג שקוע בתחתית
+
+en: A straight grip on two feet, with a screw hole in each foot
+de: Ein gerader Griff auf zwei Füßen, mit einem Schraubenloch in jedem Fuß
+he: ידית ישרה על שתי רגליות, עם חור לבורג בכל רגלית
+
+en: A wedge that rises from a thin tip
+de: Ein Keil, der von einer dünnen Spitze ansteigt
+he: טריז שעולה מקצה דק
+
+en: A block with three holes that hold the markers upright
+de: Ein Block mit drei Löchern, in denen die Stifte aufrecht stehen
+he: בלוק עם שלושה חורים שבהם הטושים עומדים זקופים
+
+en: A stand with a slot that leans the book back
+de: Ein Ständer mit einem Schlitz, der das Buch nach hinten lehnt
+he: מעמד עם חריץ שמטה את הספר לאחור
+
+en: An upright wall on a wide foot
+de: Eine aufrechte Wand auf einem breiten Fuß
+he: מחיצה זקופה על בסיס רחב
+
+en: A ring with a mouth on a wall plate
+de: Ein Ring mit einer Öffnung auf einer Wandplatte
+he: טבעת עם פתח על לוח קיר
+
+en: The rod snaps in from the front
+de: Die Stange rastet von vorne ein
+he: המוט ננעץ מלפנים
+
+en: A wall plate with a floor
+de: Eine Wandplatte mit einem Boden
+he: לוח קיר עם רצפה
+
+en: The tools hang in four holes in the floor
+de: Die Werkzeuge hängen in vier Löchern im Boden
+he: הכלים תלויים בארבעה חורים ברצפה
+
+en: A cap with four sides, closed on top and open below
+de: Eine viereckige Kappe, oben geschlossen und unten offen
+he: מכסה מרובע, סגור למעלה ופתוח למטה
+
+en: A round cap with a hole in the middle, open below
+de: Eine runde Kappe mit einem Loch in der Mitte, unten offen
+he: מכסה עגול עם חור באמצע, פתוח למטה
+
+en: A plug with four sides and a wider rim on top
+de: Ein viereckiger Stopfen mit einem breiteren Rand oben
+he: פקק מרובע עם שוליים רחבים יותר למעלה
+
+en: A round part with a hole through its centre
+de: Ein rundes Teil mit einem Loch durch die Mitte
+he: חלק עגול עם חור דרך המרכז
+
+en: A solid round foot
+de: Ein massiver runder Fuß
+he: רגלית עגולה מלאה
+
+en: A round knob with a hole for a screw from behind
+de: Ein runder Knopf mit einem Loch für eine Schraube von hinten
+he: כפתור עגול עם חור לבורג מאחור
+
+en: A stand that leans the thing back, with a lip in front
+de: Ein Ständer, der den Gegenstand nach hinten lehnt, mit einer Kante vorne
+he: מעמד שמטה את הפריט לאחור, עם שפה מלפנים
+
+en: A stand with a lip in front and an opening for a charging plug
+de: Ein Ständer mit einer Kante vorne und einer Öffnung für einen Ladestecker
+he: מעמד עם שפה מלפנים ופתח לתקע טעינה
+
+en: A wall plate with a floor that has a hole for each thing
+de: Eine Wandplatte mit einem Boden, der für jeden Gegenstand ein Loch hat
+he: לוח קיר עם רצפה שיש בה חור לכל פריט
+
+en: A block with a hole, open on top
+de: Ein Block mit einem Loch, oben offen
+he: בלוק עם חור, פתוח למעלה
+
+en: A block with {count} holes, open on top
+de: Ein Block mit {count} Löchern, oben offen
+he: בלוק עם {count} חורים, פתוחים למעלה
+
+en: An open tray with a flat bottom
+de: Eine offene Schale mit flachem Boden
+he: מגש פתוח עם תחתית שטוחה
+
+en: A coaster with four sides and a raised rim
+de: Ein viereckiger Untersetzer mit erhöhtem Rand
+he: תחתית מרובעת לכוס עם שוליים מורמים
+
+en: A round coaster with a raised rim
+de: Ein runder Untersetzer mit erhöhtem Rand
+he: תחתית עגולה לכוס עם שוליים מורמים
+
+en: A flat round coaster
+de: Ein flacher runder Untersetzer
+he: תחתית עגולה ושטוחה לכוס
+
+en: A round cup with a handle, closed at the bottom and open on top
+de: Ein runder Becher mit Griff, unten geschlossen und oben offen
+he: כוס עגולה עם ידית, סגורה למטה ופתוחה למעלה
+
+en: An open tray with holes in the bottom
+de: Eine offene Schale mit Löchern im Boden
+he: מגש פתוח עם חורים בתחתית
+
+en: A wall plate with {count} hooks in a row
+de: Eine Wandplatte mit {count} Haken in einer Reihe
+he: לוח קיר עם {count} ווים בשורה
+
+en: An angle with {each} screw hole[s|] in each side
+de: Ein Winkel mit {each#1 Schraubenloch|# Schraubenlöchern} in jeder Seite
+he: זווית עם {each#חור אחד לבורג|שני חורים לברגים|# חורים לברגים} בכל צד
+
+# ---- words that an AI often uses as the name of a piece. Without them the word stays English in the
+# middle of a label.
+[label]
+en: Hole
+de: Loch
+he: חור
+
+en: Slot
+de: Schlitz
+he: חריץ
+
+en: Slots
+de: Schlitze
+he: חריצים
+
+en: Box
+de: Kasten
+he: קופסה
+
+en: Plate
+de: Platte
+he: לוח
+
+en: Block
+de: Block
+he: בלוק
+
+en: Ring
+de: Ring
+he: טבעת
+
+en: Disc
+de: Scheibe
+he: דסקה
+
+en: Cover
+de: Abdeckung
+he: כיסוי
+
+en: Tray
+de: Schale
+he: מגש
+
+en: Stand
+de: Ständer
+he: מעמד
+
+en: Cup
+de: Becher
+he: כוס
+
+en: Post
+de: Pfosten
+he: עמוד
+
+en: Rail
+de: Schiene
+he: מסילה
+
+en: Wall
+de: Wand
+he: דופן
+
+en: Floor
+de: Boden
+he: רצפה
+
+en: Back wall
+de: Rückwand
+he: דופן אחורית
+
+en: Front wall
+de: Vorderwand
+he: דופן קדמית
+
+en: Left wall
+de: Linke Wand
+he: דופן שמאלית
+
+en: Right wall
+de: Rechte Wand
+he: דופן ימנית
+
+en: Back plate
+de: Hintere Platte
+he: לוח אחורי
+
+en: Front plate
+de: Vordere Platte
+he: לוח קדמי
+
+en: Cross bar
+de: Querstange
+he: מוט רוחבי
+
+en: Side bar
+de: Seitenstange
+he: מוט צדי
+
+en: Left arm
+de: Linker Arm
+he: זרוע שמאלית
+
+en: Right arm
+de: Rechter Arm
+he: זרוע ימנית
+
+en: Front arm
+de: Vorderer Arm
+he: זרוע קדמית
+
+en: Back arm
+de: Hinterer Arm
+he: זרוע אחורית
+
+en: Top arm
+de: Oberer Arm
+he: זרוע עליונה
+
+en: Mounting holes
+de: Befestigungslöcher
+he: חורי הרכבה
+
+en: Corner holes
+de: Ecklöcher
+he: חורים בפינות
+
+en: Outer holes
+de: Äußere Löcher
+he: חורים חיצוניים
+
+en: Inner holes
+de: Innere Löcher
+he: חורים פנימיים
+
+en: Air holes
+de: Luftlöcher
+he: חורי אוורור
+
+en: Cable hole
+de: Kabelloch
+he: חור לכבל
+
+en: Square hole
+de: Quadratisches Loch
+he: חור ריבועי
+
+en: Hex hole
+de: Sechskantloch
+he: חור משושה
+
+en: Center opening
+de: Öffnung in der Mitte
+he: פתח מרכזי
+
+en: Bearing seat
+de: Lagersitz
+he: מושב למיסב
+
+en: Nut pocket
+de: Tasche für die Mutter
+he: שקע לאום
+
+en: Mounting plate
+de: Montageplatte
+he: לוח הרכבה
+
+en: Rounding
+de: Rundung
+he: עיגול

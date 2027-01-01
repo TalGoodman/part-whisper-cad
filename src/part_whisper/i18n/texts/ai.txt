@@ -1,0 +1,1050 @@
+# Answers in the chat that our own code writes (src/part_whisper/ai/). Sentences of an AI stay as
+# they are.
+
+[sentence]
+en: {amount}
+de: {amount}
+he: {amount}
+
+en: {amount} in all
+de: {amount} insgesamt
+he: {amount} בסך הכול
+
+# ---- what PartWhisper can't make
+
+en: This needs more than one part, and PartWhisper makes one solid part at a time.
+de: Dafür braucht es mehr als ein Teil, und PartWhisper macht immer nur ein massives Teil auf einmal.
+he: לזה דרוש יותר מחלק אחד, ו־PartWhisper בונה בכל פעם גוף אחד.
+
+en: Describe one of the parts on its own, for example the open box without its lid. You can make the next part afterwards.
+de: Beschreiben Sie eines der Teile für sich, zum Beispiel die offene Box ohne Deckel. Das nächste Teil können Sie danach machen.
+he: אפשר לתאר אחד מהחלקים בנפרד, למשל את הקופסה הפתוחה בלי המכסה. את החלק הבא אפשר להכין אחר כך.
+
+en: PartWhisper can't make real screw threads yet.
+de: PartWhisper kann noch keine echten Gewinde machen.
+he: עדיין אי אפשר ליצור ב־PartWhisper הברגות אמיתיות.
+
+en: I can make a plain hole for a screw that goes through, or a smaller hole into which a screw cuts its own thread. Describe the part with one of these holes.
+de: Ich kann ein einfaches Loch machen, durch das eine Schraube passt, oder ein kleineres, in das eine Schraube ihr eigenes Gewinde schneidet. Beschreiben Sie das Teil mit einem dieser Löcher.
+he: אפשר ליצור חור רגיל שבורג עובר דרכו, או חור קטן יותר שבורג חותך בו את ההברגה שלו. יש לתאר את החלק עם אחד מהחורים האלה.
+
+en: PartWhisper can't make gear teeth.
+de: PartWhisper kann keine Zahnräder machen.
+he: אי אפשר ליצור ב־PartWhisper שיניים של גלגלי שיניים.
+
+en: I can make a round disc with a bore, a hub and screw holes, such as a wheel or a pulley without teeth.
+de: Ich kann eine runde Scheibe mit Bohrung, Nabe und Schraubenlöchern machen, zum Beispiel ein Rad oder eine Riemenscheibe ohne Zähne.
+he: אפשר ליצור דיסקה עגולה עם קדח, טבור וחורי ברגים, למשל גלגל או גלגלת בלי שיניים.
+
+en: PartWhisper can't make figures or free, organic shapes.
+de: PartWhisper kann keine Figuren und keine freien, organischen Formen machen.
+he: אי אפשר ליצור ב־PartWhisper דמויות או צורות חופשיות ואורגניות.
+
+en: I can make parts from plates, blocks, cylinders and drawn outlines with rounded edges, such as a flat plate with a simple outline.
+de: Ich kann Teile aus Platten, Blöcken, Zylindern und gezeichneten Umrissen mit runden Kanten machen, zum Beispiel eine flache Platte mit einem einfachen Umriss.
+he: אפשר ליצור חלקים מלוחות, בלוקים, גלילים וקווי מתאר עם פינות מעוגלות, למשל לוח שטוח עם קו מתאר פשוט.
+
+en: PartWhisper can't make bent sheet metal with a flat pattern.
+de: PartWhisper kann keine gebogenen Blechteile mit Abwicklung machen.
+he: אי אפשר ליצור ב־PartWhisper חלקי פח מכופפים עם פריסה שטוחה.
+
+en: I can make the same L, U or T shape as one solid part with an even thickness.
+de: Ich kann dieselbe L-, U- oder T-Form als ein massives Teil mit gleichmäßiger Dicke machen.
+he: אפשר ליצור את אותה צורת L, U או T כגוף אחד בעובי אחיד.
+
+en: PartWhisper can't open or change existing CAD files.
+de: PartWhisper kann keine vorhandenen CAD-Dateien öffnen oder ändern.
+he: אי אפשר לפתוח או לשנות ב־PartWhisper קובצי CAD קיימים.
+
+en: Describe the part with its main sizes, and I will build it new with sliders.
+de: Beschreiben Sie das Teil mit seinen wichtigsten Maßen, dann baue ich es neu, mit Schiebereglern.
+he: אפשר לתאר את החלק עם המידות העיקריות שלו, והוא ייבנה מחדש עם מחוונים.
+
+# ---- fixed answers
+
+en: One thing first.
+de: Zuerst eine Frage.
+he: קודם שאלה אחת.
+
+en: Two things first.
+de: Zuerst zwei Fragen.
+he: קודם שתי שאלות.
+
+en: I did not find a part in this text. Describe one object, for example: a wall hook for 3 kg with two M4 screws.
+de: In diesem Text habe ich kein Teil gefunden. Beschreiben Sie einen Gegenstand, zum Beispiel: ein Wandhaken für 3 kg mit zwei M4-Schrauben.
+he: לא נמצא חלק בטקסט הזה. אפשר לתאר עצם אחד, למשל: וו לקיר ל־⁦3 kg⁩ עם שני בורגי M4.
+
+en: I did not understand which part you need. Say what it is, what it holds or fits, and one or two sizes.
+de: Ich habe nicht verstanden, welches Teil Sie brauchen. Schreiben Sie, was es ist, was es trägt oder wozu es passt, und ein oder zwei Maße.
+he: לא היה ברור איזה חלק דרוש. אפשר לכתוב מה הוא, מה הוא מחזיק או למה הוא מתאים, ומידה אחת או שתיים.
+
+en: I did not understand what should change. Name the size or the feature, for example: make it 80 mm wide, or round the front corners.
+de: Ich habe nicht verstanden, was sich ändern soll. Nennen Sie das Maß oder die Stelle, zum Beispiel: mach es 80 mm breit, oder runde die vorderen Ecken ab.
+he: לא היה ברור מה צריך להשתנות. אפשר לציין את המידה או את הרכיב, למשל: להרחיב ל־⁦80 mm⁩, או לעגל את הפינות הקדמיות.
+
+en: This load is too large for PartWhisper. It calculates with up to {kg} or {newton}.
+de: Diese Last ist zu groß für PartWhisper. Es rechnet mit bis zu {kg} oder {newton}.
+he: העומס הזה גדול מדי עבור PartWhisper. אפשר לחשב עד {kg} או {newton}.
+
+en: PartWhisper has no tested design for this kind of part, and small AI models often get it wrong. Look at it from all sides before you print it.
+de: PartWhisper hat für diese Art von Teil keinen erprobten Entwurf, und kleine KI-Modelle liegen dabei oft falsch. Sehen Sie es sich von allen Seiten an, bevor Sie es drucken.
+he: אין ב־PartWhisper תכנון בדוק לחלק מהסוג הזה, ומודלי AI קטנים טועים בו לעיתים קרובות. כדאי להסתכל עליו מכל הצדדים לפני ההדפסה.
+
+en: Look at it from all sides before you print it.
+de: Sehen Sie es sich von allen Seiten an, bevor Sie es drucken.
+he: כדאי להסתכל עליו מכל הצדדים לפני ההדפסה.
+
+en: There is no part yet. Describe one first, then I can make it lighter.
+de: Es gibt noch kein Teil. Beschreiben Sie zuerst eines, dann kann ich es leichter machen.
+he: עדיין אין חלק. קודם צריך לתאר אחד, ואז אפשר להפוך אותו לקל יותר.
+
+en: I am looking for a lighter version that still passes the strength and print checks.
+de: Ich suche eine leichtere Version, die die Festigkeitsprüfung und die Druckprüfung weiterhin besteht.
+he: מתבצע חיפוש של גרסה קלה יותר שעדיין עוברת את בדיקת החוזק ואת בדיקת ההדפסה.
+
+en: No AI is connected, so I can only play the recorded chat of the wall bracket. Sliders, checks and exports work. To describe your own part, choose an AI in the settings.
+de: Es ist keine KI verbunden, deshalb kann ich nur den aufgezeichneten Chat zum Wandwinkel abspielen. Schieberegler, Prüfungen und Exporte funktionieren. Um Ihr eigenes Teil zu beschreiben, wählen Sie in den Einstellungen eine KI.
+he: לא מחובר AI, ולכן אפשר רק להציג את הצ׳אט המוקלט של הזווית לקיר. המחוונים, הבדיקות והייצוא עובדים. כדי לתאר חלק משלך, יש לבחור AI בהגדרות.
+
+en: No key is stored for this AI service. Add your key in the settings.
+de: Für diesen KI-Dienst ist kein Schlüssel gespeichert. Tragen Sie Ihren Schlüssel in den Einstellungen ein.
+he: לא שמור מפתח לשירות ה־AI הזה. יש להוסיף את המפתח שלך בהגדרות.
+
+en: Two of your wishes do not fit together. {why:text}
+de: Zwei Ihrer Wünsche passen nicht zusammen. {why}
+he: שתיים מהבקשות שלך לא מסתדרות יחד. {why}
+
+en: A hole of {hole} does not fit into a part of {part}.
+de: Ein Loch von {hole} passt nicht in ein Teil von {part}.
+he: חור של {hole} לא נכנס בחלק של {part}.
+
+en: Which load should the part hold?
+de: Welche Last soll das Teil tragen?
+he: איזה עומס החלק צריך להחזיק?
+
+en: I did not manage to make a valid part from this, because {why:trouble}. Try it in simpler words, with the main sizes.
+de: Daraus ließ sich kein gültiges Teil machen: {^why}. Versuchen Sie es mit einfacheren Worten und mit den wichtigsten Maßen.
+he: לא ניתן היה ליצור מזה חלק תקין: {why}. כדאי לנסות במילים פשוטות יותר, עם המידות העיקריות.
+
+en: The AI did not answer in a form that PartWhisper can read. Try again.
+de: Die KI hat nicht in einer Form geantwortet, die PartWhisper lesen kann. Versuchen Sie es noch einmal.
+he: ה־AI לא ענה בצורה ש־PartWhisper יכולה לקרוא. אפשר לנסות שוב.
+
+en: No AI is connected.
+de: Es ist keine KI verbunden.
+he: לא מחובר AI.
+
+en: Connected with {model:code}.
+de: Verbunden mit {model}.
+he: מחובר אל {model}.
+
+en: Connected. Choose a model.
+de: Verbunden. Wählen Sie ein Modell.
+he: מחובר. יש לבחור מודל.
+
+en: The part already has these values.
+de: Das Teil hat diese Werte schon.
+he: לחלק כבר יש את הערכים האלה.
+
+en: Not done as you asked: {wishes:wish~}.
+de: Nicht so umgesetzt, wie Sie es wollten: {wishes}.
+he: לא בוצע כפי שביקשת: {wishes}.
+
+en: Please check yourself: {wishes:wish~}.
+de: Bitte selbst prüfen: {wishes}.
+he: כדאי לבדוק בעצמך: {wishes}.
+
+en: Not met: {rows:row~}.
+de: Nicht erfüllt: {rows}.
+he: לא מתקיים: {rows}.
+
+en: Only just: {rows:row~}.
+de: Nur knapp: {rows}.
+he: רק בקושי: {rows}.
+
+en: {locked:locked}, because you asked for it. Say a new value if it should change.
+de: {locked}, weil Sie es so wollten. Nennen Sie einen neuen Wert, wenn sich das ändern soll.
+he: {locked}, כי כך ביקשת. אם זה צריך להשתנות, אפשר לכתוב ערך חדש.
+
+en: {what:change;}.
+de: {^what}.
+he: {what}.
+
+en: {said:raw} ({what:change;}).
+de: {said} ({what}).
+he: {said} ({what}).
+
+# ---- what the AI costs
+
+en: This request will cost about {usual:money} with {model:code}, and at most {most:money}.
+de: Diese Anfrage kostet mit {model} etwa {usual} und höchstens {most}.
+he: הבקשה הזאת תעלה בערך {usual} עם {model}, ולכל היותר {most}.
+
+en: The answer did not work yet, and {spent:money} is spent.
+de: Die Antwort hat noch nicht geklappt, und {spent} sind ausgegeben.
+he: התשובה עדיין לא הצליחה, וכבר הוצאו {spent}.
+
+en: Starting again will cost about {usual:money} with {model:code}, and at most {most:money}.
+de: Ein neuer Versuch kostet mit {model} etwa {usual} und höchstens {most}.
+he: ניסיון נוסף יעלה בערך {usual} עם {model}, ולכל היותר {most}.
+
+en: Your limit is {limit:money}.
+de: Ihre Grenze liegt bei {limit}.
+he: המגבלה שלך היא {limit}.
+
+en: Send it anyway?
+de: Trotzdem senden?
+he: לשלוח בכל זאת?
+
+en: The price of {model:code} is not known to PartWhisper. You can enter it in the settings.
+de: Den Preis von {model} kennt PartWhisper nicht. Sie können ihn in den Einstellungen eintragen.
+he: המחיר של {model} לא ידוע. אפשר להזין אותו בהגדרות.
+
+en: This request will use about {usual} tokens, and at most {most}.
+de: Diese Anfrage verbraucht etwa {usual} Tokens und höchstens {most}.
+he: הבקשה הזאת תשתמש בערך ב־{usual} טוקנים, ולכל היותר ב־{most}.
+
+en: The answer did not work yet, and {spent} tokens are used.
+de: Die Antwort hat noch nicht geklappt, und {spent} Tokens sind verbraucht.
+he: התשובה עדיין לא הצליחה, וכבר נוצלו {spent} טוקנים.
+
+en: Starting again will use about {usual} tokens, and at most {most}.
+de: Ein neuer Versuch verbraucht etwa {usual} Tokens und höchstens {most}.
+he: ניסיון נוסף ישתמש בערך ב־{usual} טוקנים, ולכל היותר ב־{most}.
+
+# ---- AI services
+
+en: This does not look like a key. Copy it again without spaces.
+de: Das sieht nicht nach einem Schlüssel aus. Kopieren Sie ihn noch einmal ohne Leerzeichen.
+he: זה לא נראה כמו מפתח. יש להעתיק אותו שוב בלי רווחים.
+
+en: Enter the address of the AI service first. The key belongs to it.
+de: Geben Sie zuerst die Adresse des KI-Dienstes ein. Der Schlüssel gehört zu ihr.
+he: קודם יש להזין את הכתובת של שירות ה־AI. המפתח שייך אליה.
+
+en: The credential store of this computer can't be used. Set the environment variable {names:raw} instead and start PartWhisper again.
+de: Der Schlüsselspeicher dieses Computers lässt sich nicht verwenden. Setzen Sie stattdessen die Umgebungsvariable {names} und starten Sie PartWhisper neu.
+he: אי אפשר להשתמש במאגר הסיסמאות של המחשב הזה. אפשר להגדיר במקומו את משתנה הסביבה {names} ולהפעיל שוב את PartWhisper.
+
+en: Anthropic took too long to answer. Try again later.
+de: Anthropic hat zu lange für die Antwort gebraucht. Versuchen Sie es später noch einmal.
+he: התשובה של Anthropic התעכבה יותר מדי. אפשר לנסות שוב מאוחר יותר.
+
+en: Anthropic can't be reached. Check the internet connection.
+de: Anthropic ist nicht erreichbar. Prüfen Sie die Internetverbindung.
+he: אין גישה אל Anthropic. כדאי לבדוק את החיבור לאינטרנט.
+
+en: Anthropic did not accept the key. Check it in the settings.
+de: Anthropic hat den Schlüssel nicht angenommen. Prüfen Sie ihn in den Einstellungen.
+he: המפתח לא התקבל אצל Anthropic. כדאי לבדוק אותו בהגדרות.
+
+en: Anthropic does not offer the model {model:raw}.
+de: Anthropic bietet das Modell {model} nicht an.
+he: אין אצל Anthropic מודל בשם {model}.
+
+en: The limit of your Anthropic account is reached. Try again later.
+de: Das Limit Ihres Anthropic-Kontos ist erreicht. Versuchen Sie es später noch einmal.
+he: החשבון שלך ב־Anthropic הגיע למגבלה. אפשר לנסות שוב מאוחר יותר.
+
+en: Your Anthropic account has no credit left.
+de: Ihr Anthropic-Konto hat kein Guthaben mehr.
+he: לא נשארה יתרה בחשבון שלך ב־Anthropic.
+
+en: Anthropic reported an error (code {code:code}). Try again later.
+de: Anthropic hat einen Fehler gemeldet (Code {code}). Versuchen Sie es später noch einmal.
+he: התקבלה שגיאה מ־Anthropic (קוד {code}). אפשר לנסות שוב מאוחר יותר.
+
+en: The answer of the AI was cut off, because it became too long. Try a shorter description.
+de: Die Antwort der KI wurde abgeschnitten, weil sie zu lang wurde. Versuchen Sie es mit einer kürzeren Beschreibung.
+he: התשובה של ה־AI נקטעה כי היא הייתה ארוכה מדי. כדאי לנסות תיאור קצר יותר.
+
+en: The AI declined to answer this request. Try to describe the part in other words.
+de: Die KI hat die Antwort auf diese Anfrage abgelehnt. Beschreiben Sie das Teil mit anderen Worten.
+he: ה־AI סירב לענות על הבקשה הזאת. כדאי לתאר את החלק במילים אחרות.
+
+en: The answer of the AI was far too long and was not read. Try again, or use another model.
+de: Die Antwort der KI war viel zu lang und wurde nicht gelesen. Versuchen Sie es noch einmal oder verwenden Sie ein anderes Modell.
+he: התשובה של ה־AI הייתה ארוכה מדי ולא נקראה. אפשר לנסות שוב, או להשתמש במודל אחר.
+
+en: The AI service sent an answer that PartWhisper can't read.
+de: Der KI-Dienst hat eine Antwort gesendet, die PartWhisper nicht lesen kann.
+he: שירות ה־AI שלח תשובה שאי אפשר לקרוא.
+
+en: Ollama does not answer on this computer. Start Ollama, or install it from ollama.com, and try again.
+de: Ollama antwortet auf diesem Computer nicht. Starten Sie Ollama oder installieren Sie es von ollama.com, und versuchen Sie es noch einmal.
+he: אין תשובה מ־Ollama במחשב הזה. יש להפעיל את Ollama, או להתקין מהאתר ollama.com, ולנסות שוב.
+
+en: Ollama sent an answer that PartWhisper can't read. Is another program at its address?
+de: Ollama hat eine Antwort gesendet, die PartWhisper nicht lesen kann. Läuft an seiner Adresse ein anderes Programm?
+he: התקבלה מ־Ollama תשובה שאי אפשר לקרוא. אולי תוכנה אחרת פועלת בכתובת הזאת?
+
+en: {model:code} runs in the cloud of Ollama, not on this computer. It would send your description away, so PartWhisper does not use it. Choose a local model, such as {local:code}.
+de: {model} läuft in der Cloud von Ollama, nicht auf diesem Computer. Es würde Ihre Beschreibung wegschicken, deshalb verwendet PartWhisper es nicht. Wählen Sie ein lokales Modell, zum Beispiel {local}.
+he: המודל {model} פועל בענן של Ollama ולא במחשב הזה. הוא היה שולח את התיאור שלך החוצה, ולכן PartWhisper לא משתמשת בו. יש לבחור מודל מקומי, למשל {local}.
+
+en: The model {model:raw} is not installed. Run: ollama pull {again:raw}
+de: Das Modell {model} ist nicht installiert. Führen Sie aus: ollama pull {again}
+he: המודל {model} לא מותקן. יש להריץ: ⁦ollama pull {again}⁩
+
+en: Ollama reported an error (code {code}).
+de: Ollama hat einen Fehler gemeldet (Code {code}).
+he: התקבלה שגיאה מ־Ollama (קוד {code}).
+
+en: The model may not fit into the memory of this computer.
+de: Vielleicht passt das Modell nicht in den Arbeitsspeicher dieses Computers.
+he: ייתכן שאין במחשב הזה מספיק זיכרון בשביל המודל.
+
+en: The AI on this computer took longer than five minutes.
+de: Die KI auf diesem Computer hat länger als fünf Minuten gebraucht.
+he: ל־AI במחשב הזה נדרשו יותר מחמש דקות.
+
+en: The AI service can't be reached. Check its address.
+de: Der KI-Dienst ist nicht erreichbar. Prüfen Sie seine Adresse.
+he: אין גישה לשירות ה־AI. כדאי לבדוק את הכתובת שלו.
+
+en: The AI service took too long to answer. Try again later.
+de: Der KI-Dienst hat zu lange für die Antwort gebraucht. Versuchen Sie es später noch einmal.
+he: התשובה של שירות ה־AI התעכבה יותר מדי. אפשר לנסות שוב מאוחר יותר.
+
+en: Enter the address of the AI service in the settings.
+de: Geben Sie in den Einstellungen die Adresse des KI-Dienstes ein.
+he: יש להזין בהגדרות את הכתובת של שירות ה־AI.
+
+en: The address of the AI service must start with https:// or http://.
+de: Die Adresse des KI-Dienstes muss mit https:// oder http:// beginnen.
+he: הכתובת של שירות ה־AI חייבת להתחיל ב־⁦https://⁩ או ב־⁦http://⁩.
+
+en: The address of the AI service must not contain a key or a password.
+de: Die Adresse des KI-Dienstes darf keinen Schlüssel und kein Passwort enthalten.
+he: אסור שהכתובת של שירות ה־AI תכיל מפתח או סיסמה.
+
+en: The address of the AI service must start with https://, to protect your key.
+de: Die Adresse des KI-Dienstes muss mit https:// beginnen, um Ihren Schlüssel zu schützen.
+he: הכתובת של שירות ה־AI חייבת להתחיל ב־⁦https://⁩, כדי להגן על המפתח שלך.
+
+en: Enter the name of the model in the settings.
+de: Geben Sie in den Einstellungen den Namen des Modells ein.
+he: יש להזין בהגדרות את שם המודל.
+
+en: The AI service did not accept the key. Check it in the settings.
+de: Der KI-Dienst hat den Schlüssel nicht angenommen. Prüfen Sie ihn in den Einstellungen.
+he: המפתח לא התקבל בשירות ה־AI. כדאי לבדוק אותו בהגדרות.
+
+en: Your account at the AI service has no credit left.
+de: Ihr Konto beim KI-Dienst hat kein Guthaben mehr.
+he: לא נשארה יתרה בחשבון שלך בשירות ה־AI.
+
+en: The AI service does not know this address or model.
+de: Der KI-Dienst kennt diese Adresse oder dieses Modell nicht.
+he: שירות ה־AI לא מכיר את הכתובת הזאת או את המודל הזה.
+
+en: The limit of your account at the AI service is reached. Try later.
+de: Das Limit Ihres Kontos beim KI-Dienst ist erreicht. Versuchen Sie es später.
+he: החשבון שלך בשירות ה־AI הגיע למגבלה. אפשר לנסות מאוחר יותר.
+
+en: The AI service reported an error (code {code}). Try again later.
+de: Der KI-Dienst hat einen Fehler gemeldet (Code {code}). Versuchen Sie es später noch einmal.
+he: התקבלה שגיאה משירות ה־AI (קוד {code}). אפשר לנסות שוב מאוחר יותר.
+
+# ---- the sentence about a finished part
+
+en: {name:label}, {size}, {what:clause+}.
+de: {name}, {size}, {what}.
+he: {name}, {size}, {what}.
+
+en: {what:summary}.
+de: {what}.
+he: {what}.
+
+en: {what:summary}, {size}.
+de: {what}, {size}.
+he: {what}, {size}.
+
+en: {what:summary}, on four feet, {size}.
+de: {what}, auf vier Füßen, {size}.
+he: {what}, על ארבע רגליות, {size}.
+
+en: {what:summary}, on four feet.
+de: {what}, auf vier Füßen.
+he: {what}, על ארבע רגליות.
+
+en: {name:label}, {size}.
+de: {name}, {size}.
+he: {name}, {size}.
+
+en: {name:label}.
+de: {name}.
+he: {name}.
+
+# ---- assumptions of our own code
+
+en: The material is PLA, the most common plastic for 3D printing.
+de: Das Material ist PLA, der häufigste Kunststoff für den 3D-Druck.
+he: החומר הוא PLA, הפלסטיק הנפוץ ביותר להדפסת תלת־ממד.
+
+en: The material is PETG, a tough plastic for 3D printing.
+de: Das Material ist PETG, ein zäher Kunststoff für den 3D-Druck.
+he: החומר הוא PETG, פלסטיק עמיד להדפסת תלת־ממד.
+
+en: The material is ABS, a plastic for 3D printing that stands more heat.
+de: Das Material ist ABS, ein Kunststoff für den 3D-Druck, der mehr Wärme verträgt.
+he: החומר הוא ABS, פלסטיק להדפסת תלת־ממד שעומד ביותר חום.
+
+en: The material is {material:label}.
+de: Das Material ist {material}.
+he: החומר הוא {material}.
+
+en: The part carries {load}.
+de: Das Teil trägt {load}.
+he: החלק נושא {load}.
+
+en: The load stays on the part all the time.
+de: Die Last bleibt die ganze Zeit auf dem Teil.
+he: העומס נשאר על החלק כל הזמן.
+
+en: Sizes you did not name: {sizes:labelled+}.
+de: Maße, die Sie nicht genannt haben: {sizes}.
+he: מידות שלא ציינת: {sizes}.
+
+en: The load is meant for everything together, not for each single thing.
+de: Die Last gilt für alles zusammen, nicht für jedes einzelne Ding.
+he: העומס מתייחס להכול ביחד, לא לכל דבר בנפרד.
+
+en: {times} times {each} make {total} for the whole part.
+de: {times} mal {each} ergeben {total} für das ganze Teil.
+he: {times} כפול {each} הם {total} לכל החלק.
+
+en: The inner corner is rounded, because it carries the load.
+de: Die Innenecke ist abgerundet, weil sie die Last trägt.
+he: הפינה הפנימית מעוגלת, כי היא נושאת את העומס.
+
+en: It has no screw holes, because you want it without screws.
+de: Es hat keine Schraubenlöcher, weil Sie es ohne Schrauben wollen.
+he: אין בו חורים לברגים, כי ביקשת בלי ברגים.
+
+en: The screws of {size:code} go through holes for {hole:code} ({width}), the next larger size.
+de: Die Schrauben {size} gehen durch Löcher für {hole} ({width}), die nächste größere Größe.
+he: הברגים {size} עוברים דרך חורים ל־{hole} ({width}), המידה הבאה בגודלה.
+
+en: The screw holes are for {size:code}, because you named no size.
+de: Die Schraubenlöcher sind für {size}, weil Sie keine Größe genannt haben.
+he: חורי הברגים מתאימים ל־{size}, כי לא ציינת מידה.
+
+en: The screw holes are for {size:code}, because you named no screws.
+de: Die Schraubenlöcher sind für {size}, weil Sie keine Schrauben genannt haben.
+he: חורי הברגים מתאימים ל־{size}, כי לא ציינת ברגים.
+
+en: The screw holes are for {a:code} and {b:code}, because you named no size.
+de: Die Schraubenlöcher sind für {a} und {b}, weil Sie keine Größe genannt haben.
+he: חורי הברגים מתאימים ל־{a} ול־{b}, כי לא ציינת מידה.
+
+en: The screw holes are for {a:code} and {b:code}, because you named no screws.
+de: Die Schraubenlöcher sind für {a} und {b}, weil Sie keine Schrauben genannt haben.
+he: חורי הברגים מתאימים ל־{a} ול־{b}, כי לא ציינת ברגים.
+
+en: Standard sizes of a {thing:thing}: four {screw:code} screws in the corners of a square, {apart} apart, and a round opening of {opening} in the middle. Its own face is {face}.
+de: Standardmaße: {thing}. Vier {screw}-Schrauben in den Ecken eines Quadrats, {apart} voneinander entfernt, und eine runde Öffnung von {opening} in der Mitte. Die eigene Fläche misst {face}.
+he: מידות תקניות: {thing}. ארבעה בורגי {screw} בפינות של ריבוע, במרחק {apart} זה מזה, ופתח עגול של {opening} באמצע. גודל הפאה שלו הוא {face}.
+
+en: Standard sizes of a {thing:thing}: four {screw:code} screws in the corners of a square, {apart} apart. Its own face is {face}.
+de: Standardmaße: {thing}. Vier {screw}-Schrauben in den Ecken eines Quadrats, {apart} voneinander entfernt. Die eigene Fläche misst {face}.
+he: מידות תקניות: {thing}. ארבעה בורגי {screw} בפינות של ריבוע, במרחק {apart} זה מזה. גודל הפאה שלו הוא {face}.
+
+en: Standard sizes of a {thing:thing}: {wide} in diameter and {long} long, with a bore of {bore}.
+de: Standardmaße: {thing}. {wide} Durchmesser und {long} Länge, mit einer Bohrung von {bore}.
+he: מידות תקניות: {thing}. קוטר {wide} ואורך {long}, עם קדח של {bore}.
+
+en: Standard sizes of a {thing:thing}: {wide} in diameter and {long} long.
+de: Standardmaße: {thing}. {wide} Durchmesser und {long} Länge.
+he: מידות תקניות: {thing}. קוטר {wide} ואורך {long}.
+
+en: Standard sizes of a {thing:thing}: {wide} in diameter.
+de: Standardmaße: {thing}. {wide} Durchmesser.
+he: מידות תקניות: {thing}. קוטר {wide}.
+
+en: {thing:usualthing} is usually about {a} in {what:dimension} and {b} in {other:dimension}.
+de: Übliche Maße: {thing}, {what} etwa {a}, {other} etwa {b}.
+he: מידות מקובלות: {thing}, {what} {a} בערך, {other} {b} בערך.
+
+en: {thing:usualthing} is usually about {a} in {what:dimension}.
+de: Übliche Maße: {thing}, {what} etwa {a}.
+he: מידות מקובלות: {thing}, {what} {a} בערך.
+
+[thing]
+en: NEMA {size} stepper motor
+de: NEMA-{size}-Schrittmotor
+he: מנוע צעד ⁦NEMA {size}⁩
+
+en: VESA {size} screen mount
+de: VESA-{size}-Bildschirmhalterung
+he: תושבת מסך ⁦VESA {size}⁩
+
+en: {size} fan
+de: Lüfter mit {size}
+he: מאוורר {size}
+
+en: {size} ball bearing
+de: Kugellager {size}
+he: מסב כדורי {size}
+
+en: AAA battery
+de: AAA-Batterie
+he: סוללת AAA
+
+en: AA battery
+de: AA-Batterie
+he: סוללת AA
+
+en: 18650 battery
+de: 18650-Akku
+he: סוללת 18650
+
+en: CR2032 button cell
+de: Knopfzelle CR2032
+he: סוללת כפתור CR2032
+
+en: 1/4 inch camera screw
+de: 1/4-Zoll-Kameraschraube
+he: בורג מצלמה ⁦1/4⁩ אינץ׳
+
+[usualthing]
+en: An AAA battery
+de: AAA-Batterie
+he: סוללת AAA
+
+en: An AA battery
+de: AA-Batterie
+he: סוללת AA
+
+en: A tea light
+de: Teelicht
+he: נרונית
+
+en: A hen's egg
+de: Hühnerei
+he: ביצת תרנגולת
+
+en: A broomstick
+de: Besenstiel
+he: מקל מטאטא
+
+en: A toothbrush
+de: Zahnbürste
+he: מברשת שיניים
+
+en: A pencil
+de: Bleistift
+he: עיפרון
+
+en: A wine bottle
+de: Weinflasche
+he: בקבוק יין
+
+en: A drink can
+de: Getränkedose
+he: פחית שתייה
+
+[labelled]
+en: {name:label} {value}
+de: {name} {value}
+he: {name} {value}
+
+[trouble]
+en: “{name:label}” does not fit into its place
+de: „{name}“ passt nicht an seinen Platz
+he: "{name}" לא נכנס למקום שלו
+
+en: “{name:label}” would not be connected to the rest of the part
+de: „{name}“ wäre nicht mit dem Rest des Teils verbunden
+he: "{name}" לא היה מחובר לשאר החלק
+
+en: the positions of “{name:label}” overlap
+de: die Positionen von „{name}“ überschneiden sich
+he: המיקומים של "{name}" חופפים
+
+en: “{name:label}” found no edge that it could round
+de: „{name}“ hat keine Kante zum Abrunden gefunden
+he: לא נמצאה פינה שאפשר לעגל עבור "{name}"
+
+en: the sizes of “{name:label}” do not go together
+de: die Maße von „{name}“ passen nicht zusammen
+he: המידות של "{name}" לא מסתדרות יחד
+
+en: “{name:label}” would lie outside the part
+de: „{name}“ würde außerhalb des Teils liegen
+he: "{name}" היה נמצא מחוץ לחלק
+
+en: the AI did not describe the shape completely
+de: die KI hat die Form nicht vollständig beschrieben
+he: ה־AI לא תיאר את הצורה במלואה
+
+[locked]
+en: “{name:label}” is locked at {value}
+de: „{name}“ bleibt auf {value}
+he: "{name}" נעול על {value}
+
+en: The load is locked at {value}
+de: Die Last bleibt bei {value}
+he: העומס נעול על {value}
+
+en: The holes for {size:code} screws is locked at their place
+de: Die Löcher für {size}-Schrauben bleiben an ihrem Platz
+he: החורים לבורגי {size} נשארים במקומם
+
+en: The screw size is locked at {size:code}
+de: Die Schraubengröße bleibt {size}
+he: מידת הבורג נעולה על {size}
+
+en: The material is locked at {material:label}
+de: Das Material bleibt {material}
+he: החומר נעול על {material}
+
+en: Printing without supports is locked at yes
+de: Es bleibt beim Drucken ohne Stützmaterial
+he: ההדפסה נשארת בלי תמיכות
+
+en: The number of {size:code} screw holes is locked at {count}
+de: Die Anzahl der Löcher für {size} bleibt bei {count}
+he: מספר החורים ל־{size} נעול על {count}
+
+[row]
+en: {asked:text} ({got:text})
+de: {asked} ({got})
+he: {asked} ({got})
+
+[wish]
+en: {count} holes for {size:code} screws (there are {found})
+de: {count} Löcher für {size}-Schrauben (es gibt {found})
+he: {count} חורים לבורגי {size} (יש {found})
+
+en: {size} in this order (the part is {now})
+de: {size} in dieser Reihenfolge (das Teil misst {now})
+he: {size} בסדר הזה (החלק הוא {now})
+
+en: the largest size of {most} (the part is {now})
+de: die größten Maße von {most} (das Teil misst {now})
+he: הגודל המרבי {most} (החלק הוא {now})
+
+en: which side is fixed
+de: welche Seite befestigt ist
+he: איזה צד מקובע
+
+en: where the load sits
+de: wo die Last sitzt
+he: איפה העומס נמצא
+
+en: letters (PartWhisper can't write on parts yet)
+de: Buchstaben (PartWhisper kann noch nicht auf Teile schreiben)
+he: אותיות (עדיין אי אפשר לכתוב על חלקים ב־PartWhisper)
+
+en: the picture or logo (PartWhisper can't draw on parts yet)
+de: das Bild oder Logo (PartWhisper kann noch nicht auf Teile zeichnen)
+he: התמונה או הלוגו (עדיין אי אפשר לצייר על חלקים ב־PartWhisper)
+
+en: the V shape of the notch (its sides are straight)
+de: die V-Form der Kerbe (ihre Seiten sind gerade)
+he: צורת ה־V של החריץ (הצדדים שלו ישרים)
+
+en: the tilt (everything in it is upright)
+de: die Neigung (alles daran steht gerade)
+he: ההטיה (הכול בו זקוף)
+
+en: a pointed end
+de: ein spitzes Ende
+he: קצה מחודד
+
+en: round ends
+de: runde Enden
+he: קצוות עגולים
+
+en: the half round shape
+de: die halbrunde Form
+he: הצורה החצי עגולה
+
+en: a place for the {size} {thing:label}
+de: ein Platz für: {thing}, {size}
+he: מקום בשביל: {thing}, {size}
+
+en: a place for the {thing:thing}
+de: ein Platz für: {thing}
+he: מקום בשביל: {thing}
+
+en: room for the {size}
+de: Platz für die {size}
+he: מקום ל־{size}
+
+en: open at the bottom
+de: unten offen
+he: פתוח מלמטה
+
+en: a square shape (the part is round)
+de: eine eckige Form (das Teil ist rund)
+he: צורה מרובעת (החלק עגול)
+
+en: made for the ceiling (please check how it is fixed)
+de: für die Decke gemacht (bitte prüfen Sie, wie es befestigt wird)
+he: מיועד לתקרה (כדאי לבדוק איך הוא מחובר)
+
+en: holes for {size:code} screws (the largest size is M10)
+de: Löcher für {size}-Schrauben (die größte Größe ist M10)
+he: חורים לבורגי {size} (המידה הגדולה ביותר היא M10)
+
+en: the weight limit of {limit} (the table shows the weight)
+de: die Gewichtsgrenze von {limit} (die Tabelle zeigt das Gewicht)
+he: מגבלת המשקל של {limit} (המשקל מופיע בטבלה)
+
+en: a check with {weight} (PartWhisper found no load in it)
+de: eine Prüfung mit {weight} (PartWhisper hat darin keine Last gefunden)
+he: בדיקה עם {weight} (לא נמצא בזה עומס)
+
+en: a check with {weight} (the load is still {load})
+de: eine Prüfung mit {weight} (die Last ist weiterhin {load})
+he: בדיקה עם {weight} (העומס הוא עדיין {load})
+
+en: {count} places (there [is|are] {found})
+de: {count} Plätze (es gibt {found})
+he: {count} מקומות (יש {found})
+
+en: {count} hooks (there [is|are] {found})
+de: {count} Haken (es gibt {found})
+he: {count} ווים (יש {found})
+
+en: a handle
+de: ein Griff
+he: ידית
+
+en: feet
+de: Füße
+he: רגליות
+
+en: a loop
+de: eine Öse
+he: לולאה
+
+en: a slot
+de: ein Schlitz
+he: חריץ
+
+en: a groove
+de: eine Nut
+he: תעלה
+
+en: a spout
+de: ein Ausguss
+he: זרבובית
+
+en: text or a picture on it
+de: Text oder ein Bild darauf
+he: טקסט או תמונה עליו
+
+en: a magnet
+de: ein Magnet
+he: מגנט
+
+en: compartments
+de: Fächer
+he: תאים
+
+en: moving or folding parts
+de: bewegliche oder klappbare Teile
+he: חלקים נעים או מתקפלים
+
+en: holes for water
+de: Löcher für Wasser
+he: חורי ניקוז למים
+
+en: a rib
+de: eine Rippe
+he: צלע חיזוק
+
+en: a lip or rim
+de: ein Rand
+he: שפה או שוליים
+
+en: [a|an] {what:piece}
+de: {what}
+he: {what}
+
+en: {count} {what:piece}
+de: {count} {what}
+he: {count} {what}
+
+en: {what:label} {size}
+de: {what} {size}
+he: {what} {size}
+
+[change]
+en: The part must now hold {load}, {way:way}
+de: Das Teil muss jetzt {load} tragen, {way}
+he: החלק צריך עכשיו להחזיק {load}, {way}
+
+en: The part must now hold {said} ({load}), {way:way}
+de: Das Teil muss jetzt {said} ({load}) tragen, {way}
+he: החלק צריך עכשיו להחזיק {said} ({load}), {way}
+
+en: The part has no load any more
+de: Das Teil hat keine Last mehr
+he: לחלק כבר אין עומס
+
+en: The material is now {material:label}
+de: Das Material ist jetzt {material}
+he: החומר הוא עכשיו {material}
+
+en: The part must now print without supports
+de: Das Teil muss sich jetzt ohne Stützmaterial drucken lassen
+he: החלק צריך עכשיו להיות מודפס בלי תמיכות
+
+en: The part may now be printed with supports
+de: Das Teil darf jetzt mit Stützmaterial gedruckt werden
+he: מותר עכשיו להדפיס את החלק עם תמיכות
+
+en: The largest size is now {size}
+de: Die größten erlaubten Maße sind jetzt {size}
+he: הגודל המרבי הוא עכשיו {size}
+
+en: The strength is not rated for this use
+de: Für diesen Zweck wird die Festigkeit nicht bewertet
+he: לשימוש הזה החוזק לא מוערך
+
+en: New: {count} hole[s|] for {size:code} screws
+de: Neu: {count#1 Loch|# Löcher} für {size}-Schrauben
+he: חדש: {count#חור אחד|שני חורים|# חורים} לבורגי {size}
+
+en: There [is|are] now {count} hole[s|] for {size:code} screws
+de: Es gibt jetzt {count#1 Loch|# Löcher} für {size}-Schrauben
+he: יש עכשיו {count#חור אחד|שני חורים|# חורים} לבורגי {size}
+
+en: The screw holes now fit {size:code} screws
+de: Die Schraubenlöcher passen jetzt für {size}-Schrauben
+he: חורי הברגים מתאימים עכשיו לבורגי {size}
+
+en: The holes for {size:code} screws are gone
+de: Die Löcher für {size}-Schrauben sind weg
+he: החורים לבורגי {size} הוסרו
+
+en: “{name:label}” changed from {old} to {new}
+de: „{name}“ von {old} auf {new} geändert
+he: "{name}" השתנה מ־{old} ל־{new}
+
+en: [Added|added]: {names:quoted+}
+de: hinzugefügt: {names}
+he: נוספו: {names}
+
+en: [Changed|changed]: {names:quoted+}
+de: geändert: {names}
+he: השתנו: {names}
+
+en: [Removed|removed]: {names:quoted+}
+de: entfernt: {names}
+he: הוסרו: {names}
+
+[quoted]
+en: “{name:label}”
+de: „{name}“
+he: "{name}"
+
+[way]
+en: pressing down
+de: nach unten drückend
+he: בלחץ כלפי מטה
+
+en: pulling up
+de: nach oben ziehend
+he: במשיכה כלפי מעלה
+
+en: pulling to the front
+de: nach vorne ziehend
+he: במשיכה קדימה
+
+en: pressing to the back
+de: nach hinten drückend
+he: בלחץ אחורה
+
+en: pressing to the left
+de: nach links drückend
+he: בלחץ שמאלה
+
+en: pressing to the right
+de: nach rechts drückend
+he: בלחץ ימינה
+
+en: in the same direction as before
+de: in derselben Richtung wie vorher
+he: באותו כיוון כמו קודם
+
+[clause]
+en: made of {parts:body+} and more
+de: bestehend aus: {parts} und mehr
+he: מורכב מ: {parts} ועוד
+
+en: made of {parts:body+}
+de: bestehend aus: {parts}
+he: מורכב מ: {parts}
+
+en: open from end to end
+de: durchgehend offen
+he: עם מעבר מקצה לקצה
+
+en: hollow
+de: innen hohl
+he: עם חלל פנימי
+
+en: with {parts:opening+}
+de: mit {parts}
+he: עם {parts}
+
+en: solid, without holes
+de: massiv, ohne Löcher
+he: מלא, בלי חורים
+
+[body]
+en: [a|an] {where:side} {what:piece}
+de: {what} ({where})
+he: {what} ({where})
+
+en: {count} {where:side} {what:piece}
+de: {count} {what} ({where})
+he: {count} {what} ({where})
+
+en: [a|an] {what:piece}
+de: {what}
+he: {what}
+
+en: {count} {what:piece}
+de: {count} {what}
+he: {count} {what}
+
+[opening]
+en: a hole for an {size:code} screw
+de: einem Loch für eine {size}-Schraube
+he: חור לבורג {size}
+
+en: {count} holes for {size:code} screws
+de: {count} Löchern für {size}-Schrauben
+he: {count} חורים לבורגי {size}
+
+en: a round hole of {wide:sizes}
+de: einem runden Loch von {wide}
+he: חור עגול של {wide}
+
+en: {count} round holes of {wide:sizes}
+de: {count} runden Löchern von {wide}
+he: {count} חורים עגולים של {wide}
+
+en: [a|an] {what:gap}, {size} wide
+de: {what}, {size} breit
+he: {what} ברוחב {size}
+
+en: {count} {what:gap}, {size} wide
+de: {count} {what}, {size} breit
+he: {count} {what} ברוחב {size}
+
+en: a hexagonal hole, {size} across its flats
+de: einem Sechskantloch, Schlüsselweite {size}
+he: חור משושה, {size} בין הפאות
+
+en: {count} hexagonal holes, {size} across its flats
+de: {count} Sechskantlöchern, Schlüsselweite {size}
+he: {count} חורים משושים, {size} בין הפאות
+
+en: [a|an] {what:gap}, {size}
+de: {what}, {size}
+he: {what}, {size}
+
+en: {count} {what:gap}, {size}
+de: {count} {what}, {size}
+he: {count} {what}, {size}
+
+[gap]
+en: slot
+de: einem Langloch
+he: חריץ
+
+en: slots
+de: Langlöchern
+he: חריצים
+
+en: open slot
+de: einem offenen Schlitz
+he: חריץ פתוח
+
+en: open slots
+de: offenen Schlitzen
+he: חריצים פתוחים
+
+en: rectangular opening
+de: einer rechteckigen Öffnung
+he: פתח מלבני
+
+en: rectangular openings
+de: rechteckigen Öffnungen
+he: פתחים מלבניים
+
+en: recess
+de: einer Vertiefung
+he: שקע
+
+en: recesses
+de: Vertiefungen
+he: שקעים
+
+en: cutout
+de: einem Ausschnitt
+he: מגרעת
+
+en: cutouts
+de: Ausschnitten
+he: מגרעות
+
+[side]
+en: front
+de: vorne
+he: מלפנים
+
+en: back
+de: hinten
+he: מאחור
+
+en: side
+de: seitlich
+he: בצד
+
+en: top
+de: ganz oben
+he: למעלה
+
+en: bottom
+de: ganz unten
+he: למטה
+
+en: upper
+de: oben
+he: בחלק העליון
+
+en: lower
+de: unten
+he: בחלק התחתון
+
+en: left
+de: links
+he: משמאל
+
+en: right
+de: rechts
+he: מימין
+
+en: middle
+de: in der Mitte
+he: באמצע
+
+en: outer
+de: außen
+he: בחוץ
+
+en: inner
+de: innen
+he: בפנים
+
+en: cross
+de: quer
+he: לרוחב

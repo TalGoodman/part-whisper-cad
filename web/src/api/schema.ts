@@ -4,6 +4,7 @@ export interface AppSettings {
   ask_above_usd: number
   base_url: string
   checks: CheckSettings
+  language: "en" | "de" | "he" | null
   model: string
   price_input_usd: number | null
   price_output_usd: number | null
@@ -541,6 +542,7 @@ export interface ReportPicture {
 }
 
 export interface ReportRequest {
+  language: "en" | "de" | "he"
   pictures: ReportPicture[]
   recipe: Recipe
 }
@@ -630,6 +632,7 @@ export interface SettingsView {
   base_url: string
   checks: CheckSettings
   has_key: Record<string, boolean>
+  language: "en" | "de" | "he" | null
   model: string
   other_key_address: string | null
   price_input_usd: number | null
@@ -696,6 +699,16 @@ export interface SurfaceMesh {
   triangle_count: number
   triangle_faces: string
   vertex_count: number
+}
+
+export interface Texts {
+  texts: string[]
+}
+
+/** English texts of earlier answers, for an interface in another language. */
+export interface TextsRequest {
+  language: "en" | "de" | "he"
+  texts: string[]
 }
 
 export interface Usage {

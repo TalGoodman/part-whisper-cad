@@ -78,32 +78,32 @@ he: חלקים לשימוש רפואי
 [direction]
 en: standing as drawn
 de: stehend wie gezeichnet
-he: בעמידה, כמו בציור
+he: עומד, כמו בציור
 
 en: upside down
 de: auf dem Kopf stehend
-he: הפוך, עם הראש למטה
+he: הפוך
 
 en: lying on its left side
 de: auf der linken Seite liegend
-he: בשכיבה על צד שמאל
+he: שוכב על צד שמאל
 
 en: lying on its right side
 de: auf der rechten Seite liegend
-he: בשכיבה על צד ימין
+he: שוכב על צד ימין
 
 en: lying on its front
 de: auf der Vorderseite liegend
-he: בשכיבה על החזית
+he: שוכב על החזית
 
 en: lying on its back
 de: auf der Rückseite liegend
-he: בשכיבה על הגב
+he: שוכב על הגב
 
 [printed]
 en: printed {way:direction}
 de: {way} gedruckt
-he: בהדפסה {way}
+he: בהדפסה כשהוא {way}
 
 en: printed in any direction
 de: in beliebiger Richtung gedruckt
@@ -408,7 +408,7 @@ he: לצורה הזאת Brim אולי לא יספיק, ולכן כדאי להו�
 
 en: Or print it {way:direction}. It stands firmly there and needs no supports.
 de: Oder drucken Sie es {way}. So steht es stabil und braucht kein Stützmaterial.
-he: או להדפיס אותו {way}. כך הוא עומד יציב ולא דורש תמיכות.
+he: או להדפיס אותו כשהוא {way}. כך הוא עומד יציב ולא דורש תמיכות.
 
 en: Its strength still looks OK there, with {there} instead of {here} times what it needs.
 de: Die Festigkeit sieht auch dann gut aus, mit dem {there}-Fachen statt dem {here}-Fachen der nötigen Festigkeit.
@@ -570,9 +570,9 @@ en: The part bends {bends}, which is a lot for walls of {walls}. The calculation
 de: Das Teil biegt sich um {bends}, das ist viel für Wände von {walls}. Die Berechnung ist für kleine Verformungen gemacht, deshalb sind die Zahlen weniger genau.
 he: החלק מתכופף {bends}, וזה הרבה לדפנות של {walls}. החישוב מתאים לכיפוף קטן, ולכן המספרים מדויקים פחות.
 
-en: The values are for aluminum {kind} in the common temper {temper:code}. Softer tempers are much weaker, so ask for {again:code} when you buy it.
-de: Die Werte gelten für Aluminium {kind} im üblichen Zustand {temper}. Weichere Zustände sind viel schwächer. Verlangen Sie deshalb beim Kauf {again}.
-he: הערכים מתאימים לאלומיניום {kind} במצב ההקשיה הנפוץ {temper}. מצבים רכים יותר חלשים בהרבה, ולכן יש לבקש {again} בעת הקנייה.
+en: The values are for aluminum {kind} in the common temper T6. Softer tempers are much weaker, so ask for T6 when you buy it.
+de: Die Werte gelten für Aluminium {kind} im üblichen Zustand T6. Weichere Zustände sind viel schwächer. Verlangen Sie deshalb beim Kauf T6.
+he: הערכים מתאימים לאלומיניום {kind} במצב ההקשיה הנפוץ T6. מצבים רכים יותר חלשים בהרבה, ולכן יש לבקש T6 בעת הקנייה.
 
 en: The thinnest wall is {wall}. At least {least} is wanted.
 de: Die dünnste Wand ist {wall} dick. Gewünscht sind mindestens {least}.
@@ -604,11 +604,11 @@ he: ביקשת חלק בלי תמיכות. כדי להגיע לכך: {advice}.
 
 en: {head:headline} (uncertain): {factor} times the strength it needs when it is printed {way:direction}, bends {bends}
 de: {head} (unsicher): das {factor}-Fache der nötigen Festigkeit, {way} gedruckt, biegt sich um {bends}
-he: {head} (לא ודאי): פי {factor} מהחוזק הדרוש בהדפסה {way}, מתכופף {bends}
+he: {head} (לא ודאי): פי {factor} מהחוזק הדרוש בהדפסה כשהוא {way}, מתכופף {bends}
 
 en: {head:headline}: {factor} times the strength it needs when it is printed {way:direction}, bends {bends}
 de: {head}: das {factor}-Fache der nötigen Festigkeit, {way} gedruckt, biegt sich um {bends}
-he: {head}: פי {factor} מהחוזק הדרוש בהדפסה {way}, מתכופף {bends}
+he: {head}: פי {factor} מהחוזק הדרוש בהדפסה כשהוא {way}, מתכופף {bends}
 
 en: {head:headline} (uncertain): {factor} times the strength it needs, bends {bends}
 de: {head} (unsicher): das {factor}-Fache der nötigen Festigkeit, biegt sich um {bends}
@@ -636,7 +636,7 @@ he: דרושות תמיכות מתחת ל־{area}
 
 en: No supports needed, printed {way:direction}
 de: Kein Stützmaterial nötig, {way} gedruckt
-he: אין צורך בתמיכות, בהדפסה {way}
+he: אין צורך בתמיכות, בהדפסה כשהוא {way}
 
 en: 3D-printable without supports
 de: 3D-druckbar ohne Stützmaterial
@@ -644,31 +644,31 @@ he: ניתן להדפסת תלת־ממד בלי תמיכות
 
 en: Printed {way:direction}, the part needs no supports and is stronger than {other:direction}, because there the load pulls more at the joints between the layers.
 de: {^way} gedruckt braucht das Teil kein Stützmaterial und ist fester als {other}, weil die Last dort stärker an den Verbindungen zwischen den Schichten zieht.
-he: בהדפסה {way} החלק לא דורש תמיכות והוא חזק יותר מאשר {other}, כי שם העומס מושך יותר את החיבורים שבין השכבות.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות והוא חזק יותר מאשר כשהוא {other}, כי שם העומס מושך יותר את החיבורים שבין השכבות.
 
 en: Printed {way:direction}, the part needs no supports, but it would be stronger {other:direction}, with supports.
 de: {^way} gedruckt braucht das Teil kein Stützmaterial, aber {other} und mit Stützmaterial wäre es fester.
-he: בהדפסה {way} החלק לא דורש תמיכות, אבל הוא היה חזק יותר {other}, עם תמיכות.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, אבל הוא היה חזק יותר כשהוא {other}, עם תמיכות.
 
 en: Printed {way:direction}, the part needs no supports, but it does not stand firmly on the print bed.
 de: {^way} gedruckt braucht das Teil kein Stützmaterial, aber es steht nicht stabil auf dem Druckbett.
-he: בהדפסה {way} החלק לא דורש תמיכות, אבל הוא לא עומד יציב על משטח ההדפסה.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, אבל הוא לא עומד יציב על משטח ההדפסה.
 
 en: Printed {way:direction}, the part needs no supports, and it lies well on the print bed.
 de: {^way} gedruckt braucht das Teil kein Stützmaterial und liegt gut auf dem Druckbett.
-he: בהדפסה {way} החלק לא דורש תמיכות, והוא מונח היטב על משטח ההדפסה.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, והוא מונח היטב על משטח ההדפסה.
 
 en: Printed {way:direction}, the part needs no supports, like in every other direction, and it lies well on the print bed.
 de: {^way} gedruckt braucht das Teil wie in jeder anderen Richtung kein Stützmaterial und liegt gut auf dem Druckbett.
-he: בהדפסה {way} החלק לא דורש תמיכות, כמו בכל כיוון אחר, והוא מונח היטב על משטח ההדפסה.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, כמו בכל כיוון אחר, והוא מונח היטב על משטח ההדפסה.
 
 en: Printed {way:direction}, the part needs supports, but it is stronger than {other:direction}, where no supports are needed but the load pulls more at the joints between the layers.
 de: {^way} gedruckt braucht das Teil Stützmaterial, ist aber fester als {other}. Dort ist kein Stützmaterial nötig, aber die Last zieht stärker an den Verbindungen zwischen den Schichten.
-he: בהדפסה {way} החלק דורש תמיכות, אבל הוא חזק יותר מאשר {other}, שם אין צורך בתמיכות אבל העומס מושך יותר את החיבורים שבין השכבות.
+he: בהדפסה כשהוא {way} החלק דורש תמיכות, אבל הוא חזק יותר מאשר כשהוא {other}, שם אין צורך בתמיכות אבל העומס מושך יותר את החיבורים שבין השכבות.
 
 en: Printed {way:direction}, the part needs supports, because parts of it hang over in every direction. This one needs the fewest.
 de: {^way} gedruckt braucht das Teil Stützmaterial, weil in jeder Richtung etwas überhängt. Diese Richtung braucht am wenigsten.
-he: בהדפסה {way} החלק דורש תמיכות, כי בכל כיוון יש חלקים שתלויים באוויר. הכיוון הזה דורש הכי פחות.
+he: בהדפסה כשהוא {way} החלק דורש תמיכות, כי בכל כיוון יש חלקים שתלויים באוויר. הכיוון הזה דורש הכי פחות.
 
 en: The part could not be handed to the mesh generator.
 de: Das Teil konnte nicht an den Netzgenerator übergeben werden.
