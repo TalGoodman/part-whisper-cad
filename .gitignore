@@ -33,6 +33,7 @@ test-results/
 
 # Local output
 /output/
+/web/output/
 /tmp/
 *.log
 

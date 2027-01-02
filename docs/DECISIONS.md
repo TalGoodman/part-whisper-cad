@@ -75,3 +75,6 @@ Decisions made after the build prompt. Newest at the bottom.
   made as many right as Opus 5.6 (10 of 10), for half the price. Haiku 5.5 made 6, the local AI 1. The
   Claude models were played by agents, because no paid service may be called. Users can choose another
   model in the settings, which now also say that the free AI is often wrong with unusual parts.
+- **Wall brackets and shelf brackets come from our own design** (2027-01-02). The local model often drew a
+  post on a plate instead, and the automatic checks did not notice. The thickness follows the load. The
+  strength check said "Looks OK" from 1 to 20 kg on the wall, and from 3 to 30 kg under a shelf.

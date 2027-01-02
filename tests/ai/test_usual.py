@@ -13,7 +13,9 @@ from part_whisper.ai.said import area
 from part_whisper.ai.scan import Scan, look_along
 from part_whisper.ai.tidy import asks_hole, sharper_facts
 from part_whisper.ai.usual import kind_of, name_from, usual_design
-from part_whisper.contracts import BuildResult, ChatRequest
+from part_whisper.checks import run_checks
+from part_whisper.contracts import BuildResult, ChatRequest, CheckSettings
+from part_whisper.geometry import build_part
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.models import AppSettings
 from tests.ai.helpers import Scripted, facts
@@ -26,6 +28,10 @@ def size(of: str, value: float, unit: str = "mm") -> dict[str, Any]:
 
 def screws(count: int, name: str = "M4") -> list[dict[str, Any]]:
     return [{"said": f"{count} {name}", "size": name, "count": count}]
+
+
+def kilos(value: float) -> dict[str, Any]:
+    return {"said": f"{value} kg", "value": value, "unit": "kg", "direction": "down"}
 
 
 CASES: list[tuple[str, dict[str, Any]]] = [
@@ -118,6 +124,33 @@ CASES: list[tuple[str, dict[str, Any]]] = [
         facts(shape="hook", sizes=[size("width", 25)], screws=screws(2)),
     ),
     ("holder for 4 AA batteries", facts(shape="rack")),
+    (
+        "A wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports",
+        facts(shape="bracket", screws=screws(2), load=kilos(5)),
+    ),
+    (
+        "A bracket for the wall that carries 8 kg, with three M5 screw holes",
+        facts(shape="bracket", screws=screws(3, "M5"), load=kilos(8)),
+    ),
+    (
+        "wall bracket 90 mm wide with four M6 screws",
+        facts(shape="bracket", sizes=[size("width", 90)], screws=screws(4, "M6")),
+    ),
+    (
+        "Wandwinkel, der 5 kg trägt, mit zwei M4-Löchern",
+        facts(shape="bracket", screws=screws(2), load=kilos(5)),
+    ),
+    ('זוויתן לקיר שמחזיק 5 ק"ג', facts(shape="bracket", load=kilos(5))),
+    ("a bracket for my shelf", facts(shape="bracket")),
+    (
+        "Regalwinkel 20 cm lang für 10 kg, zwei M5 Schrauben",
+        facts(
+            shape="bracket",
+            sizes=[size("length", 20, "cm")],
+            screws=screws(2, "M5"),
+            load=kilos(10),
+        ),
+    ),
 ]  # fmt: skip
 
 
@@ -345,3 +378,41 @@ def test_screw_holes_are_no_other_holes() -> None:
     assert not asks_hole("mit zwei Löchern für M4-Schrauben")
     assert not asks_hole("with two screw holes")
     assert asks_hole("with two screw holes and a hole for a cable")
+
+
+@pytest.mark.parametrize(
+    ("text", "kilo"),
+    [
+        ("A wall bracket holding 5 kg, with two M4 screw holes", 5),
+        ("A wall bracket holding 20 kg, with two M4 screw holes", 20),
+        ("A shelf bracket holding 25 kg, with two M4 screw holes", 25),
+    ],
+)
+def test_a_bracket_gets_thicker_with_its_load(text: str, kilo: float) -> None:
+    result = ask(text, facts(shape="bracket", screws=screws(2), load=kilos(kilo)))
+    assert result.recipe
+    checks = run_checks(build_part(result.recipe), CheckSettings(), lambda *_: None)
+    assert checks.stress.verdict == "looks_ok", checks.stress.headline
+    assert (checks.stress.safety_factor or 0) >= 3.5
+    chosen = next(d for d in checks.printing.directions if d.id == checks.printing.chosen)
+    assert not chosen.needs_supports
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bracket for a 5 kg lamp",
+        "TV bracket for the wall, 5 kg",
+        "A wall bracket holding 5 kg, with a slot for a belt",
+        "A wall bracket with one M4 screw, holds 5 kg",
+        "A wall bracket holding 300 kg",
+        "A wall bracket 200 mm wide, holds 5 kg",
+        "Ceiling bracket, holds 5 kg",
+    ],
+)
+def test_other_brackets_are_left_to_the_ai(text: str) -> None:
+    load = kilos(300 if "300" in text else 5)
+    one = screws(1) if "one M4" in text else []
+    wide = [size("width", 200)] if "200" in text else []
+    understood = facts(shape="bracket", load=load, screws=one, sizes=wide)
+    assert usual_design(Understanding.model_validate(understood), text) is None
