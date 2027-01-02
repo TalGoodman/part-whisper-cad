@@ -316,8 +316,9 @@ questions, and wishes that the app must refuse. Every part was built and measure
 | | `qwen3.5:9b` | `granite4.2:8b` |
 | --- | --- | --- |
 | **All tasks** | **143 of 145 (99%)** | **121 of 145 (83%)** |
+| All runs, lowest to highest | 138 to 143 | 113 to 121 |
 | Usual parts and questions | 101 of 101 | 90 of 101 |
-| Parts without a tested design | 32 of 34 | 22 of 34 |
+| Less usual parts | 32 of 34 | 22 of 34 |
 | Held back: not looked at during development | 10 of 10 | 9 of 10 |
 | Typical time for one task | 8 seconds | 9 seconds |
 
@@ -338,8 +339,8 @@ Please read these numbers with care:
 - The result changes with every run, because the AI doesn't always answer in the same way. In six runs
   within two days, with small changes to the app in between, `qwen3.5:9b` passed 138 to 143 tasks. This
   was the best one. `granite4.2:8b` passed 113 to 121 in three runs.
-- After this run, only the rules for brackets were changed. The six tasks about brackets and wall holders
-  were repeated, and all passed.
+- After this run, the rules for brackets and two small text rules were changed. The six tasks about
+  brackets and wall holders were repeated, and all passed. Their new answers are not in the files.
 - Measured on a laptop with a graphics card. The tasks are in `evals/cases/`, all answers in
   `evals/results/`. To repeat it: `uv run python -m evals.run --model qwen3.5:9b --build`
 

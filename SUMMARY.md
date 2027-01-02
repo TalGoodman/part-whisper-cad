@@ -13,8 +13,8 @@
   with prepared answers.
 - Evaluation of both free AI models with 145 tasks: `qwen3.5:9b` passed 143 (99%), `granite4.2:8b` 121
   (83%). The goal was 80%. Most tasks are usual parts that the app was improved with. In earlier runs qwen
-  passed 138 to 141.
-- The free AI handles everyday parts such as lids, hooks and trays well, in about 5 seconds each.
+  passed 138 to 141, and granite 113 and 117.
+- The free AI handles everyday parts such as lids, hooks and trays well, in about 6 seconds each.
 - Ten unusual new parts were made by four AI models and checked by an inspector who did not know which
   model made which. Right parts: free local AI 1 of 10, Haiku 6, Sonnet 10, Opus 10. The Claude models
   were played by agents, so nothing was paid. Sonnet is now the recommended paid model.

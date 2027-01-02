@@ -334,3 +334,10 @@ settings of five designs. `ff9e39a` does what it should. Not checked: a real AI 
 The strict list also costs some ordinary sentences: 15 of 41 went to the AI again, such as "wall bracket that
 supports 5 kg". A few harmless words will be added in the next pull request. Checked: 220 sentences about
 brackets, and the strength at five more sizes. Not checked: a real AI and the page.
+
+## 2027-01-02: last look before the merge of Milestone 1
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `dea590a`, compared with `d4a2d32`. It holds no code, only documents and results.
+- **Result:** ready to merge. All numbers match the result files. Five low remarks about wording, all used in
+  the next pull request.

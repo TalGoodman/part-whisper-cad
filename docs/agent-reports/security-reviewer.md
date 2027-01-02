@@ -234,3 +234,10 @@ macOS and Linux.
 
 Checked: 424 chats and about 50 spellings of a load through the new brackets, 1,155 odd sizes, and the new
 patterns with texts of 4,000 characters (12 ms at most). Not checked: a real AI, the page, macOS and Linux.
+
+## 2027-01-02: last look before the merge of Milestone 1
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `dea590a`, compared with `d4a2d32`
+- **Result:** nothing stands against the merge. No private data, paths, keys, hidden characters or harmful
+  links in the documents and the two result files.
