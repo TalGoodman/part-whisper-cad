@@ -8,6 +8,15 @@ Owner: web-ui.
 """
 
 from part_whisper.i18n.catalog import LANGUAGES, CatalogError, Language
-from part_whisper.i18n.engine import gaps, number, translate
+from part_whisper.i18n.engine import Translator, gaps, is_ours, number, translate
 
-__all__ = ["LANGUAGES", "CatalogError", "Language", "gaps", "number", "translate"]
+__all__ = [
+    "LANGUAGES",
+    "CatalogError",
+    "Language",
+    "Translator",
+    "gaps",
+    "is_ours",
+    "number",
+    "translate",
+]

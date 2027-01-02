@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from collections.abc import Callable
 from datetime import date
 from html import escape
 
@@ -12,9 +13,10 @@ from part_whisper.ai.describe import describe
 from part_whisper.ai.wording import without_claims
 from part_whisper.checks.words import length_text, load_text, times
 from part_whisper.contracts import BuildResult, ChecksResult, RequirementRow
-from part_whisper.i18n import Language, number, translate
+from part_whisper.i18n import Language, Translator, number
 from part_whisper.recipe.schema import Parameter, Recipe
 from part_whisper.server.models import ReportPicture
+from part_whisper.server.opened import honest_recipe
 
 PNG_START = b"\x89PNG\r\n\x1a\n"
 STATUS = {
@@ -51,18 +53,23 @@ class _Words:
 
     def __init__(self, language: Language) -> None:
         self.language: Language = language
+        self.plain = Translator(language)
 
     def __call__(self, text: str) -> str:
-        done = escape(self.plain(text), quote=False)
+        return self._ready(text, self.plain(text))
+
+    def of_recipe(self, text: str) -> str:
+        """A text that can come from a file. It is not translated with the words of a result."""
+        return self._ready(text, self.plain(text, "recipe"))
+
+    def _ready(self, text: str, translated: str) -> str:
+        done = escape(translated, quote=False)
         # What a user or an AI wrote keeps its own direction inside Hebrew text.
         return (
             f"<bdi>{done}</bdi>"
             if self.language == "he" and done == escape(text, quote=False)
             else done
         )
-
-    def plain(self, text: str) -> str:
-        return translate(text, self.language)
 
     def day(self, day: date) -> str:
         if self.language == "de":
@@ -82,7 +89,7 @@ def _rows(rows: list[RequirementRow], say: _Words) -> str:
     return "".join(lines)
 
 
-def _list(items: list[str], say: _Words) -> str:
+def _list(items: list[str], say: Callable[[str], str]) -> str:
     return "<ul>" + "".join(f"<li>{say(item)}</li>" for item in items) + "</ul>"
 
 
@@ -149,6 +156,7 @@ def make_report(
     language: Language = "en",
 ) -> str:
     say = _Words(language)
+    recipe = honest_recipe(recipe)
     # The browser has already written the titles of its pictures in the language of the user.
     views = "".join(
         f'<figure><img alt="{escape(p.title)}" src="data:image/png;base64,{png}">'
@@ -157,7 +165,7 @@ def make_report(
         if (png := checked_png(p.png))
     )
     sizes = "".join(
-        f"<tr><td>{say(p.label)}</td><td>{escape(number(_value(p, recipe), language))}</td>"
+        f"<tr><td>{say.of_recipe(p.label)}</td><td>{escape(number(_value(p, recipe), language))}</td>"
         f"<td>{say(SOURCES[p.source])}</td></tr>"
         for p in recipe.parameters
     )
@@ -176,8 +184,8 @@ def make_report(
 <meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title><style>{STYLE}</style></head><body>
-<h1>{say(recipe.name)}</h1>
-<p>{say(summary)} {say(weight)}</p>
+<h1>{say.of_recipe(recipe.name)}</h1>
+<p>{say.of_recipe(summary)} {say(weight)}</p>
 <p class="muted"><bdi dir="ltr">{made}</bdi>. {say(careful)}</p>
 <div class="views">{views}</div>
 <h2>{say("What you asked for / what you got")}</h2>
@@ -185,7 +193,7 @@ def make_report(
 <th>{say("Result")}</th></tr>{rows}</table>
 <h2>{say("Checks")}</h2>{_checks(checks, recipe, say)}
 <h2>{say("Assumptions")}</h2>\
-{_list(recipe.assumptions, say) if recipe.assumptions else f"<p>{say('None.')}</p>"}
+{_list(recipe.assumptions, say.of_recipe) if recipe.assumptions else f"<p>{say('None.')}</p>"}
 <p class="muted">{say(written)}</p>
 <h2>{say("Dimensions")}</h2><table><tr><th>{say("Name")}</th><th>{say("Value")}</th>\
 <th>{say("Where it comes from")}</th></tr>{sizes}</table>

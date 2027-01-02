@@ -50,6 +50,13 @@ uv run python -m part_whisper.i18n "The thinnest wall is 0.8 mm. At least 1.2 mm
 It prints the text in every language, and the pieces that are missing. A text that no user sees goes
 into `tests/i18n/not_shown.txt`.
 
+Put an entry below the right heading. `[about]` and `[assumption]` are for texts inside a recipe, and
+`[sentence]` and `[headline]` for what PartWhisper says about a part. Anybody can write a part file, so a
+text of a recipe that looks like a result is taken out (`src/part_whisper/server/opened.py`).
+
+The search for one text, and for all texts of one request, has a budget. When it is used up, the rest
+stays English.
+
 ## Add a language
 
 1. `Language` and `PLURAL_FORMS` in `src/part_whisper/i18n/catalog.py`, and `_UNDER` and `_WORDS` in

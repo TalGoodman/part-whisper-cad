@@ -336,3 +336,73 @@ Pictures 13 to 18 show made-up results, 19 and 20 the real program.
   load. German and English are understood. A click is not affected.
 - A native speaker should read the sentences about the load, above all "לחלק עצמו מותר לשקול לכל היותר"
   and "הובן כמשקל של החלק עצמו, ולכן לא נבדק שום עומס".
+
+## 2027-01-02: findings of the security review, translation and server (roadmap R7)
+
+- Model: Opus 5.6 (claude-opus-5-6)
+- Goal: fix M1, L1, L3 and L4 of the security review of `f5ba940`. The main session asked for these
+  changes in `server/` and `recipe/schema.py`, which are its own files.
+
+### M1: a short text kept the translation busy for minutes
+
+- Every text has a budget for its search, and all texts of one request or report share a second one.
+  When it is used up, the English text stays. The costliest text of ours needs about an eighth of it.
+- A whole text stands at most once inside itself. Only as many sentences are read together as the
+  longest entry has, and one more. What was found in a text is remembered while it is searched.
+- An entry is only compared when all its fixed words stand in the text. This makes our own texts faster
+  too. The longest text that is searched has 3,000 characters now, before 6,000.
+- The report is written in a thread, so other requests go on.
+
+| Text, in German, measured alone | Before | After |
+| --- | --- | --- |
+| "“a” can't be measured. " 9 times and "Zz q." | 2.7 s | 0.012 s |
+| The same 12 times | 49 s (142 s in the review) | 0.002 s |
+| "A. " up to 900 characters | 10 s | 0.001 s |
+| "Ab cd. " up to 2,400 characters | 14 s | 0.001 s |
+| English text of 4,000 characters | 0.4 s | not searched |
+| Worst of about 7,200 texts built from our own entries, up to 3,000 characters | not measured | 0.030 s |
+| 200 hostile texts in one request | not measured | about 0.5 s |
+
+- 1,036 texts that the old engine had translated in the tests were translated again. All are the same,
+  except for 6 hostile ones that are now too long or over the budget.
+
+### L1: hidden signs that turn a text around
+
+- `recipe/schema.py` takes U+202A to U+202E and U+2066 to U+2069 out of every free text of a recipe.
+  Hebrew text and other signs stay. A text of nothing but such signs becomes "-", so a stored part with
+  one still opens.
+
+### L3: a 3MF file started a check of its own
+
+- Requests for the same part and settings wait for the same check (`server/shared.py`). It goes on while
+  anybody waits, and stops when nobody does, also when the browser that wanted the 3MF file is gone.
+
+### L4: an assumption that looks like a result
+
+- `server/opened.py` cuts promises and copied results out of the name, the description and the
+  assumptions. It works when a part is saved, when a stored one is read, and for the report.
+- The catalog keeps texts of a recipe apart from results (`[about]`, `[assumption]`). The report never
+  translates a text of a recipe with the words of a result. Our own assumptions stay and are translated.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `tests/i18n`, `tests/server`, `tests/export`, `tests/ai`, `tests/recipe` | 2,970 passed, 1 failed, 9 known gaps of `ai`. The failure was a wrong expectation in a new test |
+| After its correction: `tests/i18n`, `tests/server`, `tests/worker`, `tests/test_gallery.py` | 282 passed |
+| Ruff, Pyright, private data | passed |
+| Pyright for Linux | 2 errors, see below |
+| Messages between browser and server (`web/openapi.json`) | written again, no difference |
+| `tests/checks`, `tests/geometry`, browser tests, the real CAD workers | not run |
+
+### Open
+
+- A promise is also cut out of a name that the user typed: "Strong hook" is saved as "Hook", and a name
+  that is only a promise as "Part". The open window still shows the old name until the part is opened
+  again. "Breakfast tray" was hit by the old rule for "break", so that rule in `ai/wording.py` is a little
+  narrower now.
+- `POST /api/texts` does not know where a text comes from. So the label of a slider that reads
+  "Looks OK" is still translated in the browser. Names, descriptions and assumptions are clean before they
+  get there. A mark for each text would need a change in `web/`.
+- The hidden signs in the titles of the report's pictures are not touched, because the browser writes them.
+- Pyright for Linux reports two errors in `worker/limits.py`. That file is the same as in `f5ba940`.

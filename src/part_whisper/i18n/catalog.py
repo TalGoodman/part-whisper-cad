@@ -35,8 +35,15 @@ Language = Literal["en", "de", "he"]
 LANGUAGES: tuple[Language, ...] = get_args(Language)
 TRANSLATED: tuple[Language, ...] = tuple(name for name in LANGUAGES if name != "en")
 SENTENCE, LABEL = "sentence", "label"
-ALONE = {SENTENCE, LABEL, "direction", "headline"}
-"""Groups whose entries are also shown on their own, not only inside another text"""
+Scope = Literal["all", "recipe", "result"]
+_RECIPE, _RESULT = {LABEL, "about", "assumption"}, {SENTENCE, "direction", "headline"}
+SCOPES: dict[Scope, set[str]] = {
+    "all": _RECIPE | _RESULT,
+    "recipe": _RECIPE,
+    "result": _RESULT,
+}
+"""Groups whose entries are also shown on their own, not only inside another text. A recipe can come
+from a file, so its texts are kept apart from what only PartWhisper says."""
 PLURAL_FORMS: dict[Language, int] = {"en": 2, "de": 2, "he": 3}
 
 NUMBER = r"[-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:e[-+]?\d+)?"
@@ -58,6 +65,18 @@ _KINDS = {
 _PLACEHOLDER = re.compile(r"\{(\w+)(?::(\w+[+;~]?))?\}")
 _TARGET = re.compile(r"\{(\^?)(\w+)(?:\.(\w+))?(?:#([^{}]*))?\}")
 _EITHER = re.compile(r"\[([^\[\]]*\|[^\[\]]*)\]")
+
+
+def fixed_words(english: str) -> tuple[str, tuple[str, ...], str]:
+    """What stands between the placeholders: at the start, inside and at the end."""
+    parts = without_holes(english).split("\0")
+    inside = sorted({part for part in parts[1:-1] if part}, key=len, reverse=True)
+    return parts[0], tuple(inside), parts[-1]
+
+
+def without_holes(english: str) -> str:
+    """With one sign for every placeholder"""
+    return _EITHER.sub("\0", _PLACEHOLDER.sub("\0", english))
 
 
 class CatalogError(ValueError):
@@ -82,11 +101,6 @@ class Entry:
     """Translations by language, or by language and form, such as "de.dat" """
     kinds: dict[str, str] = field(default_factory=dict)
     place: str = ""
-
-    @property
-    def start(self) -> str:
-        """The fixed letters at the start, which sort out most entries quickly."""
-        return re.split(r"[{\[]", self.english, maxsplit=1)[0]
 
     @property
     def weight(self) -> int:

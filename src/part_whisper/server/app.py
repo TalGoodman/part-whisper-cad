@@ -9,11 +9,10 @@ import asyncio
 import base64
 import logging
 import re
-from collections import OrderedDict
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, get_args
+from typing import Annotated, Any, get_args
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -33,7 +32,7 @@ from part_whisper.contracts import (
     LighterResult,
     recipe_hash,
 )
-from part_whisper.i18n import translate
+from part_whisper.i18n import Translator
 from part_whisper.recipe.schema import Recipe
 from part_whisper.server.backend import Backend, ExportKind
 from part_whisper.server.jobs import JobStore, Progress
@@ -59,6 +58,7 @@ from part_whisper.server.models import (
 )
 from part_whisper.server.parts import PartsError, PartStore
 from part_whisper.server.report import make_report
+from part_whisper.server.shared import SharedChecks
 from part_whisper.server.store import SettingsStore, load_examples
 from part_whisper.worker import WorkerError
 
@@ -116,7 +116,7 @@ def create_app(
     store = store or SettingsStore()
     parts = PartStore(store.path.parent)
     jobs = JobStore()
-    known_checks: OrderedDict[str, ChecksResult] = OrderedDict()
+    checked = SharedChecks()
     starting: set[asyncio.Task[None]] = set()
 
     def work() -> Backend:
@@ -128,13 +128,24 @@ def create_app(
         return recipe_hash(recipe) + settings.checks.model_dump_json()
 
     async def check(recipe: Recipe, settings: AppSettings, progress: Progress) -> ChecksResult:
-        key = checks_key(recipe, settings)
-        if key not in known_checks:
-            known_checks[key] = await work().checks(recipe, settings.checks, progress)
-        known_checks.move_to_end(key)
-        while len(known_checks) > 24:
-            known_checks.popitem(last=False)
-        return known_checks[key]
+        async def start(tell: Progress) -> ChecksResult:
+            return await work().checks(recipe, settings.checks, tell)
+
+        return await checked.get(checks_key(recipe, settings), start, progress)
+
+    async def while_connected[T](connection: Request, doing: Coroutine[Any, Any, T]) -> T:
+        """Stops the work when the browser stops waiting for the answer."""
+        answer = asyncio.create_task(doing)
+        # The message was read, so the only thing that can still come is the end of the connection.
+        gone = asyncio.ensure_future(connection.receive())
+        try:
+            await asyncio.wait({answer, gone}, return_when=asyncio.FIRST_COMPLETED)
+            if not answer.done():
+                raise HTTPException(499, "Stopped.")
+            return answer.result()
+        finally:
+            answer.cancel()
+            gone.cancel()
 
     def view(settings: AppSettings) -> SettingsView:
         names: tuple[KeyProvider, ...] = get_args(KeyProvider)
@@ -158,6 +169,7 @@ def create_app(
             task.add_done_callback(starting.discard)
         yield
         await jobs.stop()
+        await checked.stop()
         for task in list(starting):
             task.cancel()
         if backend is not None:
@@ -290,9 +302,8 @@ def create_app(
         recipe, settings = request.recipe, store.load()
         key, mark = checks_key(recipe, settings), recipe_hash(recipe)
         jobs.cancel_outdated("lighter", mark, x_tab)
-        if key in known_checks:
-            known_checks.move_to_end(key)
-            return jobs.finished("checks", mark, known_checks[key])
+        if result := checked.known(key):
+            return jobs.finished("checks", mark, result)
 
         async def run(progress: Progress) -> ChecksResult:
             return await check(recipe, settings, progress)
@@ -326,25 +337,15 @@ def create_app(
     @app.post("/api/chat")
     async def chat(request: ChatRequest, connection: Request) -> ChatResult:
         """Ask the AI. It stops when the browser stops waiting, because it can cost money."""
-        answer = asyncio.create_task(work().chat(request, store.load()))
-        # The message was read, so the only thing that can still come is the end of the connection.
-        gone = asyncio.ensure_future(connection.receive())
-        try:
-            await asyncio.wait({answer, gone}, return_when=asyncio.FIRST_COMPLETED)
-            if not answer.done():
-                raise HTTPException(499, "Stopped.")
-            return answer.result()
-        finally:
-            answer.cancel()
-            gone.cancel()
+        return await while_connected(connection, work().chat(request, store.load()))
 
     @app.post("/api/export/{kind}")
-    async def export(kind: ExportKind, request: RecipeRequest) -> Response:
+    async def export(kind: ExportKind, request: RecipeRequest, connection: Request) -> Response:
         """The finished part as a file. A 3MF file waits for the print check of this part."""
         ready, printing = work(), None
         if kind == "3mf":
-            checks = await check(request.recipe, store.load(), lambda *_: None)
-            printing = checks.printing
+            waiting = check(request.recipe, store.load(), lambda *_: None)
+            printing = (await while_connected(connection, waiting)).printing
         data = await ready.export(request.recipe, kind, printing)
         media_type, ending = FILE_TYPES[kind]
         name = file_name(request.recipe, ending)
@@ -358,9 +359,10 @@ def create_app(
         if not built.ok:
             reason = built.problems[0].message if built.problems else "The part can't be built."
             raise HTTPException(400, reason)
-        checks = known_checks.get(checks_key(request.recipe, store.load()))
-        html = make_report(
-            request.recipe, built, checks, request.pictures, language=request.language
+        checks = checked.known(checks_key(request.recipe, store.load()))
+        # In a thread of its own, because nobody else should wait for it.
+        html = await asyncio.to_thread(
+            make_report, request.recipe, built, checks, request.pictures, language=request.language
         )
         name = file_name(request.recipe, "-report.html")
         headers = {"Content-Disposition": f'attachment; filename="{name}"'}
@@ -369,7 +371,8 @@ def create_app(
     @app.post("/api/texts")
     def texts(request: TextsRequest) -> Texts:
         """Everything inside is English. The browser asks here for the language of its user."""
-        return Texts(texts=[translate(text, request.language) for text in request.texts])
+        translate = Translator(request.language)
+        return Texts(texts=[translate(text) for text in request.texts])
 
     @app.get("/api/settings")
     async def settings() -> SettingsView:
