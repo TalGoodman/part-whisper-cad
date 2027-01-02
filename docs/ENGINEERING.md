@@ -618,8 +618,8 @@ stay. This also holds for sizes that use such a slider in a formula:
   allowed, because it does not change the thickness of the rib.
 - When a leg of a rib is a slider of its own that may change, the slider moves too and shows the new size.
 
- A version counts only when it passes every check, needs supports only if the original does, and still
-meets every requirement that was met before. The best version goes through the complete check again, with two
+A version counts only when it passes every check, and still meets every requirement that was met before. It
+may need supports, or fall over while it is printed, only if that was already so for the original. The best version goes through the complete check again, with two
 mesh sizes. If nothing lighter passes, the app says so.
 
 Limits of the search:

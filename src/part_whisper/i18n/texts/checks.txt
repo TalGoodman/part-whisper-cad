@@ -740,9 +740,9 @@ en: There is nothing to make thinner: every size that could save weight was set 
 de: Es gibt nichts, was dünner werden könnte: Jedes Maß, das Gewicht sparen würde, haben Sie festgelegt, gehört zu einer Schraube oder hat schon den kleinsten Wert.
 he: אין מה להפוך לדק יותר: כל מידה שיכולה לחסוך משקל נקבעה על ידך, שייכת לבורג, או שהיא כבר בערך הקטן ביותר.
 
-en: No lighter version passes. {tried} versions were tried, and each of them was too weak, too thin to make, needed supports, or broke one of your requirements.
-de: Keine leichtere Version besteht die Prüfungen. {tried#Eine Version wurde|# Versionen wurden} ausprobiert, und jede war zu schwach, zu dünn für die Herstellung, brauchte Stützmaterial oder verletzte eine Ihrer Anforderungen.
-he: אף גרסה קלה יותר לא עוברת את הבדיקות. {tried#נוסתה גרסה אחת|נוסו שתי גרסאות|נוסו # גרסאות}, וכל אחת הייתה חלשה מדי, דקה מדי לייצור, דרשה תמיכות או הפרה אחת מהדרישות שלך.
+en: No lighter version passes. {tried} versions were tried, and each of them was too weak, too thin to make, needed supports, could fall over while printing, or broke one of your requirements.
+de: Keine leichtere Version besteht die Prüfungen. {tried#Eine Version wurde|# Versionen wurden} ausprobiert, und jede war zu schwach, zu dünn für die Herstellung, brauchte Stützmaterial, konnte beim Drucken umfallen oder verletzte eine Ihrer Anforderungen.
+he: אף גרסה קלה יותר לא עוברת את הבדיקות. {tried#נוסתה גרסה אחת|נוסו שתי גרסאות|נוסו # גרסאות}, וכל אחת הייתה חלשה מדי, דקה מדי לייצור, דרשה תמיכות, הייתה עלולה ליפול בזמן ההדפסה או הפרה אחת מהדרישות שלך.
 
 en: PartWhisper does not rate the strength of this kind of part, so it can't tell how much lighter it may get.
 de: PartWhisper bewertet die Festigkeit dieser Art von Teilen nicht und kann deshalb nicht sagen, wie viel leichter es werden darf.

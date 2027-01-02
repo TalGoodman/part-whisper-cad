@@ -263,7 +263,8 @@ def make_lighter(
         )
     return nothing(
         f"No lighter version passes. {search.tried} versions were tried, and each of them was too "
-        "weak, too thin to make, needed supports, or broke one of your requirements.",
+        "weak, too thin to make, needed supports, could fall over while printing, or broke one of "
+        "your requirements.",
         search.tried,
         search.passed,
     )

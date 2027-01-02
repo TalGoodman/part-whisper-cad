@@ -425,6 +425,7 @@ PLAIN_BRACKETS: list[tuple[str, dict[str, Any]]] = [
     ("Wandhalterung für 5 kg", {}),
     ("Wall bracket made of PETG for 10 kg", {"material": "PETG", "load": kilos(10)}),
     ("A wall bracket . Heavy, 20 kg", {"load": kilos(20)}),
+    ("Wall bracket. Light, up to 5 kg", {}),
     ("Wall bracket, two M4 screws, 80 mm deep, 5 kg", {"sizes": [size("depth", 80)]}),
     ("Wall bracket, 5 mm thick, 5 kg", {"sizes": [size("thickness", 5)]}),
     (
@@ -470,6 +471,10 @@ OTHER_BRACKETS: list[tuple[str, dict[str, Any]]] = [
     ("Wall bracket with an arm", {}),
     ("Wall bracket for 5 kg with M4 screws, 40 mm", {"sizes": [size("length", 40)]}),
     ("Wandwinkel für 5 kg, 2 Schrauben mit 40 mm", {"sizes": [size("length", 40)]}),
+    ("Wall bracket for 5 kg, 2 screws M4, 40 mm", {"sizes": [size("length", 40)]}),
+    ("Wandwinkel für 5 kg, 2 Schrauben M4, 40 mm", {"sizes": [size("length", 40)]}),
+    ("Light 5 kg wall bracket", {}),
+    ("Wall bracket for 5 kg. Light, 60 mm wide", {"sizes": [size("width", 60)]}),
     ("A light wall bracket for 5 kg", {}),
     ("Wall bracket, 5 kg, light weight", {}),
     ("A wall bracket for a light, 5 kg", {}),

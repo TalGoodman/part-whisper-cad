@@ -13,6 +13,7 @@ from part_whisper.checks.printing import (
     DIRECTIONS,
     Overhang,
     Stand,
+    direction_result,
     explain,
     firmer,
     look_from,
@@ -319,6 +320,12 @@ def test_falling_over_decides_only_between_equal_directions() -> None:
     assert order(falls, firm, 1.6, 1.1)
     assert order(falls, view(area=200), 1.2, 1.2)
     assert order(falls, view(area=200), None, None)
+
+
+def test_the_result_of_a_direction_says_that_the_part_could_fall_over() -> None:
+    printer = PrinterSettings()
+    assert direction_result(4, view(contact=50, brim=9), printer, None).could_fall
+    assert not direction_result(4, view(contact=300), printer, None).could_fall
 
 
 def test_another_direction_is_named_only_when_it_passes_too() -> None:

@@ -723,7 +723,8 @@ _OWN_NAME = (
 _LONG_SCREWS = re.compile(
     rf"{_SCREW}.{{0,25}}?(?:\blong\b|\blength|\blang\b|\blänge|אורך)"
     rf"|{NUMBER}\W*(?:mm|cm|in)\W+(?:(?:long|lange)\W+)?(?:M ?\d+\W+)?{_SCREW}"
-    rf"|{_SCREW}\W+(?:(?:with|of|mit|von|à)\W+)?{NUMBER}\W*(?:mm|cm|in)\b(?!\W+{_OWN_NAME})",
+    rf"|{_SCREW}\W+(?:\d\W+)?(?:M ?\d+\W+)?(?:(?:with|of|mit|von|à)\W+)?"
+    rf"{NUMBER}\W*(?:mm|cm|in)\b(?!\W+{_OWN_NAME})",
     re.IGNORECASE,
 )
 _SEVERAL = re.compile(

@@ -417,3 +417,22 @@ Not checked: the real server, a real screen reader and browsers other than Chrom
 | N2 | low | `web/src/ui/Parts.tsx` | A save that ended after the name dialog was closed could close the settings | fixed, with a test |
 | N3 | low | `web/src/ui/App.tsx` | A number that was only typed so far did not count as unsaved when the tab was closed | fixed, with a test |
 | N4 | low | `web/src/ui/Stage.tsx` | An example kept its English name over the 3D view when the user had given the same name to a part | fixed |
+
+## 2027-01-02: confirmation of the calculation side, at `7caea59`
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Goal:** check that the findings of the review at `f5ba940` are fixed, and that each new test can fail.
+- **Result:** no blocker and no high finding. M1, M2, L1, L2 and L3 are fixed. M4 was fixed for some
+  sentences only. M3 and the PDF drawing were not part of this commit.
+- **Tests:** 436 tests in 10 files, all passed. Each fix was taken out in a copy, and its test failed then.
+  3,528 texts were translated with the old and the new code, and none has more English than before.
+
+| # | Severity | Place | Finding | State |
+| --- | --- | --- | --- | --- |
+| P1 | medium | `src/part_whisper/ai/usual.py` | "2 screws M4, 40 mm" still gave a bracket that is 40 mm deep | fixed, with tests |
+| P2 | low | `src/part_whisper/checks/lighter.py` | When every lighter version could fall over, the answer named other reasons | fixed in all three languages |
+| P3 | low | `src/part_whisper/server/opened.py` | An assumption that names a standard, such as "DIN 912 screws", disappears when a part is saved | stays: "DIN" with a number can also be a promise, and none of 181 stored assumptions is affected |
+| P4 | low | `src/part_whisper/server/opened.py` | The name took the place of an empty description | fixed |
+| P5 | low | `src/part_whisper/ai/wishes.py` | "Light 5 kg wall bracket" dropped the word "light" | fixed, with tests. The word is only left out before a weight that ends its sentence |
+| P6 | low | `src/part_whisper/ai/wishes.py` | "Leicht, bis 5 kg" goes to the AI instead of our own design | stays: every sentence with "bis" does, and nothing gets wrong |
+| P7 | low | `src/part_whisper/checks/printing.py` | No test noticed when `could_fall` was always false | two tests added |

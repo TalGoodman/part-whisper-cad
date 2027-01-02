@@ -258,7 +258,7 @@ export function lighter(recipe: Recipe): LighterResult {
   const thickness = value(recipe, 'thickness')
   const locked = recipe.parameters.some((parameter) => parameter.id === 'thickness' && parameter.source === 'user')
   if (!thickness || thickness <= 4 || locked)
-    return { found: false, recipe: null, before_g, after_g: null, tried: 14, passed: 0, explanation: 'No lighter version passes. 14 versions were tried, and each of them was too weak, too thin to make, needed supports, or broke one of your requirements.', changes: [] }
+    return { found: false, recipe: null, before_g, after_g: null, tried: 14, passed: 0, explanation: 'No lighter version passes. 14 versions were tried, and each of them was too weak, too thin to make, needed supports, could fall over while printing, or broke one of your requirements.', changes: [] }
   const light = change(recipe, { thickness: 4, rib_thickness: 4 })
   return { found: true, recipe: light, before_g, after_g: build(light).weight_g, tried: 14, passed: 5, explanation: LIGHTER.replace('37 g', `${round(build(light).weight_g!, 0)} g`).replace('43 g', `${round(before_g, 0)} g`).replace('15%', `${round(100 - (100 * build(light).weight_g!) / before_g, 0)}%`), changes: [`Thickness: 4 mm instead of ${thickness} mm`, 'Rib thickness: 4 mm instead of 5 mm'] }
 }
