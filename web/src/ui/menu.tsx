@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 /** What the arrow keys reach. Buttons with the class "no-arrows" are reached with Tab only. */
 const ITEMS = ['button', 'a', 'input'].map((kind) => `.menu-panel ${kind}:not(.no-arrows)`).join()
 
-/** A button with a small panel below it. It closes by Escape, by a click elsewhere and after a choice. */
+/** A button with a small panel below it. It closes by Escape, after a choice, and by a click or the Tab key elsewhere. */
 export function Menu({ button, label, className = 'quiet', align = 'start', size = 'usual', children }: {
   button: ReactNode
   label: string
@@ -45,7 +45,13 @@ export function Menu({ button, label, className = 'quiet', align = 'start', size
   }
 
   return (
-    <div className="menu" ref={root} onKeyDown={keys}>
+    <div
+      className="menu"
+      ref={root}
+      onKeyDown={keys}
+      // Without a next element only the window lost the focus, or a button in the panel is gone.
+      onBlur={(event) => event.relatedTarget instanceof Node && !root.current?.contains(event.relatedTarget) && setOpen(false)}
+    >
       <button ref={opener} type="button" className={className} aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
         {button}
       </button>

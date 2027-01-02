@@ -341,3 +341,62 @@ brackets, and the strength at five more sizes. Not checked: a real AI and the pa
 - **Reviewed commit:** `dea590a`, compared with `d4a2d32`. It holds no code, only documents and results.
 - **Result:** ready to merge. All numbers match the result files. Five low remarks about wording, all used in
   the next pull request.
+
+## 2027-01-02: type check on Linux
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `86e2def`, compared with `dea590a`. GitHub's first run had failed in the type check.
+- **Result:** ready to merge. Stress results and the memory limit are the same in both versions. Checked
+  against the real Linux package of the mesh library: 5 errors before, 0 now.
+- One low finding: `types-linux` uses the packages of this computer, so GitHub can still find more. The
+  wording in `CONTRIBUTING.md` says so from the next pull request on.
+
+## 2027-01-02: roadmap tasks, calculation side
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `f5ba940`, compared with `dea590a`
+- **Result:** no blocker and no high finding. 4 medium and 3 low findings.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| M1 | medium | Warnings of parts in inches stay English in German and Hebrew | fixed |
+| M2 | medium | "Make it lighter" can return a part that could fall over while printing, without a word | fixed |
+| M3 | medium | The drawing leaves out a requested size that is missing in the part | fixed in the drawing |
+| M4 | medium, older | The length of the screws can become the depth of the bracket | fixed |
+| L1 | low | "A light bracket" gets the standard bracket without a word about "light" | fixed |
+| L2 | low | A parts folder that can't be read looks like an empty list | fixed |
+| L3 | low | No test compares the pictures of the features with their recipes | fixed |
+
+Checked: 960 tests, 192 builds in mm and inches, 2,400 drawn sizes, 48 runs of save and reopen, 11 files for
+3D printing read back, 800 brackets in both versions, and 14 rules broken on purpose, which the tests all
+noticed. Not checked: a real slicer, a real AI, macOS and Linux.
+
+## 2027-01-02: roadmap tasks, web interface
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `f5ba940`, compared with `dea590a`
+- **Result:** not ready to merge. No blocker, 2 high, 5 medium and 10 low findings.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| H1 | high | After a language change, undo shows the strength verdict in English | fixed |
+| H2 | high | Ctrl+S while a number is being typed says "Saved", but saves the old number | fixed |
+| M1 | medium | Closing the tab with unsaved changes asks nothing | fixed |
+| M2 | medium | Choosing a language in a second window puts back old settings, the safety factor included | fixed |
+| M3 | medium | One German sentence about bending calms instead of warns | fixed |
+| M4 | medium | The Export button leaves the window at some widths, mostly in German | fixed |
+| M5 | medium, older | Many undos and then a reload lose the part | fixed |
+| L1 | low | After the open part is deleted, nothing says that it is unsaved | fixed |
+| L2 | low, older | A reload after more than 30 steps drops an unsaved part from before a new chat part | fixed |
+| L3 | low | Names typed by the user are translated | partly fixed, the rest is in the roadmap |
+| L4 | low | A failed save loses the typed name | fixed |
+| L5 | low | The keyboard focus is lost between two dialogs | fixed |
+| L6 | low | The parts menu stays open when Tab leaves it | fixed |
+| L7 | low | "1 characters left" | fixed |
+| L8 | low | Different words for one thing in German and Hebrew | fixed |
+| L9 | low | The name of the part has no room in very narrow windows | fixed |
+| L10 | low | The tool for the guide's pictures needs English as the stored language | fixed |
+
+Checked: 232 unit tests, 43 browser tests, 14 kinds of typed numbers in each language, all German and Hebrew
+texts of the page and of the checks, two windows, a full library, and the exports right after a slider move.
+Not checked: the real server, a real screen reader and browsers other than Chromium.

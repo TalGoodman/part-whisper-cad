@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { arrowStep, useLanguage } from '../i18n/language.ts'
-import { direction as directionOf, local, say, t, type PlainKey } from '../i18n/text.ts'
+import { direction as directionOf, local, say, sayName, t, type PlainKey } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
 import { lengthText, plain, sizeText, weightText } from '../units.ts'
@@ -80,13 +80,9 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
     watch.observe(element)
     // Text is measured for the labels, so they are drawn again once the font is there.
     void document.fonts?.ready.then(() => made.draw())
-    // The controls change their height with the font, and with them the room for the part.
-    const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => made.settle()))
-    document.fonts?.addEventListener('loadingdone', settle)
     setViewer(made)
     return () => {
       watch.disconnect()
-      document.fonts?.removeEventListener('loadingdone', settle)
       made.canvas.remove()
       made.overlay.remove()
       made.dispose()
@@ -140,7 +136,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
   }, [viewer, scene])
 
   // The camera is set again for another part, another kind of view or a much larger part. Otherwise
-  // it stays where the user put it.
+  // it stays where the user put it. The viewer itself fits the part again when the free area changes.
   const shownSize = built?.result.measurements?.size
   const large = shownSize ? Math.round(Math.log(Math.hypot(...shownSize)) / Math.log(1.3)) : 0
   const layout = [mode === 'print' && direction !== null, size].join()
@@ -178,7 +174,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
   const measured = built?.result.measurements
   const problem = buildProblems.find((other) => other.level === 'error')
   const description = measured
-    ? t('stage.label', { name: { say: built.recipe.name }, size: sized(sizeText(measured.size, unit)) })
+    ? t('stage.label', { name: { name: built.recipe.name }, size: sized(sizeText(measured.size, unit)) })
     : t('stage.building')
 
   return (
@@ -187,7 +183,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
         <div className="part-facts">
           {measured && (
             <>
-              <strong dir={directionOf(say(built.recipe.name))}>{say(built.recipe.name)}</strong>
+              <strong dir={directionOf(sayName(built.recipe.name))}>{sayName(built.recipe.name)}</strong>
               <span>
                 {local(sizeText(measured.size, unit))}
                 {built.result.weight_g !== null && `, ${local(weightText(built.result.weight_g))}`}

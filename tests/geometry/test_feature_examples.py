@@ -21,6 +21,7 @@ from part_whisper.recipe.schema import (
     Recipe,
     Segment,
 )
+from tests.geometry.draw_features import DRAWN, recipes
 
 DOCS = Path(__file__).parents[2] / "docs"
 FILES = sorted((DOCS / "features").glob("*.json"))
@@ -149,3 +150,8 @@ def test_the_page_shows_every_example_as_it_is() -> None:
             assert feature in features, name
     assert sorted(linked) == NAMES
     assert sorted(file.stem for file in (DOCS / "features").glob("*.webp")) == NAMES
+
+
+def test_every_picture_shows_the_recipe_of_today() -> None:
+    """When this fails, draw them again: uv run python -m tests.geometry.draw_features"""
+    assert json.loads(DRAWN.read_text(encoding="utf-8")) == recipes()

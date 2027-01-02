@@ -241,3 +241,28 @@ patterns with texts of 4,000 characters (12 ms at most). Not checked: a real AI,
 - **Reviewed commit:** `dea590a`, compared with `d4a2d32`
 - **Result:** nothing stands against the merge. No private data, paths, keys, hidden characters or harmful
   links in the documents and the two result files.
+
+## 2027-01-02: type check on Linux
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `86e2def`, compared with `dea590a`
+- **Result:** nothing stands against the merge. The memory limit of the workers on Windows works as before,
+  also in the error case. The checks that GitHub runs are the same, and no private data was found.
+
+## 2027-01-02: roadmap tasks
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `f5ba940`, compared with `dea590a`
+- **Result:** no blocker and no high finding. 1 medium and 4 low findings.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| M1 | medium | A short text with the same sentence many times keeps the translation busy for minutes, and a report then freezes the server | fixed |
+| L1 | low | A hidden direction mark in a name or label turns sizes around | fixed |
+| L2 | low | The PDF drawing gets slow with many sizes, and the sliders wait for it | fixed |
+| L3 | low | A 3MF export starts its own full check | fixed |
+| L4 | low | Text in a part file can look like a result of ours and is translated like one | fixed in the report. A label in the page can still look like a result |
+
+Checked: 14 hostile ids, 7 wrong origins, 15 damaged files and 1,500 files for the saved parts; 6,000 names
+in 3MF and PDF; HTML in every text of page and report; built files, dependencies and private data. Not
+checked: a real AI, real slicers and PDF programs, macOS and Linux.

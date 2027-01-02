@@ -36,6 +36,8 @@ def checks() -> dict[str, tuple[list[str], Path]]:
         "licenses": ([PYTHON, "scripts/check_licenses.py"], ROOT),
         "tests": ([PYTHON, "-m", "pytest", "-q", "-n", workers, "-m", skip], ROOT),
     }
+    if sys.platform != "linux":  # GitHub runs on Linux, where other functions exist
+        found["types-linux"] = ([PYTHON, "-m", "pyright", "--pythonplatform", "Linux"], ROOT)
     if (WEB / "package.json").exists():
         found |= {
             f"web-{name}": (npm(name), WEB) for name in ("lint", "typecheck", "test", "check-build")

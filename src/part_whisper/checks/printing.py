@@ -394,6 +394,7 @@ def direction_result(
         height_mm=round(view.height, 3),
         fits_printer=fits(view, printer),
         needs_supports=view.needs_supports,
+        could_fall=view.stand.could_fall,
         strength_factor=None if factor is None else round(factor, 3),
     )
 

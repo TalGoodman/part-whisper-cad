@@ -7,8 +7,13 @@ import time
 import pytest
 
 from part_whisper.ai.describe import part_name
-from part_whisper.i18n import CatalogError, gaps, number, translate
+from part_whisper.i18n import CatalogError, Language, Translator, gaps, number, translate
 from part_whisper.i18n.catalog import PLURAL_FORMS, TRANSLATED, Entry, Hole, catalog, check, parse
+from part_whisper.i18n.engine import (  # pyright: ignore[reportPrivateUsage]
+    BUDGET,
+    LONGEST,
+    _translate,
+)
 
 LTR, AUTO, END = "\u2066", "\u2068", "\u2069"
 
@@ -114,22 +119,68 @@ def test_nothing_from_outside_can_turn_the_text_around() -> None:
     assert text.count(END) == text.count(LTR) + text.count(AUTO)
 
 
-def test_hostile_texts_take_no_time() -> None:
-    texts = [
-        "A " * 2900,
-        "1," * 2900,
-        "1 x " * 1400 + "mm",
-        "Plate, " * 700 + ".",
-        "Blade width: " * 400,
-        "{" * 3000,
-        "Added: “" * 600,
-        "holes, " * 400 + "and holes; " * 200,
-        "a " * 100_000,
-    ]
-    for text in texts:
+ENGLISH = "The bracket stands on the desk, and a cable runs behind it to the wall. "
+HOSTILE = [
+    "“a” can't be measured. " * 9 + "Zz q.",
+    "“a” can't be measured. " * 12 + "Zz q.",
+    "“a” can't be measured. " * 200,
+    "A. " * 300,
+    "Ab cd. " * 343,
+    (ENGLISH * 60)[:4000],
+    (ENGLISH * 60)[:LONGEST],
+    "A " * 1450,
+    "1," * 1450,
+    "1 x " * 740 + "mm",
+    "Plate, " * 400 + ".",
+    "with " + "a slot, " * 370,
+    "Blade width: " * 230,
+    "{" * 3000,
+    "Added: “" * 370,
+    "Not done as you asked: " + "a slot; " * 360,
+    "holes, " * 200 + "and holes; " * 100,
+    "The angle of “" + "“a” " * 700 + "” is 3°. It must lie between 1° and 2°.",
+    "a " * 100_000,
+]
+
+
+@pytest.mark.parametrize("language", TRANSLATED)
+def test_hostile_texts_take_no_time(language: Language) -> None:
+    """Each took up to minutes before there was a budget. Now about 0.03 s, measured alone."""
+    translate("The catalog is read.", language)
+    for text in HOSTILE:
         start = time.perf_counter()
-        translate(text, "he")
-        assert time.perf_counter() - start < 3, text[:20]
+        translate(text, language)
+        assert time.perf_counter() - start < 0.3, text[:40]
+
+
+@pytest.mark.parametrize("size", [LONGEST, 10_000])
+def test_a_whole_request_has_a_limit_too(size: int) -> None:
+    """The largest texts that /api/texts takes, and the largest ones that are searched at all"""
+    texts = [f"{number} {'“a” ' * size}"[:size] for number in range(100)]
+    texts += [f"“{number}” can't be measured. {'Ab cd. ' * size}"[:size] for number in range(100)]
+    write = Translator("de")
+    start = time.perf_counter()
+    done = [write(text) for text in texts]
+    assert time.perf_counter() - start < 4  # about 1 s alone
+    assert done[-1] == texts[-1]  # the budget was used up before
+
+
+def test_our_own_texts_stay_far_below_the_budget() -> None:
+    long = (
+        "It has 60.4 times the strength it needs for this load when it is printed lying on its "
+        "left side, and 3 times is wanted. Printed in another direction, it can be much weaker."
+    )
+    assert _translate(long, "de").cost < BUDGET / 5
+    write = Translator("de")
+    for _ in range(300):  # more than one report or one answer holds
+        assert write("The material is PLA, the most common plastic for 3D printing.")[:3] == "Das"
+
+
+def test_a_text_inside_a_text_is_translated_once() -> None:
+    once = "“Arm” can't be measured. The part has no load any more."
+    assert gaps(once, "de") == ()
+    assert gaps(f"“Arm” can't be measured. {once}", "de") == ()
+    assert gaps("“Arm” can't be measured. “Arm” can't be measured. Zz q.", "de") == ("Zz q",)
 
 
 def test_gaps_name_what_is_missing() -> None:
@@ -169,3 +220,22 @@ def test_whole_sentences_of_the_chat(text: str) -> None:
     """These are put together from several entries, so each piece alone proves too little."""
     for language in TRANSLATED:
         assert set(gaps(text, language)) <= {"Wheel"}, translate(text, language)
+
+
+@pytest.mark.parametrize("language", TRANSLATED)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "0.161 in is tight for an M4 screw. 0.177 in fits.",
+        "It is 1.575 in too wide.",
+        "That is 0.157 in too little.",
+        "The thinnest wall is 0.014 in. At least 0.047 in is wanted.",
+        "The thinnest wall is 0.014 in, but one printed line is already 0.016 in wide.",
+    ],
+)
+def test_a_warning_in_inches_is_translated_too(text: str, language: Language) -> None:
+    """ " in" is also a small English word, so the words that can follow the unit must be known."""
+    result = translate(text, language).replace("\u00a0", " ")
+    words = ("tight", "too", "wall", "wanted", "least", "already", "fits", " is ")
+    assert not [word for word in words if word in result], result
+    assert not gaps(text, language)

@@ -336,3 +336,166 @@ Pictures 13 to 18 show made-up results, 19 and 20 the real program.
   load. German and English are understood. A click is not affected.
 - A native speaker should read the sentences about the load, above all "לחלק עצמו מותר לשקול לכל היותר"
   and "הובן כמשקל של החלק עצמו, ולכן לא נבדק שום עומס".
+
+## 2027-01-02: findings of the security review, translation and server (roadmap R7)
+
+- Model: Opus 5.6 (claude-opus-5-6)
+- Goal: fix M1, L1, L3 and L4 of the security review of `f5ba940`. The main session asked for these
+  changes in `server/` and `recipe/schema.py`, which are its own files.
+
+### M1: a short text kept the translation busy for minutes
+
+- Every text has a budget for its search, and all texts of one request or report share a second one.
+  When it is used up, the English text stays. The costliest text of ours needs about an eighth of it.
+- A whole text stands at most once inside itself. Only as many sentences are read together as the
+  longest entry has, and one more. What was found in a text is remembered while it is searched.
+- An entry is only compared when all its fixed words stand in the text. This makes our own texts faster
+  too. The longest text that is searched has 3,000 characters now, before 6,000.
+- The report is written in a thread, so other requests go on.
+
+| Text, in German, measured alone | Before | After |
+| --- | --- | --- |
+| "“a” can't be measured. " 9 times and "Zz q." | 2.7 s | 0.012 s |
+| The same 12 times | 49 s (142 s in the review) | 0.002 s |
+| "A. " up to 900 characters | 10 s | 0.001 s |
+| "Ab cd. " up to 2,400 characters | 14 s | 0.001 s |
+| English text of 4,000 characters | 0.4 s | not searched |
+| Worst of about 7,200 texts built from our own entries, up to 3,000 characters | not measured | 0.030 s |
+| 200 hostile texts in one request | not measured | about 0.5 s |
+
+- 1,036 texts that the old engine had translated in the tests were translated again. All are the same,
+  except for 6 hostile ones that are now too long or over the budget.
+
+### L1: hidden signs that turn a text around
+
+- `recipe/schema.py` takes U+202A to U+202E and U+2066 to U+2069 out of every free text of a recipe.
+  Hebrew text and other signs stay. A text of nothing but such signs becomes "-", so a stored part with
+  one still opens.
+
+### L3: a 3MF file started a check of its own
+
+- Requests for the same part and settings wait for the same check (`server/shared.py`). It goes on while
+  anybody waits, and stops when nobody does, also when the browser that wanted the 3MF file is gone.
+
+### L4: an assumption that looks like a result
+
+- `server/opened.py` cuts promises and copied results out of the name, the description and the
+  assumptions. It works when a part is saved, when a stored one is read, and for the report.
+- The catalog keeps texts of a recipe apart from results (`[about]`, `[assumption]`). The report never
+  translates a text of a recipe with the words of a result. Our own assumptions stay and are translated.
+
+## 2027-01-02: findings of the interface review
+
+Model: Opus 5.6 (`claude-opus-5-6`). Goal: fix two high, five medium and ten low findings of a review
+of `roadmap-1` (f5ba940), and one point of the security review.
+
+### Fixed
+
+| Finding | What happens now |
+| --- | --- |
+| H1 English verdict after a change of the language and an undo | The texts of all kept results are fetched too. After the change the app looks again for answers that arrived in the meantime |
+| H2 Ctrl+S saved the old number | The field hands over its number first and keeps the focus. A click on Export or Report already did that, and now a test proves it |
+| M1 Closing the tab | The browser asks, but only while something is not saved |
+| M2 A second window put back old settings | A choice of the language reads the settings first and changes only the language. The open settings dialog takes over newer values, except in fields that were already changed |
+| M3 German sentence about the material | Corrected |
+| M4, L9 Header too wide, name not readable | Only the name gives way. Up to 1440 px "Not saved" stands below the name. Up to 480 px the name and "Save" have a row of their own |
+| M5, L2 Steps lost after a reload | 30 steps around the current one are kept, and the newest step of every unsaved part. The limit of 100 steps while working follows the same rule |
+| L1 Deleted part that is still open | It counts as not saved. Bringing it back restores the old state |
+| L3 Names of the user were translated | See below |
+| L4, L5, L6 Dialogs and menu | A failed save keeps the dialog and the name. The focus goes into the next dialog. The list of parts closes when Tab leaves it |
+| L7 "1 characters left" | Plural forms in all three languages |
+| L8 One word for one thing | Hebrew "נחיר" and "תוכנת החיתוך", German "Druckbett" |
+| L10 `tools/guide.ts` | Stops at the start with a clear message when another language is set or nothing answers |
+| Security: words of the user sent to `/api/texts` | Own chat messages and typed names are left out, also in the notes of the undo button |
+
+### L3: what is still open
+
+A saved part does not say who wrote its name. This browser now remembers the names that were typed and
+leaves them alone, and a part called "Save" is never taken for the button. These cases remain:
+
+- Another browser, or cleared browser data: "Hook" is shown as "Haken" again.
+- The report: the server translates the name.
+- A name that was given in the chat, or typed before this change.
+
+A full solution needs a mark in the saved file and in the request for the report, which are in
+`server/parts.py`, `server/models.py` and `server/report.py`. Those belong to the main session.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `tests/i18n`, `tests/server`, `tests/export`, `tests/ai`, `tests/recipe` | 2,970 passed, 1 failed, 9 known gaps of `ai`. The failure was a wrong expectation in a new test |
+| After its correction: `tests/i18n`, `tests/server`, `tests/worker`, `tests/test_gallery.py` | 282 passed |
+| Ruff, Pyright, private data | passed |
+| Pyright for Linux | 2 errors, see below |
+| Messages between browser and server (`web/openapi.json`) | written again, no difference |
+| `tests/checks`, `tests/geometry`, browser tests, the real CAD workers | not run |
+
+### Open
+
+- A promise is also cut out of a name that the user typed: "Strong hook" is saved as "Hook", and a name
+  that is only a promise as "Part". The open window still shows the old name until the part is opened
+  again. "Breakfast tray" was hit by the old rule for "break", so that rule in `ai/wording.py` is a little
+  narrower now.
+- `POST /api/texts` does not know where a text comes from. So the label of a slider that reads
+  "Looks OK" is still translated in the browser. Names, descriptions and assumptions are clean before they
+  get there. A mark for each text would need a change in `web/`.
+- The hidden signs in the titles of the report's pictures are not touched, because the browser writes them.
+- Pyright for Linux reports two errors in `worker/limits.py`. That file is the same as in `f5ba940`.
+
+| Vitest | 252 passed, 20 of them new |
+| Browser tests | 70 passed in the last run, 11 of them new (`review.spec.ts`). The run before had 69 passed and 1 failed, see below |
+| `tests/i18n`, `tests/server` | 173 passed |
+| Ruff, Pyright, ESLint, web types, private data, committed build | passed |
+| The faults of H1 (both ways), M5 with L2, and the sent messages put back on purpose | the new tests failed each time |
+
+11 comparison pictures were renewed and looked at: ten of narrow windows, where the header now has two
+rows, and `slider`, where "Not saved" stands below the name.
+
+### Open
+
+- The picture "the whole window in the dark" fails now and then. The part stands a few pixels elsewhere.
+  Found and fixed in the next section.
+- "in en, the main flow" failed once. Two moves of a slider within 1.2 seconds are one step, and the
+  test was sometimes that quick. It now waits between them.
+- The Hebrew words of L8 are my choice. A native speaker who prints should confirm them.
+
+## 2027-01-02: the part sometimes stood a few pixels off
+
+Model: Opus 5.6 (`claude-opus-5-6`). Goal: find out why the picture "the whole window in the dark"
+fails now and then, and fix the cause.
+
+### Cause
+
+- The guess about the controls was wrong. They were 99 px high in all 30 logged runs.
+- While the program starts, a bar stands above the 3D view. In 29 runs the view had already grown from
+  633 to 671 px when the camera was set. In one run the camera came first and stayed fitted to the
+  smaller view, because a new size of the view never fitted the part again.
+- Proof: when the message about the new size is delayed on purpose, it happens every time. The old code
+  then differs by 6,675 pixels, the same number as in the random failure.
+- A user met this at the start, and also after changing the size of the window.
+
+### Fix
+
+- `view3d/viewer.ts` fits the part again whenever the free area changes: the window, the bar, or the
+  controls over the picture. It keeps the chosen direction, also while the camera is still moving.
+- Once the user has turned or zoomed the part, it stays as it is.
+- The old extra step for late fonts is gone. Late fonts change the height of the controls, and that is
+  covered now.
+- New behavior: the views with a text strip, such as "Stress", show the part a little smaller than
+  "Part", because there is less free room.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `camera.spec.ts`, 4 new tests | with the old code 2 failed (bar at the start, window grows) and 2 passed (late fonts, view chosen by the user). With the fix all passed |
+| All picture and camera tests, 10 times | 190 of 190 passed |
+| All browser tests, once | 74 passed |
+| Vitest, ESLint, web types, committed build | 252 passed, others passed |
+| Python tests | not run, no Python file changed |
+
+11 comparison pictures were renewed and looked at: `view-stress`, `view-bending`, `view-printing`,
+`view-cut`, `view-compare`, and for German and Hebrew `narrow`, `narrow-results` and
+`narrow-results-more`. The narrow ones now show the part exactly as the English one does. Before, it was
+too large there and its dimensions reached into the controls.

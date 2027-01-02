@@ -110,6 +110,8 @@ for (const to of ['en', 'de', 'he'] as const) {
       })
 
       await test.step('a number with a comma and one with a point', async () => {
+        // Moves of the same slider within 1.2 seconds are one step, and this has to be another one.
+        await page.waitForTimeout(1300)
         for (const typed of ['70,5', '71.5']) {
           await field.fill(typed)
           await field.press('Enter')

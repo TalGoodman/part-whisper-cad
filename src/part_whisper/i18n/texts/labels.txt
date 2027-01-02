@@ -2026,7 +2026,7 @@ en: Brackets
 de: Winkel
 he: זוויות
 
-[sentence]
+[about]
 
 # ---- what the examples are for
 
@@ -2078,6 +2078,7 @@ en: A wall bracket holding {load}, with two {screw:code} screw holes, 3D-printab
 de: Ein Wandwinkel, der {load} trägt, mit zwei Löchern für {screw}-Schrauben, 3D-druckbar ohne Stützmaterial.
 he: זווית לקיר שמחזיקה {load}, עם שני חורים לבורגי {screw}, להדפסת תלת־ממד בלי תמיכות.
 
+[assumption]
 # ---- assumptions of the examples
 
 en: The shelf is {wide} wide and {deep} deep.
@@ -2262,6 +2263,7 @@ en: Both sides of the angle have the same length.
 de: Beide Seiten des Winkels sind gleich lang.
 he: שני הצדדים של הזווית באותו אורך.
 
+[sentence]
 # ---- the recorded chat
 
 en: A wall bracket holding {load}, with two {screw:code} screw holes, 3D-printable without supports

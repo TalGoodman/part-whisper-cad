@@ -63,7 +63,7 @@ export const he: Texts = {
   export: 'ייצוא',
   'export.part': 'ייצוא החלק',
   'export.3mf': 'להדפסת תלת־ממד. החלק כבר מונח בכיוון הנכון.',
-  'export.stl': 'להדפסת תלת־ממד. לפתיחה בתוכנת החיתוך (slicer) שלך.',
+  'export.stl': 'להדפסת תלת־ממד. לפתיחה בתוכנת החיתוך (Slicer) שלך.',
   'export.step': 'הצורה המדויקת, לתוכנות CAD ולבתי מלאכה.',
   'export.pdfName': 'שרטוט PDF',
   'export.pdf': 'עמוד אחד להדפסה, עם שלושה מבטים והמידות.',
@@ -167,7 +167,7 @@ export const he: Texts = {
   'chat.describeExample': 'זווית לקיר שמחזיקה \u20665\u00a0kg\u2069, עם שני חורים לבורגי M4',
   'chat.sayExample': 'להעמיק את המדף ב־\u206610\u00a0mm\u2069',
   'chat.send': 'שליחה',
-  'chat.left': 'נותרו {count} תווים',
+  'chat.left': '{count#נותר תו אחד|נותרו שני תווים|נותרו # תווים}',
 
   // The sliders
   'source.user': 'לפי דבריך',

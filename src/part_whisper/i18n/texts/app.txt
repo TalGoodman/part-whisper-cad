@@ -64,6 +64,10 @@ en: The file {file:raw} is too large, so this part is not shown.
 de: Die Datei {file} ist zu groß, deshalb wird dieses Teil nicht angezeigt.
 he: הקובץ {file} גדול מדי, ולכן החלק הזה לא מוצג.
 
+en: The folder with your parts can't be read.
+de: Der Ordner mit Ihren Teilen lässt sich nicht lesen.
+he: אי אפשר לקרוא את התיקייה עם החלקים שלך.
+
 en: The file {file:raw} can't be read, so this part is not shown.
 de: Die Datei {file} lässt sich nicht lesen, deshalb wird dieses Teil nicht angezeigt.
 he: אי אפשר לקרוא את הקובץ {file}, ולכן החלק הזה לא מוצג.

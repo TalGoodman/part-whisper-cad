@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { arrowStep, useLanguage } from '../i18n/language.ts'
 import { say, t, tell } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
-import { currentWork, isUnsaved } from '../state/library.ts'
+import { currentWork, isUnsaved, unsavedSteps } from '../state/library.ts'
 import { partIsCurrent } from '../state/session.ts'
 import type { ViewMode } from '../view3d/viewer.ts'
 import { Chat } from './Chat.tsx'
 import { FeedbackDialog } from './FeedbackDialog.tsx'
+import { handOver } from './handover.ts'
 import { Header } from './Header.tsx'
 import { Icon } from './icons.tsx'
 import { Rich } from './rich.tsx'
@@ -27,12 +28,17 @@ export function App() {
   useLanguage()
   const session = useSession()
   const state = useSessionState()
-  const { live, server, notice, chat, buildProblems, steps, at } = state
+  const { live, server, notice, chat, buildProblems, steps, at, works } = state
   const [panel, setPanel] = useState<Panel>('adjust')
   const [mode, setMode] = useState<ViewMode>('normal')
   const [active, setActive] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'settings' | 'feedback' | Naming | null>(null)
   const closeDialog = useCallback(() => setDialog(null), [])
+  // Another window may have changed them. Without an answer the dialog shows what is known.
+  const openSettings = useCallback(() => {
+    setDialog('settings')
+    void session.refreshSettings().catch(() => undefined)
+  }, [session])
 
   // What the last answer changed stays marked until the next step, or until it is undone.
   const [changed, changedWishes] = useMemo(() => {
@@ -59,6 +65,7 @@ export function App() {
       if (key === 's' && !event.shiftKey && !event.altKey) {
         // The browser would save this page, which is never what somebody wants here.
         event.preventDefault()
+        if (!inDialog) handOver()
         const now = session.getState()
         if (!inDialog && (isUnsaved(now) || !currentWork(now)?.saved)) void session.save()
         return
@@ -75,6 +82,15 @@ export function App() {
     return () => window.removeEventListener('keydown', keys)
   }, [session])
 
+  // The browser asks in its own words. It is only told when something would really be lost.
+  const wouldLose = useMemo(() => unsavedSteps({ steps, at, works }).length > 0, [steps, at, works])
+  useEffect(() => {
+    if (!wouldLose) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [wouldLose])
+
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => session.notify(null), 5000)
@@ -89,7 +105,7 @@ export function App() {
 
   return (
     <div className="app" data-panel={panel}>
-      <Header onSettings={() => setDialog('settings')} onFeedback={() => setDialog('feedback')} onNaming={setDialog} />
+      <Header onSettings={openSettings} onFeedback={() => setDialog('feedback')} onNaming={setDialog} />
       {server !== 'ready' && (
         <p className={`server ${server}`} role="status">
           <Icon name={server === 'lost' ? 'warning' : 'wait'} size={16} />
@@ -128,7 +144,7 @@ export function App() {
         ))}
       </div>
       <div className="panel-chat" id="panel-chat">
-        <Chat onSettings={() => setDialog('settings')} />
+        <Chat onSettings={openSettings} />
       </div>
       <div className="side">
         <SummaryStrip onOpen={() => setPanel('results')} />

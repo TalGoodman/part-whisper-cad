@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { pictureAddress } from '../api/client.ts'
 import type { SavedPartInfo } from '../api/schema.ts'
-import { direction, local, say, t, unmarked } from '../i18n/text.ts'
+import { direction, local, say, sayName, t, unmarked } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
 import { currentWork, isUnsaved, matches } from '../state/library.ts'
 import { dateText, sizeText } from '../units.ts'
@@ -27,7 +27,7 @@ export function PartsMenu({ onNaming }: { onNaming: (what: Naming) => void }) {
           <span className="picker-text">
             <span className="picker-name">
               {isExample && <span className="picker-kind">{t('parts.example')}</span>}
-              <bdi>{live ? say(isExample ? example.info.name : live.name) : t('parts.title')}</bdi>
+              <bdi>{live ? (isExample ? say(example.info.name) : sayName(live.name)) : t('parts.title')}</bdi>
             </span>
             {unsaved && (
               <span className="picker-state">
@@ -69,6 +69,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
   const session = useSession()
   const state = useSessionState()
   const { examples, example, library, libraryProblem, deleted, live } = state
+  const openName = live ? sayName(live.name) : ''
   const [typed, setTyped] = useState('')
   const saved = currentWork(state)?.saved ?? null
   /** What gets the keyboard focus once it is there, because the button before it is gone. */
@@ -98,7 +99,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
       {live && (
         <section className="parts-now" aria-labelledby="parts-now">
           <h3 id="parts-now">{t('parts.now')}</h3>
-          <p dir={direction(say(live.name))}>{say(live.name)}</p>
+          <p dir={direction(openName)}>{openName}</p>
           <div className="parts-actions">
             <button
               type="button"
@@ -155,7 +156,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
             {rows.map((part) =>
               gone.has(part.id) ? (
                 <li key={part.id} className="part-gone">
-                  <span>{t('parts.deleted', { name: { say: part.name } })}</span>
+                  <span>{t('parts.deleted', { name: { name: part.name } })}</span>
                   <button
                     type="button"
                     id={`part-undo-${part.id}`}
@@ -172,7 +173,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
                   <button type="button" id={`part-open-${part.id}`} className="part-open" aria-current={saved?.id === part.id} onClick={() => open('saved', part.id)}>
                     <PartPicture part={part} />
                     <span className="part-text">
-                      <strong dir={direction(say(part.name))}>{say(part.name)}</strong>
+                      <strong dir={direction(sayName(part.name))}>{sayName(part.name)}</strong>
                       <span className="one-line" dir={direction(say(part.description))} title={say(part.description)}>
                         {say(part.description)}
                       </span>
@@ -185,7 +186,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
                   <button
                     type="button"
                     className="quiet icon-only no-arrows"
-                    aria-label={t('parts.delete', { name: { say: part.name } })}
+                    aria-label={t('parts.delete', { name: { name: part.name } })}
                     title={t('delete')}
                     onClick={() => {
                       next.current = `part-undo-${part.id}`
@@ -236,7 +237,7 @@ function PartsList({ close, onNaming }: { close: () => void; onNaming: (what: Na
 }
 
 /** Somebody may look for the words on the page or for the ones in the file. */
-const inBoth = ({ name, description }: Pick<SavedPartInfo, 'name' | 'description'>) => ({ name: `${say(name)} ${name}`, description: `${say(description)} ${description}` })
+const inBoth = ({ name, description }: Pick<SavedPartInfo, 'name' | 'description'>) => ({ name: `${sayName(name)} ${name}`, description: `${say(description)} ${description}` })
 
 function PartPicture({ part }: { part: SavedPartInfo }) {
   const [broken, setBroken] = useState(false)
@@ -250,9 +251,9 @@ function PartPicture({ part }: { part: SavedPartInfo }) {
 /** Asks for the name, for the same saved part or for a new one. */
 export function NameDialog({ what, onClose }: { what: Naming; onClose: () => void }) {
   const session = useSession()
-  const { steps, at, saving } = useSessionState()
-  const before = steps[at]?.recipe.name ?? ''
-  const [name, setName] = useState(() => unmarked(say(before)))
+  const { steps, at, saving, saveProblem } = useSessionState()
+  const before = unmarked(sayName(steps[at]?.recipe.name ?? ''))
+  const [name, setName] = useState(before)
   const field = useRef<HTMLInputElement>(null)
   const help = useId()
   useEffect(() => field.current?.select(), [])
@@ -262,10 +263,17 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
     const text = name.trim()
     if (!text || saving) return
     // A name of ours that was only translated for the page stays the same name.
-    void session.save({ name: text === unmarked(say(before)) ? before : text, asNew: copy }).then(onClose)
+    void session.save({ ...(text === before ? {} : { name: text }), asNew: copy }).then((saved) => {
+      // After a problem the name that was typed stays here. A question about another window knows it too.
+      if (saved || session.getState().conflict) onClose()
+    })
+  }
+  const close = () => {
+    session.closeSaveProblem()
+    onClose()
   }
   return (
-    <Dialog title={copy ? t('saveAsNew') : t('changeName')} onClose={onClose}>
+    <Dialog title={copy ? t('saveAsNew') : t('changeName')} onClose={close}>
       <form onSubmit={save}>
         <div className="stacked">
           <label htmlFor={`${help}-name`}>{t('name')}</label>
@@ -274,8 +282,16 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
             {copy ? t('name.copyHelp') : t('name.help')}
           </p>
         </div>
+        {saveProblem !== null && (
+          <p className="banner warn" role="alert">
+            <Icon name="warning" size={18} />{' '}
+            <span>
+              <strong>{t('save.failed')}.</strong> {say(saveProblem)}
+            </span>
+          </p>
+        )}
         <p className="buttons end">
-          <button type="button" onClick={onClose}>
+          <button type="button" onClick={close}>
             {t('cancel')}
           </button>
           <button type="submit" className="main" disabled={!name.trim() || saving}>
@@ -287,13 +303,16 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
   )
 }
 
-/** Questions and problems around saving. At most one is open at a time. */
+/**
+ * Questions and problems around saving. At most one is open at a time. Each one has a key, so that the
+ * keyboard focus goes into the next one.
+ */
 export function SaveDialogs() {
   const session = useSession()
   const { leaving, conflict, saveProblem, saving } = useSessionState()
   if (saveProblem !== null)
     return (
-      <Dialog title={t('save.failed')} onClose={() => session.closeSaveProblem()}>
+      <Dialog key="problem" title={t('save.failed')} onClose={() => session.closeSaveProblem()}>
         <p className="banner warn">
           <Icon name="warning" size={18} /> <span>{say(saveProblem)}</span>
         </p>
@@ -307,8 +326,8 @@ export function SaveDialogs() {
     )
   if (conflict)
     return (
-      <Dialog title={t('save.otherWindow')} onClose={() => void session.resolve('cancel')}>
-        <p>{t('save.otherWindowText', { name: { say: conflict.name } })}</p>
+      <Dialog key="conflict" title={t('save.otherWindow')} onClose={() => void session.resolve('cancel')}>
+        <p>{t('save.otherWindowText', { name: { name: conflict.name } })}</p>
         <p>{t('save.keepBothText')}</p>
         <p className="buttons end">
           <button type="button" onClick={() => void session.resolve('cancel')}>
@@ -326,13 +345,13 @@ export function SaveDialogs() {
   if (leaving) {
     const several = leaving.names.length > 1
     return (
-      <Dialog title={t('leave.title')} onClose={() => void session.leave('stay')}>
-        {several ? <p>{t('leave.several')}</p> : <p>{t('leave.one', { name: { say: leaving.names[0] ?? '' } })} {t('leave.warning')}</p>}
+      <Dialog key="leaving" title={t('leave.title')} onClose={() => void session.leave('stay')}>
+        {several ? <p>{t('leave.several')}</p> : <p>{t('leave.one', { name: { name: leaving.names[0]! } })} {t('leave.warning')}</p>}
         {several && (
           <>
             <ul>
               {leaving.names.map((name, i) => (
-                <li key={i} dir={direction(say(name))}>{say(name)}</li>
+                <li key={i} dir={direction(sayName(name))}>{sayName(name)}</li>
               ))}
             </ul>
             <p>{t('leave.warning')}</p>

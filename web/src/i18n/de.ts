@@ -274,7 +274,7 @@ export const de: Texts = {
   'beside.cardName': 'Bankkarte',
   'beside.batteryName': 'AA-Batterie',
   grid: '1 Kästchen = {step}',
-  'grid.bed': 'Druckplatte {bed}, 1 Kästchen = {step}',
+  'grid.bed': 'Druckbett {bed}, 1 Kästchen = {step}',
   cut: 'Schnitt',
   'cut.position': 'Lage des Schnitts',
   'cut.flip': 'Andere Seite',

@@ -379,6 +379,7 @@ en: The AI service reported an error (code {code}). Try again later.
 de: Der KI-Dienst hat einen Fehler gemeldet (Code {code}). Versuchen Sie es später noch einmal.
 he: התקבלה שגיאה משירות ה־AI (קוד {code}). אפשר לנסות שוב מאוחר יותר.
 
+[about]
 # ---- the sentence about a finished part
 
 en: {name:label}, {size}, {what:clause+}.
@@ -409,6 +410,7 @@ en: {name:label}.
 de: {name}.
 he: {name}.
 
+[assumption]
 # ---- assumptions of our own code
 
 en: The material is PLA, the most common plastic for 3D printing.

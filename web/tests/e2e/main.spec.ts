@@ -11,6 +11,16 @@ test('the first start shows a checked example without any AI', async ({ app, pag
   await expect(page.getByText('Describing your own part needs an AI')).toBeVisible()
 })
 
+test('the results stay readable under the mouse', async ({ app, page }) => {
+  await app.checked()
+  const cover = page.locator('.summary button')
+  await cover.hover()
+  // The button lies over the text. With a background of its own, it would hide the strength.
+  await expect(cover).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await cover.click()
+  await expect(page.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('every example can be opened', async ({ app, page }) => {
   await page.getByRole('button', { name: /^Open a part/ }).click()
   const names = await page.getByRole('region', { name: 'Examples' }).locator('strong').allTextContents()
