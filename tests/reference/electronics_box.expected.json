@@ -1,0 +1,37 @@
+{
+  "volume_mm3": 24790.994,
+  "area_mm2": 25717.608,
+  "size": [
+    80.0,
+    60.0,
+    30.0
+  ],
+  "box_min": [
+    -40.0,
+    -30.0,
+    0.0
+  ],
+  "center_of_mass": [
+    -0.1719,
+    0.2284,
+    9.9961
+  ],
+  "holes": [
+    {
+      "feature": "posts",
+      "count": 4,
+      "diameter": 2.5
+    }
+  ],
+  "parameters": {
+    "length": 80,
+    "width": 60,
+    "height": 30,
+    "wall": 2,
+    "corner_radius": 3,
+    "post_diameter": 6,
+    "post_height": 5,
+    "post_inset": 9,
+    "cable_width": 12
+  }
+}

@@ -1,0 +1,307 @@
+{
+ "info": {
+  "id": "shelf_support",
+  "name": "Shelf support",
+  "category": "Brackets",
+  "description": "A support for a 200 mm deep shelf, holding 10 kg, with two M5 screws for the wall.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Shelf support",
+  "summary": "A long arm under the shelf with a large side web and two holes for wall screws.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "depth",
+    "label": "Arm length",
+    "value": 180,
+    "unit": "mm",
+    "min": 100,
+    "max": 210,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "y"
+    }
+   },
+   {
+    "id": "height",
+    "label": "Height",
+    "value": 120,
+    "unit": "mm",
+    "min": 90,
+    "max": 200,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "z"
+    }
+   },
+   {
+    "id": "width",
+    "label": "Width",
+    "value": 40,
+    "unit": "mm",
+    "min": 34,
+    "max": 60,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "x"
+    }
+   },
+   {
+    "id": "thickness",
+    "label": "Thickness",
+    "value": 8,
+    "unit": "mm",
+    "min": 5,
+    "max": 14,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_2",
+      "body.edge_4"
+     ]
+    }
+   },
+   {
+    "id": "web",
+    "label": "Web thickness",
+    "value": 6,
+    "unit": "mm",
+    "min": 3,
+    "max": 8,
+    "step": 0.5,
+    "group": "Web",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "web_plate.side_low",
+      "web_plate.side_high"
+     ]
+    }
+   },
+   {
+    "id": "hole_diameter",
+    "label": "Wall screw hole",
+    "value": 5.5,
+    "unit": "mm",
+    "min": 5.3,
+    "max": 5.8,
+    "step": 0.1,
+    "group": "Screws",
+    "source": "standard",
+    "measure": {
+     "kind": "diameter",
+     "feature": "wall_holes"
+    }
+   },
+   {
+    "id": "lower_hole",
+    "label": "Lower hole to lower end",
+    "value": 18,
+    "unit": "mm",
+    "min": 12,
+    "max": 25,
+    "step": 1,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "to_face",
+     "feature": "wall_holes",
+     "position": 1,
+     "face": "body.edge_6"
+    }
+   },
+   {
+    "id": "upper_hole",
+    "label": "Upper hole to top",
+    "value": 35,
+    "unit": "mm",
+    "min": 30,
+    "max": 42,
+    "step": 1,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "to_face",
+     "feature": "wall_holes",
+     "position": 2,
+     "face": "body.edge_2"
+    }
+   },
+   {
+    "id": "shelf_hole",
+    "label": "Shelf screw hole",
+    "value": 4.5,
+    "unit": "mm",
+    "min": 3.5,
+    "max": 5,
+    "step": 0.1,
+    "group": "Screws",
+    "source": "assumed",
+    "measure": {
+     "kind": "diameter",
+     "feature": "shelf_holes"
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "yz",
+    "length": "width",
+    "offset": "-width / 2",
+    "outline": {
+     "start": [
+      0,
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        0,
+        "height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-depth",
+        "height"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-depth",
+        "height - thickness"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-thickness",
+        "height - thickness"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-thickness",
+        0
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "web_plate",
+    "type": "rib",
+    "between": [
+     "body.edge_4",
+     "body.edge_5"
+    ],
+    "legs": [
+     "depth - thickness - 10",
+     "height - thickness - 5"
+    ],
+    "thickness": "web",
+    "offset": "web / 2 - width / 2"
+   },
+   {
+    "id": "front_corners",
+    "type": "chamfer",
+    "edges": [
+     {
+      "kind": "between",
+      "faces": [
+       "body.edge_3",
+       "body.end"
+      ]
+     }
+    ],
+    "size": 4
+   },
+   {
+    "id": "wall_holes",
+    "type": "hole",
+    "on": "body.edge_1",
+    "at": [
+     [
+      "web / 2",
+      "lower_hole - height / 2"
+     ],
+     [
+      "web / 2",
+      "height / 2 - upper_hole"
+     ]
+    ],
+    "diameter": "hole_diameter",
+    "depth": "thickness + 1",
+    "for_screw": "M5"
+   },
+   {
+    "id": "shelf_holes",
+    "type": "hole",
+    "on": "body.edge_2",
+    "at": [
+     [
+      "web / 2",
+      "-depth * 0.3"
+     ]
+    ],
+    "diameter": "shelf_hole",
+    "depth": "thickness + 1"
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_1"
+   ],
+   "load": [
+    "body.edge_2"
+   ]
+  },
+  "requirements": {
+   "load": {
+    "said": "holding 10 kg",
+    "mass_kg": 10,
+    "area": "outer_third",
+    "constant": true,
+    "source": "user"
+   },
+   "screws": [
+    {
+     "said": "two M5 screws for the wall",
+     "size": "M5",
+     "count": 2,
+     "holes": [
+      "wall_holes"
+     ]
+    }
+   ],
+   "no_supports": true,
+   "material": "PETG"
+  },
+  "assumptions": [
+   "One support holds the full 10 kg alone.",
+   "The arm is 180 mm long, so it ends 20 mm before the front of the shelf.",
+   "The material is PETG."
+  ]
+ }
+}

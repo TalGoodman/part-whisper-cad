@@ -1,0 +1,31 @@
+{
+  "info": {"id": "electronics_box", "name": "Open electronics box", "category": "Boxes", "description": "An open box for a small circuit board, 80 x 60 x 30 mm outside, with four posts, a cable opening and a field for a label.", "has_recorded_chat": false},
+  "recipe": {
+    "schema_version": 1,
+    "name": "Open electronics box",
+    "summary": "A box without a lid, with four screw posts, a cable opening and a label area.",
+    "display_unit": "mm",
+    "parameters": [
+      {"id": "length", "label": "Length", "value": 80, "min": 50, "max": 180, "step": 1, "group": "Size", "source": "user", "measure": {"kind": "size", "axis": "x"}},
+      {"id": "width", "label": "Width", "value": 60, "min": 40, "max": 150, "step": 1, "group": "Size", "source": "user", "measure": {"kind": "size", "axis": "y"}},
+      {"id": "height", "label": "Height", "value": 30, "min": 20, "max": 100, "step": 1, "group": "Size", "source": "user", "measure": {"kind": "size", "axis": "z"}},
+      {"id": "wall", "label": "Wall thickness", "value": 2, "min": 1.2, "max": 5, "step": 0.1, "group": "Size", "source": "assumed", "measure": {"kind": "distance", "between": ["body.bottom", "shell.inner_bottom"]}},
+      {"id": "corner_radius", "label": "Corner rounding", "value": 3, "min": 0.5, "max": 10, "step": 0.5, "group": "Edges", "source": "assumed", "measure": {"kind": "radius", "feature": "corners"}},
+      {"id": "post_diameter", "label": "Post diameter", "value": 6, "min": 5, "max": 9, "step": 0.5, "group": "Posts", "source": "assumed", "measure": {"kind": "diameter", "feature": "posts"}},
+      {"id": "post_height", "label": "Post height", "value": 5, "min": 3, "max": 10, "step": 0.5, "group": "Posts", "source": "assumed", "measure": {"kind": "distance", "between": ["shell.inner_bottom", "posts.top"]}},
+      {"id": "post_inset", "label": "Post to outer edge", "value": 9, "min": 8, "max": 15, "step": 0.5, "group": "Posts", "source": "assumed", "measure": {"kind": "to_face", "feature": "posts", "position": 1, "face": "body.left"}},
+      {"id": "cable_width", "label": "Cable opening", "value": 12, "min": 6, "max": 20, "step": 0.5, "group": "Openings", "source": "assumed", "measure": {"kind": "extent", "feature": "cable_opening", "direction": "length"}}
+    ],
+    "features": [
+      {"id": "body", "type": "block", "size": ["length", "width", "height"]},
+      {"id": "corners", "type": "fillet", "edges": [{"kind": "along", "feature": "body", "axis": "z"}], "radius": "corner_radius"},
+      {"id": "shell", "type": "hollow", "wall": "wall", "open": ["body.top"]},
+      {"id": "posts", "type": "boss", "on": "shell.inner_bottom", "at": [["post_inset - length / 2", "post_inset - width / 2"], ["length / 2 - post_inset", "post_inset - width / 2"], ["length / 2 - post_inset", "width / 2 - post_inset"], ["post_inset - length / 2", "width / 2 - post_inset"]], "diameter": "post_diameter", "height": "post_height", "hole_diameter": 2.5, "hole_depth": "post_height"},
+      {"id": "cable_opening", "type": "slot", "on": "body.right", "length": "cable_width", "width": 5, "depth": "wall + 1"},
+      {"id": "label_area", "type": "pocket", "on": "body.front", "size": [30, 8], "corner_radius": 1, "depth": "wall * 0.4"}
+    ],
+    "faces": {"fixed": ["body.bottom"], "load": []},
+    "requirements": {"no_supports": true, "material": "PETG", "material_source": "assumed"},
+    "assumptions": ["The material is PETG.", "The posts take M3 self-tapping screws.", "The box has no lid."]
+  }
+}

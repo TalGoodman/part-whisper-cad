@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Anonymous feedback for PartWhisper</title>
+    <link rel="stylesheet" href="/page.css" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <script src="/page.js" type="module"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Tell us what you think about PartWhisper</h1>
+      <p>You need no account, and we don't learn who you are. We can't write back either. If you want an answer, please use <a href="https://github.com/TalGoodman/part-whisper-cad/issues/new/choose">GitHub</a>.</p>
+
+      <noscript><p class="note">This form needs JavaScript for the check against bots. Without it, please use GitHub.</p></noscript>
+      <p class="note" id="closed" hidden>This form is not open at the moment. Please use GitHub.</p>
+
+      <form id="form" hidden>
+        <fieldset>
+          <legend>What is it about?</legend>
+          <label><input type="radio" name="type" value="problem" checked /> A problem</label>
+          <label><input type="radio" name="type" value="idea" /> An idea</label>
+          <label><input type="radio" name="type" value="other" /> Something else</label>
+        </fieldset>
+        <label for="message">Your message</label>
+        <textarea id="message" name="message" rows="9" maxlength="2000" required aria-describedby="hint"></textarea>
+        <p id="hint" class="hint"><span id="length">0</span> of 2000 characters. Please leave out names, addresses and other personal details.</p>
+        <label for="version">App version, if you know it</label>
+        <input id="version" name="version" maxlength="20" pattern="[0-9A-Za-z.+\-]*" autocomplete="off" />
+        <div id="check"></div>
+        <button id="send" disabled>Send</button>
+        <p class="hint">These three fields are sent, and nothing else from your part or your computer.</p>
+      </form>
+      <p id="status" role="status"></p>
+
+      <h2>What happens with your message</h2>
+      <ul>
+        <li>We store the type, your message, the app version and the day. After 90 days they are deleted.</li>
+        <li>We don't store your IP address. To stop floods, we count requests with a code made from it. The code changes every day and is deleted the day after.</li>
+        <li>Cloudflare runs this page and checks that you are not a bot. For that it sees your IP address and details of your browser. See its <a href="https://www.cloudflare.com/turnstile-privacy-policy/">privacy notice</a>.</li>
+        <li>There are no cookies of ours and no visitor statistics.</li>
+        <li>Messages are read with the help of an AI. Short summaries without personal details can appear in our public project.</li>
+      </ul>
+    </main>
+  </body>
+</html>

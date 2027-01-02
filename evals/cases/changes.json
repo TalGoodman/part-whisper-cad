@@ -1,0 +1,78 @@
+[
+  {
+    "id": "edit_wider",
+    "tags": ["edit"],
+    "example": "wall_bracket",
+    "message": "make it 20 mm wider",
+    "checks": [
+      {"check": "kind", "one_of": ["recipe"]},
+      {"check": "builds"},
+      {"check": "value_of", "parameter": "width", "is_": 80, "source": "user"},
+      {"check": "same_features", "example": ["body", "rib", "screw_holes"]},
+      {"check": "one_sentence"}
+    ]
+  },
+  {
+    "id": "edit_fillet",
+    "tags": ["edit"],
+    "example": "wall_bracket",
+    "message": "round the corner between the wall and the shelf with 6 mm",
+    "checks": [
+      {"check": "kind", "one_of": ["recipe"]},
+      {"check": "builds"},
+      {"check": "has_feature", "any_of": ["fillet"],
+       "between": ["body.inner_floor", "body.inner_wall"]},
+      {"check": "has_value", "value": 6},
+      {"check": "one_sentence"}
+    ]
+  },
+  {
+    "id": "edit_inches_german",
+    "tags": ["edit", "german"],
+    "example": "electronics_box",
+    "message": "Mach die Wand 3 mm dick",
+    "checks": [
+      {"check": "kind", "one_of": ["recipe"]},
+      {"check": "builds"},
+      {"check": "value_of", "parameter": "wall", "is_": 3, "source": "user"},
+      {"check": "value_of", "parameter": "length", "is_": 80},
+      {"check": "one_sentence"}
+    ]
+  },
+  {
+    "id": "edit_screw_size",
+    "tags": ["edit", "screws"],
+    "example": "wall_bracket",
+    "message": "use M5 screws instead",
+    "checks": [
+      {"check": "kind", "one_of": ["recipe"]},
+      {"check": "builds"},
+      {"check": "holes", "count": 2, "diameter": [5.2, 5.9]},
+      {"check": "screws", "size": "M5", "count": 2},
+      {"check": "one_sentence"}
+    ]
+  },
+  {
+    "id": "edit_load",
+    "tags": ["edit", "load"],
+    "example": "wall_bracket",
+    "message": "it has to hold 12 kg",
+    "checks": [
+      {"check": "kind", "one_of": ["recipe"]},
+      {"check": "builds"},
+      {"check": "load", "mass_kg": 12},
+      {"check": "same_features", "example": ["body", "rib", "screw_holes"]},
+      {"check": "one_sentence"}
+    ]
+  },
+  {
+    "id": "edit_lighter",
+    "tags": ["edit", "lighter"],
+    "example": "wall_bracket",
+    "message": "could it weigh a bit less?",
+    "checks": [
+      {"check": "kind", "one_of": ["recipe"]},
+      {"check": "action", "is_": "make_lighter"}
+    ]
+  }
+]

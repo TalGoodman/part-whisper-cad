@@ -1,0 +1,126 @@
+import type {
+  AppSettings,
+  BuildResult,
+  ChatRequest,
+  ChatResult,
+  Example,
+  ExampleInfo,
+  FeedbackLinks,
+  Health,
+  Job,
+  ProviderStatus,
+  Recipe,
+  ReportPicture,
+  SettingsView,
+} from './schema.ts'
+
+export type ExportKind = 'step' | 'stl' | 'script'
+export type KeyProvider = 'anthropic' | 'openai_compatible'
+
+/** An error in words for the user. `lost` means that the server did not answer at all. */
+export class ApiError extends Error {
+  readonly code: string
+  constructor(message: string, code: string) {
+    super(message)
+    this.code = code
+  }
+  get lost(): boolean {
+    return this.code === 'lost'
+  }
+}
+
+export interface FileAnswer {
+  name: string
+  data: Blob
+}
+
+/** Everything the interface asks the local server. Tests replace it. */
+export interface Api {
+  health(): Promise<Health>
+  examples(): Promise<ExampleInfo[]>
+  example(id: string): Promise<Example>
+  build(recipe: Recipe, signal?: AbortSignal): Promise<BuildResult>
+  startChecks(recipe: Recipe): Promise<Job>
+  startLighter(recipe: Recipe): Promise<Job>
+  job(id: string): Promise<Job>
+  cancelJob(id: string): Promise<Job>
+  chat(request: ChatRequest, signal?: AbortSignal): Promise<ChatResult>
+  exportPart(kind: ExportKind, recipe: Recipe): Promise<FileAnswer>
+  report(recipe: Recipe, pictures: ReportPicture[]): Promise<FileAnswer>
+  settings(): Promise<SettingsView>
+  saveSettings(settings: AppSettings): Promise<SettingsView>
+  /** The address matters for an OpenAI-compatible service: the key is stored for it alone. */
+  saveKey(provider: KeyProvider, key: string, address: string): Promise<void>
+  deleteKey(provider: KeyProvider): Promise<void>
+  provider(): Promise<ProviderStatus>
+  feedbackLinks(): Promise<FeedbackLinks>
+}
+
+const LOST = 'PartWhisper is not answering. Check that it is still running in its window.'
+
+/** Tells the server which work belongs to this tab, so that two tabs don't stop each other. */
+const TAB = (() => {
+  const made = Math.random().toString(36).slice(2, 12)
+  try {
+    const known = sessionStorage.getItem('part-whisper.tab')
+    if (!known) sessionStorage.setItem('part-whisper.tab', made)
+    return known ?? made
+  } catch {
+    return made
+  }
+})()
+
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(`/api/${path}`, {
+      method,
+      signal: signal ?? null,
+      ...(body === undefined
+        ? {}
+        : { body: JSON.stringify(body), headers: { 'content-type': 'application/json', 'x-tab': TAB } }),
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ApiError(LOST, 'lost')
+  }
+  if (response.ok) return response
+  const answer = (await response.json().catch(() => null)) as { message?: unknown; code?: unknown } | null
+  throw new ApiError(
+    typeof answer?.message === 'string' ? answer.message : `The server answered with error ${response.status}.`,
+    typeof answer?.code === 'string' ? answer.code : 'error',
+  )
+}
+
+async function json<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await send(method, path, body, signal)
+  return (await response.json()) as T
+}
+
+async function file(path: string, body: unknown, fallback: string): Promise<FileAnswer> {
+  const response = await send('POST', path, body)
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1]
+  return { name: name ?? fallback, data: await response.blob() }
+}
+
+const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', script: '.py' }
+
+export const api: Api = {
+  health: () => json('GET', 'health'),
+  examples: () => json('GET', 'examples'),
+  example: (id) => json('GET', `examples/${encodeURIComponent(id)}`),
+  build: (recipe, signal) => json('POST', 'build', { recipe }, signal),
+  startChecks: (recipe) => json('POST', 'checks', { recipe }),
+  startLighter: (recipe) => json('POST', 'lighter', { recipe }),
+  job: (id) => json('GET', `jobs/${encodeURIComponent(id)}`),
+  cancelJob: (id) => json('DELETE', `jobs/${encodeURIComponent(id)}`),
+  chat: (request, signal) => json('POST', 'chat', request, signal),
+  exportPart: (kind, recipe) => file(`export/${kind}`, { recipe }, `part${ENDINGS[kind]}`),
+  report: (recipe, pictures) => file('report', { recipe, pictures }, 'part-report.html'),
+  settings: () => json('GET', 'settings'),
+  saveSettings: (settings) => json('PUT', 'settings', settings),
+  saveKey: async (provider, key, address) => void (await send('PUT', `keys/${provider}`, { key, address })),
+  deleteKey: async (provider) => void (await send('DELETE', `keys/${provider}`)),
+  provider: () => json('GET', 'provider'),
+  feedbackLinks: () => json('GET', 'feedback-links'),
+}

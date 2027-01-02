@@ -1,0 +1,22 @@
+{
+  "availableModels": ["opus", "sonnet", "haiku"],
+  "maxEffortLevel": "xhigh",
+  "worktree": { "baseRef": "head" },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.dev.vars)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git push * +*)"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+PartWhisper
+Copyright 2027 The PartWhisper contributors
+
+This product includes software developed by others. See THIRD_PARTY_LICENSES.md.
+
+PartWhisper is built on CadQuery (Apache-2.0) and Open CASCADE Technology (LGPL-2.1 with exception).
+Its strength check uses Netgen (LGPL-2.1). These packages are installed unchanged from PyPI and are
+not part of this repository.

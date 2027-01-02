@@ -1,0 +1,258 @@
+{
+ "info": {
+  "id": "cable_clip",
+  "name": "Cable clip",
+  "category": "Holders",
+  "description": "A clip that holds an 8 mm cable on a wall with one M4 screw.",
+  "has_recorded_chat": false
+ },
+ "recipe": {
+  "schema_version": 1,
+  "name": "Cable clip",
+  "summary": "A rounded bridge over the cable with a flat foot for one screw.",
+  "display_unit": "mm",
+  "parameters": [
+   {
+    "id": "opening",
+    "label": "Cable opening",
+    "value": 8.5,
+    "unit": "mm",
+    "min": 4,
+    "max": 20,
+    "step": 0.5,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_7",
+      "body.edge_9"
+     ]
+    }
+   },
+   {
+    "id": "wall",
+    "label": "Wall thickness",
+    "value": 2.5,
+    "unit": "mm",
+    "min": 1.6,
+    "max": 5,
+    "step": 0.1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_3",
+      "body.edge_7"
+     ]
+    }
+   },
+   {
+    "id": "clip_width",
+    "label": "Clip width",
+    "value": 12,
+    "unit": "mm",
+    "min": 10,
+    "max": 25,
+    "step": 1,
+    "group": "Size",
+    "source": "assumed",
+    "measure": {
+     "kind": "size",
+     "axis": "y"
+    }
+   },
+   {
+    "id": "foot",
+    "label": "Foot length",
+    "value": 14,
+    "unit": "mm",
+    "min": 12,
+    "max": 25,
+    "step": 1,
+    "group": "Foot",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_3",
+      "body.edge_5"
+     ]
+    }
+   },
+   {
+    "id": "foot_thickness",
+    "label": "Foot thickness",
+    "value": 3,
+    "unit": "mm",
+    "min": 2,
+    "max": 4,
+    "step": 0.1,
+    "group": "Foot",
+    "source": "assumed",
+    "measure": {
+     "kind": "distance",
+     "between": [
+      "body.edge_4",
+      "body.edge_6"
+     ]
+    }
+   },
+   {
+    "id": "hole_diameter",
+    "label": "Screw hole",
+    "value": 4.5,
+    "unit": "mm",
+    "min": 4.3,
+    "max": 4.8,
+    "step": 0.1,
+    "group": "Screw",
+    "source": "standard",
+    "measure": {
+     "kind": "diameter",
+     "feature": "screw_hole"
+    }
+   }
+  ],
+  "features": [
+   {
+    "id": "body",
+    "type": "extrude",
+    "plane": "xz",
+    "length": "clip_width",
+    "offset": "-clip_width / 2",
+    "outline": {
+     "start": [
+      "-opening / 2 - wall",
+      0
+     ],
+     "segments": [
+      {
+       "kind": "line",
+       "to": [
+        "-opening / 2 - wall",
+        "opening / 2"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        0,
+        "opening + wall"
+       ],
+       "to": [
+        "opening / 2 + wall",
+        "opening / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "opening / 2 + wall",
+        "min(foot_thickness, opening / 2 - 0.1)"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "opening / 2 + wall + foot",
+        "min(foot_thickness, opening / 2 - 0.1)"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "opening / 2 + wall + foot",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "opening / 2",
+        0
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "opening / 2",
+        "opening / 2"
+       ]
+      },
+      {
+       "kind": "arc",
+       "via": [
+        0,
+        "opening"
+       ],
+       "to": [
+        "-opening / 2",
+        "opening / 2"
+       ]
+      },
+      {
+       "kind": "line",
+       "to": [
+        "-opening / 2",
+        0
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "screw_hole",
+    "type": "hole",
+    "on": "body.edge_4",
+    "at": [
+     [
+      0,
+      0
+     ]
+    ],
+    "diameter": "hole_diameter",
+    "for_screw": "M4"
+   }
+  ],
+  "faces": {
+   "fixed": [
+    "body.edge_6"
+   ],
+   "load": []
+  },
+  "requirements": {
+   "screws": [
+    {
+     "said": "one M4 screw",
+     "size": "M4",
+     "count": 1,
+     "holes": [
+      "screw_hole"
+     ]
+    }
+   ],
+   "dimensions": [
+    {
+     "said": "an 8 mm cable",
+     "label": "Room for the cable",
+     "measure": {
+      "kind": "distance",
+      "between": [
+       "body.edge_7",
+       "body.edge_9"
+      ]
+     },
+     "at_least": 8
+    }
+   ],
+   "no_supports": true,
+   "material": "PETG"
+  },
+  "assumptions": [
+   "The material is PETG, because it bends a little without breaking.",
+   "The cable gets 0.5 mm of extra room."
+  ]
+ }
+}

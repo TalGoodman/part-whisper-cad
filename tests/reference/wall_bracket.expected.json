@@ -1,0 +1,36 @@
+{
+  "volume_mm3": 34840.957,
+  "area_mm2": 15618.508,
+  "size": [
+    60.0,
+    50.0,
+    60.0
+  ],
+  "box_min": [
+    -30.0,
+    -25.0,
+    0.0
+  ],
+  "center_of_mass": [
+    -2.7626,
+    11.2226,
+    17.9137
+  ],
+  "holes": [
+    {
+      "feature": "screw_holes",
+      "count": 2,
+      "diameter": 4.5
+    }
+  ],
+  "parameters": {
+    "width": 60,
+    "height": 60,
+    "depth": 50,
+    "thickness": 5,
+    "rib_thickness": 5,
+    "hole_diameter": 4.5,
+    "hole_edge": 12,
+    "hole_top": 10
+  }
+}

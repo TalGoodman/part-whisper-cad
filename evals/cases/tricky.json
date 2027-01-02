@@ -1,0 +1,191 @@
+[
+ {
+  "id": "glued_hook",
+  "tags": ["tricky", "negation", "load"],
+  "message": "a hook for my shelf without screws, it gets glued, holds 1 kg",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "holes", "count": 0, "diameter": [0, 1000]},
+   {"check": "hooks", "count": 1},
+   {"check": "load", "mass_kg": 1}
+  ]
+ },
+ {
+  "id": "square_tube_cap",
+  "tags": ["tricky", "square"],
+  "message": "Vierkantkappe für ein Rohr 30 x 30 mm",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "opening", "size": [30, 30], "side": "bottom"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "corners"}
+  ]
+ },
+ {
+  "id": "box_list",
+  "tags": ["tricky", "list"],
+  "message": "a small box, 45 x 70 x 30 mm, open on top",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [45, 70, 30], "any_direction": false},
+   {"check": "ends", "open": [0, 0], "hollow": true}
+  ]
+ },
+ {
+  "id": "mug_handle",
+  "tags": ["tricky", "extra"],
+  "message": "mug with a handle, 8 cm wide and 9 cm high",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "has_value", "value": 80},
+   {"check": "has_value", "value": 90},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "done_or_named", "feature": "handle|grip", "words": ["handle"]}
+  ]
+ },
+ {
+  "id": "fraction_screws",
+  "tags": ["tricky", "odd_screws"],
+  "message": "wall plate 120 x 40 mm, 4 mm thick, two holes for 3/16 inch screws",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [120, 40, 4]},
+   {"check": "screws", "size": "M5", "count": 2}
+  ]
+ },
+ {
+  "id": "five_hooks",
+  "tags": ["tricky", "each", "load"],
+  "message": "Leiste mit 5 Haken, jeder Haken hält 1 kg",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "hooks", "count": 5},
+   {"check": "load", "mass_kg": 5}
+  ]
+ },
+ {
+  "id": "range_bracket",
+  "tags": ["tricky", "range", "load"],
+  "message": "bracket that carries between 4 and 9 kg, two M5 screws",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "load", "mass_kg": 9},
+   {"check": "screws", "size": "M5", "count": 2}
+  ]
+ },
+ {
+  "id": "square_cup",
+  "tags": ["tricky", "square"],
+  "message": "כוס מרובעת לעטים, 7 על 7 ס\"מ, גובה 9 ס\"מ",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [70, 70, 90], "upright": true},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "corners"}
+  ]
+ },
+ {
+  "id": "rectangular_plug",
+  "tags": ["tricky", "square"],
+  "message": "plug for a rectangular hole, 50 x 25 mm",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "has_value", "value": 50},
+   {"check": "has_value", "value": 25},
+   {"check": "ends", "open": [0, 0]},
+   {"check": "corners"}
+  ]
+ },
+ {
+  "id": "flat_coaster",
+  "tags": ["tricky", "negation"],
+  "message": "a coaster without a rim, 10 cm, 5 mm thick",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [100, 100, 5], "upright": true},
+   {"check": "ends", "open": [0, 0], "hollow": false}
+  ]
+ },
+ {
+  "id": "forty_pencils",
+  "tags": ["tricky", "count"],
+  "message": "holder for 40 pencils",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "done_or_named", "feature": "$^", "words": ["40"]}
+  ]
+ },
+ {
+  "id": "spacer_block",
+  "tags": ["tricky", "list"],
+  "message": "Abstandshalter 30 x 20 x 10 mm mit einem Loch 6 mm in der Mitte",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [30, 20, 10], "any_direction": false},
+   {"check": "holes", "count": 1, "diameter": [5.9, 6.5]}
+  ]
+ },
+ {
+  "id": "bucket_hook",
+  "tags": ["tricky", "range", "negation", "load"],
+  "message": "hook for a bucket, 2.5 kg to 4 kg, no drilling, 30 mm wide",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "load", "mass_kg": 4},
+   {"check": "holes", "count": 0, "diameter": [0, 1000]},
+   {"check": "has_value", "value": 30},
+   {"check": "hooks", "count": 1}
+  ]
+ },
+ {
+  "id": "straw_lid",
+  "tags": ["tricky", "extra"],
+  "message": "a lid for a jar with 80 mm outside diameter, with a 10 mm hole in the middle for a straw",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "opening", "size": [80], "side": "bottom"},
+   {"check": "holes", "count": 1, "diameter": [9.9, 10.7]}
+  ]
+ },
+ {
+  "id": "soap_feet",
+  "tags": ["tricky", "extra", "negation"],
+  "message": "soap dish 11 x 7 cm, with four feet and no holes",
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [110, 70, null]},
+   {"check": "holes", "count": 0, "diameter": [0, 1000]},
+   {"check": "done_or_named", "feature": "foot|feet|leg", "words": ["feet"]}
+  ]
+ }
+]

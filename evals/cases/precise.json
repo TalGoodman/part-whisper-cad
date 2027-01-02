@@ -1,0 +1,51 @@
+[
+ {
+  "id": "box_in_order",
+  "message": "a box 80 x 60 x 40 mm",
+  "tags": ["precise"],
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [80, 60, 40], "any_direction": false},
+   {"check": "only_locked", "values": [80, 60, 40]}
+  ]
+ },
+ {
+  "id": "block_in_order",
+  "message": "solid block, 30 x 50 x 20 mm",
+  "tags": ["precise"],
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "size", "size": [30, 50, 20], "any_direction": false}
+  ]
+ },
+ {
+  "id": "square_cap",
+  "message": "a square cap for a 25 x 25 mm tube",
+  "tags": ["precise"],
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "ends", "open": [0, 0], "hollow": true},
+   {"check": "size", "size": [29.4, 29.4, null]},
+   {"check": "opening", "size": [25, 25], "side": "bottom"}
+  ]
+ },
+ {
+  "id": "milestone_bracket",
+  "message": "a wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports",
+  "tags": ["load", "screws", "print"],
+  "checks": [
+   {"check": "kind", "one_of": ["recipe"]},
+   {"check": "builds"},
+   {"check": "good_rows"},
+   {"check": "load", "mass_kg": 5, "direction": [0, 0, -1]},
+   {"check": "holes", "count": 2, "diameter": [4.3, 4.8]},
+   {"check": "at_least", "size": [15, 45, 20]}
+  ]
+ }
+]
