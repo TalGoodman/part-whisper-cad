@@ -139,6 +139,10 @@ en: The strength check uses {load}.
 de: Die Festigkeitsprüfung rechnet mit {load}.
 he: בדיקת החוזק מחושבת עם עומס של {load}.
 
+en: You named no load, so the strength is not checked.
+de: Sie haben keine Last genannt, deshalb wird die Festigkeit nicht geprüft.
+he: לא ציינת עומס, ולכן החוזק לא נבדק.
+
 en: The strength check uses {load} ({each} for each).
 de: Die Festigkeitsprüfung rechnet mit {load} ({each} für jedes Einzelne).
 he: בדיקת החוזק מחושבת עם עומס של {load} ({each} לכל אחד).
@@ -749,6 +753,10 @@ he: המשקל {weight} (הובן כמשקל של החלק עצמו)
 en: the weight of {weight} (taken for the part itself, so no load is checked)
 de: das Gewicht von {weight} (als Gewicht des Teils selbst verstanden, deshalb wird keine Last geprüft)
 he: המשקל {weight} (הובן כמשקל של החלק עצמו, ולכן לא נבדק שום עומס)
+
+en: the weight with “and a half” (please write it as one number, such as 2.5 kg)
+de: das Gewicht mit „und ein halb“ (bitte als eine Zahl schreiben, zum Beispiel 2,5 kg)
+he: המשקל עם "וחצי" (יש לכתוב אותו כמספר אחד, למשל ⁦2.5 kg⁩)
 
 en: a check with {weight} (PartWhisper found no load in it)
 de: eine Prüfung mit {weight} (PartWhisper hat darin keine Last gefunden)

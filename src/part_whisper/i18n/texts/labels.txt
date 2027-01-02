@@ -2250,6 +2250,10 @@ en: The sizes are measured inside.
 de: Die Maße sind innen gemessen.
 he: המידות נמדדות מבפנים.
 
+en: One bracket carries the whole load alone.
+de: Ein Winkel trägt die ganze Last allein.
+he: זווית אחת נושאת לבדה את כל העומס.
+
 en: The shelf lies on the arm and is not screwed to it.
 de: Das Regalbrett liegt auf dem Arm und ist nicht daran festgeschraubt.
 he: המדף מונח על הזרוע ואינו מוברג אליה.
@@ -2528,9 +2532,9 @@ en: A wall bracket with a rib on its left side and four screw holes
 de: Ein Wandwinkel mit einer Rippe auf der linken Seite und vier Schraubenlöchern
 he: זווית לקיר עם צלע בצד שמאל וארבעה חורים לברגים
 
-en: An arm under the shelf with a large side web and two holes for wall screws
-de: Ein Arm unter dem Regalbrett mit einem großen seitlichen Steg und zwei Löchern für Wandschrauben
-he: זרוע מתחת למדף עם דופן חיזוק גדולה בצד ושני חורים לברגי קיר
+en: An arm under the shelf with a large side web, two holes for wall screws and none for the shelf
+de: Ein Arm unter dem Regalbrett mit einem großen seitlichen Steg, zwei Löchern für Wandschrauben und keinem für das Brett
+he: זרוע מתחת למדף עם דופן חיזוק גדולה בצד, שני חורים לברגי קיר ובלי חור למדף
 
 en: An angle with {each} screw hole[s|] in each side
 de: Ein Winkel mit {each#1 Schraubenloch|# Schraubenlöchern} in jeder Seite
