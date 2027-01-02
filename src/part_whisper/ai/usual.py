@@ -716,8 +716,18 @@ _OF_THE_SHELF = re.compile(
 """ "A bracket for a 10 mm thick shelf": a size of something else"""
 _SCREW = r"(?:screws?|bolts?|schrauben?|ברגים|בורג)"
 _LONG_SCREWS = re.compile(
-    rf"{_SCREW}\W+(?:(?:of|von|with|mit)\W+)?{NUMBER}\W*(?:mm|cm|in)\W+(?:long|lang)"
+    rf"{_SCREW}.{{0,25}}?(?:\blong\b|\blength|\blang\b|\blänge|אורך)"
     rf"|{NUMBER}\W*(?:mm|cm|in)\W+(?:(?:long|lange)\W+)?(?:M ?\d+\W+)?{_SCREW}",
+    re.IGNORECASE,
+)
+_SEVERAL = re.compile(
+    r"(?:\d|\btwo|\bthree|\bfour|\bseveral|\bzwei|\bdrei|\bvier) (?:\w+[- ]){0,2}?"
+    r"(?:brackets|\w*winkel|\w*konsolen)\b",
+    re.IGNORECASE,
+)
+_TO_THE_SHELF = re.compile(
+    rf"(?:{_SCREW}|holes?|löcher|\d|two|three|four|one|zwei|drei|vier) "
+    r"(?:(?:for|für) (?:the|a|my|das|mein|ein) (?:shelf|regal)|למדף)",
     re.IGNORECASE,
 )
 _OF_A_SCREW = re.compile(r"screw|bolt|hole|head|dist|spac|gap|apart|from|between", re.IGNORECASE)
@@ -733,8 +743,13 @@ def _bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
         return _angle(sizes, facts, text)
     if facts.load and facts.load.direction != "down":
         return None
-    if more_than_a_bracket(text) or _OF_THE_SHELF.search(text) or _LONG_SCREWS.search(text):
+    if more_than_a_bracket(text, facts.load is not None):
         return None
+    if any(p.search(text) for p in (_SEVERAL, _OF_THE_SHELF, _LONG_SCREWS, _TO_THE_SHELF)):
+        return None
+    thick = any(re.search(r"thick|wall", name) for name, _ in sizes.left)
+    if thick and re.search(rf"{_NOUN}\b", text, re.IGNORECASE):
+        return None  # the thickness of the bracket, or of the shelf
     if any(_OF_A_SCREW.search(name) for name, _ in sizes.left):
         return None
     if re.search(_SHELF, text, re.IGNORECASE):

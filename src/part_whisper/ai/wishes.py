@@ -127,7 +127,14 @@ _PLAIN_BRACKET = frozenset(_TEXTS["plain_bracket"].split())
 _BRACKET_PHRASES = _regex("plain_bracket_phrases")
 
 
-def more_than_a_bracket(text: str) -> list[str]:
+_HOW_MUCH = frozenset({
+    "light", "medium", "heavy", "less", "more", "than", "leicht", "mittel", "schwer", "bis",
+    "קל", "בינוני", "כבד",
+})  # fmt: skip
+"""Words in the answer to "How much should it hold?", such as "Heavy, 20 kg\""""
+
+
+def more_than_a_bracket(text: str, load_is_known: bool = False) -> list[str]:
     """Every word that says more than "a bracket of this size that holds so much". For a bracket,
     small words such as "over" or "side" decide about the shape. So here all words must be known."""
     rest = SUPPORT_WISH.sub(" ", _PRINTED.sub(" ", text))
@@ -136,7 +143,8 @@ def more_than_a_bracket(text: str) -> list[str]:
         rest = rest.replace(size.name, " ")
     rest = re.sub(rf"(?:{_AMOUNT.pattern})(?:{_AFTER_A_NUMBER.pattern})?", " ", rest, flags=re.I)
     words = (word.lower() for word in _WORD.findall(rest))
-    return [w for w in words if w not in _PLAIN_BRACKET and not said.names_number(w)]
+    known = _PLAIN_BRACKET | _HOW_MUCH if load_is_known else _PLAIN_BRACKET
+    return [w for w in words if w not in known and not said.names_number(w)]
 
 
 _ADDED, _ALSO, _STOP = _regex("added"), _regex("also"), _regex("stop")

@@ -139,9 +139,9 @@ en: The strength check uses {load}.
 de: Die Festigkeitsprüfung rechnet mit {load}.
 he: בדיקת החוזק מחושבת עם עומס של {load}.
 
-en: You named no load, so the strength is not checked.
-de: Sie haben keine Last genannt, deshalb wird die Festigkeit nicht geprüft.
-he: לא ציינת עומס, ולכן החוזק לא נבדק.
+en: Without a load, the strength is not checked.
+de: Ohne Last wird die Festigkeit nicht geprüft.
+he: בלי עומס, החוזק לא נבדק.
 
 en: The strength check uses {load} ({each} for each).
 de: Die Festigkeitsprüfung rechnet mit {load} ({each} für jedes Einzelne).

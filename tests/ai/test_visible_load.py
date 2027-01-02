@@ -9,7 +9,7 @@ import asyncio
 
 import pytest
 
-from part_whisper.ai import chat, said
+from part_whisper.ai import chat, replies, said
 from part_whisper.ai.edits import _weights_left_out
 from part_whisper.ai.facts import SaidLoad, SaidScrews, said_count, settle_load
 from part_whisper.ai.wishes import holes_in_all, own_weight_left_out, weights_left_out
@@ -245,6 +245,7 @@ def test_the_answer_with_all_weights_together_leaves_nothing_out() -> None:
     [
         ("a 3 kg board and a 0.5 kg lamp", ["3 kg", "0.5 kg"]),
         ("half a kilo", ["0.5 kg"]),
+        ("5 kg and a half-round edge", ["5 kg"]),
         ("between 3 and 8 kg", ["8 kg"]),
         ("two and a half kg", []),
         ("a kilo and a half", []),
@@ -277,3 +278,9 @@ def test_a_weight_with_a_half_is_never_lost_without_a_word() -> None:
     left = [missing.for_user for missing in weights_left_out(text, None)]
     assert any("and a half" in words for words in left)
     assert not weights_left_out(text, more.load)
+
+
+@pytest.mark.parametrize("text", ["A hook that holds 99999999 kg", "A hook for 9999999 N"])
+def test_a_senseless_load_gets_a_clear_answer(text: str) -> None:
+    result = ask(text, facts(shape="hook"))
+    assert (result.kind, result.message) == ("not_understood", replies.LOAD_TOO_LARGE)
