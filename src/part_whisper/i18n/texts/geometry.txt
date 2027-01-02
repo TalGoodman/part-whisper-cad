@@ -356,6 +356,48 @@ en: “{name:label}” is set to {wanted}, but the finished part has {got}.
 de: „{name}“ ist auf {wanted} eingestellt, aber das fertige Teil hat {got}.
 he: "{name}" מוגדר כ־{wanted}, אבל בחלק המוגמר יש {got}.
 
+# ---- on the PDF drawing
+
+en: Some sizes are only in the table, not in the views.
+de: Einige Maße stehen nur in der Tabelle, nicht in den Ansichten.
+he: חלק מהמידות מופיעות רק בטבלה, לא במבטים.
+
+en: “Not found” means that the finished part does not have this size.
+de: „Nicht gefunden“ heißt, dass das fertige Teil dieses Maß nicht hat.
+he: "לא נמצא" פירושו שהמידה הזאת לא קיימת בחלק המוגמר.
+
+en: Not found (asked for {wanted})
+de: Nicht gefunden (gewünscht: {wanted})
+he: לא נמצא (התבקש: {wanted})
+
+en: Not found (asked for at least {least})
+de: Nicht gefunden (gewünscht: mindestens {least})
+he: לא נמצא (התבקש: לפחות {least})
+
+en: Not found (asked for at most {most})
+de: Nicht gefunden (gewünscht: höchstens {most})
+he: לא נמצא (התבקש: לכל היותר {most})
+
+en: Not found (asked for at least {least}, at most {most})
+de: Nicht gefunden (gewünscht: mindestens {least}, höchstens {most})
+he: לא נמצא (התבקש: לפחות {least}, לכל היותר {most})
+
+en: Not measured (asked for {wanted})
+de: Nicht gemessen (gewünscht: {wanted})
+he: לא נמדד (התבקש: {wanted})
+
+en: Not measured (asked for at least {least})
+de: Nicht gemessen (gewünscht: mindestens {least})
+he: לא נמדד (התבקש: לפחות {least})
+
+en: Not measured (asked for at most {most})
+de: Nicht gemessen (gewünscht: höchstens {most})
+he: לא נמדד (התבקש: לכל היותר {most})
+
+en: Not measured (asked for at least {least}, at most {most})
+de: Nicht gemessen (gewünscht: mindestens {least}, höchstens {most})
+he: לא נמדד (התבקש: לפחות {least}, לכל היותר {most})
+
 # ---- rows of "what you asked for, what you got"
 
 en: Not measured

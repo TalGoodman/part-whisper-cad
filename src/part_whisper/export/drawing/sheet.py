@@ -31,7 +31,9 @@ from part_whisper.export.drawing.pdf import (
 from part_whisper.export.drawing.place import (
     ARROW,
     LEVELS,
+    ONLY_IN_TABLE,
     TEXT,
+    TRIES,
     Board,
     Box,
     Mark,
@@ -152,7 +154,14 @@ def drawing(meter: Meter, weight: float | None, today: date) -> tuple[Sheet, byt
     for view in flat:
         add_centres(view, things, rings)
     sizes = collect(meter)
-    sheet = _layout(flat, corner, sizes, _notes(meter, sizes), _facts(meter, weight, today))
+    sheet = _layout(
+        flat,
+        corner,
+        sizes,
+        _notes(meter, sizes, left_out=False),
+        _notes(meter, sizes, left_out=True),
+        _facts(meter, weight, today),
+    )
     page = _draw(sheet, corner)
     return sheet, page.file(one_line(meter.recipe.name) or "Part")
 
@@ -191,18 +200,24 @@ def _weight(grams: float | None, material: Material) -> str:
     return f"{text}, solid inside" if MATERIALS[material].printed else text
 
 
-def _notes(meter: Meter, sizes: Sizes) -> list[str]:
+def _notes(meter: Meter, sizes: Sizes, left_out: bool) -> list[str]:
+    """`left_out`: not every size has found a place in the views."""
     notes = [f"Screw holes: {text}." for text in screw_texts(meter)]
     if len(notes) > SCREWS:
         more = len(notes) - SCREWS + 1
         notes[SCREWS - 1 :] = [f"There are {more} more kinds of screw holes."]
     if sizes.not_measured:
         notes.append(f"{NOT_MEASURED} Set value. It was not measured on the finished part.")
+    if sizes.not_found:
+        notes.append("“Not found” means that the finished part does not have this size.")
+    if sizes.not_measured or sizes.not_found or sizes.unclear:
         notes.append("All other sizes were measured on the finished part.")
     else:
         notes.append("All sizes were measured on the finished part.")
     if any(wish.outer for wish in sizes.wishes):
         notes.append("A size in brackets is an outer size, for information.")
+    if left_out:
+        notes.append(ONLY_IN_TABLE)
     notes.append("No tolerances are given. For sizes that are not shown, use the STEP file.")
     if not plain(one_line(meter.recipe.name))[1]:
         notes.append(
@@ -237,20 +252,26 @@ class _Form:
     """One of `TABLES`"""
 
 
-def _layout(views: list[View], corner: View, sizes: Sizes, notes: list[str], facts: Facts) -> Sheet:
-    forms: list[_Form] = []
-    for table in TABLES:
-        forms = list(_forms(sizes.rows, notes, facts, table))
-        if forms:
-            break
-    if not forms:
+def _layout(
+    views: list[View],
+    corner: View,
+    sizes: Sizes,
+    notes: list[str],
+    notes_left_out: list[str],
+    facts: Facts,
+) -> Sheet:
+    """`notes_left_out` are the notes when not every size has found a place in the views."""
+    all_forms = _largest_forms(sizes.rows, notes, facts)
+    left_out_forms = _largest_forms(sizes.rows, notes_left_out, facts)
+    if not all_forms:
         raise ExportError(TOO_MANY, "no_drawing")
+    tries = TRIES
     best: tuple[float, Sheet] | None = None
     largest = 0.0
     for scale in SCALES:
         bare = [_size(view.box, scale) for view in views]
         need = bare[0][0] + bare[1][0] + 30, bare[0][1] + bare[2][1] + 35
-        if all(_short(form, need) > 0 for form in forms) and scale > SCALES[-1]:
+        if all(_short(form, need) > 0 for form in all_forms) and scale > SCALES[-1]:
             continue
         largest = largest or scale
         price = 0.35 * math.log2(largest / scale)
@@ -258,20 +279,27 @@ def _layout(views: list[View], corner: View, sizes: Sizes, notes: list[str], fac
             break
         places = Places(views, sizes.wishes, scale)
         for levels in (LEVELS, 3, 2, 1, 0):
-            boards = places.arrange(levels) if levels else places.empty
+            boards = places.empty
+            if levels:  # half of what is left, so that the next ones get something too
+                boards, used = places.arrange(levels, tries // 2)
+                tries -= used
             need = _needed(boards)
+            count = sum(len(board.marks) for board in boards)
+            drawn = {id(mark.wish) for board in boards for mark in board.marks}
+            left_out = any(row.wish and id(row.wish) not in drawn for row in sizes.rows)
+            forms = left_out_forms if left_out else all_forms
             fitting = [form for form in forms if _short(form, need) <= 0]
-            if not fitting and not (levels == 0 and scale == SCALES[-1]):
+            if not fitting and not (forms and levels == 0 and scale == SCALES[-1]):
                 continue
             form = fitting[0] if fitting else min(forms, key=lambda form: _short(form, need))
-            count = sum(len(board.marks) for board in boards)
             score = count / max(1, len(sizes.wishes)) - price
             if best is None or score > best[0] + 1e-9:
-                best = score, _filled(form, boards, scale, corner, sizes.rows, notes, facts)
+                words = notes_left_out if left_out else notes
+                best = score, _filled(form, boards, scale, corner, sizes.rows, words, facts)
             if count == len(sizes.wishes):
                 break
-    if best is None:
-        raise ValueError("the smallest scale must always be taken")
+    if best is None:  # no room for the table and for the note about the views
+        raise ExportError(TOO_MANY, "no_drawing")
     return best[1]
 
 
@@ -295,6 +323,14 @@ def _needed(boards: list[Board]) -> tuple[float, float]:
     wide = max(front[2], top[2]) - min(front[0], top[0]) + GAP + right[2] - right[0]
     high = max(front[3], right[3]) - min(front[1], right[1]) + top[3] - top[1]
     return wide + 4, high + 2 * CAPTION + 4
+
+
+def _largest_forms(rows: list[Row], notes: list[str], facts: Facts) -> list[_Form]:
+    """All ways to divide the paper, with the largest letters that give at least one."""
+    for table in TABLES:
+        if forms := list(_forms(rows, notes, facts, table)):
+            return forms
+    return []
 
 
 def _forms(

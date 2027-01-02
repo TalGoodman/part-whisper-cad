@@ -588,6 +588,7 @@ class Part:
         """The feature after which the part was no longer one piece"""
         self._current: list[_Surface] | None = None
         self._found: dict[str, list[tuple[int, _Surface]]] = {}
+        self._test: BRepClass3d_SolidClassifier | None = None
 
     # ---- looking at the part
 
@@ -600,6 +601,7 @@ class Part:
         self.shape = shape
         self._current = None
         self._found = {}
+        self._test = None
 
     def surfaces(self) -> list[_Surface]:
         if self._current is None:
@@ -1301,7 +1303,10 @@ class Part:
         return found
 
     def _inside(self, point: cq.Vector) -> bool:
-        check = BRepClass3d_SolidClassifier(self._solid().wrapped, _pnt(point), 1e-7)
+        check = self._test
+        if check is None:  # it reads the whole part, so once per part is enough
+            self._test = check = BRepClass3d_SolidClassifier(self._solid().wrapped)
+        check.Perform(_pnt(point), 1e-7)
         return check.State() == TopAbs_State.TopAbs_IN
 
     def _rounded(
