@@ -47,7 +47,7 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
   the same part). It can also save a one-page report with pictures and check results.
 - Save your parts on this computer, find them again and open them later, also without an AI.
 - Speak English, German or Hebrew. Choose the language in the settings. Files for CAD programs and
-  printers stay in English.
+  printers stay in English, and so do most names that the AI gives to a new part.
 
 ### It cannot
 
