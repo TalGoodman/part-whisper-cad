@@ -305,7 +305,7 @@ noticed 11. Not checked: a real AI, strength results and the page.
 | Q1 | blocker | A test file is no valid Python, a slip while shortening a line | fixed |
 | Q2 | high | "Two screws in the wall and two in the arm", "45 degrees" or "for a pot" got the standard bracket without a word | fixed: every word of the text must be known, or the AI designs the part |
 | Q3 | medium | The length of a screw or the thickness of a shelf became a size of the bracket | fixed: such texts go to the AI |
-| Q4 | medium | Shelf brackets with an arm under 150 mm were too thin for heavy loads (factor 1.7) | fixed: 3.9 or more at all eight points |
+| Q4 | medium | Shelf brackets with an arm under 150 mm were too thin for heavy loads (factor 1.7) | fixed: 3.5 or more at all 13 tested points |
 | Q5 | medium | "A wall bracket" got no question about the load, and no word about the missing check | fixed: the question of the AI comes through, and the answer says that the strength is not checked |
 | Q6 | low | A repair moved the third screw | fixed |
 | Q7 | low | A shelf bracket could be 1 mm thick | fixed: 4 to 12 mm |
@@ -313,3 +313,24 @@ noticed 11. Not checked: a real AI, strength results and the page.
 
 Checked: about 140 sentences about brackets, 21 sizes and loads of the wall bracket, and 200 random slider
 settings of five designs. `ff9e39a` does what it should. Not checked: a real AI and the page.
+
+## 2027-01-02: confirming review of the bracket fixes
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `d4a2d32`, compared with `550245d`
+- **Result:** ready to merge from the code side. No blocker and no high finding. Q1 to Q8 are fixed.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| R1 | medium | "Two M5 screws for the wall and two for the shelf" gives two wall screws only. The answer says "none for the shelf" | next pull request |
+| R2 | medium | "For a shelf with a thickness of 10 mm" can make the bracket itself 10 mm thick | next pull request |
+| R3 | medium | "Screws with a length of 50 mm" can make the bracket 50 mm deep | next pull request |
+| R4 | low | When the AI misses the load, the answer says "You named no load" | next pull request |
+| R5 | low | An answer such as "Medium load, 5 kg" sends the text to the AI | next pull request |
+| R6 | low | "Holes for hidden screws" passes as a plain screw hole | next pull request |
+| R7 | low | "Two brackets for 20 kg" in German gives one, which carries everything alone | left |
+| R8 | low | "5 kg and a half-round edge" counts as "and a half" | next pull request |
+
+The strict list also costs some ordinary sentences: 15 of 41 went to the AI again, such as "wall bracket that
+supports 5 kg". A few harmless words will be added in the next pull request. Checked: 220 sentences about
+brackets, and the strength at five more sizes. Not checked: a real AI and the page.

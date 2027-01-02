@@ -11,7 +11,9 @@
   0.2 seconds, and the strength check of the wall bracket takes about 9 seconds.
 - The AI part is connected. It works with a free AI on the computer. Paid AI services are only tested
   with prepared answers.
-- First evaluation of the free AI: 34 of 36 tasks passed the automatic checks.
+- Evaluation of both free AI models with 145 tasks: `qwen3.5:9b` passed 143 (99%), `granite4.2:8b` 121
+  (83%). The goal was 80%. Most tasks are usual parts that the app was improved with. In earlier runs qwen
+  passed 138 to 141.
 - The free AI handles everyday parts such as lids, hooks and trays well, in about 5 seconds each.
 - Ten unusual new parts were made by four AI models and checked by an inspector who did not know which
   model made which. Right parts: free local AI 1 of 10, Haiku 6, Sonnet 10, Opus 10. The Claude models
@@ -24,8 +26,10 @@
 - The feedback system is built and tested with made-up messages. It is not live yet.
 - An inspector without access to the code checked all 12 example parts. Two could not be used (the
   pegboard hook and the phone stand). They were rebuilt, and now all 12 match their description.
-- Three code reviews and three security reviews are done. The last security review found nothing
-  serious. All findings that had to be fixed are fixed. The newest fixes are still to be confirmed.
+- The last code review and the last security review are done. No blocker or serious finding is open. The
+  small points that are left are in the roadmap.
+- Wall brackets and shelf brackets have their own tested design. Before, the free AI often drew a strange
+  shape for "a wall bracket holding 5 kg". An inspector found none of six new brackets wrong.
 - The strength check is corrected: it had said "Looks OK" for some parts that were too weak. A second
   review confirmed this and found smaller points, which are fixed too. The app now also says when
   several hooks share one load. The 12 example parts keep their results.
@@ -33,20 +37,16 @@
 
 ## In progress
 
-- Milestone 1, on the branch `milestone-1`. Nothing is merged into `main` before all serious findings are
-  fixed and checked again.
-- The reviews of the new AI part found no serious security hole, but five mistakes that had to be fixed.
-  For example, holes in an upper shelf also went through the floor below. They are fixed, and the
-  reviewers check the fixes now.
-- Roadmap tasks on their own branch: the fall-over warning, 3MF export, the library of saved parts, a
-  page about the stress check and examples of every feature are built. The PDF drawing and the Hebrew and
-  German interface are being built.
+- Milestone 1 goes into `main` with the first pull request.
+- All eight roadmap tasks (R1 to R8) are built on their own branch: the fall-over warning, 3MF export,
+  examples of every feature, a page about the strength check, a beginner's guide, the library of saved
+  parts, the interface in Hebrew and German, and the PDF drawing. They still need their last reviews.
 
 ## Next
 
-- Evaluate both free AI models again.
-- Make the pictures and the animation, and review the newest changes.
-- Merge Milestone 1. After that: feedback service, then roadmap tasks R1 to R8.
+- Put the gallery online.
+- Start the anonymous feedback service. This needs the owner's Cloudflare sign-in.
+- Merge the roadmap tasks R1 to R8.
 
 ## Known limits
 
