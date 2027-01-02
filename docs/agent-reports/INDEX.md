@@ -78,3 +78,5 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-02 | web-ui | Opus 5.6 | The findings of the interface review, and a 3D view that was sometimes a few pixels off | done, each with a test |
 | 2027-01-02 | geometry | Opus 5.6 | A time limit for the PDF drawing, and sizes that are missing on the finished part | done, all 81 compared drawings are unchanged |
 | 2027-01-02 | reviewer, security-reviewer | Opus 5.6 | Confirmation of the fixes, at `7caea59` | no blocker or high finding. 2 medium and 12 low ones: 11 fixed, 3 stay for a reason that is in the report |
+| 2027-01-02 | main session | Opus 5.6 | All checks on the final version of the roadmap tasks | 11 of 11 local checks and 77 browser tests passed |
+| 2027-01-02 | reviewer, security-reviewer | Opus 5.6 | Last review of the roadmap tasks, at `522c0bb` | ready to merge. 4 low findings are open |

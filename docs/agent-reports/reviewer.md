@@ -436,3 +436,25 @@ Not checked: the real server, a real screen reader and browsers other than Chrom
 | P5 | low | `src/part_whisper/ai/wishes.py` | "Light 5 kg wall bracket" dropped the word "light" | fixed, with tests. The word is only left out before a weight that ends its sentence |
 | P6 | low | `src/part_whisper/ai/wishes.py` | "Leicht, bis 5 kg" goes to the AI instead of our own design | stays: every sentence with "bis" does, and nothing gets wrong |
 | P7 | low | `src/part_whisper/checks/printing.py` | No test noticed when `could_fall` was always false | two tests added |
+
+## 2027-01-02: last review of the roadmap tasks, at `522c0bb`
+
+Two reviewers looked at everything that changed after `7caea59`.
+
+- **Model:** Claude Opus 5.6 (`claude-opus-5-6`), both
+- **Result:** may be merged, from the side of the calculation and of the web interface. No blocker, high or
+  medium finding is open.
+- **PDF drawing:** the limit for the search never drops a size without a word. 72 sheets were drawn with six
+  limits: every size was still in the table, and the note was there when it was needed. In 77 sheets of
+  examples and features, the same sizes are in the views as before.
+- **Measuring:** the shared point checker gave the same 2,858 answers as a fresh one, and it is thrown away
+  when the shape changes.
+- **Tests:** 203 Python tests and 171 unit tests of the page, all passed. Seven fixes on the Python side and
+  three on the page were taken out one at a time. A test failed each time.
+
+| Severity | Place | Finding | State |
+| --- | --- | --- | --- |
+| low | `src/part_whisper/ai/wishes.py` | "Light (5 kg)" goes to the AI instead of our own design | open, nothing gets wrong |
+| low | `src/part_whisper/export/drawing/place.py` | Filler lines without length count as lines across every direction | open, seen only in a direct call |
+| low | PDF of `docs/features/hollow_closed.json` | The file is not always the same byte for byte when the part is built again | open, all drawn sizes were the same |
+| low | `web/src/state/library.ts` | The rule for the name of an example over the 3D view has no test | open |

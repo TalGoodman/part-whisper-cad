@@ -284,3 +284,18 @@ checked: a real AI, real slicers and PDF programs, macOS and Linux.
 | L4, rest | low | `src/part_whisper/server/opened.py` | When nothing of a description was left, the name took its place, and a name can look like a result | fixed, a fixed sentence is used |
 | L4, rest | low | `src/part_whisper/server/app.py` | The page translates a name that looks like a result of ours | stays: the same name can be read in English too, and it stands where the name of a part stands. The report does not translate it |
 | Note | | README.md | The browser remembers names that the user typed | now in the privacy part of the README |
+
+## 2027-01-02: last review of the roadmap tasks, at `522c0bb`
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Result:** may be merged from the security side. No blocker, high or medium finding is open.
+- **K1:** fixed. The four steps were repeated in the real page, with a stand-in for the key store. The key
+  field is emptied, and no key is sent.
+- **L2:** fixed. A plate with 100 holes and 60 sizes takes 4.3 seconds instead of 33.5. A part with 600 holes
+  takes 16 seconds, most of it for measuring.
+- **L4:** the description is fixed. That the page translates a name which looks like a result stays on
+  purpose, and the reviewer agrees.
+- **Patterns:** the slowest of 6,908 hostile texts took 0.18 seconds.
+- **Private data:** none in the lines, messages and authors. The built app and gallery are identical to a new
+  build. Dependencies, workflow and agent files are unchanged.
+- **Tests:** 241 tests from a copy of the commit, all passed.
