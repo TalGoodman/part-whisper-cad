@@ -76,6 +76,12 @@ _HEBREW = re.compile(
     rf"(?:ו?[בהלמכש]{{0,2}})(?:{_TEXTS['hebrew_kinds']}|{_TEXTS['hebrew_things']})", re.IGNORECASE
 )
 
+_A_THING = re.compile(
+    rf"(?:{_THINGS})(?:'s)?|(?:{_DINGE})|[בהלמכשו]{{0,2}}(?:{_TEXTS['hebrew_things']})",
+    re.IGNORECASE,
+)
+
+_PRINTED = re.compile(r"\b3[- ]?D(?=[- ]?(?:print|druck|gedruckt))", re.IGNORECASE)
 _NO = _regex("no")
 _OBJECT = _regex("object")
 _WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?")
@@ -90,7 +96,7 @@ def words_left(facts: Understanding, text: str) -> list[str]:
     rest = re.sub(
         rf"(?<![^\W_])(?:{said.SCREWS})(?:[- ]?holes?)?",
         " screws ",
-        without_negations(text),
+        without_negations(_PRINTED.sub(" ", text)),
         flags=re.IGNORECASE,
     )
     for size in said.screw_sizes(text):
@@ -120,6 +126,17 @@ def words_left(facts: Understanding, text: str) -> list[str]:
         if not known:
             left.append(word)
     return left
+
+
+def things_named(text: str, *known: str) -> list[str]:
+    """Things around the house in the text, such as "lamp", but none of the known ones."""
+    return [
+        word
+        for word in _WORD.findall(text)
+        if _A_THING.fullmatch(word)
+        and not _KIND.fullmatch(word)
+        and not any(re.search(pattern, word, re.IGNORECASE) for pattern in known)
+    ]
 
 
 _ADDED, _ALSO, _STOP = _regex("added"), _regex("also"), _regex("stop")
@@ -167,7 +184,7 @@ def _numbers_left(facts: Understanding, text: str) -> list[str]:
         known |= {facts.max_size.x, facts.max_size.y, facts.max_size.z}
     return [
         f"{mention.value:g}"
-        for mention in said.mentions(text)
+        for mention in said.mentions(_PRINTED.sub(" ", text))
         if mention.unit is None and mention.measure is None and round(mention.value, 3) not in known
     ]
 

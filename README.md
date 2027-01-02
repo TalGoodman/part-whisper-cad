@@ -1,6 +1,7 @@
 # PartWhisper
 
-<!-- PENDING: animation -->
+![A sentence becomes a wall bracket: the slider changes its width, the checks run again, and the menu
+shows the export files](docs/visual/partwhisper.webp)
 
 Describe a mechanical part in plain words, then adjust it with sliders, check it and export it for 3D
 printing.
@@ -309,7 +310,31 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## How well the AI does
 
-<!-- PENDING: pass rates -->
+Both free AI models got the same 145 tasks: descriptions in English, German and Hebrew, chat changes,
+questions, and wishes that the app must refuse. Every part was built and measured.
+
+| | `qwen3.5:9b` | `granite4.2:8b` |
+| --- | --- | --- |
+| **All tasks** | **139 of 145 (96%)** | **113 of 145 (78%)** |
+| Usual parts and questions | 101 of 101 | 89 of 101 |
+| Parts without a tested design | 29 of 34 | 16 of 34 |
+| Held back: not looked at during development | 9 of 10 | 8 of 10 |
+| Typical time for one task | 7 seconds | 11 seconds |
+
+Failed tasks:
+
+- `qwen3.5:9b` (6): `t_plate`, `spool_post`, `door_hanger`, `flask_ring`, `sponge_holder`, `plate_too_small`
+- `granite4.2:8b` (32): `edit_fillet`, `edit_load`, `force_in_newtons`, `knob_in_space`, `headphone_hook`, `hose_adapter`, `socket_cover`, `bag_hook`, `curtain_clip`, `gate_handle`, `shelf_lip`, `saucer`, `bookend`, `roll_stand`, `drill_guide`, `cable_comb`, `funnel`, `door_sign`, `switch_plate`, `spool_post`, `steps`, `door_hanger`, `picture_ledge`, `aa_tray`, `peg_board`, `flask_ring`, `shelf_divider`, `fan_guard`, `sponge_holder`, `plate_hole_edges`, `box_wider_inside`, `fraction_screws`
+
+Please read these numbers with care:
+
+- Most tasks are usual parts, and PartWhisper was improved with them. Only the ten held-back tasks were
+  not used for that. The harder test follows below.
+- The automatic checks look at sizes, holes, screws and loads. They can't say whether a part is a good
+  idea.
+- The result changes a little with every run, because the AI doesn't always answer in the same way.
+- Measured on a laptop with a graphics card. The tasks are in `evals/cases/`, all answers in
+  `evals/results/`. To repeat it: `uv run python -m evals.run --model qwen3.5:9b --build`
 
 ### Parts that it has never seen
 

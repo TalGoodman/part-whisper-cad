@@ -199,7 +199,9 @@ def test_sizes_leave_no_loose_words_in_the_name(task: str, name: str) -> None:
     assert name_from(task) == name
 
 
-WALL = "a wall bracket holding 5 kg, with two M4 screw holes, 3D-printable without supports"
+WALL = "a wall bracket for a lamp, holding 5 kg, with two M4 screw holes, without supports"
+    "a wall bracket for a lamp, holding 5 kg, with two M4 screw holes, printable without supports"
+)
 
 
 @pytest.mark.parametrize(

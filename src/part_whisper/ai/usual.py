@@ -14,6 +14,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Any
 
+from part_whisper.ai.draft import as_draft
 from part_whisper.ai.facts import Shape, Understanding, checked_sizes, largest_size, said_count
 from part_whisper.ai.finish import CLEARANCE
 from part_whisper.ai.said import (
@@ -37,9 +38,11 @@ from part_whisper.ai.wishes import (
     WITH_HANDLE,
     has_equal_sides,
     is_square,
+    things_named,
     words_left,
 )
 from part_whisper.ai.wording import honest_name
+from part_whisper.recipe.schema import Recipe
 
 # --------------------------------------------------------------------------- the kind of part
 
@@ -102,8 +105,13 @@ def kind_of(facts: Understanding, text: str) -> Shape:
 
 @lru_cache(maxsize=1)
 def _designs() -> dict[str, dict[str, Any]]:
-    path = resources.files("part_whisper") / "ai" / "prompt_examples.json"
-    return {n: item["draft"] for n, item in json.loads(path.read_text(encoding="utf-8")).items()}
+    root = resources.files("part_whisper")
+    own = json.loads((root / "ai" / "prompt_examples.json").read_text(encoding="utf-8"))
+    found = {name: item["draft"] for name, item in own.items()}
+    for name in ("wall_bracket", "shelf_support"):
+        data = json.loads((root / "examples" / f"{name}.json").read_text(encoding="utf-8"))
+        found[name] = as_draft(Recipe.model_validate(data["recipe"]))
+    return found
 
 
 class _Sizes:
@@ -691,13 +699,104 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     return design
 
 
+_JOINS = r"\bjoin|connect|corner|right angle|verbind|eckwinkel|חיבור|לחבר|מחבר"
+_SHELF = r"(?<!book)shel(?:f|ves)|regal|מדף"
+_WALL = r"\bwall\b|\bwand|(?<!\w)[בל]?קיר"
+_ON_IT = r"^(?:books?|bücher\w*|holes?|loch|löcher\w*|ו?ספרים|חורים?)$"
+
+
 def _bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
-    """Only the plain angle that joins two things. A wall bracket with a load needs thought."""
-    joins = r"\bjoin|connect|corner|right angle|verbind|eckwinkel|חיבור|לחבר|מחבר"
+    """A wall bracket, a support under a shelf, or the plain angle that joins two things."""
+    if re.search(_JOINS, f"{text} {facts.task}", re.IGNORECASE):
+        return _angle(sizes, facts, text)
+    if facts.load and facts.load.direction != "down":
+        return None
+    # The load is a thing of its own, such as a lamp: nobody knows how it is held.
+    if things_named(text, _SHELF, _WALL, _ON_IT):
+        return None
+    if re.search(_SHELF, text, re.IGNORECASE):
+        return _shelf_bracket(sizes, facts, text)
+    if facts.load or re.search(_WALL, text, re.IGNORECASE):
+        return _wall_bracket(sizes, facts, text)
+    return None
+
+
+def _screws_of(facts: Understanding, text: str) -> tuple[str, int, float]:
+    """Size and number of the screws, and the width of a screw head."""
+    size = facts.screws[0].size if facts.screws else "M4"
+    count = (said_count(facts.screws[0], text) if facts.screws else None) or 2
+    return size, count, _round_up(2.2 * float(size[1:]))
+
+
+def _wall_bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    """The bracket of the gallery. The load decides about its thickness."""
+    size, count, head = _screws_of(facts, text)
+    design = _Design("wall_bracket")
+    values: dict[str, float] = {}
+    for name, words, usual, least, most in (
+        ("width", r"wid|broad", 60, 40, 150),
+        ("height", r"height|high|tall", 60, 50, 150),
+        ("depth", r"depth|deep|length|long|reach|arm", 50, 30, 150),
+    ):
+        values[name] = design.put(name, sizes.take(words), usual)
+        if not least <= values[name] <= most:
+            return None
+    newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 50
+    thick = _round_up(0.5 * (newtons * values["depth"] / values["width"]) ** 0.5 * 1.55, 0.5)
+    thick = design.put("thickness", sizes.take(r"thick|wall"), max(4, thick))
+    if sizes.left or count not in {2, 3, 4} or not 3 <= thick <= 12:
+        return None
+    design.put("rib_thickness", None, thick)
+    edge = design.put("hole_edge", None, max(12, _round_up(thick + head / 2 + 2)))
+    top = design.put("hole_top", None, max(10, head / 2 + 5))
+    low = _round_up(thick + head / 2 + 8)
+    if values["width"] < 2 * edge + head or values["height"] < top + low + head:
+        return None
+    design.put("hole_diameter", None, CLEARANCE[size][1])
+    holes = design.feature("screw_holes")
+    holes["for_screw"] = size
+    if count > 2:
+        design.add("hole_low", "Lower hole to the lower edge", low)
+        down = "hole_low - height / 2"
+        sides = [spot[0] for spot in holes["at"]] if count == 4 else ["rib_thickness / 2"]
+        holes["at"] += [[side, down] for side in sides]
+    words = {2: "two", 3: "three", 4: "four"}[count]
+    design.data["summary"] = f"A wall bracket with a rib on its left side and {words} screw holes."
+    return design
+
+
+def _shelf_bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    """The support of the gallery, under a shelf."""
+    size, count, head = _screws_of(facts, text)
+    design = _Design("shelf_support")
+    design.drop("shelf_holes")
+    design.data["parameters"] = [p for p in design.data["parameters"] if p["id"] != "shelf_hole"]
+    depth = design.put("depth", sizes.take(r"depth|deep|length|long|reach|arm"), 150)
+    height = design.put("height", sizes.take(r"height|high|tall"), _round_up(0.66 * depth + 10))
+    newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 100
+    thick = max(6, _round_up(0.05 * (newtons * depth) ** 0.5, 0.5))
+    design.put("thickness", sizes.take(r"thick"), thick)
+    width = design.put("width", sizes.take(r"wid|broad"), 40)
+    web = design.put("web", None, max(5, _round_up(0.75 * thick, 0.5)))
+    lower = design.put("lower_hole", None, max(15, head / 2 + 8))
+    upper = design.put("upper_hole", None, _round_up(thick + head + 14))
+    fits = 80 <= depth <= 250 and 60 <= height <= 250 and thick <= 12
+    wide = width - web >= head + 8 and width <= 80
+    if sizes.left or count != 2 or not fits or not wide or height < lower + upper + head:
+        return None
+    design.put("hole_diameter", None, CLEARANCE[size][1])
+    design.feature("wall_holes")["for_screw"] = size
+    design.data["summary"] = (
+        "An arm under the shelf with a large side web and two holes for wall screws."
+    )
+    design.data["assumptions"] = ["The shelf lies on the arm and is not screwed to it."]
+    return design
+
+
+def _angle(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
+    """Only the plain angle that joins two things."""
     count = (said_count(facts.screws[0], text) if facts.screws else None) or 4
     if sizes.left or facts.load or count not in {2, 4, 6}:
-        return None
-    if not re.search(joins, f"{text} {facts.task}", re.IGNORECASE):
         return None
     size = facts.screws[0].size if facts.screws else "M4"
     head = _round_up(2.2 * float(size[1:]))

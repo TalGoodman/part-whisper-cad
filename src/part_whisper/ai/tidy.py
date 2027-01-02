@@ -68,7 +68,8 @@ def asks_sunk(text: str) -> bool:
 
 
 _SCREW_HOLES = re.compile(
-    r"\bscrew[- ]?holes?\b|\bholes? for (?:\w+ ){0,2}?(?:M ?\d+\b|screws?)|schraub\w*löcher\w*"
+    r"\bscrew[- ]?holes?\b|\bholes? for (?:\w+ ){0,2}?(?:M ?\d+\b|screws?)"
+    r"|schraub\w*löcher\w*|\bM ?\d+[- ]löcher\w*"
     r"|(?:löcher\w*|loch|bohrung\w*) für (?:\w+ ){0,2}?(?:M ?\d+\b|schraub\w*)"
     r"|(?:חורים|חור) ל(?:ברגי|בורג|ברגים|[- ]?M ?\d)",
     re.IGNORECASE,
