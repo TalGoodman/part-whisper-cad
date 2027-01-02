@@ -399,6 +399,16 @@ def test_a_bracket_gets_thicker_with_its_load(text: str, kilo: float) -> None:
 
 
 @pytest.mark.parametrize(
+    ("of", "value"),
+    [("thickness", 0.1), ("thickness", 50), ("depth", -100), ("depth", 20), ("depth", 400)],
+)
+def test_a_shelf_bracket_stays_inside_its_limits(of: str, value: float) -> None:
+    text = f"A shelf bracket {value} mm in {of}"
+    understood = facts(shape="bracket", sizes=[size(of, value)], load=kilos(5))
+    assert usual_design(Understanding.model_validate(understood), text) is None
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "Bracket for a 5 kg lamp",

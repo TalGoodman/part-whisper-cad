@@ -248,6 +248,9 @@ def left_out(
     return missing + weights_left_out(text, recipe.requirements.load)
 
 
+HALF_A_WEIGHT = "the weight with “and a half” (please write it as one number, such as 2.5 kg)"
+
+
 def weights_left_out(text: str, load: LoadRequirement | None) -> list[Missing]:
     """Each weight of the text is the load of the check, or stands in the answer. So a weight that
     PartWhisper reads in another way than the user never goes lost without a word."""
@@ -255,6 +258,8 @@ def weights_left_out(text: str, load: LoadRequirement | None) -> list[Missing]:
     weights = said.weights(text)
     if weights and load is None and not own:
         found.append(Missing("", f"a check with {weights[0]} (PartWhisper found no load in it)"))
+    elif load is None and said.has_half_a_weight(text):
+        found.append(Missing("", HALF_A_WEIGHT))
     return found
 
 

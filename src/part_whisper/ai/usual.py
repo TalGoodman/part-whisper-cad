@@ -756,7 +756,7 @@ def _wall_bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | N
     holes = design.feature("screw_holes")
     holes["for_screw"] = size
     if count > 2:
-        design.add("hole_low", "Lower hole to the lower edge", low)
+        design.add("hole_low", "Lower hole to lower end", low)
         down = "hole_low - height / 2"
         sides = [spot[0] for spot in holes["at"]] if count == 4 else ["rib_thickness / 2"]
         holes["at"] += [[side, down] for side in sides]
@@ -772,24 +772,29 @@ def _shelf_bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | 
     design.drop("shelf_holes")
     design.data["parameters"] = [p for p in design.data["parameters"] if p["id"] != "shelf_hole"]
     depth = design.put("depth", sizes.take(r"depth|deep|length|long|reach|arm"), 150)
+    if not 80 <= depth <= 250:
+        return None
     height = design.put("height", sizes.take(r"height|high|tall"), _round_up(0.66 * depth + 10))
     newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 100
     thick = max(6, _round_up(0.05 * (newtons * depth) ** 0.5, 0.5))
-    design.put("thickness", sizes.take(r"thick"), thick)
+    thick = design.put("thickness", sizes.take(r"thick"), thick)
     width = design.put("width", sizes.take(r"wid|broad"), 40)
     web = design.put("web", None, max(5, _round_up(0.75 * thick, 0.5)))
     lower = design.put("lower_hole", None, max(15, head / 2 + 8))
     upper = design.put("upper_hole", None, _round_up(thick + head + 14))
-    fits = 80 <= depth <= 250 and 60 <= height <= 250 and thick <= 12
+    fits = 60 <= height <= 250 and 4 <= thick <= 12
     wide = width - web >= head + 8 and width <= 80
     if sizes.left or count != 2 or not fits or not wide or height < lower + upper + head:
         return None
     design.put("hole_diameter", None, CLEARANCE[size][1])
     design.feature("wall_holes")["for_screw"] = size
     design.data["summary"] = (
-        "An arm under the shelf with a large side web and two holes for wall screws."
+        "An arm under the shelf with a large side web, two holes for wall screws and none for "
+        "the shelf."
     )
     design.data["assumptions"] = ["The shelf lies on the arm and is not screwed to it."]
+    if facts.load:
+        design.data["assumptions"].append("One bracket carries the whole load alone.")
     return design
 
 

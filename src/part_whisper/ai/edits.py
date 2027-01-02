@@ -47,7 +47,7 @@ from part_whisper.ai.facts import (
 from part_whisper.ai.finish import CLEARANCE, direct_uses, expressions, finish, names_used
 from part_whisper.ai.layout import Layout, lay_out
 from part_whisper.ai.tidy import LOADED_CORNER
-from part_whisper.ai.wishes import own_weight_left_out
+from part_whisper.ai.wishes import HALF_A_WEIGHT, own_weight_left_out
 from part_whisper.ai.wording import plain_name, words_of_the_ai
 from part_whisper.contracts import recipe_hash
 from part_whisper.recipe.schema import (
@@ -823,8 +823,11 @@ def _load_left_out(old: Recipe, new: Recipe, text: str) -> str:
     text, _ = said.without_old_weights(text)
     load = new.requirements.load
     found = [w for w in said.weights(text) if not (load and _is(load, str(w)))]
-    if not found or load != old.requirements.load:
+    if load != old.requirements.load:
         return ""
+    if not found:
+        half = said.has_half_a_weight(text)
+        return f" Not done as you asked: {HALF_A_WEIGHT}." if half else ""
     still = f"the load is still {_amount(load)}" if load else "PartWhisper found no load in it"
     return f" Not done as you asked: a check with {found[0]} ({still})."
 
