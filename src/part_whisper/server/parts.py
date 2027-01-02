@@ -20,9 +20,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, ValidationError
+from pydantic import AfterValidator, AwareDatetime, ValidationError
 from pydantic_core import from_json
 
 from part_whisper.recipe.schema import Recipe
@@ -36,6 +36,7 @@ from part_whisper.server.models import (
     SizeMm,
     Version,
 )
+from part_whisper.server.opened import honest_recipe
 from part_whisper.server.report import checked_png
 
 if sys.platform == "win32":
@@ -80,7 +81,7 @@ class SavedFile(Message):
     version: Version
     size_mm: SizeMm | None = None
     picture: Picture | None = None
-    recipe: Recipe
+    recipe: Annotated[Recipe, AfterValidator(honest_recipe)]
 
 
 def _missing() -> PartsError:

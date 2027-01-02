@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -58,8 +59,29 @@ Expr = Number | Formula
 FaceRef = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}\.[a-z][a-z0-9_]{0,39}$")]
 """A face by name: "<feature id>.<face name>", for example "body.back". Never a number."""
 
-ShortText = Annotated[str, StringConstraints(min_length=1, max_length=80, strip_whitespace=True)]
-Sentence = Annotated[str, StringConstraints(min_length=1, max_length=300, strip_whitespace=True)]
+_TURNS_TEXT = re.compile("[\u202a-\u202e\u2066-\u2069]")
+
+
+def _without_turns(text: Any) -> Any:
+    """Takes out the hidden signs that turn the direction of a text. One in a label would write our
+    own numbers beside it backwards. Hebrew runs from right to left without them."""
+    if not isinstance(text, str) or not _TURNS_TEXT.search(text):
+        return text
+    # A text of nothing else was allowed before, and a stored part with it has to open.
+    return _TURNS_TEXT.sub("", text).strip() or "-"
+
+
+ShortText = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=80, strip_whitespace=True),
+    BeforeValidator(_without_turns),
+]
+Sentence = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=300, strip_whitespace=True),
+    BeforeValidator(_without_turns),
+]
+"""Every free text of a recipe is one of these two"""
 Point2 = Annotated[list[Expr], Field(min_length=2, max_length=2)]
 Point3 = Annotated[list[Expr], Field(min_length=3, max_length=3)]
 

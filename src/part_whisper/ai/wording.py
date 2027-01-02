@@ -28,7 +28,7 @@ _ADJECTIVE = re.compile(
 _CLAIM = re.compile(
     r"\b(?:safe(?:ly|ty)?|certified|guaranteed?|withstand|sufficient|enough|strong\w*|strength\w*|"
     r"stress\w*|sturdy|robust|stab\w+|integrity|prevent\w*|ensur\w+|bending|sag\w*|pull-out|"
-    r"fail\w*|break\w*|reinforc\w+|durab\w+|rigid\w*|resist\w*)\b",
+    r"fail\w*|break(?!fast)\w*|reinforc\w+|durab\w+|rigid\w*|resist\w*)\b",
     re.IGNORECASE,
 )
 _UNFINISHED = re.compile(r"\b(?:is|are|was|be|and|or|with|a|an|the|of|by)$", re.IGNORECASE)
