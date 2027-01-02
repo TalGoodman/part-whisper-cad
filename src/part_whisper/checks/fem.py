@@ -16,11 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import netgen.meshing as netgen
 import numpy as np
 import pyamg
 import scipy.sparse as sparse
-from netgen.occ import OCCGeometry
+from netgen import meshing as _meshing
+from netgen import occ as _occ
 from numpy.typing import NDArray
 from pyamg.multilevel import MultilevelSolver
 from pyamg.relaxation.smoothing import change_smoothers
@@ -33,6 +33,10 @@ from part_whisper.checks.solid import Surface
 
 Array = NDArray[np.float64]
 Ints = NDArray[np.int64]
+
+# Netgen brings no type information on Linux, so the type checker knows none of its names there.
+netgen: Any = _meshing
+occ: Any = _occ
 
 netgen.SetMessageImportance(0)
 
@@ -111,7 +115,7 @@ class Mesher:
             path = Path(folder) / "part.brep"
             # A copy has no triangles of the 3D view. They would change the mesh and the result.
             solid.copy().exportBrep(str(path))
-            self._geometry = OCCGeometry(str(path))
+            self._geometry = occ.OCCGeometry(str(path))
         self._face_numbers = self._match(surface)
 
     def _match(self, surface: Surface) -> Ints:

@@ -16,6 +16,9 @@ from typing import Any
 
 import psutil
 
+_windows: Any = ctypes
+"""`WinDLL` and `get_last_error` exist only on Windows."""
+
 _PROCESS_MEMORY = 0x0100
 _DIE_ON_UNHANDLED_EXCEPTION = 0x0400
 _KILL_ON_JOB_CLOSE = 0x2000
@@ -53,7 +56,7 @@ class WindowsJob:
 
     def __init__(self, memory_limit: int) -> None:
         self._limit = memory_limit
-        self._api: Any = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._api: Any = _windows.WinDLL("kernel32", use_last_error=True)
         self._api.CreateJobObjectW.restype = ctypes.c_void_p
         self._api.OpenProcess.restype = ctypes.c_void_p
         self._job: int | None = self._api.CreateJobObjectW(None, None)
@@ -68,7 +71,7 @@ class WindowsJob:
             ctypes.byref(limits),
             ctypes.sizeof(limits),
         ):
-            raise OSError(ctypes.get_last_error(), "no job object")
+            raise OSError(_windows.get_last_error(), "no job object")
 
     def add(self, pid: int) -> None:
         process = self._api.OpenProcess(_SET_QUOTA_AND_TERMINATE, False, pid)
