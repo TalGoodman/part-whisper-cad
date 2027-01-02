@@ -36,6 +36,7 @@ The tasks marked R1 to R8 are approved and follow right after Milestone 1.
 | Sentences that are not read yet | M | The nine sentences marked with `gap` in `tests/ai/data/sentences.json` pass, such as "one M5 screw in each leg", and no other sentence breaks |
 | "3 by 2" and other counts as sizes | S | A wall of 2 mm is "assumed", when the 2 in the text only counts compartments |
 | Words from opened files in the report | S | Before people can open files of others, the report shows no promise from the name or the assumptions of a file |
+| Tested designs with a material | S | "A wall bracket made of PETG for 10 kg" gets the tested design, in PETG |
 | Long descriptions | S | A description of 4,000 characters gives a recipe or a clear message |
 
 ## Refactors

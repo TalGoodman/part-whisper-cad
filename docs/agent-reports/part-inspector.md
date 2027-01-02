@@ -125,3 +125,20 @@ Smaller remarks on parts that are right:
 - The plant boxes are 65 mm high, because the 5 mm feet come on top of the 60 mm.
 
 Not checked: strength, real prints, and the STL and STEP files of these 40 parts.
+
+## 2027-01-02: six brackets from the new designs
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Goal:** check three wall brackets and three shelf brackets from pictures, measured sizes and the typed
+  sentence only
+- **Result:** none is wrong. Two are right, and four are right with a remark.
+
+| Remark | What happened |
+| --- | --- |
+| The shelf can't be screwed to the shelf bracket | The answer and the assumptions now say so |
+| Does one bracket carry the whole load, or a pair? | The assumptions now say that one carries it alone |
+| The only rib of a 120 mm wide bracket is at its left end | left: with a second rib it can't be printed without supports |
+| The upper screw of a shelf bracket is only 16 mm from the rib, so a long screwdriver is needed | left |
+
+All six can be printed without supports, lying on the side with the rib. Every screw can be reached straight
+on. Not checked: a real print.

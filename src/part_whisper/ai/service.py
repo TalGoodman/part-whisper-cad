@@ -362,8 +362,9 @@ class _Service:
         if facts.load and too_large(facts.load):
             return self.result("not_understood", replies.LOAD_TOO_LARGE)
         if not facts.conflict and usual_design(facts, text):
-            # A usual thing leaves nothing open, whatever the AI would like to know.
-            may_ask = False
+            # A usual thing leaves nothing open, whatever the AI would like to know. Only for a
+            # bracket, the load decides about everything.
+            may_ask = may_ask and facts.shape == "bracket" and facts.load is None
             facts = facts.model_copy(update={"wish": "part"})
         questions = as_questions(facts) if may_ask and needs_questions(facts, text) else []
         if len(loads) > 1:
@@ -623,6 +624,8 @@ class _Service:
             note_at_end = ""
         sentence = edits.one_sentence(recipe.summary)
         load = edits.used_load(recipe.requirements.load)
+        if usual and facts.shape == "bracket" and not load:
+            load = replies.NO_LOAD
         return self.result(
             "recipe",
             f"{sentence}{note}{load}{about_rows(part.built, names)}{note_at_end}",

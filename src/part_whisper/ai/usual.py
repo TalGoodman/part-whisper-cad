@@ -38,7 +38,7 @@ from part_whisper.ai.wishes import (
     WITH_HANDLE,
     has_equal_sides,
     is_square,
-    things_named,
+    more_than_a_bracket,
     words_left,
 )
 from part_whisper.ai.wording import honest_name
@@ -702,17 +702,40 @@ def _hook(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
 _JOINS = r"\bjoin|connect|corner|right angle|verbind|eckwinkel|חיבור|לחבר|מחבר"
 _SHELF = r"(?<!book)shel(?:f|ves)|regal|מדף"
 _WALL = r"\bwall\b|\bwand|(?<!\w)[בל]?קיר"
-_ON_IT = r"^(?:books?|bücher\w*|holes?|loch|löcher\w*|ו?ספרים|חורים?)$"
+_NOT_DEEP = (
+    r"(?:thick|long|wide|broad|high|tall|dick|lang|breit|hoch|hohe)(?:e[srnm]?)?"
+    r"|עובי|אורך|רוחב|גובה"
+)
+_NOUN = r"(?:wall|shelf|wand|regal(?:brett)?|מדף|קיר)(?![- ](?:bracket|winkel|konsole))"
+_OF_THE_SHELF = re.compile(
+    rf"(?:{_NOT_DEEP}) {_NOUN}\b"
+    rf"|{_NOUN}\W+(?:(?:that|which|is|of|with|a|die|das|ist|mit)\W+){{0,3}}{NUMBER}\W*(?:mm|cm|m|in)\W+"
+    rf"(?:{_NOT_DEEP})\b|{_NOUN}\W+ב(?:{_NOT_DEEP})",
+    re.IGNORECASE,
+)
+""" "A bracket for a 10 mm thick shelf": a size of something else"""
+_SCREW = r"(?:screws?|bolts?|schrauben?|ברגים|בורג)"
+_LONG_SCREWS = re.compile(
+    rf"{_SCREW}\W+(?:(?:of|von|with|mit)\W+)?{NUMBER}\W*(?:mm|cm|in)\W+(?:long|lang)"
+    rf"|{NUMBER}\W*(?:mm|cm|in)\W+(?:(?:long|lange)\W+)?(?:M ?\d+\W+)?{_SCREW}",
+    re.IGNORECASE,
+)
+_OF_A_SCREW = re.compile(r"screw|bolt|hole|head|dist|spac|gap|apart|from|between", re.IGNORECASE)
+_DEGREES = re.compile(r"(?<![\d.,])(?!90\b)\d+(?:[.,]\d+)?[ -]?(?:degrees?\b|°|grad\b|מעלות)", re.I)
+_SOME_HOLES = re.compile(r"\bholes?\b|\bloch\b|löcher|חורים?", re.IGNORECASE)
 
 
 def _bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
     """A wall bracket, a support under a shelf, or the plain angle that joins two things."""
+    if _DEGREES.search(text) or (_SOME_HOLES.search(text) and not facts.screws):
+        return None
     if re.search(_JOINS, f"{text} {facts.task}", re.IGNORECASE):
         return _angle(sizes, facts, text)
     if facts.load and facts.load.direction != "down":
         return None
-    # The load is a thing of its own, such as a lamp: nobody knows how it is held.
-    if things_named(text, _SHELF, _WALL, _ON_IT):
+    if more_than_a_bracket(text) or _OF_THE_SHELF.search(text) or _LONG_SCREWS.search(text):
+        return None
+    if any(_OF_A_SCREW.search(name) for name, _ in sizes.left):
         return None
     if re.search(_SHELF, text, re.IGNORECASE):
         return _shelf_bracket(sizes, facts, text)
@@ -758,7 +781,7 @@ def _wall_bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | N
     if count > 2:
         design.add("hole_low", "Lower hole to lower end", low)
         down = "hole_low - height / 2"
-        sides = [spot[0] for spot in holes["at"]] if count == 4 else ["rib_thickness / 2"]
+        sides = [spot[0] for spot in holes["at"]] if count == 4 else [0]
         holes["at"] += [[side, down] for side in sides]
     words = {2: "two", 3: "three", 4: "four"}[count]
     design.data["summary"] = f"A wall bracket with a rib on its left side and {words} screw holes."
@@ -776,7 +799,9 @@ def _shelf_bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | 
         return None
     height = design.put("height", sizes.take(r"height|high|tall"), _round_up(0.66 * depth + 10))
     newtons = facts.load.value * _NEWTONS[facts.load.unit] if facts.load else 100
-    thick = max(6, _round_up(0.05 * (newtons * depth) ** 0.5, 0.5))
+    # The web stands on one side, so a short arm bends sideways nearly as much as a long one.
+    needed = max(0.05 * (newtons * depth) ** 0.5, 0.66 * newtons**0.5)
+    thick = max(6, _round_up(needed, 0.5))
     thick = design.put("thickness", sizes.take(r"thick"), thick)
     width = design.put("width", sizes.take(r"wid|broad"), 40)
     web = design.put("web", None, max(5, _round_up(0.75 * thick, 0.5)))

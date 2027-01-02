@@ -293,3 +293,23 @@ text.
 Checked: all 64 choices of the load question do what they say, in a new part and in a change. 20 sentences
 with a limit and a load leave no load without a word. The reviewer broke 15 rules on purpose, and the tests
 noticed 11. Not checked: a real AI, strength results and the page.
+
+## 2027-01-02: review of the new bracket designs
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commits:** `ff9e39a` and `550245d`, compared with `0471783`
+- **Result:** not ready. One blocker and one high finding, all fixed afterwards. The fixes get another look.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| Q1 | blocker | A test file is no valid Python, a slip while shortening a line | fixed |
+| Q2 | high | "Two screws in the wall and two in the arm", "45 degrees" or "for a pot" got the standard bracket without a word | fixed: every word of the text must be known, or the AI designs the part |
+| Q3 | medium | The length of a screw or the thickness of a shelf became a size of the bracket | fixed: such texts go to the AI |
+| Q4 | medium | Shelf brackets with an arm under 150 mm were too thin for heavy loads (factor 1.7) | fixed: 3.9 or more at all eight points |
+| Q5 | medium | "A wall bracket" got no question about the load, and no word about the missing check | fixed: the question of the AI comes through, and the answer says that the strength is not checked |
+| Q6 | low | A repair moved the third screw | fixed |
+| Q7 | low | A shelf bracket could be 1 mm thick | fixed: 4 to 12 mm |
+| Q8 | low | The decision list promised too much for short arms | corrected |
+
+Checked: about 140 sentences about brackets, 21 sizes and loads of the wall bracket, and 200 random slider
+settings of five designs. `ff9e39a` does what it should. Not checked: a real AI and the page.

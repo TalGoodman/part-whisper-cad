@@ -386,10 +386,12 @@ def test_screw_holes_are_no_other_holes() -> None:
         ("A wall bracket holding 5 kg, with two M4 screw holes", 5),
         ("A wall bracket holding 20 kg, with two M4 screw holes", 20),
         ("A shelf bracket holding 25 kg, with two M4 screw holes", 25),
+        ("A shelf bracket 80 mm deep holding 30 kg, with two M4 screw holes", 30),
     ],
 )
 def test_a_bracket_gets_thicker_with_its_load(text: str, kilo: float) -> None:
-    result = ask(text, facts(shape="bracket", screws=screws(2), load=kilos(kilo)))
+    deep = [size("depth", 80)] if "80 mm" in text else []
+    result = ask(text, facts(shape="bracket", sizes=deep, screws=screws(2), load=kilos(kilo)))
     assert result.recipe
     checks = run_checks(build_part(result.recipe), CheckSettings(), lambda *_: None)
     assert checks.stress.verdict == "looks_ok", checks.stress.headline
@@ -408,21 +410,78 @@ def test_a_shelf_bracket_stays_inside_its_limits(of: str, value: float) -> None:
     assert usual_design(Understanding.model_validate(understood), text) is None
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "Bracket for a 5 kg lamp",
-        "TV bracket for the wall, 5 kg",
-        "A wall bracket holding 5 kg, with a slot for a belt",
-        "A wall bracket with one M4 screw, holds 5 kg",
-        "A wall bracket holding 300 kg",
-        "A wall bracket 200 mm wide, holds 5 kg",
-        "Ceiling bracket, holds 5 kg",
-    ],
-)
-def test_other_brackets_are_left_to_the_ai(text: str) -> None:
-    load = kilos(300 if "300" in text else 5)
-    one = screws(1) if "one M4" in text else []
-    wide = [size("width", 200)] if "200" in text else []
-    understood = facts(shape="bracket", load=load, screws=one, sizes=wide)
-    assert usual_design(Understanding.model_validate(understood), text) is None
+PLAIN_BRACKETS: list[tuple[str, dict[str, Any]]] = [
+    ("A wall bracket", {}),
+    ("Wandwinkel, der 5 kg trägt, mit zwei M4-Löchern", {"screws": screws(2)}),
+    ('זווית למדף שמחזיקה 10 ק"ג', {"load": kilos(10)}),
+    ("Bracket to hold 20 lb on the wall", {"load": kilos(9)}),
+    ("bracket that carries between 4 and 9 kg, two M5 screws", {"load": kilos(9)}),
+    (
+        "A shelf bracket for a 200 mm deep shelf, 10 kg",
+        {"load": kilos(10), "sizes": [size("shelf depth", 200)]},
+    ),
+]
+OTHER_BRACKETS: list[tuple[str, dict[str, Any]]] = [
+    ("Bracket for a 5 kg lamp", {}),
+    ("TV bracket for the wall, 5 kg", {}),
+    ("Two wall brackets for 5 kg", {}),
+    ("A wall bracket holding 5 kg, with a slot for a belt", {}),
+    ("A wall bracket with one M4 screw, holds 5 kg", {"screws": screws(1)}),
+    ("A wall bracket holding 300 kg", {"load": kilos(300)}),
+    ("A wall bracket 200 mm wide, holds 5 kg", {"sizes": [size("width", 200)]}),
+    ("Ceiling bracket, holds 5 kg", {}),
+    ("Wall bracket, 4 M4 screws, two in the wall and two in the arm", {"screws": screws(4)}),
+    ("Wall bracket, two M4 screws one over the other", {"screws": screws(2)}),
+    ("Wall bracket, two M4 screws 40 mm apart", {"screws": screws(2)}),
+    ("Wall bracket, two M4 screws 50 mm long", {"sizes": [size("length", 50)]}),
+    ("Shelf bracket with 100 mm long M5 screws", {"sizes": [size("screw length", 100)]}),
+    ("Shelf bracket screwed to the shelf with two M4 screws", {"screws": screws(2)}),
+    ("Wall bracket with 4 holes", {}),
+    ("Wall bracket with a 45 degree angle", {}),
+    ("Winkel für die Wand, 30 Grad", {}),
+    ("Angle of 45 degrees to join two boards", {"load": None}),
+    ("Corner bracket to join two boards, 6 holes", {"load": None}),
+    ("Wall bracket with an arm on both sides", {}),
+    ("A shelf bracket that goes over the shelf", {}),
+    ("Shelf bracket, the shelf hangs under it", {}),
+    ("A wall bracket for a pot", {}),
+    ("Wall bracket that holds 50 N from the side", {}),
+    ("Shelf bracket for a heavy load", {"load": None}),
+    ("Shelf bracket for a 10 mm thick shelf", {"sizes": [size("thickness", 10)]}),
+    ("Bracket for a wall that is 10 mm thick", {"sizes": [size("thickness", 10)]}),
+    ("Bracket for a 200 mm long shelf", {"sizes": [size("length", 200)]}),
+    ('זווית למדף בעובי 20 מ"מ', {"sizes": [size("thickness", 20)]}),
+]
+
+
+def bracket_for(text: str, said: dict[str, Any]) -> dict[str, Any] | None:
+    understood = facts(**({"shape": "bracket", "load": kilos(5)} | said))
+    return usual_design(Understanding.model_validate(understood), text)
+
+
+@pytest.mark.parametrize(("text", "said"), PLAIN_BRACKETS, ids=[t for t, _ in PLAIN_BRACKETS])
+def test_a_plain_bracket_has_a_tested_design(text: str, said: dict[str, Any]) -> None:
+    assert bracket_for(text, said)
+
+
+@pytest.mark.parametrize(("text", "said"), OTHER_BRACKETS, ids=[t for t, _ in OTHER_BRACKETS])
+def test_other_brackets_are_left_to_the_ai(text: str, said: dict[str, Any]) -> None:
+    """Small words decide about the shape of a bracket. Our design would leave them out without a
+    word, so only a text in which every word is known gets it."""
+    assert bracket_for(text, said) is None
+
+
+def test_three_screws_keep_their_places() -> None:
+    text = "A wall bracket holding 5 kg, with three M4 screws"
+    result = ask(text, facts(shape="bracket", screws=screws(3), load=kilos(5)))
+    assert result.recipe
+    assert {"hole_edge", "hole_top", "hole_low"} <= {p.id for p in result.recipe.parameters}
+
+
+def test_a_bracket_without_a_load_says_that_it_is_not_checked() -> None:
+    result = ask("a wall bracket with two M4 screws", facts(shape="bracket", screws=screws(2)))
+    assert result.recipe
+    assert "the strength is not checked" in result.message
+    question = {"about": "load", "text": "How much should it hold?", "choices": ["5 kg", "20 kg"]}
+    understood = facts(shape="bracket", wish="unclear", questions=[question])
+    assert ask("a wall bracket", understood).kind == "questions"

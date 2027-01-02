@@ -60,3 +60,6 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-02 | main session | Opus 5.6 | The answer always names the load of the strength check. All names of the AI pass the filter. 457 sentences, 9 marked as not read yet | done, 2,516 related tests pass |
 | 2027-01-02 | reviewer | Opus 5.6 | Last confirming review, at `0471783` | ready to merge. No blocker or high finding. 3 medium and 4 low ones, 5 of them fixed afterwards |
 | 2027-01-02 | security-reviewer | Opus 5.6 | Last confirming review, at `0471783` | no blocker, high or medium finding open. 2 low ones, both fixed afterwards |
+| 2027-01-02 | reviewer | Opus 5.6 | Review of the bracket designs, at `550245d` | not ready. 1 blocker and 1 high finding, 6 smaller ones, all fixed afterwards |
+| 2027-01-02 | security-reviewer | Opus 5.6 | Review of the bracket designs, at `550245d` | no blocker, high or medium security finding. 4 low ones, all fixed afterwards |
+| 2027-01-02 | part-inspector | Opus 5.6 | Six brackets from the new designs | none wrong, 2 right, 4 right with a remark |
