@@ -442,6 +442,7 @@ export interface Pocket {
 
 export interface PrintDirection {
   bed_contact_mm2: number
+  could_fall: boolean
   fits_printer: boolean
   height_mm: number
   id: "x+" | "x-" | "y+" | "y-" | "z+" | "z-"

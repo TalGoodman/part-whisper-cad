@@ -220,3 +220,22 @@ def test_whole_sentences_of_the_chat(text: str) -> None:
     """These are put together from several entries, so each piece alone proves too little."""
     for language in TRANSLATED:
         assert set(gaps(text, language)) <= {"Wheel"}, translate(text, language)
+
+
+@pytest.mark.parametrize("language", TRANSLATED)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "0.161 in is tight for an M4 screw. 0.177 in fits.",
+        "It is 1.575 in too wide.",
+        "That is 0.157 in too little.",
+        "The thinnest wall is 0.014 in. At least 0.047 in is wanted.",
+        "The thinnest wall is 0.014 in, but one printed line is already 0.016 in wide.",
+    ],
+)
+def test_a_warning_in_inches_is_translated_too(text: str, language: Language) -> None:
+    """ " in" is also a small English word, so the words that can follow the unit must be known."""
+    result = translate(text, language).replace("\u00a0", " ")
+    words = ("tight", "too", "wall", "wanted", "least", "already", "fits", " is ")
+    assert not [word for word in words if word in result], result
+    assert not gaps(text, language)

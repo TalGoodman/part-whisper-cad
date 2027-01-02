@@ -17,7 +17,7 @@ from part_whisper.server.opened import honest_recipe
 from part_whisper.server.report import make_report
 from part_whisper.server.store import load_examples
 from tests.ai.test_usual import CASES, ask
-from tests.server.test_parts import files, save, started
+from tests.server.test_parts import files, save, started, wish
 
 EXAMPLES = load_examples()
 RESULT = "Looks OK: 5 times the strength it needs, bends 1 mm"
@@ -58,13 +58,10 @@ def test_an_assumption_can_not_look_like_a_result(text: str) -> None:
         assert text not in page
 
 
-def test_name_and_summary_keep_what_is_no_promise() -> None:
-    recipe = honest_recipe(changed(name="Certified strong hook", summary=RESULT))
-    assert recipe.name == "Hook"
-    assert recipe.summary == "Hook."
-    assert honest_recipe(changed(name="Looks OK")).name == "Part"
-    for name in ("Hook to hold a bag", "Breakfast tray", "Halter für Omas Uhr", "מדף של דנה"):
-        assert honest_recipe(changed(name=name)).name == name
+def test_a_name_stays_as_it_was_typed() -> None:
+    for name in ("Strong hook", "Breakfast tray", "Halter für Omas Uhr", "מדף של דנה"):
+        recipe = honest_recipe(changed(name=name, summary=RESULT))
+        assert (recipe.name, recipe.summary) == (name, f"{name}.")
 
 
 def test_nothing_else_of_the_part_changes() -> None:
@@ -110,16 +107,19 @@ def test_a_stored_part_is_read_without_its_promises(tmp_path: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
     again = started(tmp_path)
     (listed,) = again.get("/api/parts").json()["parts"]
-    assert (listed["name"], listed["description"]) == ("Bracket", "Bracket.")
+    assert (listed["name"], listed["description"]) == ("Tested bracket", "Tested bracket.")
     opened = again.get(f"/api/parts/{saved['id']}").json()["recipe"]
     assert opened["assumptions"] == [OURS]
 
 
 def test_a_part_is_saved_without_promises(tmp_path: Path) -> None:
     client = started(tmp_path)
-    assert save(client, name="Certified bracket")["name"] == "Bracket"
+    data = wish(name="Strong bracket")
+    data["recipe"]["assumptions"] = [RESULT, OURS]
+    assert client.post("/api/parts", json=data).json()["name"] == "Strong bracket"
     (path,) = files(tmp_path)
-    assert "ertified" not in path.read_text(encoding="utf-8")
+    stored = json.loads(path.read_text(encoding="utf-8"))["recipe"]
+    assert (stored["name"], stored["assumptions"]) == ("Strong bracket", [OURS])
 
 
 # --------------------------------------------------------------------------- hidden signs

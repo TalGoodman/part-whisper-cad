@@ -715,9 +715,15 @@ _OF_THE_SHELF = re.compile(
 )
 """ "A bracket for a 10 mm thick shelf": a size of something else"""
 _SCREW = r"(?:screws?|bolts?|schrauben?|ברגים|בורג)"
+_OWN_NAME = (
+    r"(?:(?:long |lang\w* )?arm|deep|depth|wide|width|high|height|tall|thick|tief|breit|hoch|dick"
+    r"|עומק|רוחב|גובה|עובי)"
+)
+""" "M4 screws, 80 mm deep" is about the bracket, "M4 screws, 40 mm" about the screws"""
 _LONG_SCREWS = re.compile(
     rf"{_SCREW}.{{0,25}}?(?:\blong\b|\blength|\blang\b|\blänge|אורך)"
-    rf"|{NUMBER}\W*(?:mm|cm|in)\W+(?:(?:long|lange)\W+)?(?:M ?\d+\W+)?{_SCREW}",
+    rf"|{NUMBER}\W*(?:mm|cm|in)\W+(?:(?:long|lange)\W+)?(?:M ?\d+\W+)?{_SCREW}"
+    rf"|{_SCREW}\W+(?:(?:with|of|mit|von|à)\W+)?{NUMBER}\W*(?:mm|cm|in)\b(?!\W+{_OWN_NAME})",
     re.IGNORECASE,
 )
 _SEVERAL = re.compile(
@@ -743,7 +749,7 @@ def _bracket(sizes: _Sizes, facts: Understanding, text: str) -> _Design | None:
         return _angle(sizes, facts, text)
     if facts.load and facts.load.direction != "down":
         return None
-    if more_than_a_bracket(text, facts.load is not None):
+    if more_than_a_bracket(text):
         return None
     if any(p.search(text) for p in (_SEVERAL, _OF_THE_SHELF, _LONG_SCREWS, _TO_THE_SHELF)):
         return None

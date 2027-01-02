@@ -192,7 +192,9 @@ class PartStore:
         found: list[SavedPartInfo] = []
         problems: list[str] = []
         if not self.folder.is_dir():
-            return SavedParts(parts=[], problems=[], limit=MAX_PARTS)
+            if self.folder.exists():
+                problems.append("The folder with your parts can't be read.")
+            return SavedParts(parts=[], problems=problems, limit=MAX_PARTS)
         with self._locked():
             self._clean_up()
             known = {}

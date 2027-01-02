@@ -335,3 +335,10 @@ def test_a_lock_that_stays_is_explained(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(server_parts, "LOCK_WAIT", 0.05)
     with store._locked(), pytest.raises(PartsError, match="are in use"):
         other.add(SavePartRequest(recipe=Recipe.model_validate(wish()["recipe"])))
+
+
+def test_a_folder_that_can_not_be_read_is_named(client: TestClient, tmp_path: Path) -> None:
+    (tmp_path / "parts").write_text("not a folder", encoding="utf-8")
+    listed = client.get("/api/parts").json()
+    assert (listed["parts"], len(listed["problems"])) == ([], 1)
+    assert (tmp_path / "parts").read_text(encoding="utf-8") == "not a folder"

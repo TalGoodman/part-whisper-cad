@@ -2979,6 +2979,11 @@
       "title": "Bed Contact Mm2",
       "type": "number"
      },
+     "could_fall": {
+      "default": false,
+      "title": "Could Fall",
+      "type": "boolean"
+     },
      "fits_printer": {
       "title": "Fits Printer",
       "type": "boolean"
