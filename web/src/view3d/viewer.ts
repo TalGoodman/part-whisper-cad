@@ -147,8 +147,8 @@ export class Viewer {
   #frame = 0
   #flight = 0
   #stress = stressTexture()
-  /** The camera stands where `lookFrom` put it, and no user has moved it since. */
-  #untouched = false
+  /** What `lookFrom` fitted into the free area, until the user moves the camera. */
+  #fitted: { way: THREE.Vector3; room: number } | null = null
   #home = { target: new THREE.Vector3(), radius: 50 }
   #hovered: string | null = null
   #room = { top: 0, bottom: 0 }
@@ -180,8 +180,8 @@ export class Viewer {
       this.#controls.enableDamping = false
       this.#controls.addEventListener('change', () => this.#requestFrame())
       this.#controls.addEventListener('start', () => {
-        this.#untouched = false
-        cancelAnimationFrame(this.#flight)
+        this.#fitted = null
+        this.#land()
       })
       this.canvas.addEventListener('pointermove', this.#move)
       this.canvas.addEventListener('pointerleave', this.#leave)
@@ -191,9 +191,9 @@ export class Viewer {
   }
 
   dispose(): void {
-    this.#untouched = false
+    this.#fitted = null
     cancelAnimationFrame(this.#frame)
-    cancelAnimationFrame(this.#flight)
+    this.#land()
     this.#controls?.dispose()
     this.#clear(this.#content)
     this.#clear(this.#stage)
@@ -218,6 +218,7 @@ export class Viewer {
 
   resize(width: number, height: number, ratio = Math.min(window.devicePixelRatio || 1, 2)): void {
     if (width < 1 || height < 1) return
+    const isNew = this.#width !== width || this.#height !== height
     this.#width = width
     this.#height = height
     this.#ratio = ratio
@@ -226,6 +227,7 @@ export class Viewer {
     this.overlay.width = Math.round(width * ratio)
     this.overlay.height = Math.round(height * ratio)
     this.#frameCamera()
+    if (isNew) this.#fitAgain()
     this.#requestFrame()
   }
 
@@ -234,6 +236,7 @@ export class Viewer {
     if (this.#room.top === top && this.#room.bottom === bottom) return
     this.#room = { top, bottom }
     this.#frameCamera()
+    this.#fitAgain()
     this.#requestFrame()
   }
 
@@ -244,15 +247,29 @@ export class Viewer {
     this.#camera.updateProjectionMatrix()
   }
 
+  /**
+   * The free area has another size: the window, a bar above the view or the controls over it, also when
+   * a font arrives late. The part is fitted into it again, unless the user has moved the camera.
+   */
+  #fitAgain(): void {
+    if (this.#fitted) this.lookFrom(this.#fitted.way.toArray(), this.#flight !== 0, this.#fitted.room)
+  }
+
+  /** Ends a flight of the camera where it is. */
+  #land(): void {
+    cancelAnimationFrame(this.#flight)
+    this.#flight = 0
+  }
+
   /** Looks at the whole part from a direction. Without a direction the current one is kept. */
   lookFrom(direction: Vec3 | null, animate = false, room = 1.28): void {
-    this.#untouched = true
     const { target, radius: size } = this.#home
     const from = this.#camera.position.clone()
     const oldTarget = this.#controls?.target.clone() ?? target.clone()
-    const way = direction ? new THREE.Vector3(...direction) : from.clone().sub(oldTarget)
+    const way = direction ? new THREE.Vector3(...direction) : (this.#fitted?.way.clone() ?? from.clone().sub(oldTarget))
     if (way.lengthSq() < 1e-9) way.set(...FIRST_VIEW)
     way.normalize()
+    this.#fitted = { way: way.clone(), room }
     // Straight from above the camera needs a hint where the top of the picture is.
     if (Math.abs(way.z) > 0.9999) way.add(new THREE.Vector3(0, -0.0005, 0)).normalize()
     let distance = size * 4
@@ -284,7 +301,7 @@ export class Viewer {
       Object.assign(this.#camera, { left: -wide, right: wide, top: tall, bottom: -tall })
     }
     this.#camera.updateProjectionMatrix()
-    cancelAnimationFrame(this.#flight)
+    this.#land()
     if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return place(to, target)
     const begin = performance.now()
     const fly = (now: number) => {
@@ -298,19 +315,15 @@ export class Viewer {
       const step = a.clone().normalize().applyQuaternion(new THREE.Quaternion().slerp(turn, k))
       const look = oldTarget.clone().lerp(target, k)
       place(look.clone().addScaledVector(step, length), look)
-      if (t < 1) this.#flight = requestAnimationFrame(fly)
+      this.#flight = t < 1 ? requestAnimationFrame(fly) : 0
     }
     this.#flight = requestAnimationFrame(fly)
   }
 
-  /** Fits the part again after the layout around it has settled, unless the user has moved the camera. */
-  settle(): void {
-    if (this.#untouched) this.lookFrom(null)
-  }
-
   /** Turns or zooms by keyboard. */
   turn(around: number, up: number, zoom = 1): void {
-    this.#untouched = false
+    this.#fitted = null
+    this.#land()
     const target = this.#controls?.target ?? this.#home.target
     const way = new THREE.Spherical().setFromVector3(
       this.#camera.position.clone().sub(target).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))),

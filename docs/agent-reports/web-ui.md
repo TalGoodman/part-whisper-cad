@@ -389,8 +389,47 @@ rows, and `slider`, where "Not saved" stands below the name.
 ### Open
 
 - The picture "the whole window in the dark" fails now and then. The part stands a few pixels elsewhere.
-  Probably the camera is set before the controls over the picture have their final height. Not proven
-  and not changed.
+  Found and fixed in the next section.
 - "in en, the main flow" failed once. Two moves of a slider within 1.2 seconds are one step, and the
   test was sometimes that quick. It now waits between them.
 - The Hebrew words of L8 are my choice. A native speaker who prints should confirm them.
+
+## 2027-01-02: the part sometimes stood a few pixels off
+
+Model: Opus 5.6 (`claude-opus-5-6`). Goal: find out why the picture "the whole window in the dark"
+fails now and then, and fix the cause.
+
+### Cause
+
+- The guess about the controls was wrong. They were 99 px high in all 30 logged runs.
+- While the program starts, a bar stands above the 3D view. In 29 runs the view had already grown from
+  633 to 671 px when the camera was set. In one run the camera came first and stayed fitted to the
+  smaller view, because a new size of the view never fitted the part again.
+- Proof: when the message about the new size is delayed on purpose, it happens every time. The old code
+  then differs by 6,675 pixels, the same number as in the random failure.
+- A user met this at the start, and also after changing the size of the window.
+
+### Fix
+
+- `view3d/viewer.ts` fits the part again whenever the free area changes: the window, the bar, or the
+  controls over the picture. It keeps the chosen direction, also while the camera is still moving.
+- Once the user has turned or zoomed the part, it stays as it is.
+- The old extra step for late fonts is gone. Late fonts change the height of the controls, and that is
+  covered now.
+- New behavior: the views with a text strip, such as "Stress", show the part a little smaller than
+  "Part", because there is less free room.
+
+### Tests
+
+| What | Result |
+| --- | --- |
+| `camera.spec.ts`, 4 new tests | with the old code 2 failed (bar at the start, window grows) and 2 passed (late fonts, view chosen by the user). With the fix all passed |
+| All picture and camera tests, 10 times | 190 of 190 passed |
+| All browser tests, once | 74 passed |
+| Vitest, ESLint, web types, committed build | 252 passed, others passed |
+| Python tests | not run, no Python file changed |
+
+11 comparison pictures were renewed and looked at: `view-stress`, `view-bending`, `view-printing`,
+`view-cut`, `view-compare`, and for German and Hebrew `narrow`, `narrow-results` and
+`narrow-results-more`. The narrow ones now show the part exactly as the English one does. Before, it was
+too large there and its dimensions reached into the controls.
