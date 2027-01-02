@@ -334,3 +334,127 @@ settings of five designs. `ff9e39a` does what it should. Not checked: a real AI 
 The strict list also costs some ordinary sentences: 15 of 41 went to the AI again, such as "wall bracket that
 supports 5 kg". A few harmless words will be added in the next pull request. Checked: 220 sentences about
 brackets, and the strength at five more sizes. Not checked: a real AI and the page.
+
+## 2027-01-02: last look before the merge of Milestone 1
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `dea590a`, compared with `d4a2d32`. It holds no code, only documents and results.
+- **Result:** ready to merge. All numbers match the result files. Five low remarks about wording, all used in
+  the next pull request.
+
+## 2027-01-02: type check on Linux
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `86e2def`, compared with `dea590a`. GitHub's first run had failed in the type check.
+- **Result:** ready to merge. Stress results and the memory limit are the same in both versions. Checked
+  against the real Linux package of the mesh library: 5 errors before, 0 now.
+- One low finding: `types-linux` uses the packages of this computer, so GitHub can still find more. The
+  wording in `CONTRIBUTING.md` says so from the next pull request on.
+
+## 2027-01-02: roadmap tasks, calculation side
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `f5ba940`, compared with `dea590a`
+- **Result:** no blocker and no high finding. 4 medium and 3 low findings.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| M1 | medium | Warnings of parts in inches stay English in German and Hebrew | fixed |
+| M2 | medium | "Make it lighter" can return a part that could fall over while printing, without a word | fixed |
+| M3 | medium | The drawing leaves out a requested size that is missing in the part | fixed in the drawing |
+| M4 | medium, older | The length of the screws can become the depth of the bracket | fixed |
+| L1 | low | "A light bracket" gets the standard bracket without a word about "light" | fixed |
+| L2 | low | A parts folder that can't be read looks like an empty list | fixed |
+| L3 | low | No test compares the pictures of the features with their recipes | fixed |
+
+Checked: 960 tests, 192 builds in mm and inches, 2,400 drawn sizes, 48 runs of save and reopen, 11 files for
+3D printing read back, 800 brackets in both versions, and 14 rules broken on purpose, which the tests all
+noticed. Not checked: a real slicer, a real AI, macOS and Linux.
+
+## 2027-01-02: roadmap tasks, web interface
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `f5ba940`, compared with `dea590a`
+- **Result:** not ready to merge. No blocker, 2 high, 5 medium and 10 low findings.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| H1 | high | After a language change, undo shows the strength verdict in English | fixed |
+| H2 | high | Ctrl+S while a number is being typed says "Saved", but saves the old number | fixed |
+| M1 | medium | Closing the tab with unsaved changes asks nothing | fixed |
+| M2 | medium | Choosing a language in a second window puts back old settings, the safety factor included | fixed |
+| M3 | medium | One German sentence about bending calms instead of warns | fixed |
+| M4 | medium | The Export button leaves the window at some widths, mostly in German | fixed |
+| M5 | medium, older | Many undos and then a reload lose the part | fixed |
+| L1 | low | After the open part is deleted, nothing says that it is unsaved | fixed |
+| L2 | low, older | A reload after more than 30 steps drops an unsaved part from before a new chat part | fixed |
+| L3 | low | Names typed by the user are translated | partly fixed, the rest is in the roadmap |
+| L4 | low | A failed save loses the typed name | fixed |
+| L5 | low | The keyboard focus is lost between two dialogs | fixed |
+| L6 | low | The parts menu stays open when Tab leaves it | fixed |
+| L7 | low | "1 characters left" | fixed |
+| L8 | low | Different words for one thing in German and Hebrew | fixed |
+| L9 | low | The name of the part has no room in very narrow windows | fixed |
+| L10 | low | The tool for the guide's pictures needs English as the stored language | fixed |
+
+Checked: 232 unit tests, 43 browser tests, 14 kinds of typed numbers in each language, all German and Hebrew
+texts of the page and of the checks, two windows, a full library, and the exports right after a slider move.
+Not checked: the real server, a real screen reader and browsers other than Chromium.
+
+## 2027-01-02: confirmation of the web interface, at `7caea59`
+
+- **Model:** Claude Opus 5.6 (`claude-opus-5-6`)
+- **Goal:** check that the findings of the interface review at `f5ba940` are fixed, and that the fixes broke
+  nothing.
+- **Result:** may be merged from the side of the web interface. H1, H2, M1 to M5 and L1 to L10 are fixed,
+  apart from the part of L3 that is in the roadmap on purpose.
+- **Tests:** four unit test files, 176 tests, all passed. No browser tests, because another agent was
+  measuring at the same time.
+
+| # | Severity | Place | Finding | State |
+| --- | --- | --- | --- | --- |
+| N1 | low | `web/src/view3d/viewer.ts` | A plain click also counted as moving the camera, so the part was no longer fitted when the window changed | fixed, with a test |
+| N2 | low | `web/src/ui/Parts.tsx` | A save that ended after the name dialog was closed could close the settings | fixed, with a test |
+| N3 | low | `web/src/ui/App.tsx` | A number that was only typed so far did not count as unsaved when the tab was closed | fixed, with a test |
+| N4 | low | `web/src/ui/Stage.tsx` | An example kept its English name over the 3D view when the user had given the same name to a part | fixed |
+
+## 2027-01-02: confirmation of the calculation side, at `7caea59`
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Goal:** check that the findings of the review at `f5ba940` are fixed, and that each new test can fail.
+- **Result:** no blocker and no high finding. M1, M2, L1, L2 and L3 are fixed. M4 was fixed for some
+  sentences only. M3 and the PDF drawing were not part of this commit.
+- **Tests:** 436 tests in 10 files, all passed. Each fix was taken out in a copy, and its test failed then.
+  3,528 texts were translated with the old and the new code, and none has more English than before.
+
+| # | Severity | Place | Finding | State |
+| --- | --- | --- | --- | --- |
+| P1 | medium | `src/part_whisper/ai/usual.py` | "2 screws M4, 40 mm" still gave a bracket that is 40 mm deep | fixed, with tests |
+| P2 | low | `src/part_whisper/checks/lighter.py` | When every lighter version could fall over, the answer named other reasons | fixed in all three languages |
+| P3 | low | `src/part_whisper/server/opened.py` | An assumption that names a standard, such as "DIN 912 screws", disappears when a part is saved | stays: "DIN" with a number can also be a promise, and none of 181 stored assumptions is affected |
+| P4 | low | `src/part_whisper/server/opened.py` | The name took the place of an empty description | fixed |
+| P5 | low | `src/part_whisper/ai/wishes.py` | "Light 5 kg wall bracket" dropped the word "light" | fixed, with tests. The word is only left out before a weight that ends its sentence |
+| P6 | low | `src/part_whisper/ai/wishes.py` | "Leicht, bis 5 kg" goes to the AI instead of our own design | stays: every sentence with "bis" does, and nothing gets wrong |
+| P7 | low | `src/part_whisper/checks/printing.py` | No test noticed when `could_fall` was always false | two tests added |
+
+## 2027-01-02: last review of the roadmap tasks, at `522c0bb`
+
+Two reviewers looked at everything that changed after `7caea59`.
+
+- **Model:** Claude Opus 5.6 (`claude-opus-5-6`), both
+- **Result:** may be merged, from the side of the calculation and of the web interface. No blocker, high or
+  medium finding is open.
+- **PDF drawing:** the limit for the search never drops a size without a word. 72 sheets were drawn with six
+  limits: every size was still in the table, and the note was there when it was needed. In 77 sheets of
+  examples and features, the same sizes are in the views as before.
+- **Measuring:** the shared point checker gave the same 2,858 answers as a fresh one, and it is thrown away
+  when the shape changes.
+- **Tests:** 203 Python tests and 171 unit tests of the page, all passed. Seven fixes on the Python side and
+  three on the page were taken out one at a time. A test failed each time.
+
+| Severity | Place | Finding | State |
+| --- | --- | --- | --- |
+| low | `src/part_whisper/ai/wishes.py` | "Light (5 kg)" goes to the AI instead of our own design | open, nothing gets wrong |
+| low | `src/part_whisper/export/drawing/place.py` | Filler lines without length count as lines across every direction | open, seen only in a direct call |
+| low | PDF of `docs/features/hollow_closed.json` | The file is not always the same byte for byte when the part is built again | open, all drawn sizes were the same |
+| low | `web/src/state/library.ts` | The rule for the name of an example over the 3D view has no test | open |

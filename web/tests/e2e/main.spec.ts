@@ -11,9 +11,19 @@ test('the first start shows a checked example without any AI', async ({ app, pag
   await expect(page.getByText('Describing your own part needs an AI')).toBeVisible()
 })
 
+test('the results stay readable under the mouse', async ({ app, page }) => {
+  await app.checked()
+  const cover = page.locator('.summary button')
+  await cover.hover()
+  // The button lies over the text. With a background of its own, it would hide the strength.
+  await expect(cover).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await cover.click()
+  await expect(page.getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('every example can be opened', async ({ app, page }) => {
-  await page.getByRole('button', { name: 'Choose an example part' }).click()
-  const names = await page.locator('.examples strong').allTextContents()
+  await page.getByRole('button', { name: /^Open a part/ }).click()
+  const names = await page.getByRole('region', { name: 'Examples' }).locator('strong').allTextContents()
   await page.keyboard.press('Escape')
   expect(names.length).toBeGreaterThanOrEqual(3)
   for (const name of names) await app.open(name)
@@ -90,9 +100,9 @@ test('the recorded chat is marked and changes the part', async ({ app, page }) =
   await expect(page.getByRole('button', { name: /^Undo: Recorded chat/ })).toBeEnabled()
 })
 
-test('all three files and the report can be saved', async ({ app, page }) => {
+test('all files and the report can be saved', async ({ app, page }) => {
   await app.checked()
-  for (const [name, ending] of [['STL', '.stl'], ['STEP', '.step'], ['CadQuery script', '.py']] as const) {
+  for (const [name, ending] of [['3MF', '.3mf'], ['STL', '.stl'], ['STEP', '.step'], ['PDF drawing', '.pdf'], ['CadQuery script', '.py']] as const) {
     await page.getByRole('button', { name: 'Export the part' }).click()
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.menu-panel').getByRole('button', { name }).click()])
     expect(file.suggestedFilename()).toMatch(new RegExp(`\\${ending}$`))
@@ -122,11 +132,11 @@ test('pointing at a label marks its slider', async ({ app, page }) => {
 })
 
 test('the menus work with the keyboard only', async ({ app, page }) => {
-  await page.getByRole('button', { name: 'Choose an example part' }).focus()
+  await page.getByRole('button', { name: /^Open a part/ }).focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'Choose an example part' })).toBeFocused()
+  await expect(page.getByRole('button', { name: /^Open a part/ })).toBeFocused()
   await expect(page.locator('.part-facts')).not.toContainText('Wall bracket')
   await app.built()
 })
@@ -149,11 +159,11 @@ test.describe('with made-up answers', () => {
 
   test('questions are buttons, and the answers give a part', async ({ app, page }) => {
     await say(page, 'A hook for my coat')
-    await page.getByRole('button', { name: 'Up to 5 kg' }).click()
+    await page.getByRole('button', { name: '5 kg', exact: true }).click()
     await page.getByRole('button', { name: 'With screws' }).click()
-    await expect(page.locator('.chat')).toContainText('Here is a wall bracket')
+    await expect(page.locator('.chat')).toContainText('Wall bracket, 60 x 50 x 60 mm')
     await app.checked()
-    await expect(page.getByRole('button', { name: 'Up to 2 kg' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '2 kg', exact: true })).toBeDisabled()
   })
 
   test('a chat change is one step that can be undone', async ({ app, page }) => {
@@ -185,7 +195,7 @@ test.describe('with made-up answers', () => {
   test('what is not possible comes with an alternative', async ({ app, page }) => {
     await say(page, 'A gear')
     await page.getByRole('button', { name: /^Try instead/ }).click()
-    await expect(page.locator('.compose textarea')).toHaveValue(/A round plate/)
+    await expect(page.locator('.compose textarea')).toHaveValue(/a round disc/)
     await app.built()
   })
 
@@ -231,6 +241,6 @@ test.describe('with made-up answers', () => {
     await expect(page.locator('dialog')).toHaveCount(0)
     await app.checked()
     await page.getByRole('tab', { name: 'Results' }).click()
-    await expect(page.getByRole('table')).toContainText('wanted 20')
+    await expect(page.locator('.results')).toContainText('wanted 20')
   })
 })

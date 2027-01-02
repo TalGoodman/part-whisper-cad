@@ -1,0 +1,14 @@
+{
+  "name": "Open box",
+  "summary": "A box without a lid.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 80, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "height", "label": "Height", "value": 30, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "wall", "label": "Wall", "value": 2, "min": 1.2, "max": 8, "measure": {"kind": "distance", "between": ["body.bottom", "inside.inner_bottom"]}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "height"]},
+    {"id": "inside", "type": "hollow", "wall": "wall", "open": ["body.top"]}
+  ]
+}

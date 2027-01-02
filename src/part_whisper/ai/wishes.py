@@ -127,10 +127,34 @@ _PLAIN_BRACKET = frozenset(_TEXTS["plain_bracket"].split())
 _BRACKET_PHRASES = _regex("plain_bracket_phrases")
 
 
+_HOW_MUCH = re.compile(
+    r"(?:^|(?<=\. ))(?:light|medium|heavy|leicht|mittel|schwer|קל|בינוני|כבד)\W{1,3}"
+    r"(?:(?:up to|about|bis|עד)\W)?$",
+    re.IGNORECASE,
+)
+_LONGEST_START = 30
+"""More characters than these words have"""
+
+
+def _without_how_much(text: str) -> str:
+    """Without the first words of an answer to "How much should it hold?", such as "Heavy, 20 kg".
+    Anywhere else, "light" can be a wish of its own or a lamp."""
+    for weight in said.weights(text):
+        begin = max(0, weight.start - _LONGEST_START)
+        before = _HOW_MUCH.search(text[begin : weight.start])
+        if (
+            before
+            and (begin == 0 or before.start())
+            and re.match(r"\s*(?:[.!]|$)", text[weight.end :])
+        ):
+            return text[: begin + before.start()] + text[weight.start :]
+    return text
+
+
 def more_than_a_bracket(text: str) -> list[str]:
     """Every word that says more than "a bracket of this size that holds so much". For a bracket,
     small words such as "over" or "side" decide about the shape. So here all words must be known."""
-    rest = SUPPORT_WISH.sub(" ", _PRINTED.sub(" ", text))
+    rest = SUPPORT_WISH.sub(" ", _PRINTED.sub(" ", _without_how_much(text)))
     rest = _BRACKET_PHRASES.sub(" ", rest)
     for size in said.screw_sizes(text):
         rest = rest.replace(size.name, " ")

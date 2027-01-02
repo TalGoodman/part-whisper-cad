@@ -42,7 +42,7 @@ To run one of them, add `--only` and its name:
 | `format` | Python code is formatted (`uv run ruff format .` fixes it) |
 | `lint` | Python code has no lint errors (Ruff) |
 | `types` | Python types (Pyright) |
-| `types-linux` | The same for Linux, where GitHub runs. Left out when you work on Linux |
+| `types-linux` | The same with Linux as the platform, where GitHub runs. It uses the packages of your computer, so GitHub can still find more. Left out when you work on Linux |
 | `private` | No keys, private paths or private email addresses |
 | `licenses` | All dependencies have an allowed license, and the list of licenses is current |
 | `tests` | The Python tests (pytest) |

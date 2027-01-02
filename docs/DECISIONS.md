@@ -80,3 +80,8 @@ Decisions made after the build prompt. Newest at the bottom.
   tested sizes up to 20 kg on the wall and 30 kg under a shelf, the strength check said "Looks OK". The
   design is used only when every word of the sentence is known. Any other wish goes to the AI, because our
   design would leave it out.
+- **Names stay as they were typed** (2027-01-02). Promises are cut out of the description and the
+  assumptions of a part file, because only the checks may say how strong a part is. The name is left
+  alone: "Strong hook" must not come back as "Hook".
+- **A lighter version must not fall over** (2027-01-02). "Make it lighter" refuses a version that could
+  fall over while it is printed, when the part before did not.

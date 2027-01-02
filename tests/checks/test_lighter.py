@@ -278,3 +278,51 @@ def test_the_bracket_gets_lighter() -> None:
     assert result.recipe.values()["hole_diameter"] == 4.5
     assert result.recipe.values()["rib_thickness"] == 5
     assert words.length_text(5, recipe) in " ".join(result.changes)
+
+
+def crossed(recipe: Recipe) -> BuiltPart:
+    """Two upright walls that cross, 120 mm high. Thin ones stand on a very small foot."""
+    values = recipe.values()
+    wing, wall, height = (values[name] for name in ("length", "depth", "thickness"))
+    one = cq.Workplane("XY").box(wing, wall, height, centered=(True, True, False))
+    other = cq.Workplane("XY").box(wall, wing, height, centered=(True, True, False))
+    faces = {"body.bottom": plane("z", 0, -1), "body.top": plane("z", height, 1)}
+    return built(recipe, one.union(other).val(), faces)
+
+
+def post(wall: float, force: float, thinnest: float = 2) -> Recipe:
+    """Only the thickness of its walls may change."""
+    recipe = simple_recipe("Post", (30, wall, 120), load=LOAD | {"force_n": force})
+    faces = {"fixed": ["body.bottom"], "load": ["body.top"]}
+    recipe = recipe.model_copy(update={"faces": type(recipe.faces).model_validate(faces)})
+    parameters = [
+        p.model_copy(update={"label": "Wall", "source": "assumed", "min": thinnest, "max": 12})
+        if p.id == "depth"
+        else p.model_copy(update={"source": "user"})
+        for p in recipe.parameters
+    ]
+    return recipe.model_copy(update={"parameters": parameters})
+
+
+def falls(recipe: Recipe) -> bool:
+    checked = run_checks(crossed(recipe), CheckSettings(), lambda share, text: None)
+    chosen = next(d for d in checked.printing.directions if d.id == checked.printing.chosen)
+    return chosen.could_fall
+
+
+def test_a_lighter_part_must_not_fall_over() -> None:
+    """The printer would knock it over, so the weight that is saved helps nobody."""
+    recipe = post(7, 50)
+    assert not falls(recipe)
+    result = search(recipe, crossed)
+    assert not falls(result.recipe if result.recipe is not None else recipe)
+
+
+def test_a_part_that_could_fall_over_already_may_get_lighter() -> None:
+    """The user has read the warning before, and it stays."""
+    recipe = post(5, 5, thinnest=4)
+    assert falls(recipe)
+    result = search(recipe, crossed)
+    assert result.found, result.explanation
+    assert result.recipe is not None
+    assert falls(result.recipe)

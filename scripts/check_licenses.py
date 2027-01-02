@@ -20,6 +20,16 @@ FORBIDDEN = re.compile(
 )
 # Packages whose own data does not name the license clearly. Each was read by hand in its files.
 READ_BY_HAND = {"casadi": "LGPL-3.0-or-later"}
+# Fonts that are files of this repository: name and version, license, source, and the license text.
+# The font of the interface is a package, so it is in the list of web packages.
+FONTS = [
+    (
+        "Noto Sans Hebrew Regular 3.001, shortened to the Hebrew letters",
+        "OFL-1.1",
+        "https://github.com/notofonts/notofonts.github.io",
+        "src/part_whisper/export/drawing/fonts/OFL.txt",
+    )
+]
 # Only used on Windows, macOS or Linux, so the list must not depend on the computer that writes it.
 PLATFORM_ONLY = {
     "pywin32-ctypes", "colorama", "secretstorage", "jeepney", "cryptography", "cffi", "pycparser",
@@ -80,7 +90,13 @@ def main() -> int:
             lines += [
                 f"| {name} | {text.replace('|', '/')} |" for name, text in sorted(rows.items())
             ] + [""]
-    text = "\n".join(lines)
+    lines += ["## Fonts in this repository", ""]
+    lines += ["| Font | License | Source | License text |", "| --- | --- | --- | --- |"]
+    for font, license_, source, license_text in FONTS:
+        lines.append(f"| {font} | {license_} | <{source}> | [{license_text}]({license_text}) |")
+        if not (ROOT / license_text).is_file():
+            bad.append(f"{font}: the license text is missing ({license_text})")
+    text = "\n".join([*lines, ""])
     if "--write" in sys.argv:
         TARGET.write_text(text, encoding="utf-8", newline="\n")
     elif TARGET.read_text(encoding="utf-8") != text:

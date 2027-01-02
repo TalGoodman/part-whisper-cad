@@ -1,0 +1,16 @@
+{
+  "name": "Ventilation grille",
+  "summary": "A cover with a row of slots for air.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 80, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "thickness", "label": "Thickness", "value": 3, "min": 2, "max": 20, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "slots", "label": "Slots", "value": 8, "min": 1, "max": 30, "unit": "count", "step": 1, "measure": {"kind": "count", "feature": "slot"}},
+    {"id": "slot_spacing", "label": "Slot spacing", "value": 8, "min": 5, "max": 30, "measure": {"kind": "spacing", "feature": "slot", "first": 1, "second": 2}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "thickness"]},
+    {"id": "slot", "type": "slot", "on": "body.top", "at": [["-(slots - 1) * slot_spacing / 2", 0]], "length": "depth - 14", "width": 4, "angle": 90},
+    {"id": "row", "type": "linear_pattern", "of": ["slot"], "axis": "x", "count": "slots", "spacing": "slot_spacing"}
+  ]
+}

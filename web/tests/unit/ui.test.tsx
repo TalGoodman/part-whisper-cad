@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Api } from '../../src/api/client.ts'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, type Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
-import type { SettingsView } from '../../src/api/schema.ts'
+import { learn } from '../../src/i18n/answers.ts'
+import { setLanguage } from '../../src/i18n/language.ts'
+import { said } from '../../src/i18n/text.ts'
+import { NumberInput } from '../../src/ui/number.tsx'
+import type { ChecksResult, SavedPartInfo, SettingsView } from '../../src/api/schema.ts'
 import { SessionContext } from '../../src/state/context.ts'
 import { partKey, withParameter } from '../../src/state/recipe.ts'
 import type { State } from '../../src/state/session.ts'
@@ -11,6 +15,7 @@ import { Chat } from '../../src/ui/Chat.tsx'
 import { Explained } from '../../src/ui/explain.tsx'
 import { FeedbackDialog } from '../../src/ui/FeedbackDialog.tsx'
 import { Header } from '../../src/ui/Header.tsx'
+import { NameDialog, PartsMenu, SaveButton, SaveDialogs } from '../../src/ui/Parts.tsx'
 import { Results, summary, SummaryStrip, tableRows } from '../../src/ui/Results.tsx'
 import { SettingsDialog } from '../../src/ui/SettingsDialog.tsx'
 import { Sliders } from '../../src/ui/Sliders.tsx'
@@ -22,6 +27,7 @@ const SETTINGS: SettingsView = {
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
   other_key_address: null,
+  language: null,
 }
 
 const shown = example('wall_bracket')
@@ -29,9 +35,10 @@ const key = partKey(shown.recipe)
 const ready = (change: Partial<State> = {}): State => ({
   ...new Session({} as Api).getState(),
   server: 'ready', version: '0.1.0', examples: examples.map(({ info }) => info), example: shown,
-  steps: [{ id: 1, recipe: shown.recipe, note: '', at: 0 }], at: 0, live: shown.recipe,
+  steps: [{ id: 1, recipe: shown.recipe, note: '', at: 0, work: 1 }], at: 0, live: shown.recipe,
   built: { key, recipe: shown.recipe, result: build(shown.recipe) },
   checks: { key, result: checks(shown.recipe, SETTINGS) },
+  works: { 1: { saved: null, base: shown.recipe } },
   settings: SETTINGS,
   links: { version: '0.1.0', github_url: 'https://github.com/x/y/issues/new', anonymous_url: null },
   ...change,
@@ -39,7 +46,7 @@ const ready = (change: Partial<State> = {}): State => ({
 
 /** The interface with a fixed state. Every action is recorded instead of done. */
 function show(element: React.ReactNode, state = ready()) {
-  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn() }
+  const actions = { setParameter: vi.fn(), setLocked: vi.fn(), playRecorded: vi.fn(), chat: vi.fn(async () => true), answer: vi.fn(), makeLighter: vi.fn(), checkAgain: vi.fn(), confirmCost: vi.fn(), saveSettings: vi.fn(), refreshSettings: vi.fn(), refreshParts: vi.fn(async () => undefined), open: vi.fn(async () => undefined), save: vi.fn(async () => true), deletePart: vi.fn(async () => undefined), restorePart: vi.fn(async () => undefined), leave: vi.fn(async () => undefined), resolve: vi.fn(async () => undefined), closeSaveProblem: vi.fn(), notify: vi.fn() }
   const session = { ...actions, getState: () => state, subscribe: () => () => undefined } as unknown as Session
   return { ...render(<SessionContext value={session}>{element}</SessionContext>), ...actions }
 }
@@ -49,7 +56,10 @@ beforeEach(() => {
     this.open = true
   }
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  setLanguage('en')
+})
 
 const sliders = (recipe = shown.recipe) => <Sliders recipe={recipe} active={null} changed={[]} problems={[]} onPoint={() => undefined} />
 
@@ -212,13 +222,72 @@ it('does not promise new results for a part that can’t be built', () => {
 
 it('names the print direction at the STL file, when it is not the drawn one', () => {
   const checked = checks(shown.recipe, SETTINGS)
-  const first = show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'x+' } } } }))
+  const first = show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'x+' } } } }))
   fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
   expect(screen.getByRole('button', { name: /^STL/ }).textContent).toContain('the checks count for a part that is printed')
   first.unmount()
-  show(<Header onSettings={() => undefined} onFeedback={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
+  show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: { key, result: { ...checked, printing: { ...checked.printing, chosen: 'z+' } } } }))
   fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
   expect(screen.getByRole('button', { name: /^STL/ }).textContent).not.toContain('the checks count')
+})
+
+it('saves a PDF drawing without waiting for the checks', async () => {
+  const make = vi.spyOn(api, 'exportPart').mockResolvedValue({ name: 'wall-bracket.pdf', data: new Blob() })
+  const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue()
+  const { notify } = show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready({ checks: null }))
+  fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
+  const drawing = screen.getByRole<HTMLButtonElement>('button', { name: /^PDF drawing/ })
+  expect(drawing.disabled).toBe(false)
+  expect(drawing.textContent).toBe('PDF drawingOne page to print, with three views and the sizes.')
+  fireEvent.click(drawing)
+  await waitFor(() => expect(notify).toHaveBeenCalledWith(said('export.done', { file: { code: 'wall-bracket.pdf' } })))
+  expect(make).toHaveBeenCalledWith('pdf', shown.recipe)
+  expect(save).toHaveBeenCalledOnce()
+  vi.restoreAllMocks()
+})
+
+describe('the 3MF file', () => {
+  const checked = checks(shown.recipe, SETTINGS)
+  const button = (change: Partial<State>) => {
+    show(<Header onSettings={() => undefined} onFeedback={() => undefined} onNaming={() => undefined} />, ready(change))
+    fireEvent.click(screen.getByRole('button', { name: 'Export the part' }))
+    return screen.getByRole<HTMLButtonElement>('button', { name: /^3MF/ })
+  }
+  const with3mf = (printing: Partial<ChecksResult['printing']>) => button({ checks: { key, result: { ...checked, printing: { ...checked.printing, ...printing } } } })
+
+  it('says which settings to choose by hand', () => {
+    const ready3mf = with3mf({ directions: checked.printing.directions.map((one) => ({ ...one, needs_supports: false })) })
+    expect(ready3mf.disabled).toBe(false)
+    expect(ready3mf.textContent).toBe('3MFFor 3D printing. The part already lies the right way. In your slicer, choose PLA and 100% infill.')
+    cleanup()
+    const supported = with3mf({ directions: checked.printing.directions.map((one) => ({ ...one, needs_supports: true })) })
+    expect(supported.textContent).toMatch(/choose PLA, 100% infill and supports\.$/)
+  })
+
+  it('waits for the checks of the shown part', () => {
+    const waiting = button({ checks: null })
+    expect(waiting.disabled).toBe(true)
+    expect(waiting.textContent).toContain('Possible as soon as the checks are done.')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^STL/ }).disabled).toBe(false)
+    cleanup()
+    const outdated = button({ checks: { key: 'another part', result: checked } })
+    expect(outdated.disabled).toBe(true)
+  })
+
+  it('says why there is none', () => {
+    for (const [change, reason] of [
+      [{ status: 'not_printed', chosen: null }, 'its material is not printed'],
+      [{ status: 'could_not_check', chosen: null }, 'the checks found no print direction'],
+    ] as const) {
+      const off = with3mf({ ...change, directions: [] })
+      expect(off.disabled).toBe(true)
+      expect(off.textContent).toContain(reason)
+      cleanup()
+    }
+    const failed = button({ checks: null, checksError: 'The checks were stopped.' })
+    expect(failed.disabled).toBe(true)
+    expect(failed.textContent).toContain('the checks did not work')
+  })
 })
 
 it('explains a word by keyboard', () => {
@@ -301,4 +370,266 @@ it('never fills in a model that the user did not choose', async () => {
   expect(screen.getByText(/Connected with qwen3.5:9b/)).toBeTruthy()
   expect(screen.getByLabelText<HTMLInputElement>('Model').value).toBe('')
   vi.unstubAllGlobals()
+})
+
+const part = (id: string, name: string, saved_at: string, description = 'Holds something'): SavedPartInfo => ({ id, name, description, display_unit: 'mm', size_mm: [60, 50, 60], saved_at, version: 1, has_picture: false })
+const library = {
+  parts: [part('a', 'Coat hook', '2027-01-02T10:00:00Z'), part('b', 'Shelf', '2027-01-01T10:00:00Z', 'For the books')],
+  problems: ['The file x.json is damaged, so this part is not shown. The file was not changed.'],
+  limit: 200,
+}
+const changedPart = (): Partial<State> => {
+  const recipe = withParameter(shown.recipe, 'width', { value: 85 })
+  return { live: recipe, steps: [{ id: 1, recipe: shown.recipe, note: '', at: 0, work: 1 }, { id: 2, recipe, note: '', at: 0, work: 1 }], at: 1 }
+}
+
+it('shows in words whether the part is saved', () => {
+  const first = show(<><PartsMenu onNaming={() => undefined} /><SaveButton /></>)
+  expect(screen.queryByText('Not saved')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save this part' }))
+  expect(first.save).toHaveBeenCalledOnce()
+  first.unmount()
+
+  const second = show(<PartsMenu onNaming={() => undefined} />, ready(changedPart()))
+  expect(screen.getByText('Not saved')).toBeTruthy()
+  second.unmount()
+
+  const third = show(<SaveButton />, ready({ works: { 1: { saved: { id: 'a', version: 1 }, base: shown.recipe } } }))
+  const button = screen.getByRole('button', { name: 'This part is saved' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  fireEvent.click(button)
+  expect(third.save).not.toHaveBeenCalled()
+})
+
+it('lists saved parts beside the examples, finds them, and opens, deletes and brings back', () => {
+  const actions = show(<PartsMenu onNaming={() => undefined} />, ready({ library, deleted: [{ info: part('c', 'Old knob', '2027-01-01T12:00:00Z'), at: Date.now() }] }))
+  const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Open a part' }))
+  openMenu()
+  const own = screen.getByRole('region', { name: 'Your parts' })
+  expect([...own.querySelectorAll('.examples > li')].map((row) => /Coat hook|Old knob|Shelf/.exec(row.textContent!)![0])).toEqual(['Coat hook', 'Old knob', 'Shelf'])
+  expect(own.textContent).toContain('60 x 50 x 60 mm')
+  expect(own.textContent).toMatch(/2 Jan 2027/)
+  expect(own.textContent).toContain('x.json is damaged')
+  expect(within(screen.getByRole('region', { name: 'Examples' })).getAllByRole('button')).toHaveLength(examples.length)
+
+  const field = screen.getByLabelText('Find a part by its name or description')
+  expect(document.activeElement).toBe(field)
+  fireEvent.change(field, { target: { value: 'book' } })
+  expect(screen.queryByText('Coat hook')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete “Shelf”' }))
+  expect(actions.deletePart).toHaveBeenCalledWith(library.parts[1])
+  fireEvent.keyDown(field, { key: 'Enter' })
+  expect(actions.open).toHaveBeenCalledWith({ kind: 'saved', id: 'b' })
+
+  openMenu()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(actions.restorePart).toHaveBeenCalledWith('c')
+  fireEvent.change(screen.getByLabelText('Find a part by its name or description'), { target: { value: 'zzz' } })
+  expect(screen.getByRole('status').textContent).toContain('No part has these words')
+})
+
+it('asks before changes are lost', () => {
+  const one = show(<SaveDialogs />, ready({ leaving: { target: { kind: 'saved', id: 'a' }, names: ['Shelf'] } }))
+  for (const [name, choice] of [['Save and open', 'save'], ['Open without saving', 'drop'], ['Cancel', 'stay'], ['Close', 'stay']]) {
+    fireEvent.click(screen.getByRole('button', { name: name! }))
+    expect(one.leave).toHaveBeenLastCalledWith(choice)
+  }
+  one.unmount()
+  const two = show(<SaveDialogs />, ready({ conflict: { step: ready().steps[0]!, name: 'Shelf' } }))
+  fireEvent.click(screen.getByRole('button', { name: 'Keep both' }))
+  expect(two.resolve).toHaveBeenCalledWith('new')
+  two.unmount()
+  show(<SaveDialogs />, ready({ saveProblem: 'The disk is full.' }))
+  expect(screen.getByRole('dialog', { name: 'The part was not saved' }).textContent).toContain('The disk is full.')
+})
+
+it('saves under the name that was typed', () => {
+  const { save } = show(<NameDialog what="copy" onClose={() => undefined} />)
+  const field = screen.getByLabelText<HTMLInputElement>('Name')
+  expect(field.value).toBe('Wall bracket')
+  fireEvent.change(field, { target: { value: '  ' } })
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true)
+  fireEvent.change(field, { target: { value: ' Shelf ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(save).toHaveBeenCalledWith({ name: 'Shelf', asNew: true })
+})
+
+it('keeps the typed name when saving failed', async () => {
+  const onClose = vi.fn()
+  const { save, rerender } = show(<NameDialog what="name" onClose={onClose} />, ready({ saveProblem: 'The disk is full.' }))
+  save.mockResolvedValue(false)
+  const field = screen.getByLabelText<HTMLInputElement>('Name')
+  fireEvent.change(field, { target: { value: 'Shelf' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await save.mock.results[0]!.value
+  await Promise.resolve()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(field.value).toBe('Shelf')
+  expect(screen.getByRole('alert').textContent).toContain('The disk is full.')
+  save.mockResolvedValue(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  rerender(<></>)
+})
+
+it('closes no other dialog when a save ends after "Cancel"', async () => {
+  const onClose = vi.fn()
+  const { save, unmount } = show(<NameDialog what="name" onClose={onClose} />)
+  let end: (saved: boolean) => void = () => undefined
+  save.mockReturnValue(new Promise<boolean>((done) => (end = done)))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  unmount()
+  end(true)
+  await save.mock.results[0]!.value
+  await Promise.resolve()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+it('takes over newer settings, but not in a field that was already changed', () => {
+  let state = ready()
+  const listeners = new Set<() => void>()
+  const session = { getState: () => state, subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)) } as unknown as Session
+  render(
+    <SessionContext value={session}>
+      <SettingsDialog onClose={() => undefined} />
+    </SessionContext>,
+  )
+  const nozzle = screen.getByLabelText<HTMLInputElement>(/nozzle/i)
+  const plastic = screen.getByLabelText<HTMLInputElement>(/plastic/i)
+  fireEvent.change(nozzle, { target: { value: '0.6' } })
+  fireEvent.blur(nozzle)
+  const { printer } = SETTINGS.checks
+  act(() => {
+    state = { ...state, settings: { ...SETTINGS, checks: { ...SETTINGS.checks, safety_factor_plastic: 4.5, printer: { ...printer, nozzle_mm: 0.8 } } } }
+    for (const listener of listeners) listener()
+  })
+  expect([plastic.value, nozzle.value]).toEqual(['4.5', '0.6'])
+})
+
+it('never keeps a typed key when another window chooses another service', () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+  let state = ready()
+  const listeners = new Set<() => void>()
+  const session = { getState: () => state, subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)) } as unknown as Session
+  const change = (settings: Partial<typeof SETTINGS>) =>
+    act(() => {
+      state = { ...state, settings: { ...SETTINGS, ...settings } }
+      for (const listener of listeners) listener()
+    })
+  change({ provider: 'anthropic' })
+  render(
+    <SessionContext value={session}>
+      <SettingsDialog onClose={() => undefined} />
+    </SessionContext>,
+  )
+  const key = () => screen.getByLabelText<HTMLInputElement>('Key')
+  const type = () => fireEvent.change(key(), { target: { value: 'made-up-key' } })
+  type()
+  change({ provider: 'anthropic', ask_above_usd: 2 })
+  expect(key().value).toBe('made-up-key')
+  change({ provider: 'openai_compatible', base_url: 'https://one.example/v1' })
+  expect(key().value).toBe('')
+  type()
+  change({ provider: 'openai_compatible', base_url: 'https://two.example/v1' })
+  expect(key().value).toBe('')
+  vi.unstubAllGlobals()
+})
+
+it('closes the list of parts when the focus goes elsewhere, but not without a next place', () => {
+  show(
+    <>
+      <PartsMenu onNaming={() => undefined} />
+      <SaveButton />
+    </>,
+  )
+  const button = screen.getByRole('button', { name: /^Open a part/ })
+  fireEvent.click(button)
+  const inside = screen.getByRole('button', { name: /^Flange/ })
+  fireEvent.blur(inside, { relatedTarget: null })
+  fireEvent.blur(inside, { relatedTarget: button })
+  expect(button.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.blur(inside, { relatedTarget: screen.getByRole('button', { name: /^Save this part|^This part is saved/ }) })
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+})
+
+describe('in other languages', () => {
+  it('the page has the language and the direction', () => {
+    setLanguage('he')
+    expect([document.documentElement.lang, document.documentElement.dir]).toEqual(['he', 'rtl'])
+    setLanguage('de')
+    expect([document.documentElement.lang, document.documentElement.dir]).toEqual(['de', 'ltr'])
+  })
+
+  it('every language is offered in its own words, and a choice counts at once', () => {
+    const chooseLanguage = vi.fn(async () => undefined)
+    setLanguage('de')
+    const state = ready()
+    const session = { getState: () => state, subscribe: () => () => undefined, chooseLanguage } as unknown as Session
+    render(
+      <SessionContext value={session}>
+        <SettingsDialog onClose={() => undefined} />
+      </SessionContext>,
+    )
+    expect(screen.getByLabelText<HTMLInputElement>('Deutsch').checked).toBe(true)
+    fireEvent.click(screen.getByLabelText('עברית'))
+    expect(chooseLanguage).toHaveBeenCalledWith('he')
+    expect(screen.getByText('English').lang).toBe('en')
+  })
+
+  it('a slider takes 4,5 and shows it that way in German', () => {
+    setLanguage('de')
+    const { container, setParameter } = show(sliders())
+    const field = container.querySelector<HTMLInputElement>('#slider-thickness input[type=text]')!
+    fireEvent.change(field, { target: { value: '4,5' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.blur(field)
+    expect(setParameter).toHaveBeenCalledWith('thickness', 4.5, true)
+  })
+
+  it('a slider asks back instead of changing a value silently', () => {
+    const { container, setParameter } = show(sliders())
+    const field = container.querySelector<HTMLInputElement>('#slider-width input[type=text]')!
+    fireEvent.change(field, { target: { value: '1,250' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.blur(field)
+    expect(setParameter).not.toHaveBeenCalled()
+    expect(container.querySelector('#slider-width')?.textContent).toMatch(/1\.25\b.*1250/)
+  })
+
+  describe('a number in a form', () => {
+    const field = (onValue: (value: number | null) => void, value: number | null = 2.5) =>
+      render(<NumberInput value={value} min={0} max={2000} onValue={onValue} />).container.querySelector('input')!
+
+    it('is shown and read with a comma in German', () => {
+      setLanguage('de')
+      const onValue = vi.fn()
+      const input = field(onValue)
+      expect(input.value).toBe('2,5')
+      fireEvent.change(input, { target: { value: '3,75' } })
+      fireEvent.change(input, { target: { value: '3.75' } })
+      expect(onValue.mock.calls).toEqual([[3.75], [3.75]])
+    })
+
+    it.each(['1,250', 'wide', '-3', '9999', ''])('does not let the form be sent with "%s"', (typed) => {
+      const onValue = vi.fn()
+      const input = field(onValue)
+      fireEvent.change(input, { target: { value: typed } })
+      expect(input.checkValidity()).toBe(false)
+      expect(onValue.mock.calls[0]![0] || NaN).toBeNaN()
+    })
+  })
+})
+
+it.each([
+  ['de', 'Das Teil selbst darf höchstens 200 g wiegen'],
+  ['he', 'לחלק עצמו מותר לשקול לכל היותר 200 g'],
+] as const)('sends the English words of a load when its choice is clicked in %s', async (to, translation) => {
+  const english = 'It may weigh at most 200 g itself'
+  const questions = [{ id: 'load', text: 'Which load should the part hold?', choices: ['200 g in all', english].map((text) => ({ id: text, label: text })) }]
+  const request = { message: 'Max weight 200 g', recipe: shown.recipe, history: [], answers: {}, cost_confirmed: false, confirmed_usd: null }
+  await learn({ questions }, async (_, texts) => texts.map((text) => (text === english ? translation : text)), to)
+  setLanguage(to)
+  const { answer } = show(<Chat onSettings={() => undefined} />, ready({ chat: [{ id: 7, kind: 'questions', text: 'One thing first.', questions, request, done: false }] }))
+  fireEvent.click(screen.getByText(translation))
+  expect(answer).toHaveBeenCalledWith(7, { load: english })
 })

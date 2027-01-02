@@ -1,0 +1,13 @@
+{
+  "name": "Pipe cradle",
+  "summary": "A block with a round seat for a pipe of 25 mm.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 45, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "height", "label": "Height", "value": 25, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "depth", "label": "Depth", "value": 20, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "pipe", "label": "Pipe", "value": 25, "min": 5, "max": 35, "measure": {"kind": "diameter", "feature": "body"}}
+  ],
+  "features": [
+    {"id": "body", "type": "extrude", "plane": "xz", "outline": {"start": ["-width / 2", 0], "segments": [{"kind": "line", "to": ["width / 2", 0]}, {"kind": "line", "to": ["width / 2", "height"]}, {"kind": "line", "to": ["pipe / 2", "height"]}, {"kind": "arc", "via": [0, "height - pipe / 2"], "to": ["-pipe / 2", "height"]}, {"kind": "line", "to": ["-width / 2", "height"]}]}, "length": "depth", "offset": "-depth / 2"}
+  ]
+}

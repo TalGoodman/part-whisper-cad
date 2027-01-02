@@ -1,0 +1,807 @@
+# Texts of the strength check and the print check (src/part_whisper/checks/).
+# These words must never promise more than the English ones: nothing is called safe.
+
+[headline]
+en: Looks OK
+de: Sieht gut aus
+he: נראה בסדר
+
+en: Borderline
+de: Grenzwertig
+he: גבולי
+
+en: Likely too weak
+de: Wahrscheinlich zu schwach
+he: כנראה חלש מדי
+
+en: Could not check
+de: Nicht prüfbar
+he: לא ניתן לבדוק
+
+en: Not rated
+de: Nicht bewertet
+he: ללא הערכה
+
+en: Not printed
+de: Nicht gedruckt
+he: לא מודפס
+
+en: Prints without supports
+de: Druckbar ohne Stützmaterial
+he: ניתן להדפסה בלי תמיכות
+
+en: Needs supports
+de: Braucht Stützmaterial
+he: דרושות תמיכות
+
+en: Too thin to print
+de: Zu dünn zum Drucken
+he: דק מדי להדפסה
+
+en: Thin walls
+de: Dünne Wände
+he: דפנות דקות
+
+en: Could fall over
+de: Könnte umfallen
+he: עלול ליפול
+
+en: Too large for the printer
+de: Zu groß für den Drucker
+he: גדול מדי למדפסת
+
+[use]
+en: parts that hold people
+de: Teile, die Menschen tragen
+he: חלקים שנושאים אנשים
+
+en: parts for vehicles
+de: Teile für Fahrzeuge
+he: חלקים לכלי רכב
+
+en: climbing equipment
+de: Kletterausrüstung
+he: ציוד טיפוס
+
+en: parts under pressure
+de: Teile unter Druck
+he: חלקים הנתונים ללחץ
+
+en: lifting equipment
+de: Hebezeug
+he: ציוד הרמה
+
+en: parts for medical use
+de: Teile für medizinische Zwecke
+he: חלקים לשימוש רפואי
+
+[direction]
+en: standing as drawn
+de: stehend wie gezeichnet
+he: עומד, כמו בציור
+
+en: upside down
+de: auf dem Kopf stehend
+he: הפוך
+
+en: lying on its left side
+de: auf der linken Seite liegend
+he: שוכב על צד שמאל
+
+en: lying on its right side
+de: auf der rechten Seite liegend
+he: שוכב על צד ימין
+
+en: lying on its front
+de: auf der Vorderseite liegend
+he: שוכב על החזית
+
+en: lying on its back
+de: auf der Rückseite liegend
+he: שוכב על הגב
+
+[printed]
+en: printed {way:direction}
+de: {way} gedruckt
+he: בהדפסה כשהוא {way}
+
+en: printed in any direction
+de: in beliebiger Richtung gedruckt
+he: בהדפסה בכל כיוון שהוא
+
+[spot]
+en: on the left
+de: links
+he: בצד שמאל
+
+en: on the right
+de: rechts
+he: בצד ימין
+
+en: at the front
+de: vorne
+he: בחלק הקדמי
+
+en: at the back
+de: hinten
+he: בחלק האחורי
+
+en: near the bottom
+de: unten
+he: סמוך לתחתית
+
+en: near the top
+de: oben
+he: סמוך לחלק העליון
+
+[place]
+en: in the middle of the part
+de: in der Mitte des Teils
+he: באמצע החלק
+
+en: {a:spot}, {b:spot}, {c:spot}
+de: {a}, {b}, {c}
+he: {a}, {b}, {c}
+
+en: {a:spot}, {b:spot}
+de: {a}, {b}
+he: {a}, {b}
+
+en: {a:spot}
+de: {a}
+he: {a}
+
+[surface]
+en: the left side
+de: die linke Seite
+de.dat: der linken Seite
+he: הצד השמאלי
+
+en: the right side
+de: die rechte Seite
+de.dat: der rechten Seite
+he: הצד הימני
+
+en: the front
+de: die Vorderseite
+de.dat: der Vorderseite
+he: החזית
+
+en: the back
+de: die Rückseite
+de.dat: der Rückseite
+he: הגב
+
+en: the underside
+de: die Unterseite
+de.dat: der Unterseite
+he: הצד התחתון
+
+en: the top
+de: die Oberseite
+de.dat: der Oberseite
+he: החלק העליון
+
+en: the floor
+de: der Boden
+de.acc: den Boden
+de.dat: dem Boden
+he: הרצפה
+
+en: the wall
+de: die Wand
+de.dat: der Wand
+he: הדופן
+
+en: the left wall
+de: die linke Wand
+de.dat: der linken Wand
+he: הדופן השמאלית
+
+en: the right wall
+de: die rechte Wand
+de.dat: der rechten Wand
+he: הדופן הימנית
+
+en: the top of the left wall
+de: die Oberkante der linken Wand
+de.dat: der Oberkante der linken Wand
+he: החלק העליון של הדופן השמאלית
+
+en: the top of the right wall
+de: die Oberkante der rechten Wand
+de.dat: der Oberkante der rechten Wand
+he: החלק העליון של הדופן הימנית
+
+en: the floor inside
+de: der Boden innen
+de.acc: den Boden innen
+de.dat: dem Boden innen
+he: הרצפה הפנימית
+
+en: the ceiling inside
+de: die Decke innen
+de.dat: der Decke innen
+he: התקרה הפנימית
+
+en: the front wall
+de: die vordere Wand
+de.dat: der vorderen Wand
+he: הדופן הקדמית
+
+en: the back wall
+de: die hintere Wand
+de.dat: der hinteren Wand
+he: הדופן האחורית
+
+en: a screw hole
+de: ein Schraubenloch
+de.dat: einem Schraubenloch
+he: חור לבורג
+
+en: a hole
+de: ein Loch
+de.dat: einem Loch
+he: חור
+
+en: a slot
+de: ein Langloch
+de.dat: einem Langloch
+he: חריץ
+
+en: a recess
+de: eine Vertiefung
+de.dat: einer Vertiefung
+he: שקע
+
+en: a raised pillar
+de: ein Zapfen
+de.acc: einen Zapfen
+de.dat: einem Zapfen
+he: עמודון בולט
+
+en: the rib
+de: die Rippe
+de.dat: der Rippe
+he: צלע החיזוק
+
+en: a rounded edge
+de: eine abgerundete Kante
+de.dat: einer abgerundeten Kante
+he: פינה מעוגלת
+
+en: a slanted edge
+de: eine abgeschrägte Kante
+de.dat: einer abgeschrägten Kante
+he: פינה קטומה
+
+en: a flat side
+de: eine ebene Seite
+de.dat: einer ebenen Seite
+he: צד ישר
+
+[step]
+en: raise “{label:label}”
+de: „{label}“ erhöhen
+he: להגדיל את "{label}"
+
+en: make the part thicker there
+de: das Teil dort dicker machen
+he: לעבות שם את החלק
+
+en: round the sharp inner corner there with a fillet of about {radius} radius if there is room for it, because a much smaller one does not help
+de: die scharfe Innenecke dort mit einem Radius von etwa {radius} abrunden, wenn Platz dafür ist, denn ein viel kleinerer Radius hilft nicht
+he: לעגל שם את הפינה הפנימית החדה ברדיוס של {radius} בערך אם יש לכך מקום, כי רדיוס קטן בהרבה לא עוזר
+
+en: make the rounded edge there larger, with a radius of about {radius}
+de: die Rundung dort größer machen, mit einem Radius von etwa {radius}
+he: להגדיל שם את העיגול, לרדיוס של {radius} בערך
+
+en: make the part thicker toward the face where it is held
+de: das Teil zu der Fläche hin dicker machen, an der es gehalten wird
+he: לעבות את החלק לכיוון המשטח שבו הוא מקובע
+
+en: give the free edge of this wall a rib
+de: die freie Kante dieser Wand mit einer Rippe versteifen
+he: להוסיף צלע חיזוק לקצה החופשי של הדופן הזאת
+
+en: use a stronger material
+de: ein festeres Material verwenden
+he: להשתמש בחומר חזק יותר
+
+en: shorten the lever arm
+de: den Hebelarm verkürzen
+he: לקצר את זרוע המנוף
+
+[sentence]
+en: PartWhisper does not rate {use:use}, because people can get hurt when such a part breaks. You can still use the model, but its strength was not checked at all. Ask a qualified engineer before anyone relies on it.
+de: PartWhisper bewertet {use} nicht, weil Menschen verletzt werden können, wenn so ein Teil bricht. Sie können das Modell trotzdem verwenden, aber seine Festigkeit wurde überhaupt nicht geprüft. Fragen Sie eine qualifizierte Ingenieurin oder einen qualifizierten Ingenieur, bevor sich jemand darauf verlässt.
+he: החוזק של {use} לא מוערך ב־PartWhisper, כי אנשים עלולים להיפגע כשחלק כזה נשבר. עדיין אפשר להשתמש במודל, אבל החוזק שלו לא נבדק כלל. יש להתייעץ עם מהנדסים מוסמכים לפני שמישהו סומך עליו.
+
+en: Wall screws, anchors and the wall itself. The calculation holds the whole marked face, but screws hold it only at a few points.
+de: Schrauben und Dübel in der Wand und die Wand selbst. Die Berechnung hält die ganze markierte Fläche fest, Schrauben halten sie aber nur an wenigen Stellen.
+he: הברגים, הדיבלים והקיר עצמו. החישוב מקבע את כל המשטח המסומן, אבל ברגים מחזיקים אותו רק בכמה נקודות.
+
+en: Impact, for example when something falls on the part or pulls at it suddenly.
+de: Stöße, zum Beispiel wenn etwas auf das Teil fällt oder plötzlich daran zieht.
+he: מכות, למשל כשמשהו נופל על החלק או מושך אותו בפתאומיות.
+
+en: Repeated loads. A part can break after many loads that it holds once.
+de: Wiederholte Belastung. Ein Teil kann nach vielen Belastungen brechen, auch wenn es eine einzelne aushält.
+he: עומסים חוזרים. חלק יכול להישבר אחרי עומסים רבים, גם אם הוא מחזיק עומס כזה פעם אחת.
+
+en: Heat. {material:label} gets soft from about {from}.
+de: Wärme. {material} wird ab etwa {from} weich.
+he: חום. {material} מתרכך החל מ־{from} בערך.
+
+en: Heat.
+de: Wärme.
+he: חום.
+
+en: Print quality. The strength values are for a solid print ({infill} infill) with layers that stick together well.
+de: Druckqualität. Die Festigkeitswerte gelten für einen massiven Druck ({infill} Füllung), bei dem die Schichten gut aneinander haften.
+he: איכות ההדפסה. ערכי החוזק מתאימים להדפסה מלאה ({infill} מילוי) שבה השכבות נדבקות היטב זו לזו.
+
+en: Slow bending of plastic under a constant load. It goes on for weeks and months.
+de: Langsames Verbiegen von Kunststoff unter dauernder Last. Es geht über Wochen und Monate weiter.
+he: כיפוף איטי של פלסטיק תחת עומס קבוע. הוא נמשך שבועות וחודשים.
+
+en: The quality of the material and of the work on it, such as welding.
+de: Die Qualität des Materials und der Bearbeitung, zum Beispiel beim Schweißen.
+he: איכות החומר ואיכות העיבוד שלו, למשל ריתוך.
+
+en: Thin walls that suddenly give way to the side when they are pressed together (buckling).
+de: Dünne Wände, die plötzlich zur Seite ausweichen, wenn sie zusammengedrückt werden (Knicken und Beulen).
+he: דפנות דקות שמתעקמות פתאום הצידה כשלוחצים עליהן (קריסה).
+
+en: Tipping over or sliding away. The calculation holds the underside in place, but the part only stands there.
+de: Umkippen oder Wegrutschen. Die Berechnung hält die Unterseite fest, aber das Teil steht nur da.
+he: התהפכות או החלקה. החישוב מקבע את הצד התחתון, אבל החלק רק עומד שם.
+
+en: The weight of the part itself.
+de: Das Gewicht des Teils selbst.
+he: המשקל של החלק עצמו.
+
+en: The whole held face counts as fixed here. Loose screws or a wall that gives way are not covered, and then the real reserve can be much smaller.
+de: Die ganze gehaltene Fläche gilt hier als fest. Lockere Schrauben oder eine nachgiebige Wand sind nicht berücksichtigt, und dann kann die wirkliche Reserve viel kleiner sein.
+he: כאן כל המשטח המוחזק נחשב מקובע. ברגים רופפים או קיר שמתפורר לא נלקחו בחשבון, ואז המרווח האמיתי יכול להיות קטן בהרבה.
+
+en: PLA slowly gives way under a constant load. This part can bend more and more over weeks and months, also at room temperature, and may break later. This was not calculated. For a load that stays on, PETG or ABS in a thicker shape, or metal, is the better choice.
+de: PLA gibt unter dauernder Last langsam nach. Dieses Teil kann sich über Wochen und Monate immer weiter verbiegen, auch bei Zimmertemperatur, und später brechen. Das wurde nicht berechnet. Für eine Last, die bleibt, sind PETG oder ABS in dickerer Form oder Metall die bessere Wahl.
+he: PLA נכנע לאט תחת עומס קבוע. החלק הזה יכול להתכופף עוד ועוד במשך שבועות וחודשים, גם בטמפרטורת החדר, ועלול להישבר בהמשך. זה לא חושב. לעומס שנשאר לאורך זמן עדיף להשתמש ב־PETG או ב־ABS בצורה עבה יותר, או במתכת.
+
+en: Holds {load}
+de: Trägt {load}
+he: מחזיק {load}
+
+en: The load is shared by {places} places.
+de: Die Last verteilt sich auf {places} Stellen.
+he: העומס מתחלק בין {places} מקומות.
+
+en: Each one carries {most}.
+de: Jede trägt {most}.
+he: כל אחד נושא {most}.
+
+en: They carry different amounts, and the largest is {most}.
+de: Sie tragen unterschiedlich viel, am meisten {most}.
+he: הם נושאים עומסים שונים, והגדול ביותר הוא {most}.
+
+en: Printed this way, the part is {height} high, but the area it stands on is only {width} wide ({area}). If the nozzle bumps against its top, the part can come loose and fall over.
+de: So gedruckt ist das Teil {height} hoch, aber die Fläche, auf der es steht, ist nur {width} breit ({area}). Wenn die Düse oben anstößt, kann sich das Teil lösen und umfallen.
+he: בהדפסה בצורה הזאת גובה החלק הוא {height}, אבל רוחב השטח שהוא עומד עליו הוא רק {width} ({area}). אם הנחיר נתקל בחלק העליון, החלק עלול להשתחרר וליפול.
+
+en: It also leans out over this area, so its own weight pulls it down.
+de: Außerdem ragt es über diese Fläche hinaus, sodass sein eigenes Gewicht es nach unten zieht.
+he: הוא גם נוטה מעבר לשטח הזה, ולכן המשקל שלו מושך אותו למטה.
+
+en: The part leans out over the area it stands on, which is {width} wide ({area}). Its own weight pulls it down, and only the grip on the print bed holds it.
+de: Das Teil ragt über die Fläche hinaus, auf der es steht. Sie ist {width} breit ({area}). Sein eigenes Gewicht zieht es nach unten, und nur die Haftung am Druckbett hält es.
+he: החלק נוטה מעבר לשטח שהוא עומד עליו, שרוחבו {width} ({area}). המשקל שלו מושך אותו למטה, ורק ההיצמדות למשטח ההדפסה מחזיקה אותו.
+
+en: Use a brim of about {brim}. That is a thin, wide edge that the slicer (the program that prepares the print) adds around the foot. You cut it off later.
+de: Verwenden Sie einen Brim von etwa {brim}. Das ist ein dünner, breiter Rand, den der Slicer (das Programm, das den Druck vorbereitet) um den Fuß legt. Sie schneiden ihn später ab.
+he: כדאי להשתמש ב־Brim ברוחב {brim} בערך. זהו שוליים דקים ורחבים שתוכנת החיתוך (Slicer, התוכנה שמכינה את ההדפסה) מוסיפה סביב הבסיס. חותכים אותם אחר כך.
+
+en: For this shape a brim may not be enough, so let supports hold it higher up too.
+de: Für diese Form reicht ein Brim vielleicht nicht. Stützen Sie sie deshalb auch weiter oben mit Stützmaterial.
+he: לצורה הזאת Brim אולי לא יספיק, ולכן כדאי להוסיף תמיכות גם גבוה יותר.
+
+en: Or print it {way:direction}. It stands firmly there and needs no supports.
+de: Oder drucken Sie es {way}. So steht es stabil und braucht kein Stützmaterial.
+he: או להדפיס אותו כשהוא {way}. כך הוא עומד יציב ולא דורש תמיכות.
+
+en: Its strength still looks OK there, with {there} instead of {here} times what it needs.
+de: Die Festigkeit sieht auch dann gut aus, mit dem {there}-Fachen statt dem {here}-Fachen der nötigen Festigkeit.
+he: גם כך החוזק עדיין נראה בסדר: פי {there} מהדרוש במקום פי {here}.
+
+en: The weakest spot is where {a:surface} meets {b:surface}, {where:place}.
+de: Die schwächste Stelle ist dort, wo {a} auf {b.acc} trifft, {where}.
+he: הנקודה החלשה ביותר היא במפגש של {a} עם {b}, {where}.
+
+en: The weakest spot is at {a:surface}, {where:place}.
+de: Die schwächste Stelle ist an {a.dat}, {where}.
+he: הנקודה החלשה ביותר היא ליד {a}, {where}.
+
+en: The weakest spot is {where:place}.
+de: Die schwächste Stelle ist {where}.
+he: הנקודה החלשה ביותר היא {where}.
+
+en: The weakest spot is a thin wall {where:place}. It gives way to the side (it buckles) before the material breaks.
+de: Die schwächste Stelle ist eine dünne Wand {where}. Sie weicht zur Seite aus (sie beult), bevor das Material bricht.
+he: הנקודה החלשה ביותר היא דופן דקה {where}. היא מתעקמת הצידה (קורסת) לפני שהחומר נשבר.
+
+en: To make it even stronger, {a:step}, or {b:step}.
+de: So wird es noch fester: {a}, oder {b}.
+he: כדי לחזק עוד יותר: {a}, או {b}.
+
+en: To make it even stronger, {a:step}.
+de: So wird es noch fester: {a}.
+he: כדי לחזק עוד יותר: {a}.
+
+en: What would help: {a:step}, or {b:step}.
+de: Das würde helfen: {a}, oder {b}.
+he: מה יכול לעזור: {a}, או {b}.
+
+en: What would help: {a:step}.
+de: Das würde helfen: {a}.
+he: מה יכול לעזור: {a}.
+
+en: Something in the calculation went wrong. The part itself can still be fine.
+de: Bei der Berechnung ist etwas schiefgegangen. Das Teil selbst kann trotzdem in Ordnung sein.
+he: משהו השתבש בחישוב. החלק עצמו עדיין יכול להיות תקין.
+
+en: The part is too large or has too many details for the memory of this computer.
+de: Das Teil ist zu groß oder hat zu viele Details für den Arbeitsspeicher dieses Computers.
+he: החלק גדול מדי או מפורט מדי בשביל הזיכרון של המחשב הזה.
+
+en: Reading the part
+de: Teil wird gelesen
+he: קריאת החלק
+
+en: Calculating the stress
+de: Belastung wird berechnet
+he: חישוב המאמצים
+
+en: Looking for thin walls that could give way to the side
+de: Dünne Wände, die zur Seite ausweichen könnten, werden gesucht
+he: חיפוש דפנות דקות שעלולות להתעקם הצידה
+
+en: Calculating again with smaller elements
+de: Neue Berechnung mit kleineren Elementen
+he: חישוב נוסף עם אלמנטים קטנים יותר
+
+en: Checking six print directions
+de: Sechs Druckrichtungen werden geprüft
+he: בדיקת שישה כיווני הדפסה
+
+en: The two calculations differ, so a third one follows
+de: Die beiden Berechnungen weichen voneinander ab, deshalb folgt eine dritte
+he: שני החישובים שונים זה מזה, ולכן מתבצע חישוב שלישי
+
+en: Writing the results
+de: Ergebnisse werden geschrieben
+he: כתיבת התוצאות
+
+en: Done
+de: Fertig
+he: הסתיים
+
+en: Parts of {material:label} are machined or welded, not printed. How well this shape can be made that way was not checked.
+de: Teile aus {material} werden gefräst, gedreht oder geschweißt, nicht gedruckt. Wie gut sich diese Form so herstellen lässt, wurde nicht geprüft.
+he: חלקים מ־{material} מיוצרים בעיבוד שבבי או בריתוך, לא בהדפסה. לא נבדק עד כמה קל לייצר כך את הצורה הזאת.
+
+en: No load is given for this part. Say in the chat what it has to hold, and the strength check starts.
+de: Für dieses Teil ist keine Last angegeben. Schreiben Sie im Chat, was es tragen soll, dann startet die Festigkeitsprüfung.
+he: לא הוגדר עומס לחלק הזה. אפשר לכתוב בצ׳אט מה הוא צריך להחזיק, ובדיקת החוזק תתחיל.
+
+en: It is not known where the part is held.
+de: Es ist nicht bekannt, wo das Teil gehalten wird.
+he: לא ידוע היכן החלק מקובע.
+
+en: It is not known where the load pulls at the part.
+de: Es ist nicht bekannt, wo die Last am Teil zieht.
+he: לא ידוע היכן העומס מושך את החלק.
+
+en: Nothing is left of the face where the part is held.
+de: Von der Fläche, an der das Teil gehalten wird, ist nichts übrig.
+he: לא נשאר דבר מהמשטח שבו החלק מקובע.
+
+en: Nothing is left of the face where the load pulls.
+de: Von der Fläche, an der die Last zieht, ist nichts übrig.
+he: לא נשאר דבר מהמשטח שבו העומס מושך.
+
+en: The load pulls at the same face that is held, so nothing can bend.
+de: Die Last zieht an derselben Fläche, die gehalten wird, deshalb kann sich nichts verbiegen.
+he: העומס מושך את אותו המשטח שמקובע, ולכן שום דבר לא יכול להתכופף.
+
+en: A part of the area where the load pulls is also held, so it is not clear what has to carry the load.
+de: Ein Stück der Fläche, an der die Last zieht, wird auch gehalten. Deshalb ist nicht klar, was die Last tragen muss.
+he: חלק מהשטח שבו העומס מושך גם מקובע, ולכן לא ברור מה צריך לשאת את העומס.
+
+en: The stress calculation did not reach a result.
+de: Die Berechnung der Belastung kam zu keinem Ergebnis.
+he: חישוב המאמצים לא הגיע לתוצאה.
+
+en: The part has a place that is too narrow for this calculation, and the load goes through it.
+de: Das Teil hat eine Stelle, die für diese Berechnung zu schmal ist, und die Last geht durch sie hindurch.
+he: בחלק יש מקום צר מדי לחישוב הזה, והעומס עובר דרכו.
+
+en: Uncertain: {doubt:doubt}
+de: Unsicher: {doubt}
+he: לא ודאי: {doubt}
+
+en: It has {factor} times the strength it needs for this load when it is {printed:printed}, and {wanted} times is wanted. Printed in another direction, it can be much weaker.
+de: Es hat das {factor}-Fache der Festigkeit, die es für diese Last braucht, wenn es {printed} wird. Gewünscht ist das {wanted}-Fache. In einer anderen Richtung gedruckt kann es viel schwächer sein.
+he: {printed} החוזק שלו הוא פי {factor} ממה שדרוש לעומס הזה, והרצוי הוא פי {wanted}. בהדפסה בכיוון אחר הוא עלול להיות חלש בהרבה.
+
+en: It has {factor} times the strength it needs for this load when it is {printed:printed}, but {wanted} times is wanted. Make it stronger before you rely on it.
+de: Es hat das {factor}-Fache der Festigkeit, die es für diese Last braucht, wenn es {printed} wird. Gewünscht ist aber das {wanted}-Fache. Machen Sie es fester, bevor Sie sich darauf verlassen.
+he: {printed} החוזק שלו הוא פי {factor} ממה שדרוש לעומס הזה, אבל הרצוי הוא פי {wanted}. יש לחזק אותו לפני שסומכים עליו.
+
+en: It has {factor} times the strength it needs for this load, but {wanted} times is wanted. Make it stronger before you rely on it.
+de: Es hat das {factor}-Fache der Festigkeit, die es für diese Last braucht. Gewünscht ist aber das {wanted}-Fache. Machen Sie es fester, bevor Sie sich darauf verlassen.
+he: החוזק שלו הוא פי {factor} ממה שדרוש לעומס הזה, אבל הרצוי הוא פי {wanted}. יש לחזק אותו לפני שסומכים עליו.
+
+en: It has only {factor} times the strength it needs for this load when it is {printed:printed}, and {wanted} times is wanted. Expect it to break or to bend for good.
+de: Es hat nur das {factor}-Fache der Festigkeit, die es für diese Last braucht, wenn es {printed} wird. Gewünscht ist das {wanted}-Fache. Rechnen Sie damit, dass es bricht oder sich dauerhaft verbiegt.
+he: {printed} החוזק שלו הוא רק פי {factor} ממה שדרוש לעומס הזה, והרצוי הוא פי {wanted}. יש לצפות שהוא יישבר או יתעקם לצמיתות.
+
+en: It has only {factor} times the strength it needs for this load, and {wanted} times is wanted. Expect it to break or to bend for good.
+de: Es hat nur das {factor}-Fache der Festigkeit, die es für diese Last braucht. Gewünscht ist das {wanted}-Fache. Rechnen Sie damit, dass es bricht oder sich dauerhaft verbiegt.
+he: החוזק שלו הוא רק פי {factor} ממה שדרוש לעומס הזה, והרצוי הוא פי {wanted}. יש לצפות שהוא יישבר או יתעקם לצמיתות.
+
+en: The load is higher than what the part can take when it is {printed:printed}. Expect it to break.
+de: Die Last ist höher als das, was das Teil aushält, wenn es {printed} wird. Rechnen Sie damit, dass es bricht.
+he: {printed} העומס גבוה ממה שהחלק מסוגל לשאת. יש לצפות שהוא יישבר.
+
+en: The load is higher than what the part can take. Expect it to break.
+de: Die Last ist höher als das, was das Teil aushält. Rechnen Sie damit, dass es bricht.
+he: העומס גבוה ממה שהחלק מסוגל לשאת. יש לצפות שהוא יישבר.
+
+en: Right at a sharp inner corner the calculation shows {peak}. This single value grows with every finer calculation, so it does not count for the result. A fillet of about {radius} radius there spreads the stress.
+de: Genau an einer scharfen Innenecke zeigt die Berechnung {peak}. Dieser einzelne Wert wächst mit jeder feineren Berechnung, deshalb zählt er nicht für das Ergebnis. Eine Rundung mit etwa {radius} Radius verteilt dort die Belastung.
+he: ממש בפינה פנימית חדה החישוב מראה {peak}. הערך הבודד הזה גדל עם כל חישוב עדין יותר, ולכן הוא לא נחשב בתוצאה. עיגול של הפינה ברדיוס {radius} בערך מפזר שם את המאמץ.
+
+en: Right at the edge where the part is held the calculation shows {peak}. This single value grows with every finer calculation, so it does not count for the result. In reality the wall and the screws give way a little, which lowers it.
+de: Genau an der Kante, an der das Teil gehalten wird, zeigt die Berechnung {peak}. Dieser einzelne Wert wächst mit jeder feineren Berechnung, deshalb zählt er nicht für das Ergebnis. In Wirklichkeit geben die Wand und die Schrauben etwas nach, und das senkt ihn.
+he: ממש בקצה שבו החלק מקובע החישוב מראה {peak}. הערך הבודד הזה גדל עם כל חישוב עדין יותר, ולכן הוא לא נחשב בתוצאה. במציאות הקיר והברגים נכנעים מעט, וזה מקטין אותו.
+
+en: The part bends {bends}, which is a lot for walls of {walls}. The calculation is made for small bending, so the numbers are less exact.
+de: Das Teil biegt sich um {bends}, das ist viel für Wände von {walls}. Die Berechnung ist für kleine Verformungen gemacht, deshalb sind die Zahlen weniger genau.
+he: החלק מתכופף {bends}, וזה הרבה לדפנות של {walls}. החישוב מתאים לכיפוף קטן, ולכן המספרים מדויקים פחות.
+
+en: The values are for aluminum {kind} in the common temper T6. Softer tempers are much weaker, so ask for T6 when you buy it.
+de: Die Werte gelten für Aluminium {kind} im üblichen Zustand T6. Weichere Zustände sind viel schwächer. Verlangen Sie deshalb beim Kauf T6.
+he: הערכים מתאימים לאלומיניום {kind} במצב ההקשיה הנפוץ T6. מצבים רכים יותר חלשים בהרבה, ולכן יש לבקש T6 בעת הקנייה.
+
+en: The thinnest wall is {wall}. At least {least} is wanted.
+de: Die dünnste Wand ist {wall} dick. Gewünscht sind mindestens {least}.
+he: עובי הדופן הדקה ביותר הוא {wall}. רצוי לפחות {least}.
+
+en: The thinnest wall is {wall}, but one printed line is already {line} wide.
+de: Die dünnste Wand ist {wall} dick, aber schon eine einzige gedruckte Linie ist {line} breit.
+he: עובי הדופן הדקה ביותר הוא {wall}, אבל כבר קו מודפס אחד הוא ברוחב {line}.
+
+en: The part is {size} large and does not fit into the printer ({bed}).
+de: Das Teil ist {size} groß und passt nicht in den Drucker ({bed}).
+he: גודל החלק הוא {size} והוא לא נכנס למדפסת ({bed}).
+
+en: A part of it starts in the air, with nothing below it.
+de: Ein Stück davon beginnt in der Luft, mit nichts darunter.
+he: חלק ממנו מתחיל באוויר, בלי שום דבר מתחתיו.
+
+en: {area} of the surface lean over by more than {angle}, mostly at {where:surface}. Plastic printed there would sag.
+de: {area} der Oberfläche neigen sich um mehr als {angle}, vor allem an {where.dat}. Dort gedruckter Kunststoff würde durchhängen.
+he: {area} משטח הפנים נוטים ביותר מ־{angle}, בעיקר ליד {where}. פלסטיק שיודפס שם ישקע.
+
+en: {area} of the surface lean over by more than {angle}. Plastic printed there would sag.
+de: {area} der Oberfläche neigen sich um mehr als {angle}. Dort gedruckter Kunststoff würde durchhängen.
+he: {area} משטח הפנים נוטים ביותר מ־{angle}. פלסטיק שיודפס שם ישקע.
+
+en: You asked for a part without supports. To get there, {advice:advice}.
+de: Sie möchten ein Teil ohne Stützmaterial. So geht es: {advice}.
+he: ביקשת חלק בלי תמיכות. כדי להגיע לכך: {advice}.
+
+en: {head:headline} (uncertain): {factor} times the strength it needs when it is printed {way:direction}, bends {bends}
+de: {head} (unsicher): das {factor}-Fache der nötigen Festigkeit, {way} gedruckt, biegt sich um {bends}
+he: {head} (לא ודאי): פי {factor} מהחוזק הדרוש בהדפסה כשהוא {way}, מתכופף {bends}
+
+en: {head:headline}: {factor} times the strength it needs when it is printed {way:direction}, bends {bends}
+de: {head}: das {factor}-Fache der nötigen Festigkeit, {way} gedruckt, biegt sich um {bends}
+he: {head}: פי {factor} מהחוזק הדרוש בהדפסה כשהוא {way}, מתכופף {bends}
+
+en: {head:headline} (uncertain): {factor} times the strength it needs, bends {bends}
+de: {head} (unsicher): das {factor}-Fache der nötigen Festigkeit, biegt sich um {bends}
+he: {head} (לא ודאי): פי {factor} מהחוזק הדרוש, מתכופף {bends}
+
+en: {head:headline}: {factor} times the strength it needs, bends {bends}
+de: {head}: das {factor}-Fache der nötigen Festigkeit, biegt sich um {bends}
+he: {head}: פי {factor} מהחוזק הדרוש, מתכופף {bends}
+
+en: {head:headline} (uncertain)
+de: {head} (unsicher)
+he: {head} (לא ודאי)
+
+en: Wanted: {factor} times the strength.
+de: Gewünscht: das {factor}-Fache der Festigkeit.
+he: רצוי: פי {factor} מהחוזק.
+
+en: Does not fit into the printer
+de: Passt nicht in den Drucker
+he: לא נכנס למדפסת
+
+en: Needs supports under {area}
+de: Braucht Stützmaterial unter {area}
+he: דרושות תמיכות מתחת ל־{area}
+
+en: No supports needed, printed {way:direction}
+de: Kein Stützmaterial nötig, {way} gedruckt
+he: אין צורך בתמיכות, בהדפסה כשהוא {way}
+
+en: 3D-printable without supports
+de: 3D-druckbar ohne Stützmaterial
+he: ניתן להדפסת תלת־ממד בלי תמיכות
+
+en: Printed {way:direction}, the part needs no supports and is stronger than {other:direction}, because there the load pulls more at the joints between the layers.
+de: {^way} gedruckt braucht das Teil kein Stützmaterial und ist fester als {other}, weil die Last dort stärker an den Verbindungen zwischen den Schichten zieht.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות והוא חזק יותר מאשר כשהוא {other}, כי שם העומס מושך יותר את החיבורים שבין השכבות.
+
+en: Printed {way:direction}, the part needs no supports, but it would be stronger {other:direction}, with supports.
+de: {^way} gedruckt braucht das Teil kein Stützmaterial, aber {other} und mit Stützmaterial wäre es fester.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, אבל הוא היה חזק יותר כשהוא {other}, עם תמיכות.
+
+en: Printed {way:direction}, the part needs no supports, but it does not stand firmly on the print bed.
+de: {^way} gedruckt braucht das Teil kein Stützmaterial, aber es steht nicht stabil auf dem Druckbett.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, אבל הוא לא עומד יציב על משטח ההדפסה.
+
+en: Printed {way:direction}, the part needs no supports, and it lies well on the print bed.
+de: {^way} gedruckt braucht das Teil kein Stützmaterial und liegt gut auf dem Druckbett.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, והוא מונח היטב על משטח ההדפסה.
+
+en: Printed {way:direction}, the part needs no supports, like in every other direction, and it lies well on the print bed.
+de: {^way} gedruckt braucht das Teil wie in jeder anderen Richtung kein Stützmaterial und liegt gut auf dem Druckbett.
+he: בהדפסה כשהוא {way} החלק לא דורש תמיכות, כמו בכל כיוון אחר, והוא מונח היטב על משטח ההדפסה.
+
+en: Printed {way:direction}, the part needs supports, but it is stronger than {other:direction}, where no supports are needed but the load pulls more at the joints between the layers.
+de: {^way} gedruckt braucht das Teil Stützmaterial, ist aber fester als {other}. Dort ist kein Stützmaterial nötig, aber die Last zieht stärker an den Verbindungen zwischen den Schichten.
+he: בהדפסה כשהוא {way} החלק דורש תמיכות, אבל הוא חזק יותר מאשר כשהוא {other}, שם אין צורך בתמיכות אבל העומס מושך יותר את החיבורים שבין השכבות.
+
+en: Printed {way:direction}, the part needs supports, because parts of it hang over in every direction. This one needs the fewest.
+de: {^way} gedruckt braucht das Teil Stützmaterial, weil in jeder Richtung etwas überhängt. Diese Richtung braucht am wenigsten.
+he: בהדפסה כשהוא {way} החלק דורש תמיכות, כי בכל כיוון יש חלקים שתלויים באוויר. הכיוון הזה דורש הכי פחות.
+
+en: The part could not be handed to the mesh generator.
+de: Das Teil konnte nicht an den Netzgenerator übergeben werden.
+he: לא ניתן היה להעביר את החלק למחולל הרשת.
+
+en: The part could not be divided into small elements.
+de: Das Teil konnte nicht in kleine Elemente zerlegt werden.
+he: לא ניתן היה לחלק את החלק לאלמנטים קטנים.
+
+en: The mesh of the part has gaps.
+de: Das Netz des Teils hat Lücken.
+he: ברשת של החלק יש רווחים.
+
+en: The face that holds the part was not found.
+de: Die Fläche, die das Teil hält, wurde nicht gefunden.
+he: המשטח שמחזיק את החלק לא נמצא.
+
+en: The face that carries the load was not found.
+de: Die Fläche, die die Last trägt, wurde nicht gefunden.
+he: המשטח שנושא את העומס לא נמצא.
+
+en: The loaded part of the face is too small.
+de: Der belastete Bereich der Fläche ist zu klein.
+he: האזור העמוס במשטח קטן מדי.
+
+en: The calculation takes too long for this part.
+de: Die Berechnung dauert für dieses Teil zu lange.
+he: החישוב נמשך זמן רב מדי עבור החלק הזה.
+
+en: The part is too large and too thin for this calculation.
+de: Das Teil ist für diese Berechnung zu groß und zu dünn.
+he: החלק גדול מדי ודק מדי לחישוב הזה.
+
+en: The buckling calculation did not reach a result.
+de: Die Berechnung des Beulens kam zu keinem Ergebnis.
+he: חישוב הקריסה לא הגיע לתוצאה.
+
+en: The buckling calculation takes too long.
+de: Die Berechnung des Beulens dauert zu lange.
+he: חישוב הקריסה נמשך זמן רב מדי.
+
+en: The part has too many small details for this calculation.
+de: Das Teil hat zu viele kleine Details für diese Berechnung.
+he: בחלק יש יותר מדי פרטים קטנים לחישוב הזה.
+
+# ---- make it lighter
+
+en: Trying version {number}
+de: Version {number} wird ausprobiert
+he: ניסוי של גרסה {number}
+
+en: Checking the part as it is
+de: Das Teil wird so geprüft, wie es ist
+he: בדיקת החלק כפי שהוא
+
+en: Checking the lightest version completely
+de: Die leichteste Version wird vollständig geprüft
+he: בדיקה מלאה של הגרסה הקלה ביותר
+
+en: The part as it is can't be built, so no lighter version was searched.
+de: Das Teil lässt sich so nicht bauen, deshalb wurde keine leichtere Version gesucht.
+he: אי אפשר לבנות את החלק כפי שהוא, ולכן לא חיפשנו גרסה קלה יותר.
+
+en: The part now weighs {after} instead of {before}, which is {less} less. Its strength still looks OK: it has {factor} times the strength it needs, and {wanted} times is wanted. Under the load it bends {bends} instead of {bent}.
+de: Das Teil wiegt jetzt {after} statt {before}, das sind {less} weniger. Die Festigkeit sieht weiterhin gut aus: Es hat das {factor}-Fache der nötigen Festigkeit, gewünscht ist das {wanted}-Fache. Unter der Last biegt es sich um {bends} statt {bent}.
+he: החלק שוקל עכשיו {after} במקום {before}, כלומר {less} פחות. החוזק שלו עדיין נראה בסדר: הוא פי {factor} מהדרוש, והרצוי הוא פי {wanted}. תחת העומס הוא מתכופף {bends} במקום {bent}.
+
+en: There is nothing to make thinner: every size that could save weight was set by you, belongs to a screw, or is already at its smallest value.
+de: Es gibt nichts, was dünner werden könnte: Jedes Maß, das Gewicht sparen würde, haben Sie festgelegt, gehört zu einer Schraube oder hat schon den kleinsten Wert.
+he: אין מה להפוך לדק יותר: כל מידה שיכולה לחסוך משקל נקבעה על ידך, שייכת לבורג, או שהיא כבר בערך הקטן ביותר.
+
+en: No lighter version passes. {tried} versions were tried, and each of them was too weak, too thin to make, needed supports, could fall over while printing, or broke one of your requirements.
+de: Keine leichtere Version besteht die Prüfungen. {tried#Eine Version wurde|# Versionen wurden} ausprobiert, und jede war zu schwach, zu dünn für die Herstellung, brauchte Stützmaterial, konnte beim Drucken umfallen oder verletzte eine Ihrer Anforderungen.
+he: אף גרסה קלה יותר לא עוברת את הבדיקות. {tried#נוסתה גרסה אחת|נוסו שתי גרסאות|נוסו # גרסאות}, וכל אחת הייתה חלשה מדי, דקה מדי לייצור, דרשה תמיכות, הייתה עלולה ליפול בזמן ההדפסה או הפרה אחת מהדרישות שלך.
+
+en: PartWhisper does not rate the strength of this kind of part, so it can't tell how much lighter it may get.
+de: PartWhisper bewertet die Festigkeit dieser Art von Teilen nicht und kann deshalb nicht sagen, wie viel leichter es werden darf.
+he: החוזק של חלקים מהסוג הזה לא מוערך ב־PartWhisper, ולכן אי אפשר לדעת כמה קל יותר הוא יכול להיות.
+
+en: The strength could not be checked, so there is nothing to compare.
+de: Die Festigkeit konnte nicht geprüft werden, deshalb gibt es nichts zu vergleichen.
+he: לא ניתן היה לבדוק את החוזק, ולכן אין למה להשוות.
+
+en: The strength of the part as it is: {head:headline}. A lighter version would be even weaker. Make it stronger first.
+de: Die Festigkeit des Teils, wie es ist: {head}. Eine leichtere Version wäre noch schwächer. Machen Sie es zuerst fester.
+he: החוזק של החלק כפי שהוא: {head}. גרסה קלה יותר תהיה חלשה עוד יותר. קודם יש לחזק אותו.
+
+en: The part as it is can't be printed.
+de: Das Teil lässt sich so nicht drucken.
+he: אי אפשר להדפיס את החלק כפי שהוא.
+
+en: {label:label}: {new} instead of {old}
+de: {label}: {new} statt {old}
+he: {label}: {new} במקום {old}
+
+en: Smaller rib
+de: Kleinere Rippe
+he: צלע חיזוק קטנה יותר
+
+en: Opening of {size} in {where:surface}
+de: Öffnung von {size} in {where.dat}
+he: פתח של {size} ב: {where}
+
+en: Recess of {size} in {where:surface}
+de: Vertiefung von {size} in {where.dat}
+he: שקע של {size} ב: {where}
+
+[doubt]
+en: only one calculation was possible for this part.
+de: Für dieses Teil war nur eine Berechnung möglich.
+he: רק חישוב אחד היה אפשרי עבור החלק הזה.
+
+en: calculations with larger and smaller elements differ by more than {percent}. The less favourable result is shown.
+de: Berechnungen mit größeren und kleineren Elementen weichen um mehr als {percent} voneinander ab. Gezeigt wird das ungünstigere Ergebnis.
+he: חישובים עם אלמנטים גדולים וקטנים נבדלים ביותר מ־{percent}. מוצגת התוצאה הפחות טובה.
+
+en: it could not be calculated if a thin wall gives way to the side (buckling). That can happen long before the material breaks.
+de: Es konnte nicht berechnet werden, ob eine dünne Wand zur Seite ausweicht (Beulen). Das kann passieren, lange bevor das Material bricht.
+he: לא ניתן היה לחשב אם דופן דקה תתעקם הצידה (קריסה). זה יכול לקרות הרבה לפני שהחומר נשבר.
+
+[advice]
+en: move the rib to a side edge, or make it as wide as the part
+de: Setzen Sie die Rippe an eine Seitenkante oder machen Sie sie so breit wie das Teil
+he: להזיז את צלע החיזוק לקצה הצדדי, או להרחיב אותה לרוחב החלק
+
+en: make the opening smaller, or turn it so that it points up
+de: Machen Sie die Öffnung kleiner oder drehen Sie sie so, dass sie nach oben zeigt
+he: להקטין את הפתח, או לסובב אותו כך שיפנה למעלה
+
+en: make the recess narrower or less deep
+de: Machen Sie die Vertiefung schmaler oder weniger tief
+he: להפוך את השקע לצר יותר או לעמוק פחות
+
+en: give the surfaces that hang over a slope of {angle}
+de: Geben Sie den überhängenden Flächen eine Schräge von {angle}
+he: לתת למשטחים התלויים שיפוע של {angle}

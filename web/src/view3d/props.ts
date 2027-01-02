@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { t } from '../i18n/text.ts'
 
 /** Sizes from ISO/IEC 7810 (bank card, ID-1) and IEC 60086 (AA battery, LR6), in millimeters. */
 export const CARD = { width: 85.6, height: 53.98, thickness: 0.76, corner: 3.18 }
@@ -43,7 +44,7 @@ export function sizeObject(kind: Exclude<SizeObject, 'none'>): { object: THREE.G
     flat(12, 9.5, -27, 4, '#d8b45a', 1.5)
     for (let i = 0; i < 4; i++) flat(13, 2.6, -28 + i * 16.5, -9, '#cfdaf0')
     flat(34, 2.2, -19, -18, '#9fb4dd')
-    return { object: group, width: CARD.width, depth: CARD.height, height: CARD.thickness, label: 'Bank card' }
+    return { object: group, width: CARD.width, depth: CARD.height, height: CARD.thickness, label: t('beside.cardName') }
   }
   const radius = BATTERY.diameter / 2
   const part = (r: number, from: number, to: number, color: string, metal = 0) => {
@@ -59,7 +60,7 @@ export function sizeObject(kind: Exclude<SizeObject, 'none'>): { object: THREE.G
   const holder = new THREE.Group()
   group.position.z = radius
   holder.add(group)
-  return { object: holder, width: BATTERY.length, depth: BATTERY.diameter, height: BATTERY.diameter, label: 'AA battery' }
+  return { object: holder, width: BATTERY.length, depth: BATTERY.diameter, height: BATTERY.diameter, label: t('beside.batteryName') }
 }
 
 /** Distance between two thin lines of the mat, chosen to fit the part. */

@@ -149,7 +149,7 @@ class Child:
         return getattr(import_module(module), function)
 
     def _do(self, job: dict[str, Any]) -> bytes:
-        from part_whisper.contracts import CheckSettings
+        from part_whisper.contracts import CheckSettings, PrintResult
         from part_whisper.recipe.schema import Recipe
 
         recipe = Recipe.model_validate_json(job["recipe"])
@@ -159,7 +159,9 @@ class Child:
                 result = self._function("describe")(self._part(recipe))
                 result.build_seconds = round(time.perf_counter() - start, 4)
             case "export":
-                return self._function("export")(self._part(recipe), job["kind"])
+                known = job.get("printing")
+                printing = PrintResult.model_validate_json(known) if known else None
+                return self._function("export")(self._part(recipe), job["kind"], printing)
             case "checks":
                 settings = CheckSettings.model_validate_json(job["settings"])
                 part = self._part(recipe)

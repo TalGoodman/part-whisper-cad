@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { arrowStep, useLanguage } from '../i18n/language.ts'
+import { direction as directionOf, local, say, sayName, t, type PlainKey } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
+import { showsExample } from '../state/library.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
-import { lengthText, plain, weightText } from '../units.ts'
+import { lengthText, plain, sizeText, weightText } from '../units.ts'
 import { LEFT_OUT, STRESS_STEPS } from '../view3d/colors.ts'
 import { partShape, stressShape, type Vec3 } from '../view3d/mesh.ts'
 import type { SizeObject } from '../view3d/props.ts'
@@ -10,22 +13,23 @@ import { EMPTY_SCENE, FIRST_VIEW, Viewer, type Scene, type ViewMode } from '../v
 import { Explained, Hint } from './explain.tsx'
 import { Icon } from './icons.tsx'
 
-const MODES: { id: ViewMode; label: string; icon: string; text: string }[] = [
-  { id: 'normal', label: 'Part', icon: 'part', text: 'The part as it is' },
-  { id: 'stress', label: 'Stress', icon: 'stress', text: 'Where the material is under stress' },
-  { id: 'bending', label: 'Bending', icon: 'bending', text: 'How the part bends, drawn much larger than it is' },
-  { id: 'print', label: 'Printing', icon: 'print', text: 'How the part lies on the printer' },
-  { id: 'cut', label: 'Cut open', icon: 'cut', text: 'Look inside the part' },
-  { id: 'compare', label: 'Before, after', icon: 'compare', text: 'The version before the last change, as a transparent shape' },
+const MODES: { id: ViewMode; icon: string }[] = [
+  { id: 'normal', icon: 'part' },
+  { id: 'stress', icon: 'stress' },
+  { id: 'bending', icon: 'bending' },
+  { id: 'print', icon: 'print' },
+  { id: 'cut', icon: 'cut' },
+  { id: 'compare', icon: 'compare' },
 ]
 
-const VIEWS: { label: string; way: Vec3 }[] = [
-  { label: 'Front', way: [0, -1, 0] },
-  { label: 'Side', way: [1, 0, 0] },
-  { label: 'Top', way: [0, 0, 1] },
+const VIEWS: { label: PlainKey; way: Vec3 }[] = [
+  { label: 'view.front', way: [0, -1, 0] },
+  { label: 'view.side', way: [1, 0, 0] },
+  { label: 'view.top', way: [0, 0, 1] },
 ]
 
-const AXES = ['Left to right', 'Front to back', 'Bottom to top'] as const
+const AXES = ['axis.x', 'axis.y', 'axis.z'] as const satisfies PlainKey[]
+const sized = (size: string) => ({ size })
 
 interface Props {
   mode: ViewMode
@@ -36,6 +40,7 @@ interface Props {
 }
 
 export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
+  const language = useLanguage()
   const session = useSession()
   const state = useSessionState()
   const { built, live, checks, buildProblems, server, partNumber, steps, at } = state
@@ -100,6 +105,8 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
   }, [mode, session, steps, at])
 
   const scene = useMemo((): Scene => {
+    // The labels in the picture are written in this language.
+    void language
     if (!built?.result.mesh) return EMPTY_SCENE
     const wishes = dimensionWishes(built.result, unit, built.recipe)
     const marked = new Set(active ? [active] : changed)
@@ -123,14 +130,14 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
       size,
       faded: !current && buildProblems.length > 0,
     }
-  }, [built, unit, active, changed, mode, before, field, larger, direction, checks, state.settings, cut, withDimensions, checked, size, current, buildProblems])
+  }, [built, unit, active, changed, mode, before, field, larger, direction, checks, state.settings, cut, withDimensions, checked, size, current, buildProblems, language])
 
   useEffect(() => {
     viewer?.show(scene)
   }, [viewer, scene])
 
   // The camera is set again for another part, another kind of view or a much larger part. Otherwise
-  // it stays where the user put it.
+  // it stays where the user put it. The viewer itself fits the part again when the free area changes.
   const shownSize = built?.result.measurements?.size
   const large = shownSize ? Math.round(Math.log(Math.hypot(...shownSize)) / Math.log(1.3)) : 0
   const layout = [mode === 'print' && direction !== null, size].join()
@@ -167,31 +174,34 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
 
   const measured = built?.result.measurements
   const problem = buildProblems.find((other) => other.level === 'error')
+  // An example keeps its translated name, also when the user gave the same name to an own part.
+  const ours = showsExample(state)
+  const name = built && (ours ? say(built.recipe.name) : sayName(built.recipe.name))
   const description = measured
-    ? `3D view of ${built.recipe.name}, ${measured.size.map((value) => lengthText(value, unit)).join(' by ')}. Arrow keys turn it, plus and minus zoom.`
-    : '3D view. The part is still being built.'
+    ? t('stage.label', { name: ours ? { say: built.recipe.name } : { name: built.recipe.name }, size: sized(sizeText(measured.size, unit)) })
+    : t('stage.building')
 
   return (
-    <main className="stage" aria-label="3D view">
+    <main className="stage" aria-label={t('stage')}>
       <div className="stage-top">
         <div className="part-facts">
           {measured && (
             <>
-              <strong>{built.recipe.name}</strong>
+              <strong dir={directionOf(name!)}>{name}</strong>
               <span>
-                {measured.size.map((value) => lengthText(value, unit).replace(/ (mm|in)$/, '')).join(' x ')} {unit}
-                {built.result.weight_g !== null && `, ${weightText(built.result.weight_g)}`}
+                {local(sizeText(measured.size, unit))}
+                {built.result.weight_g !== null && `, ${local(weightText(built.result.weight_g))}`}
               </span>
             </>
           )}
         </div>
-        <div className="view-buttons" role="group" aria-label="Camera">
-          <button type="button" className="on-stage icon-only" onClick={() => viewer?.lookFrom(FIRST_VIEW, true)} title="Show the whole part" aria-label="Show the whole part">
+        <div className="view-buttons" role="group" aria-label={t('camera')}>
+          <button type="button" className="on-stage icon-only" onClick={() => viewer?.lookFrom(FIRST_VIEW, true)} title={t('view.all')} aria-label={t('view.all')}>
             <Icon name="home" size={16} />
           </button>
           {VIEWS.map(({ label, way }) => (
             <button key={label} type="button" className="on-stage" onClick={() => viewer?.lookFrom(way, true)}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -210,28 +220,28 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
 
       {broken && (
         <div className="stage-message">
-          <strong>The 3D view can’t start</strong>
-          <p>This browser has no WebGL. Turn on hardware acceleration in its settings, or try another browser. Sliders, checks and exports still work.</p>
+          <strong>{t('stage.broken')}</strong>
+          <p>{t('stage.brokenText')}</p>
         </div>
       )}
       {!built && !broken && !problem && (
         <div className="stage-message" role="status">
-          <strong>{server === 'lost' ? 'Waiting for PartWhisper' : 'Getting ready'}</strong>
-          <p>{server === 'starting' ? 'The CAD part is loading. The first start can take a minute.' : server === 'lost' ? 'The part appears as soon as the program answers again.' : 'Building the first part.'}</p>
+          <strong>{server === 'lost' ? t('stage.waiting') : t('stage.ready')}</strong>
+          <p>{server === 'starting' ? t('stage.starting') : server === 'lost' ? t('stage.lost') : t('stage.first')}</p>
         </div>
       )}
       {problem && (
         <div className="stage-message problem" role="alert">
           <strong>
-            <Icon name="warning" size={16} /> This can’t be built
+            <Icon name="warning" size={16} /> {t('stage.cant')}
           </strong>
           <p>
-            <Explained text={problem.message} />
+            <Explained text={say(problem.message)} />
           </p>
-          {built && <p>The pale shape is the last one that worked.</p>}
+          {built && <p>{t('stage.pale')}</p>}
           {at > 0 && (
             <button type="button" onClick={() => session.undo()}>
-              <Icon name="undo" size={16} /> Undo the last change
+              <Icon name="undo" size={16} /> {t('stage.undo')}
             </button>
           )}
         </div>
@@ -246,43 +256,43 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
         <div className="stage-tools">
           {(mode === 'normal' || mode === 'cut' || mode === 'compare') && (
             <button type="button" className="on-stage" aria-pressed={withDimensions} onClick={() => setWithDimensions(!withDimensions)}>
-              <Icon name="ruler" size={16} /> Dimensions
+              <Icon name="ruler" size={16} /> {t('dimensions')}
             </button>
           )}
           {mode !== 'print' && (
           <label className="on-stage size-choice">
             <Icon name="size" size={16} />
-            Beside it:
-            <select value={size} onChange={(event) => setSize(event.target.value as SizeObject)} aria-label="Show something beside the part for size">
-              <option value="none">nothing</option>
-              <option value="card">a bank card</option>
-              <option value="battery">an AA battery</option>
+            {t('beside')}
+            <select value={size} onChange={(event) => setSize(event.target.value as SizeObject)} aria-label={t('beside.label')}>
+              <option value="none">{t('beside.none')}</option>
+              <option value="card">{t('beside.card')}</option>
+              <option value="battery">{t('beside.battery')}</option>
             </select>
           </label>
           )}
-          <span className="grid-note">{!viewer || !built ? '' : mode === 'print' && direction ? `Print bed ${scene.bed[0]} x ${scene.bed[1]} mm, 1 square = ${viewer.gridStep} mm` : `1 square = ${viewer.gridStep} mm`}</span>
+          <span className="grid-note">{!viewer || !built ? '' : mode === 'print' && direction ? t('grid.bed', { bed: sized(`${plain(scene.bed[0])} x ${plain(scene.bed[1])} mm`), step: sized(`${viewer.gridStep} mm`) }) : t('grid', { step: sized(`${viewer.gridStep} mm`) })}</span>
         </div>
-        <div className="modes" role="radiogroup" aria-label="View">
-          {MODES.map(({ id, label, icon, text }, i) => (
+        <div className="modes" role="radiogroup" aria-label={t('mode')}>
+          {MODES.map(({ id, icon }, i) => (
             <button
               key={id}
               type="button"
               role="radio"
               aria-checked={mode === id}
               tabIndex={mode === id ? 0 : -1}
-              title={text}
+              title={t(`mode.${id}Text`)}
               onClick={() => onMode(id)}
               onKeyDown={(event) => {
-                const step = { ArrowRight: 1, ArrowLeft: MODES.length - 1 }[event.key]
+                const step = arrowStep(event.key)
                 if (!step) return
                 event.preventDefault()
-                const next = MODES[(i + step) % MODES.length]!
-                onMode(next.id)
-                ;(event.currentTarget.parentElement?.children[(i + step) % MODES.length] as HTMLElement).focus()
+                const next = (i + step + MODES.length) % MODES.length
+                onMode(MODES[next]!.id)
+                ;(event.currentTarget.parentElement?.children[next] as HTMLElement).focus()
               }}
             >
               <Icon name={icon} size={20} />
-              {label}
+              {t(`mode.${id}`)}
             </button>
           ))}
         </div>
@@ -311,71 +321,71 @@ function ModeStrip({ mode, checked, cut, setCut, larger, setLarger, canCompare, 
     return (
       <div className="strip-row">
         <label>
-          Cut{' '}
+          {t('cut')}{' '}
           <select value={cut.axis} onChange={(event) => setCut({ ...cut, axis: Number(event.target.value) as 0 | 1 | 2 })}>
             {AXES.map((name, axis) => (
               <option key={name} value={axis}>
-                {name.toLowerCase()}
+                {t(name)}
               </option>
             ))}
           </select>
         </label>
-        <input type="range" className="plain-range" min={2} max={98} value={Math.round(cut.share * 100)} aria-label="Position of the cut" onChange={(event) => setCut({ ...cut, share: Number(event.target.value) / 100 })} />
+        <input type="range" className="plain-range" min={2} max={98} value={Math.round(cut.share * 100)} dir="ltr" aria-label={t('cut.position')} onChange={(event) => setCut({ ...cut, share: Number(event.target.value) / 100 })} />
         <button type="button" className="on-stage" onClick={() => setCut({ ...cut, flip: !cut.flip })}>
-          <Icon name="flip" size={16} /> Other side
+          <Icon name="flip" size={16} /> {t('cut.flip')}
         </button>
       </div>
     )
   if (mode === 'compare') {
-    if (!canCompare) return <p>There is no earlier version yet. Move a slider, then come back.</p>
+    if (!canCompare) return <p>{t('compare.none')}</p>
     const [old, now] = [before?.result.weight_g, built?.result.weight_g]
     return (
       <p>
         <span className="ghost-sample" />
         <span>
-          The transparent shape is the part before the last change.
-          {typeof old === 'number' && typeof now === 'number' && ` Weight: ${weightText(old)} before, ${weightText(now)} now.`}
+          {t('compare.text')}
+          {typeof old === 'number' && typeof now === 'number' && ` ${t('compare.weight', { before: sized(weightText(old)), after: sized(weightText(now)) })}`}
         </span>
       </p>
     )
   }
   if (!checked) {
-    if (impossible) return <p>This part can’t be built with these sizes, so nothing was checked.</p>
-    if (checksError) return <p><strong>Could not check.</strong> {checksError}</p>
+    if (impossible) return <p>{t('strip.cant')}</p>
+    if (checksError) return <p><strong>{t('couldNotCheckDot')}</strong> {say(checksError)}</p>
     return (
       <p>
-        <Icon name="wait" size={16} /> {checks ? 'The part has changed. The checks run again.' : 'The checks are running.'} {checksJob && `${Math.round(checksJob.progress * 100)}%`}
+        <Icon name="wait" size={16} /> {checks ? t('strip.changed') : t('strip.running')} {checksJob && t('percent', { share: Math.round(checksJob.progress * 100) })}
       </p>
     )
   }
   const { stress, printing } = checks!.result
   if (mode === 'print') {
     const direction = chosenDirection(checks!.result)
-    if (!direction) return <p>{printing.headline}. {printing.reason}</p>
+    if (!direction) return <p>{say(printing.headline)}. {say(printing.reason ?? '')}</p>
     return (
       <p>
         {direction.overhang_mm2 > 0.5 && <span className="overhang-sample" />}
         <span>
-          <strong>Printed {direction.label}.</strong>{' '}
+          <strong>{t('strip.printed', { direction: { say: direction.label } })}</strong>{' '}
           {direction.overhang_mm2 > 0.5 ? (
-            <Explained text={`The striped areas hang over, ${plain(direction.overhang_mm2, 0)} mm² in total${direction.needs_supports ? ', and need supports' : '. They print without supports'}.`} />
+            <Explained text={t(direction.needs_supports ? 'strip.supports' : 'strip.overhangs', { area: sized(`${plain(direction.overhang_mm2, 0)} mm²`) })} />
           ) : (
-            <Explained text="Nothing hangs over, so no supports are needed." />
+            <Explained text={t('strip.noOverhangs')} />
           )}{' '}
-          {lengthText(direction.height_mm, unit)} high.
+          {t('strip.high', { height: sized(lengthText(direction.height_mm, unit)) })}
         </span>
       </p>
     )
   }
-  if (!stress.field) return <p><strong>{stress.headline}.</strong> {stress.reason}</p>
+  if (!stress.field) return <p><strong>{say(stress.headline)}.</strong> {say(stress.reason ?? '')}</p>
   if (mode === 'bending') {
     const factor = Math.round(stress.field.suggested_exaggeration * larger)
     return (
       <div className="strip-row">
         <p>
-          <strong>Drawn {plain(factor, 0)} times larger.</strong> It really bends {lengthText(stress.max_bending_mm ?? 0, unit)}. The thin lines show the part without load.
+          <strong>{t('bending.factor', { factor })}</strong> {t('bending.text', { length: sized(lengthText(stress.max_bending_mm ?? 0, unit)) })}
         </p>
-        <input type="range" className="plain-range" min={0} max={2} step={0.05} value={larger} aria-label="How much the bending is exaggerated" aria-valuetext={`${factor} times`} onChange={(event) => setLarger(Number(event.target.value))} />
+        <input type="range" className="plain-range" min={0} max={2} step={0.05} value={larger} aria-label={t('bending.slider')} aria-valuetext={t('times', { count: factor })} onChange={(event) => setLarger(Number(event.target.value))} />
       </div>
     )
   }
@@ -383,23 +393,23 @@ function ModeStrip({ mode, checked, cut, setCut, larger, setLarger, canCompare, 
   const limit = stress.strength !== null && stress.required_factor ? stress.strength / stress.required_factor : null
   return (
     <div>
-      <div className="legend" role="img" aria-label={`Color scale from 0 to ${plain(top, 1)} megapascal. Darker means more stress.`}>
-        <span>Little stress</span>
+      <div className="legend" role="img" aria-label={t('legend.label', { top: sized(plain(top, 1)) })}>
+        <span>{t('legend.little')}</span>
         <div className="legend-bar">
           {STRESS_STEPS.map((color, i) => (
             <span key={color} style={{ background: color }}>
-              {i % 2 === 0 && <small>{plain((top * i) / STRESS_STEPS.length, 1)}</small>}
+              {i % 2 === 0 && <small>{local(plain((top * i) / STRESS_STEPS.length, 1))}</small>}
             </span>
           ))}
-          <small className="legend-end">{plain(top, 1)} MPa</small>
+          <small className="legend-end">{local(`${plain(top, 1)} MPa`)}</small>
         </div>
-        <span>Most stress</span>
+        <span>{t('legend.most')}</span>
       </div>
       <p className="legend-notes">
-        {limit !== null && <span className="legend-limit">Wanted: below {plain(limit, 1)} MPa</span>}
+        {limit !== null && <span className="legend-limit">{t('legend.wanted', { limit: sized(`${plain(limit, 1)} MPa`) })}</span>}
         {stressShape(stress.field).leavesOut && (
-          <Hint text="Right next to inner corners and held surfaces the calculated color can’t be trusted. There the app checks the force through the whole wall instead, and that counts in the result.">
-            <span className="left-out-sample" style={{ background: LEFT_OUT }} /> Gray: checked another way
+          <Hint text={t('legend.leftOutText')}>
+            <span className="left-out-sample" style={{ background: LEFT_OUT }} /> {t('legend.leftOut')}
           </Hint>
         )}
       </p>

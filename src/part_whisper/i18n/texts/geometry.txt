@@ -1,0 +1,818 @@
+# Texts about building and measuring a part (src/part_whisper/geometry/, recipe/, worker/, export/).
+
+[dimension]
+en: width
+de: die Breite
+he: הרוחב
+
+en: height
+de: die Höhe
+he: הגובה
+
+en: depth
+de: die Tiefe
+he: העומק
+
+en: diameter
+de: der Durchmesser
+he: הקוטר
+
+en: length
+de: die Länge
+he: האורך
+
+en: thickness
+de: die Dicke
+he: העובי
+
+en: radius
+de: der Radius
+he: הרדיוס
+
+en: size
+de: die Größe
+he: הגודל
+
+en: wall
+de: die Wandstärke
+he: עובי הדופן
+
+en: head
+de: der Kopfdurchmesser
+he: קוטר הראש
+
+en: hole
+de: der Lochdurchmesser
+he: קוטר החור
+
+en: head depth
+de: die Tiefe für den Schraubenkopf
+he: העומק לראש הבורג
+
+en: hole depth
+de: die Lochtiefe
+he: עומק החור
+
+en: corner radius
+de: der Eckenradius
+he: רדיוס הפינה
+
+en: first leg
+de: die erste Seitenlänge
+he: אורך הצלע הראשונה
+
+en: second leg
+de: die zweite Seitenlänge
+he: אורך הצלע השנייה
+
+[edge]
+en: rounding
+de: die Rundung
+he: העיגול
+
+en: chamfer
+de: die Abschrägung
+he: הקיטום
+
+[facename]
+en: {face:label} of {feature:label}
+de: {face} von {feature}
+he: {face} של {feature}
+
+[role]
+en: where the part is fixed
+de: wird das Teil gehalten
+he: החלק אמור להיות מקובע
+
+en: where the load acts
+de: wirkt die Last
+he: העומס אמור לפעול
+
+[areas]
+en: “{face:label}” of “{feature:label}” and “{face2:label}” of “{feature2:label}”
+de: „{face}“ von „{feature}“ und „{face2}“ von „{feature2}“
+he: "{face}" של "{feature}" ו־"{face2}" של "{feature2}"
+
+en: “{face:label}” of “{feature:label}”
+de: „{face}“ von „{feature}“
+he: "{face}" של "{feature}"
+
+[sentence]
+en: The {what:dimension} of “{name:label}” is {now}. It must be at least {least}.
+de: {^what} von „{name}“ ist {now}. Nötig sind mindestens {least}.
+he: {what} של "{name}" הוא {now}. דרושים לפחות {least}.
+
+en: The {what:dimension} of “{name:label}” is {now}. The longest possible size is {most}.
+de: {^what} von „{name}“ ist {now}. Das größte mögliche Maß ist {most}.
+he: {what} של "{name}" הוא {now}. המידה הגדולה ביותר האפשרית היא {most}.
+
+en: “{name:label}” lies more than {most} away from the middle.
+de: „{name}“ liegt mehr als {most} von der Mitte entfernt.
+he: "{name}" נמצא במרחק של יותר מ־{most} מהמרכז.
+
+en: “{name:label}” needs a whole number of copies, but the recipe gives {value}.
+de: „{name}“ braucht eine ganze Zahl von Kopien, aber im Rezept steht {value}.
+he: עבור "{name}" דרוש מספר שלם של עותקים, אבל במתכון כתוב {value}.
+
+en: An arc in the outline of “{name:label}” starts, bends and ends in the same place.
+de: Ein Bogen im Umriss von „{name}“ beginnt, biegt sich und endet an derselben Stelle.
+he: קשת בקו המתאר של "{name}" מתחילה, מתעקלת ומסתיימת באותו מקום.
+
+en: An arc in the outline of “{name:label}” has its three points in one line, with the middle one outside.
+de: Bei einem Bogen im Umriss von „{name}“ liegen die drei Punkte auf einer Linie, und der mittlere liegt außerhalb.
+he: שלוש הנקודות של קשת בקו המתאר של "{name}" נמצאות על קו אחד, והאמצעית נמצאת מחוץ לקטע.
+
+en: The outline of “{name:label}” crosses itself or has no area.
+de: Der Umriss von „{name}“ kreuzt sich selbst oder hat keine Fläche.
+he: קו המתאר של "{name}" חוצה את עצמו או שאין לו שטח.
+
+en: The part has no body yet.
+de: Das Teil hat noch keinen Körper.
+he: לחלק עדיין אין גוף.
+
+en: “{name:label}” has no face called “{face:label}”.
+de: „{name}“ hat keine Fläche mit dem Namen „{face}“.
+he: ל־"{name}" אין משטח בשם "{face}".
+
+en: “{name:label}” needs a flat face, but “{face:raw}” is not flat.
+de: „{name}“ braucht eine ebene Fläche, aber „{face}“ ist nicht eben.
+he: עבור "{name}" דרוש משטח ישר, אבל "{face}" אינו ישר.
+
+en: The shapes can't be joined.
+de: Die Formen lassen sich nicht verbinden.
+he: אי אפשר לחבר את הצורות.
+
+en: “{name:label}” can't be joined with the rest of the part. Try slightly different sizes.
+de: „{name}“ lässt sich nicht mit dem Rest des Teils verbinden. Versuchen Sie es mit etwas anderen Maßen.
+he: אי אפשר לחבר את "{name}" לשאר החלק. כדאי לנסות מידות קצת אחרות.
+
+en: Nothing is left of the part after “{name:label}”.
+de: Nach „{name}“ ist vom Teil nichts mehr übrig.
+he: אחרי "{name}" לא נשאר דבר מהחלק.
+
+en: “{name:label}” does not change the part where it is.
+de: „{name}“ verändert das Teil an dieser Stelle nicht.
+he: "{name}" לא משנה את החלק במקום שבו הוא נמצא.
+
+en: The walls of “{name:label}” are {wall} thick. That is too thick for its size.
+de: Die Wände von „{name}“ sind {wall} dick. Das ist zu dick für diese Größe.
+he: עובי הדפנות של "{name}" הוא {wall}. זה עבה מדי ביחס לגודל.
+
+en: The angle of “{name:label}” is {angle}. It must lie between {least} and {most}.
+de: Der Winkel von „{name}“ ist {angle}. Er muss zwischen {least} und {most} liegen.
+he: הזווית של "{name}" היא {angle}. היא חייבת להיות בין {least} ל־{most}.
+
+en: The head angle of “{name:label}” is {angle}. It must lie between {least} and {most}.
+de: Der Kopfwinkel von „{name}“ ist {angle}. Er muss zwischen {least} und {most} liegen.
+he: זווית הראש של "{name}" היא {angle}. היא חייבת להיות בין {least} ל־{most}.
+
+en: The outline of “{name:label}” crosses its own axis.
+de: Der Umriss von „{name}“ kreuzt die eigene Achse.
+he: קו המתאר של "{name}" חוצה את הציר שלו.
+
+en: “{name:label}” would be made {count} times. The most is {most}.
+de: „{name}“ würde {count}-mal erzeugt. Möglich sind höchstens {most}.
+he: "{name}" היה נוצר {count} פעמים. המספר הגדול ביותר האפשרי הוא {most}.
+
+en: “{name:label}” would make {count} copies. The most is {most}.
+de: „{name}“ würde {count} Kopien erzeugen. Möglich sind höchstens {most}.
+he: "{name}" היה יוצר {count} עותקים. המספר הגדול ביותר האפשרי הוא {most}.
+
+en: The corner radius of “{name:label}” was reduced from {from} to {to}, because a larger one does not fit.
+de: Der Eckenradius von „{name}“ wurde von {from} auf {to} verkleinert, weil ein größerer nicht passt.
+he: רדיוס הפינה של "{name}" הוקטן מ־{from} ל־{to}, כי רדיוס גדול יותר לא מתאים.
+
+en: The hole in “{name:label}” is {hole} wide. That is too wide for a pillar of {pillar}.
+de: Das Loch in „{name}“ ist {hole} breit. Das ist zu breit für einen Zapfen von {pillar}.
+he: רוחב החור ב־"{name}" הוא {hole}. זה רחב מדי לעמודון של {pillar}.
+
+en: “{name:label}” needs two faces at a right angle, but “{a:raw}” and “{b:raw}” are not.
+de: „{name}“ braucht zwei Flächen im rechten Winkel, aber „{a}“ und „{b}“ sind es nicht.
+he: עבור "{name}" דרושים שני משטחים בזווית ישרה, אבל "{a}" ו־"{b}" אינם כאלה.
+
+en: “{name:label}” needs two faces that meet in an inner corner, but “{a:raw}” and “{b:raw}” do not.
+de: „{name}“ braucht zwei Flächen, die sich in einer Innenecke treffen, aber „{a}“ und „{b}“ tun das nicht.
+he: עבור "{name}" דרושים שני משטחים שנפגשים בפינה פנימית, אבל "{a}" ו־"{b}" לא נפגשים כך.
+
+en: The length of “{name:label}” along “{face:label}” was reduced from {from} to {to}, because the part ends there.
+de: Die Länge von „{name}“ entlang „{face}“ wurde von {from} auf {to} verkürzt, weil das Teil dort endet.
+he: האורך של "{name}" לאורך "{face}" קוצר מ־{from} ל־{to}, כי החלק מסתיים שם.
+
+en: “{name:label}” finds no edge to work on.
+de: „{name}“ findet keine Kante zum Bearbeiten.
+he: לא נמצאה פינה לעיבוד עבור "{name}".
+
+en: The {what:edge} “{name:label}” was left out, because it does not fit here.
+de: {^what} „{name}“ wurde weggelassen, weil sie hier nicht passt.
+he: {what} "{name}" הושמט, כי הוא לא מתאים כאן.
+
+en: The {what:edge} “{name:label}” was reduced from {from} to {to}, because a larger one does not fit.
+de: {^what} „{name}“ wurde von {from} auf {to} verkleinert, weil eine größere nicht passt.
+he: {what} "{name}" הוקטן מ־{from} ל־{to}, כי גודל גדול יותר לא מתאים.
+
+en: “{name:label}” can't open “{face:raw}”, because nothing is left of that face.
+de: „{name}“ kann „{face}“ nicht öffnen, weil von dieser Fläche nichts übrig ist.
+he: "{name}" לא יכול לפתוח את "{face}", כי לא נשאר דבר מהמשטח הזה.
+
+en: “{name:label}” can't hollow out this shape with walls of {wall}. Try thinner walls, or hollow it out before adding details.
+de: „{name}“ kann diese Form nicht mit Wänden von {wall} aushöhlen. Versuchen Sie dünnere Wände oder höhlen Sie sie aus, bevor Details dazukommen.
+he: "{name}" לא יכול לחלול את הצורה הזאת עם דפנות של {wall}. כדאי לנסות דפנות דקות יותר, או לחלול לפני שמוסיפים פרטים.
+
+en: “{name:label}” can't repeat “{other:label}”, because hollowing out works on the whole part.
+de: „{name}“ kann „{other}“ nicht wiederholen, weil das Aushöhlen für das ganze Teil gilt.
+he: "{name}" לא יכול לחזור על "{other}", כי החלילה פועלת על כל החלק.
+
+en: The copies of “{name:label}” lie on top of each other.
+de: Die Kopien von „{name}“ liegen aufeinander.
+he: העותקים של "{name}" נמצאים זה על גבי זה.
+
+en: Nothing is left of the part.
+de: Vom Teil ist nichts mehr übrig.
+he: לא נשאר דבר מהחלק.
+
+en: After “{name:label}” the part consists of {pieces} separate pieces. It must be one connected piece.
+de: Nach „{name}“ besteht das Teil aus {pieces} getrennten Stücken. Es muss ein zusammenhängendes Stück sein.
+he: אחרי "{name}" החלק מורכב מ־{pieces} גופים נפרדים. הוא חייב להיות גוף מחובר אחד.
+
+en: These sizes give a shape with errors. Try slightly different sizes.
+de: Diese Maße ergeben eine fehlerhafte Form. Versuchen Sie es mit etwas anderen Maßen.
+he: המידות האלה יוצרות צורה שגויה. כדאי לנסות מידות קצת אחרות.
+
+en: The part is {length} long. The longest possible size is {most}.
+de: Das Teil ist {length} lang. Das größte mögliche Maß ist {most}.
+he: אורך החלק הוא {length}. המידה הגדולה ביותר האפשרית היא {most}.
+
+en: It is not clear where the held or loaded area ends: {areas:areas} lies in one surface with another feature, and the two can't be told apart. Move one of them a little.
+de: Es ist nicht klar, wo der gehaltene oder belastete Bereich endet: {areas} liegt mit einem anderen Element in einer Fläche, und die beiden lassen sich nicht unterscheiden. Verschieben Sie eines davon ein wenig.
+he: לא ברור היכן מסתיים האזור המקובע או העמוס: {areas} נמצא באותו משטח עם רכיב אחר, ואי אפשר להבדיל ביניהם. יש להזיז מעט אחד מהם.
+
+en: A size of “{name:label}” can't be calculated. {why:text}
+de: Ein Maß von „{name}“ lässt sich nicht berechnen. {why}
+he: אי אפשר לחשב מידה של "{name}". {why}
+
+en: The face “{face:label}” of “{name:label}” is {role:role}, but it is not in the finished part.
+de: An der Fläche „{face}“ von „{name}“ {role}, aber es gibt sie im fertigen Teil nicht.
+he: במשטח "{face}" של "{name}" {role}, אבל הוא לא קיים בחלק המוגמר.
+
+# ---- measuring
+
+en: Nothing is left of the face “{face:facename}”.
+de: Von der Fläche „{face}“ ist nichts übrig.
+he: לא נשאר דבר מהמשטח "{face}".
+
+en: The face “{face:facename}” is not flat.
+de: Die Fläche „{face}“ ist nicht eben.
+he: המשטח "{face}" אינו ישר.
+
+en: This size can't be measured.
+de: Dieses Maß lässt sich nicht messen.
+he: אי אפשר למדוד את המידה הזאת.
+
+en: “{a:facename}” and “{b:facename}” are not parallel.
+de: „{a}“ und „{b}“ sind nicht parallel.
+he: "{a}" ו־"{b}" אינם מקבילים.
+
+en: There is no round hole where “{name:label}” should be.
+de: Wo „{name}“ sein sollte, ist kein rundes Loch.
+he: אין חור עגול במקום שבו "{name}" אמור להיות.
+
+en: There is no head where “{name:label}” should be.
+de: Wo „{name}“ sein sollte, ist kein Platz für den Schraubenkopf.
+he: אין שקע לראש הבורג במקום שבו "{name}" אמור להיות.
+
+en: “{name:label}” has no screw head.
+de: „{name}“ hat keine Vertiefung für einen Schraubenkopf.
+he: ל־"{name}" אין שקע לראש בורג.
+
+en: There is no hole in the centre of “{name:label}”.
+de: In der Mitte von „{name}“ ist kein Loch.
+he: אין חור במרכז של "{name}".
+
+en: Nothing round is left of “{name:label}”.
+de: Von „{name}“ ist nichts Rundes übrig.
+he: לא נשאר דבר עגול מ־"{name}".
+
+en: “{name:label}” has no rounded edge.
+de: „{name}“ hat keine abgerundete Kante.
+he: ל־"{name}" אין פינה מעוגלת.
+
+en: Nothing is left of “{name:label}”.
+de: Von „{name}“ ist nichts übrig.
+he: לא נשאר דבר מ־"{name}".
+
+en: “{name:label}” has only {wanted} positions, not {position}.
+de: „{name}“ hat nur {wanted} Positionen, nicht {position}.
+he: ל־"{name}" יש רק {wanted} מיקומים, לא {position}.
+
+en: Number {position} of “{name:label}” is not in the finished part.
+de: Nummer {position} von „{name}“ gibt es im fertigen Teil nicht.
+he: מספר {position} של "{name}" לא נמצא בחלק המוגמר.
+
+en: “{name:label}” has no depth.
+de: „{name}“ hat keine Tiefe.
+he: ל־"{name}" אין עומק.
+
+en: “{name:label}” is not in the finished part.
+de: „{name}“ gibt es im fertigen Teil nicht.
+he: "{name}" לא נמצא בחלק המוגמר.
+
+en: “{name:label}” is not a slot or a pocket.
+de: „{name}“ ist weder ein Langloch noch eine Vertiefung.
+he: "{name}" הוא לא חריץ ולא שקע.
+
+en: The {what:dimension} of “{name:label}” can't be measured, because it runs into another opening.
+de: {^what} von „{name}“ lässt sich nicht messen, weil eine andere Öffnung hineinläuft.
+he: אי אפשר למדוד את {what} של "{name}", כי הוא נכנס לתוך פתח אחר.
+
+en: “{name:label}” is not a rib.
+de: „{name}“ ist keine Rippe.
+he: "{name}" הוא לא צלע חיזוק.
+
+en: The length of “{name:label}” can't be measured, because one of its ends is cut off or covered.
+de: Die Länge von „{name}“ lässt sich nicht messen, weil eines der Enden abgeschnitten oder verdeckt ist.
+he: אי אפשר למדוד את האורך של "{name}", כי אחד הקצוות שלו חתוך או מכוסה.
+
+en: The finished part has only {found} of {wanted} holes in “{name:label}”.
+de: Das fertige Teil hat nur {found} von {wanted} Löchern in „{name}“.
+he: בחלק המוגמר יש רק {found} מתוך {wanted} חורים ב־"{name}".
+
+en: The finished part has only {found} of {wanted} “{name:label}”.
+de: Das fertige Teil hat nur {found} von {wanted} „{name}“.
+he: בחלק המוגמר יש רק {found} מתוך {wanted} של "{name}".
+
+en: The finished part has {found} of {wanted} of “{name:label}”.
+de: Das fertige Teil hat {found} von {wanted} „{name}“.
+he: בחלק המוגמר יש {found} מתוך {wanted} של "{name}".
+
+en: “{name:label}” breaks through the side of the part.
+de: „{name}“ bricht durch die Seite des Teils.
+he: "{name}" פורץ דרך הצד של החלק.
+
+en: “{name:label}” can't be measured. {why:text}
+de: „{name}“ lässt sich nicht messen. {why}
+he: אי אפשר למדוד את "{name}". {why}
+
+en: “{name:label}” is set to {wanted}, but the finished part has {got}.
+de: „{name}“ ist auf {wanted} eingestellt, aber das fertige Teil hat {got}.
+he: "{name}" מוגדר כ־{wanted}, אבל בחלק המוגמר יש {got}.
+
+# ---- on the PDF drawing
+
+en: Some sizes are only in the table, not in the views.
+de: Einige Maße stehen nur in der Tabelle, nicht in den Ansichten.
+he: חלק מהמידות מופיעות רק בטבלה, לא במבטים.
+
+en: “Not found” means that the finished part does not have this size.
+de: „Nicht gefunden“ heißt, dass das fertige Teil dieses Maß nicht hat.
+he: "לא נמצא" פירושו שהמידה הזאת לא קיימת בחלק המוגמר.
+
+en: Not found (asked for {wanted})
+de: Nicht gefunden (gewünscht: {wanted})
+he: לא נמצא (התבקש: {wanted})
+
+en: Not found (asked for at least {least})
+de: Nicht gefunden (gewünscht: mindestens {least})
+he: לא נמצא (התבקש: לפחות {least})
+
+en: Not found (asked for at most {most})
+de: Nicht gefunden (gewünscht: höchstens {most})
+he: לא נמצא (התבקש: לכל היותר {most})
+
+en: Not found (asked for at least {least}, at most {most})
+de: Nicht gefunden (gewünscht: mindestens {least}, höchstens {most})
+he: לא נמצא (התבקש: לפחות {least}, לכל היותר {most})
+
+en: Not measured (asked for {wanted})
+de: Nicht gemessen (gewünscht: {wanted})
+he: לא נמדד (התבקש: {wanted})
+
+en: Not measured (asked for at least {least})
+de: Nicht gemessen (gewünscht: mindestens {least})
+he: לא נמדד (התבקש: לפחות {least})
+
+en: Not measured (asked for at most {most})
+de: Nicht gemessen (gewünscht: höchstens {most})
+he: לא נמדד (התבקש: לכל היותר {most})
+
+en: Not measured (asked for at least {least}, at most {most})
+de: Nicht gemessen (gewünscht: mindestens {least}, höchstens {most})
+he: לא נמדד (התבקש: לפחות {least}, לכל היותר {most})
+
+# ---- rows of "what you asked for, what you got"
+
+en: Not measured
+de: Nicht gemessen
+he: לא נמדד
+
+en: Not found
+de: Nicht gefunden
+he: לא נמצא
+
+en: PartWhisper can't measure this size on the finished part.
+de: PartWhisper kann dieses Maß am fertigen Teil nicht messen.
+he: אי אפשר למדוד את המידה הזאת בחלק המוגמר.
+
+en: This size could not be measured.
+de: Dieses Maß konnte nicht gemessen werden.
+he: לא ניתן היה למדוד את המידה הזאת.
+
+en: The finished part differs by {gap}.
+de: Das fertige Teil weicht um {gap} ab.
+he: בחלק המוגמר יש הפרש של {gap}.
+
+en: {label:label}: at least {least}, at most {most}
+de: {label}: mindestens {least}, höchstens {most}
+he: {label}: לפחות {least}, לכל היותר {most}
+
+en: {label:label}: {target}, at least {least}, at most {most}
+de: {label}: {target}, mindestens {least}, höchstens {most}
+he: {label}: {target}, לפחות {least}, לכל היותר {most}
+
+en: {label:label}: {target}, at least {least}
+de: {label}: {target}, mindestens {least}
+he: {label}: {target}, לפחות {least}
+
+en: {label:label}: {target}, at most {most}
+de: {label}: {target}, höchstens {most}
+he: {label}: {target}, לכל היותר {most}
+
+en: {label:label}: at least {least}
+de: {label}: mindestens {least}
+he: {label}: לפחות {least}
+
+en: {label:label}: at most {most}
+de: {label}: höchstens {most}
+he: {label}: לכל היותר {most}
+
+en: {label:label}: {target}
+de: {label}: {target}
+he: {label}: {target}
+
+# Our own examples. Nobody else wrote these wishes, so they are translated.
+en: You said “an 8 mm cable”.
+de: Sie schrieben „ein Kabel mit 8 mm“.
+he: כתבת "כבל של ⁦8 mm⁩".
+
+en: You said “25 mm pipe”.
+de: Sie schrieben „ein Rohr mit 25 mm“.
+he: כתבת "צינור של ⁦25 mm⁩".
+
+en: You said “6.35 mm holes”.
+de: Sie schrieben „Löcher mit 6,35 mm“.
+he: כתבת "חורים של ⁦6.35 mm⁩".
+
+en: You said “room for a charging cable”.
+de: Sie schrieben „Platz für ein Ladekabel“.
+he: כתבת "מקום לכבל טעינה".
+
+en: You said “one M4 screw”.
+de: Sie schrieben „eine M4-Schraube“.
+he: כתבת "בורג ⁦M4⁩ אחד".
+
+en: You said “two M5 screws”.
+de: Sie schrieben „zwei M5-Schrauben“.
+he: כתבת "שני בורגי ⁦M5⁩".
+
+en: You said “two M5 screws for the wall”.
+de: Sie schrieben „zwei M5-Schrauben für die Wand“.
+he: כתבת "שני בורגי ⁦M5⁩ לקיר".
+
+en: You said “for an M5 screw”.
+de: Sie schrieben „für eine M5-Schraube“.
+he: כתבת "לבורג ⁦M5⁩".
+
+en: You said “four M6 bolts”.
+de: Sie schrieben „vier M6-Schrauben“.
+he: כתבת "ארבעה בורגי ⁦M6⁩".
+
+en: You said “two M4 screw holes”.
+de: Sie schrieben „zwei Löcher für M4-Schrauben“.
+he: כתבת "שני חורים לבורגי ⁦M4⁩".
+
+en: You said “two M4 countersunk screws”.
+de: Sie schrieben „zwei M4-Senkkopfschrauben“.
+he: כתבת "שני בורגי ⁦M4⁩ שקועים".
+
+en: You said “{said:raw}”.
+de: Sie schrieben „{said}“.
+he: כתבת "{said}".
+
+en: That is {gap} too little.
+de: Das sind {gap} zu wenig.
+he: חסרים {gap}.
+
+en: That is {gap} too much.
+de: Das sind {gap} zu viel.
+he: אלה {gap} יותר מדי.
+
+en: Not larger than {size}
+de: Nicht größer als {size}
+he: לא גדול מ־{size}
+
+en: It is {a:toolarge}, {b:toolarge} and {c:toolarge}.
+de: Es ist {a}, {b} und {c}.
+he: הוא {a}, {b} וגם {c}.
+
+en: It is {a:toolarge} and {b:toolarge} and {c:toolarge}.
+de: Es ist {a}, {b} und {c}.
+he: הוא {a}, {b} וגם {c}.
+
+en: It is {a:toolarge} and {b:toolarge}.
+de: Es ist {a} und {b}.
+he: הוא {a} וגם {b}.
+
+en: It is {a:toolarge}.
+de: Es ist {a}.
+he: הוא {a}.
+
+en: It only fits when you turn it.
+de: Es passt nur, wenn Sie es drehen.
+he: הוא מתאים רק אם מסובבים אותו.
+
+en: One solid part without gaps
+de: Ein massives Teil ohne Lücken
+he: גוף אחד שלם בלי רווחים
+
+en: {count} piece[s|], closed
+de: {count#1 Stück|# Stücke}, geschlossen
+he: {count#גוף אחד, סגור|שני גופים, סגורים|# גופים, סגורים}
+
+en: {count} piece[s|], not closed
+de: {count#1 Stück|# Stücke}, nicht geschlossen
+he: {count#גוף אחד, לא סגור|שני גופים, לא סגורים|# גופים, לא סגורים}
+
+en: The part can't be made like this. Change a size and try again.
+de: So lässt sich das Teil nicht herstellen. Ändern Sie ein Maß und versuchen Sie es noch einmal.
+he: אי אפשר לייצר את החלק כך. יש לשנות מידה ולנסות שוב.
+
+en: {count} [hole is|holes are] missing in the finished part.
+de: Im fertigen Teil {count#fehlt 1 Loch|fehlen # Löcher}.
+he: בחלק המוגמר {count#חסר חור אחד|חסרים שני חורים|חסרים # חורים}.
+
+en: There are more holes than the {wanted} you asked for.
+de: Es gibt mehr Löcher als die {wanted}, die Sie wollten.
+he: יש יותר חורים מה־{wanted} שביקשת.
+
+en: A hole breaks through the side of the part.
+de: Ein Loch bricht durch die Seite des Teils.
+he: חור פורץ דרך הצד של החלק.
+
+en: A hole for 1 {size:code} screw
+de: Ein Loch für 1 {size}-Schraube
+he: חור לבורג {size} אחד
+
+en: Holes for {count} {size:code} screws
+de: Löcher für {count} {size}-Schrauben
+he: חורים ל־{count} בורגי {size}
+
+en: {size:code} screws fit.
+de: {size}-Schrauben passen.
+he: ברגים במידה {size} מתאימים.
+
+en: No hole found
+de: Kein Loch gefunden
+he: לא נמצא חור
+
+en: {holes:found}
+de: {holes}
+he: {holes}
+
+en: {width} is narrow for the thread of an {size:code} screw. The part can crack. {low} to {high} is better.
+de: {width} ist eng für das Gewinde einer {size}-Schraube. Das Teil kann reißen. Besser sind {low} bis {high}.
+he: {width} זה צר להברגה של בורג {size}. החלק עלול להיסדק. עדיף בין {low} ל־{high}.
+
+en: {width} is wide for an {size:code} screw that has to hold in the part.
+de: {width} ist weit für eine {size}-Schraube, die im Teil halten muss.
+he: {width} זה רחב לבורג {size} שצריך להיאחז בתוך החלק.
+
+en: An {size:code} screw cuts its thread into the hole.
+de: Eine {size}-Schraube schneidet ihr Gewinde in das Loch.
+he: בורג {size} חותך את ההברגה שלו בתוך החור.
+
+en: An {size:code} screw does not go through {width}. It needs {wanted}.
+de: Eine {size}-Schraube passt nicht durch {width}. Sie braucht {wanted}.
+he: בורג {size} לא עובר דרך {width}. הוא צריך {wanted}.
+
+en: The hole ends inside the part and is too wide for the thread of an {size:code} screw. It only holds with an insert or a nut.
+de: Das Loch endet im Teil und ist zu weit für das Gewinde einer {size}-Schraube. Sie hält nur mit einem Gewindeeinsatz oder einer Mutter.
+he: החור מסתיים בתוך החלק והוא רחב מדי להברגה של בורג {size}. הבורג יחזיק רק עם תותב הברגה או אום.
+
+en: {width} is tight for an {size:code} screw. {wanted} fits.
+de: {width} ist knapp für eine {size}-Schraube. {wanted} passt.
+he: {width} זה צפוף לבורג {size}. {wanted} מתאים.
+
+en: {width} is wide for an {size:code} screw. {wanted} fits.
+de: {width} ist weit für eine {size}-Schraube. {wanted} passt.
+he: {width} זה רחב לבורג {size}. {wanted} מתאים.
+
+en: The head of an {size:code} screw falls through {width}.
+de: Der Kopf einer {size}-Schraube fällt durch {width}.
+he: הראש של בורג {size} נופל דרך {width}.
+
+en: Enough room
+de: Genug Platz
+he: יש מספיק מקום
+
+en: Tight
+de: Knapp
+he: צפוף
+
+en: Not enough room
+de: Nicht genug Platz
+he: אין מספיק מקום
+
+en: Enough room at {good} of {all} holes
+de: Genug Platz an {good} von {all} Löchern
+he: יש מספיק מקום ב־{good} מתוך {all} חורים
+
+en: Room for the heads of the {size:code} screws and a screwdriver
+de: Platz für die Köpfe der {size}-Schrauben und einen Schraubendreher
+he: מקום לראשי הברגים {size} ולמברג
+
+en: The screw comes through the object that the part is fixed to.
+de: Die Schraube kommt durch den Gegenstand, an dem das Teil befestigt ist.
+he: הבורג מגיע דרך העצם שהחלק מחובר אליו.
+
+en: The recess for the screw head lies against the wall.
+de: Die Vertiefung für den Schraubenkopf liegt an der Wand an.
+he: השקע לראש הבורג צמוד לקיר.
+
+en: The recess is too small, so the head of an {size:code} screw sticks out.
+de: Die Vertiefung ist zu klein, deshalb steht der Kopf einer {size}-Schraube vor.
+he: השקע קטן מדי, ולכן הראש של בורג {size} בולט החוצה.
+
+en: The head of an {size:code} screw does not fit into its recess.
+de: Der Kopf einer {size}-Schraube passt nicht in seine Vertiefung.
+he: הראש של בורג {size} לא נכנס לשקע שלו.
+
+en: A screw head hangs over an edge.
+de: Ein Schraubenkopf steht über eine Kante hinaus.
+he: ראש של בורג חורג מעבר לקצה.
+
+en: There is no room for a screw head.
+de: Es ist kein Platz für einen Schraubenkopf.
+he: אין מקום לראש של בורג.
+
+en: The part is in the way of a straight screwdriver. Use a short or an angled one.
+de: Das Teil ist einem geraden Schraubendreher im Weg. Verwenden Sie einen kurzen oder einen abgewinkelten.
+he: החלק חוסם מברג ישר. אפשר להשתמש במברג קצר או זוויתי.
+
+# ---- formulas and recipes that don't fit
+
+en: In “{text:raw}”, a number ends with a dot.
+de: In „{text}“ endet eine Zahl mit einem Punkt.
+he: ב־"{text}" מספר מסתיים בנקודה.
+
+en: In “{text:raw}”, “{piece:raw}” is not a number.
+de: In „{text}“ ist „{piece}“ keine Zahl.
+he: ב־"{text}", "{piece}" אינו מספר.
+
+en: “{text:raw}” holds a character that is not allowed. A formula may only hold numbers, parameter names, + - * / ( ), min and max.
+de: „{text}“ enthält ein Zeichen, das nicht erlaubt ist. Eine Formel darf nur Zahlen, Parameternamen, + - * / ( ), min und max enthalten.
+he: "{text}" מכיל תו שאינו מותר. נוסחה יכולה להכיל רק מספרים, שמות של פרמטרים, את הסימנים ⁦+ - * / ( )⁩ ואת min ו־max.
+
+en: “{text:raw}” ends too early.
+de: „{text}“ endet zu früh.
+he: "{text}" מסתיים מוקדם מדי.
+
+en: “{text:raw}” can't be read at “{piece:raw}”.
+de: „{text}“ lässt sich bei „{piece}“ nicht lesen.
+he: אי אפשר לקרוא את "{text}" ליד "{piece}".
+
+en: “{text:raw}” is nested too deeply.
+de: „{text}“ ist zu tief verschachtelt.
+he: הקינון ב־"{text}" עמוק מדי.
+
+en: In “{text:raw}”, {function:code} needs values in brackets.
+de: In „{text}“ braucht {function} Werte in Klammern.
+he: ב־"{text}", הפונקציה {function} צריכה ערכים בסוגריים.
+
+en: In “{text:raw}”, {function:code} needs {least} to {most} values.
+de: In „{text}“ braucht {function} {least} bis {most} Werte.
+he: ב־"{text}", הפונקציה {function} צריכה בין {least} ל־{most} ערכים.
+
+en: A formula may have at most {most} characters.
+de: Eine Formel darf höchstens {most} Zeichen haben.
+he: נוסחה יכולה להכיל לכל היותר {most} תווים.
+
+en: A formula is empty.
+de: Eine Formel ist leer.
+he: נוסחה ריקה.
+
+en: A size must be a number or a formula.
+de: Ein Maß muss eine Zahl oder eine Formel sein.
+he: מידה חייבת להיות מספר או נוסחה.
+
+en: “{text:raw}” gives a number that is larger than {most}.
+de: „{text}“ ergibt eine Zahl, die größer als {most} ist.
+he: התוצאה של "{text}" היא מספר שגדול מ־{most}.
+
+en: “{text:raw}” uses “{name:raw}”, but there is no such parameter.
+de: „{text}“ verwendet „{name}“, aber diesen Parameter gibt es nicht.
+he: "{text}" משתמש ב־"{name}", אבל אין פרמטר כזה.
+
+en: “{text:raw}” divides by zero.
+de: „{text}“ teilt durch null.
+he: ב־"{text}" יש חלוקה באפס.
+
+# ---- work in the background and files
+
+en: PartWhisper is closing.
+de: PartWhisper wird beendet.
+he: PartWhisper נסגר.
+
+en: PartWhisper could not {task:task}. Change a size a little and try again.
+de: PartWhisper konnte {task}. Ändern Sie ein Maß ein wenig und versuchen Sie es noch einmal.
+he: לא ניתן היה {task}. יש לשנות מעט מידה ולנסות שוב.
+
+en: The CAD engine stopped while it tried to {task:task}. It was started again. Change a size a little and try again.
+de: Das CAD-Programm ist abgestürzt und {task.past}. Es wurde neu gestartet. Ändern Sie ein Maß ein wenig und versuchen Sie es noch einmal.
+he: מנוע ה־CAD נעצר בזמן הניסיון {task}, והופעל מחדש. יש לשנות מעט מידה ולנסות שוב.
+
+en: It takes more than {size:raw} GB of memory to {task:task}. Try a simpler part, or less extreme sizes.
+de: Mehr als {size} GB Arbeitsspeicher wären nötig. PartWhisper konnte deshalb {task}. Versuchen Sie ein einfacheres Teil oder weniger extreme Maße.
+he: דרושים יותר מ־{size} GB של זיכרון כדי {task}. כדאי לנסות חלק פשוט יותר או מידות פחות קיצוניות.
+
+en: It takes longer than {seconds} seconds to {task:task}. Try a simpler part, or less extreme sizes.
+de: Es dauert länger als {seconds} Sekunden. PartWhisper konnte deshalb {task}. Versuchen Sie ein einfacheres Teil oder weniger extreme Maße.
+he: דרושות יותר מ־{seconds} שניות כדי {task}. כדאי לנסות חלק פשוט יותר או מידות פחות קיצוניות.
+
+en: The CAD engine of PartWhisper could not be started. Close PartWhisper and start it again.
+de: Das CAD-Programm von PartWhisper konnte nicht gestartet werden. Schließen Sie PartWhisper und starten Sie es neu.
+he: לא ניתן היה להפעיל את מנוע ה־CAD של PartWhisper. יש לסגור את PartWhisper ולהפעיל שוב.
+
+en: The print check for this part is not finished yet. A 3MF file needs it, because it holds the part the way it should be printed.
+de: Die Druckprüfung für dieses Teil ist noch nicht fertig. Eine 3MF-Datei braucht sie, weil darin das Teil so liegt, wie es gedruckt werden soll.
+he: בדיקת ההדפסה של החלק הזה עדיין לא הסתיימה. קובץ 3MF צריך אותה, כי החלק מונח בו כפי שצריך להדפיס אותו.
+
+en: This part is made of metal and is not printed, so there is no 3MF file for it. Use STEP for a workshop.
+de: Dieses Teil ist aus Metall und wird nicht gedruckt, deshalb gibt es keine 3MF-Datei. Für eine Werkstatt eignet sich STEP.
+he: החלק הזה עשוי ממתכת ולא מודפס, ולכן אין לו קובץ 3MF. לבית מלאכה מתאים קובץ STEP.
+
+en: The print check found no print direction for this part, so there is no 3MF file. Use STL, and turn the part in your slicer.
+de: Die Druckprüfung hat für dieses Teil keine Druckrichtung gefunden, deshalb gibt es keine 3MF-Datei. Verwenden Sie STL und drehen Sie das Teil in Ihrem Slicer.
+he: בדיקת ההדפסה לא מצאה כיוון הדפסה לחלק הזה, ולכן אין קובץ 3MF. אפשר להשתמש ב־STL ולסובב את החלק בתוכנת החיתוך (Slicer).
+
+en: The PDF drawing could not be made, because the lines of this part can't be found. Change a size a little and try again, or save the STEP file.
+de: Die PDF-Zeichnung konnte nicht erstellt werden, weil die Linien dieses Teils nicht gefunden wurden. Ändern Sie ein Maß ein wenig und versuchen Sie es noch einmal, oder speichern Sie die STEP-Datei.
+he: לא ניתן היה ליצור את שרטוט ה־PDF, כי הקווים של החלק הזה לא נמצאו. אפשר לשנות מעט מידה אחת ולנסות שוב, או לשמור את קובץ ה־STEP.
+
+en: This part has too many sizes for a drawing on one page.
+de: Dieses Teil hat zu viele Maße für eine Zeichnung auf einer Seite.
+he: לחלק הזה יש יותר מדי מידות לשרטוט בעמוד אחד.
+
+[toolarge]
+en: {gap} too wide
+de: {gap} zu breit
+he: רחב מדי ב־{gap}
+
+en: {gap} too deep
+de: {gap} zu tief
+he: עמוק מדי ב־{gap}
+
+en: {gap} too high
+de: {gap} zu hoch
+he: גבוה מדי ב־{gap}
+
+[onefound]
+en: {count} hole[s|] of {width}
+de: {count#1 Loch|# Löcher} von {width}
+he: {count#חור אחד|שני חורים|# חורים} של {width}
+
+[found]
+en: {a:onefound}
+de: {a}
+he: {a}
+
+en: {a:onefound}, {b:onefound}
+de: {a}, {b}
+he: {a}, {b}
+
+en: {a:onefound}, {b:onefound}, {c:onefound}
+de: {a}, {b}, {c}
+he: {a}, {b}, {c}
+
+en: {a:onefound}, {b:onefound}, {c:onefound}, {d:onefound}
+de: {a}, {b}, {c}, {d}
+he: {a}, {b}, {c}, {d}
+
+[task]
+en: build this part
+de: dieses Teil nicht bauen
+de.past: konnte dieses Teil nicht bauen
+he: לבנות את החלק הזה
+
+en: write this file
+de: diese Datei nicht schreiben
+de.past: konnte diese Datei nicht schreiben
+he: לכתוב את הקובץ הזה
+
+en: check this part
+de: dieses Teil nicht prüfen
+de.past: konnte dieses Teil nicht prüfen
+he: לבדוק את החלק הזה
+
+en: search for a lighter part
+de: nicht nach einem leichteren Teil suchen
+de.past: konnte nicht nach einem leichteren Teil suchen
+he: לחפש חלק קל יותר

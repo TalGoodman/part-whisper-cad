@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { anonymousAddress, githubAddress, MAX_MESSAGE, type Feedback, type FeedbackKind } from '../feedback.ts'
+import { direction, t, type PlainKey } from '../i18n/text.ts'
 import { useSessionState } from '../state/context.ts'
 import { Dialog } from './dialog.tsx'
 import { Icon } from './icons.tsx'
 
-const KINDS: { id: FeedbackKind; label: string }[] = [
-  { id: 'problem', label: 'A problem' },
-  { id: 'idea', label: 'An idea' },
-  { id: 'other', label: 'Something else' },
+const KINDS: { id: FeedbackKind; label: PlainKey }[] = [
+  { id: 'problem', label: 'feedback.problem' },
+  { id: 'idea', label: 'feedback.idea' },
+  { id: 'other', label: 'feedback.other' },
 ]
 
 /** Kept until the page is closed, so that no click or key can lose what was written. */
@@ -26,7 +27,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
         )
       }
     >
-      {copied ? 'Copied' : label}
+      {copied ? t('feedback.copied') : label}
     </button>
   )
 }
@@ -49,69 +50,69 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
   }, [kind, message])
 
   return (
-    <Dialog title="Send feedback" onClose={onClose}>
+    <Dialog title={t('feedback')} onClose={onClose}>
       <p>
-        Nothing is sent while you write here. The button opens a page in your browser with your text filled in, and you send it there.
-        {!anonymous && ' GitHub receives the text when the page opens, but publishes it only when you send it.'}
+        {t('feedback.intro')}
+        {!anonymous && ` ${t('feedback.github')}`}
       </p>
       <fieldset className="choices">
-        <legend>What is it about?</legend>
+        <legend>{t('feedback.about')}</legend>
         {KINDS.map(({ id, label }) => (
           <label key={id}>
-            <input type="radio" name="kind" checked={kind === id} onChange={() => setKind(id)} /> {label}
+            <input type="radio" name="kind" checked={kind === id} onChange={() => setKind(id)} /> {t(label)}
           </label>
         ))}
       </fieldset>
       <label className="stacked">
-        Your message
-        <textarea rows={3} maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
+        {t('feedback.message')}
+        <textarea rows={3} dir={message ? 'auto' : undefined} maxLength={MAX_MESSAGE} value={message} onChange={(event) => setMessage(event.target.value)} />
         <span className="muted small">
-          {message.length} of {MAX_MESSAGE} characters. Please leave out names, addresses and other personal details.
+          {t('feedback.count', { count: message.length, all: MAX_MESSAGE })}
         </span>
       </label>
       {links?.anonymous_url && (
         <fieldset className="choices">
-          <legend>How do you want to send it?</legend>
+          <legend>{t('feedback.how')}</legend>
           <label>
-            <input type="radio" name="way" checked={way === 'github'} onChange={() => setWay('github')} /> On GitHub, with your account
+            <input type="radio" name="way" checked={way === 'github'} onChange={() => setWay('github')} /> {t('feedback.onGithub')}
           </label>
           <label>
-            <input type="radio" name="way" checked={way === 'anonymous'} onChange={() => setWay('anonymous')} /> Anonymously
+            <input type="radio" name="way" checked={way === 'anonymous'} onChange={() => setWay('anonymous')} /> {t('feedback.anonymous')}
           </label>
         </fieldset>
       )}
       {!anonymous && (
         <>
           <label className="check">
-            <input type="checkbox" checked={withPart} onChange={(event) => setWithPart(event.target.checked)} /> Add the part I have open, with all its sizes and your description of it
+            <input type="checkbox" checked={withPart} onChange={(event) => setWithPart(event.target.checked)} /> {t('feedback.addPart')}
           </label>
           <p className="banner">
             <Icon name="warning" size={16} />
             <span>
-              <strong>GitHub is public.</strong> Everyone can read what you send there, together with your account name.
+              <strong>{t('feedback.public')}</strong> {t('feedback.publicText')}
             </span>
           </p>
         </>
       )}
-      <h3>This is filled in, and nothing else</h3>
+      <h3>{t('feedback.filled')}</h3>
       <dl className="preview" data-testid="preview">
         <div>
-          <dt>Type</dt>
-          <dd>{KINDS.find((other) => other.id === kind)!.label}</dd>
+          <dt>{t('feedback.type')}</dt>
+          <dd>{t(KINDS.find((other) => other.id === kind)!.label)}</dd>
         </div>
         <div>
-          <dt>Message</dt>
-          <dd>{feedback.message || <span className="muted">Nothing written yet</span>}</dd>
+          <dt>{t('feedback.messageShort')}</dt>
+          <dd dir={direction(feedback.message)}>{feedback.message || <span className="muted">{t('feedback.empty')}</span>}</dd>
         </div>
         <div>
-          <dt>App version</dt>
+          <dt>{t('feedback.version')}</dt>
           <dd>{feedback.version}</dd>
         </div>
         {part && (
           <div>
-            <dt>Part</dt>
+            <dt>{t('feedback.part')}</dt>
             <dd>
-              <code>{part}</code>
+              <code dir="ltr">{part}</code>
             </dd>
           </div>
         )}
@@ -120,7 +121,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         <p className="banner">
           <Icon name="question" size={16} />
           <span>
-            Your text is too long to be filled in. Copy it and paste it into the form. <CopyButton text={feedback.message} label="Copy the text" />
+            {t('feedback.longText')} <CopyButton text={feedback.message} label={t('feedback.copyText')} />
           </span>
         </p>
       )}
@@ -128,21 +129,21 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         <p className="banner">
           <Icon name="question" size={16} />
           <span>
-            This part is too long to be filled in. Copy it and paste it into the form. <CopyButton text={part!} label="Copy the part" />
+            {t('feedback.longPart')} <CopyButton text={part!} label={t('feedback.copyPart')} />
           </span>
         </p>
       )}
       <p className="buttons end">
         <button type="button" onClick={onClose}>
-          Cancel
+          {t('cancel')}
         </button>
         {address && feedback.message ? (
           <a className="button main" href={address} target="_blank" rel="noreferrer noopener" onClick={onClose}>
-            {anonymous ? 'Open the anonymous form' : 'Open the form on GitHub'}
+            {anonymous ? t('feedback.openAnonymous') : t('feedback.openGithub')}
           </a>
         ) : (
           <button type="button" className="main" disabled>
-            {links ? 'Write a message first' : 'Not available right now'}
+            {links ? t('feedback.writeFirst') : t('feedback.unavailable')}
           </button>
         )}
       </p>

@@ -204,7 +204,9 @@ def _as_said(weight: said.Weight, load: SaidLoad | None, times: int = 1) -> Said
     elif unit != weight.unit:
         value = weight.mass_kg
     quote, direction = (load.said, load.direction) if load else (weight.quote, "down")
-    return SaidLoad(said=quote, value=value * times, unit=unit, direction=direction)
+    # A larger number is too large in every unit, and then the answer says so.
+    value = min(value * times, 1e7)
+    return SaidLoad(said=quote, value=value, unit=unit, direction=direction)
 
 
 def settle_load(

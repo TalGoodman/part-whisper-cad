@@ -1,3 +1,6 @@
+import { learn } from '../i18n/answers.ts'
+import { en } from '../i18n/en.ts'
+import { language, type Language } from '../i18n/language.ts'
 import type {
   AppSettings,
   BuildResult,
@@ -11,13 +14,18 @@ import type {
   ProviderStatus,
   Recipe,
   ReportPicture,
+  SavedPart,
+  SavedPartInfo,
+  SavedParts,
+  SavePartRequest,
   SettingsView,
+  Texts,
 } from './schema.ts'
 
-export type ExportKind = 'step' | 'stl' | 'script'
+export type ExportKind = 'step' | 'stl' | '3mf' | 'pdf' | 'script'
 export type KeyProvider = 'anthropic' | 'openai_compatible'
 
-/** An error in words for the user. `lost` means that the server did not answer at all. */
+/** An error in English words for the user, see `say`. `lost` means that the server did not answer at all. */
 export class ApiError extends Error {
   readonly code: string
   constructor(message: string, code: string) {
@@ -39,6 +47,14 @@ export interface Api {
   health(): Promise<Health>
   examples(): Promise<ExampleInfo[]>
   example(id: string): Promise<Example>
+  /** The saved parts of this computer, newest first */
+  parts(): Promise<SavedParts>
+  part(id: string): Promise<SavedPart>
+  saveNewPart(part: SavePartRequest): Promise<SavedPartInfo>
+  savePart(id: string, part: SavePartRequest): Promise<SavedPartInfo>
+  deletePart(id: string): Promise<void>
+  /** Brings back a part that was deleted a short time ago */
+  restorePart(id: string): Promise<SavedPartInfo>
   build(recipe: Recipe, signal?: AbortSignal): Promise<BuildResult>
   startChecks(recipe: Recipe): Promise<Job>
   startLighter(recipe: Recipe): Promise<Job>
@@ -54,9 +70,9 @@ export interface Api {
   deleteKey(provider: KeyProvider): Promise<void>
   provider(): Promise<ProviderStatus>
   feedbackLinks(): Promise<FeedbackLinks>
+  /** English texts of earlier answers in another language, in the same order */
+  texts(language: Language, texts: string[]): Promise<string[]>
 }
-
-const LOST = 'PartWhisper is not answering. Check that it is still running in its window.'
 
 /** Tells the server which work belongs to this tab, so that two tabs don't stop each other. */
 const TAB = (() => {
@@ -82,19 +98,31 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new ApiError(LOST, 'lost')
+    throw new ApiError(en['error.lost'], 'lost')
   }
   if (response.ok) return response
   const answer = (await response.json().catch(() => null)) as { message?: unknown; code?: unknown } | null
-  throw new ApiError(
-    typeof answer?.message === 'string' ? answer.message : `The server answered with error ${response.status}.`,
-    typeof answer?.code === 'string' ? answer.code : 'error',
-  )
+  const code = typeof answer?.code === 'string' ? answer.code : 'error'
+  const told = typeof answer?.message === 'string' ? answer.message : `The server answered with error ${response.status}.`
+  // What is wrong with the input is a technical note in English. The sentence before it is not.
+  const message = code === 'invalid' ? `PartWhisper could not read this input. Details: ${told}` : told
+  await learn({ message }, texts)
+  throw new ApiError(message, code)
+}
+
+const texts = async (to: Language, wanted: string[]): Promise<string[]> => {
+  const response = await fetch('/api/texts', { method: 'POST', body: JSON.stringify({ language: to, texts: wanted }), headers: { 'content-type': 'application/json' } })
+  if (!response.ok) throw new ApiError(en['error.unknown'], 'error')
+  return ((await response.json()) as Texts).texts
 }
 
 async function json<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await send(method, path, body, signal)
-  return (await response.json()) as T
+  const answer = (await response.json()) as T
+  // Before the page gets it, so that no English sentence flashes up.
+  // The user can choose another language in the meantime, and then its texts are needed too.
+  for (let to = null as Language | null; to !== language(); ) await learn(answer, texts, (to = language()))
+  return answer
 }
 
 async function file(path: string, body: unknown, fallback: string): Promise<FileAnswer> {
@@ -103,12 +131,21 @@ async function file(path: string, body: unknown, fallback: string): Promise<File
   return { name: name ?? fallback, data: await response.blob() }
 }
 
-const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', script: '.py' }
+/** The version makes sure that no picture from before is shown. */
+export const pictureAddress = ({ id, version }: SavedPartInfo): string => `/api/parts/${encodeURIComponent(id)}/picture?version=${version}`
+
+const ENDINGS: Record<ExportKind, string> = { step: '.step', stl: '.stl', '3mf': '.3mf', pdf: '.pdf', script: '.py' }
 
 export const api: Api = {
   health: () => json('GET', 'health'),
   examples: () => json('GET', 'examples'),
   example: (id) => json('GET', `examples/${encodeURIComponent(id)}`),
+  parts: () => json('GET', 'parts'),
+  part: (id) => json('GET', `parts/${encodeURIComponent(id)}`),
+  saveNewPart: (part) => json('POST', 'parts', part),
+  savePart: (id, part) => json('PUT', `parts/${encodeURIComponent(id)}`, part),
+  deletePart: async (id) => void (await send('DELETE', `parts/${encodeURIComponent(id)}`)),
+  restorePart: (id) => json('POST', `parts/${encodeURIComponent(id)}/restore`, {}),
   build: (recipe, signal) => json('POST', 'build', { recipe }, signal),
   startChecks: (recipe) => json('POST', 'checks', { recipe }),
   startLighter: (recipe) => json('POST', 'lighter', { recipe }),
@@ -116,11 +153,12 @@ export const api: Api = {
   cancelJob: (id) => json('DELETE', `jobs/${encodeURIComponent(id)}`),
   chat: (request, signal) => json('POST', 'chat', request, signal),
   exportPart: (kind, recipe) => file(`export/${kind}`, { recipe }, `part${ENDINGS[kind]}`),
-  report: (recipe, pictures) => file('report', { recipe, pictures }, 'part-report.html'),
+  report: (recipe, pictures) => file('report', { recipe, pictures, language: language() }, 'part-report.html'),
   settings: () => json('GET', 'settings'),
   saveSettings: (settings) => json('PUT', 'settings', settings),
   saveKey: async (provider, key, address) => void (await send('PUT', `keys/${provider}`, { key, address })),
   deleteKey: async (provider) => void (await send('DELETE', `keys/${provider}`)),
   provider: () => json('GET', 'provider'),
   feedbackLinks: () => json('GET', 'feedback-links'),
+  texts,
 }

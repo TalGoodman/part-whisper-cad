@@ -14,10 +14,11 @@ export function withParameter(recipe: Recipe, id: string, change: Partial<Parame
 
 /**
  * The user may move or lock a slider while the AI is still writing. What they did last wins over the
- * answer, as long as the parameter still exists. A value of the user also widens the range.
+ * answer, as long as the parameter still exists. A value of the user also widens the range. A new
+ * name stays too.
  */
 export function keepNewerValues(asked: Recipe, now: Recipe, answer: Recipe): Recipe {
-  let result = answer
+  let result = now.name === asked.name ? answer : { ...answer, name: now.name }
   for (const { id, value, source } of now.parameters) {
     const before = asked.parameters.find((other) => other.id === id)
     const after = result.parameters.find((other) => other.id === id)

@@ -1,4 +1,5 @@
-"""The print check: six directions, overhangs, print bed, height and wall thickness.
+"""The print check: six directions, overhangs, print bed, height, wall thickness and how firmly the
+part stands.
 
 The limits and their sources are in docs/ENGINEERING.md.
 
@@ -10,6 +11,7 @@ Owner: engineering-checks.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -18,6 +20,7 @@ import numpy as np
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+from scipy.spatial import ConvexHull, QhullError
 
 from part_whisper.built_part import Triangles
 from part_whisper.checks.solid import Array, Ints, triangle_normals
@@ -43,6 +46,50 @@ SMALLEST_OVERHANG = 0.5
 """mm2. Less than this is rounding."""
 LEDGE_LINES = 2.0
 """A ledge may reach out this many printed lines without supports"""
+FIRST_LAYER = 0.2
+"""mm. The usual height of the first layer. What it covers is the area the part stands on."""
+PRINT_SPEED = 300.0
+"""mm/s. The fastest speed in the standard profile of a common fast printer"""
+BRIM_SCALE = 1920.0
+"""mm/s. The constant of the brim rule of Bambu Studio and OrcaSlicer"""
+SMALLEST_BRIM = 5.0
+"""mm. Both programs leave out a brim that would be narrower than this"""
+LARGEST_BRIM = 18.0
+"""mm. Both programs never make a brim wider than this"""
+LEAN_ROOM = 0.01
+"""mm. Less than this beside the foot is rounding."""
+
+
+@dataclass(slots=True)
+class Stand:
+    """How firmly the part stands on the print bed in one direction."""
+
+    area: float
+    """mm2 that the first layer covers"""
+    width: float
+    """mm. The outer outline of this area in its narrowest direction"""
+    brim: float
+    """mm. The brim that a slicer would print because of the height. It can be far above the
+    largest one, and then a brim alone may not be enough."""
+    lean: float
+    """mm that the center of mass lies outside of the outline, 0 when it is above the area"""
+
+    @property
+    def too_tall(self) -> bool:
+        return self.brim >= SMALLEST_BRIM - 1e-6
+
+    @property
+    def leans(self) -> bool:
+        return self.lean > LEAN_ROOM
+
+    @property
+    def could_fall(self) -> bool:
+        return self.too_tall or self.leans
+
+    @property
+    def useful_brim(self) -> float:
+        """The brim to advise, in whole mm"""
+        return max(float(math.ceil(min(self.brim, LARGEST_BRIM) - 1e-6)), SMALLEST_BRIM)
 
 
 @dataclass(slots=True)
@@ -56,6 +103,7 @@ class Overhang:
     height: float
     footprint: tuple[float, float]
     starts_in_air: bool
+    stand: Stand
 
     @property
     def needs_supports(self) -> bool:
@@ -78,6 +126,8 @@ class PrintModel:
     """For every edge: the third point of both triangles, n x 2"""
     hole_diameter: Array
     """Per triangle: diameter of the round hole it belongs to, 0 when there is none"""
+    center: Array
+    """Center of mass"""
 
 
 def read_model(solid: Any, mesh: Triangles) -> PrintModel:
@@ -108,6 +158,7 @@ def read_model(solid: Any, mesh: Triangles) -> PrintModel:
         edges[twin],
         np.stack([third[twin], third[twin + 1]], axis=1),
         _hole_walls(solid, points[triangles], normals),
+        np.array(solid.Center().toTuple()),
     )
 
 
@@ -164,7 +215,53 @@ def look_from(
         height=float(height.max()),
         footprint=(float(size[flat[0]]), float(size[flat[1]])),
         starts_in_air=_starts_in_air(model, height, slope),
+        stand=_stand(model, height, upward),
     )
+
+
+def _stand(model: PrintModel, height: Array, upward: Array) -> Stand:
+    """Height, foot and center of mass. The rule is explained in docs/ENGINEERING.md, section 9."""
+    first = np.eye(3)[int(np.argmin(np.abs(upward)))]
+    flat = np.stack([first, np.cross(upward, first)])
+    start, end = np.moveaxis(_first_layer(model, height) @ flat.T, 1, 0)
+    # Area, center and second moments of the cross-section, from the lines around it.
+    cross = start[:, 0] * end[:, 1] - start[:, 1] * end[:, 0]
+    cross = cross if cross.sum() >= 0 else -cross
+    area = float(cross.sum() / 2)
+    nothing = Stand(area=0.0, width=0.0, brim=np.inf, lean=0.0)
+    if area < 1e-6:
+        return nothing
+    middle = ((start + end) * cross[:, None]).sum(axis=0) / (6 * area)
+    both = start + end
+    moments = sum((p * cross[:, None]).T @ p for p in (start, end, both)) / 24
+    moments = moments - area * np.outer(middle, middle)
+    try:
+        hull = ConvexHull(np.concatenate([start, end]))
+    except QhullError:
+        return nothing
+    sides = hull.equations[:, :2]
+    width = np.ptp(hull.points[hull.vertices] @ sides.T, axis=0)
+    stiff = np.einsum("ki,ij,kj->k", sides, moments, sides)
+    tall = float(height.max())
+    brims = tall**2 * width / np.maximum(stiff, 1e-12) / BRIM_SCALE * PRINT_SPEED
+    lean = (hull.equations[:, :2] @ (flat @ model.center) + hull.equations[:, 2]).max()
+    return Stand(area, float(width.min()), float(brims.max()), max(float(lean), 0.0))
+
+
+def _first_layer(model: PrintModel, height: Array) -> Array:
+    """The outline of the part in the middle of the first layer: start and end of every line, all
+    with the material on the same side. Lines x 2 x 3."""
+    level = min(FIRST_LAYER, float(height.max())) / 2
+    above = height[model.triangles] > level
+    cut = np.flatnonzero(above.any(axis=1) & ~above.all(axis=1))
+    here, above = model.triangles[cut], above[cut]
+    after, next_above = np.roll(here, -1, axis=1), np.roll(above, -1, axis=1)
+    ends = []
+    for crossing in (above & ~next_above, ~above & next_above):  # one of each in every triangle
+        one, two = here[crossing], after[crossing]
+        share = (level - height[one]) / (height[two] - height[one])
+        ends.append(model.points[one] + share[:, None] * (model.points[two] - model.points[one]))
+    return np.stack(ends, axis=1)
 
 
 def fits(view: Overhang, printer: PrinterSettings) -> bool:
@@ -297,6 +394,7 @@ def direction_result(
         height_mm=round(view.height, 3),
         fits_printer=fits(view, printer),
         needs_supports=view.needs_supports,
+        could_fall=view.stand.could_fall,
         strength_factor=None if factor is None else round(factor, 3),
     )
 
@@ -333,7 +431,11 @@ def rank(
     spare: float | None,
     no_supports: bool,
 ) -> tuple[float, ...]:
-    """Smaller is better. `spare` is the safety factor divided by the required one."""
+    """Smaller is better. `spare` is the safety factor divided by the required one.
+
+    Whether the part could fall over in the printer only decides between directions that are equal
+    in strength and supports.
+    """
     group = _ORDER[no_supports].index((verdict or "looks_ok", view.needs_supports))
     # Small differences in strength must not decide, and more than twice the need helps nobody.
     strength = 0.0 if spare is None else -round(min(spare, 2.0) * 5) / 5
@@ -342,9 +444,27 @@ def rank(
         group,
         round(view.area, 1),
         strength,
+        1.0 if view.stand.could_fall else 0.0,
         -round(view.contact, 1),
         round(view.height, 1),
     )
+
+
+def firmer(
+    number: int, views: list[Overhang], verdicts: list[Verdict | None], printer: PrinterSettings
+) -> int | None:
+    """Another direction in which the part stands firmly and that passes as well: it fits, needs no
+    supports, and the strength looks OK or was not checked. The one with the largest foot."""
+    good = [
+        i
+        for i, view in enumerate(views)
+        if i != number
+        and not view.stand.could_fall
+        and not view.needs_supports
+        and fits(view, printer)
+        and verdicts[i] in (None, "looks_ok")
+    ]
+    return max(good, key=lambda i: views[i].stand.area, default=None)
 
 
 def explain(
@@ -381,6 +501,8 @@ def explain(
         if better and verdicts[number] != "looks_ok":
             best = max(better, key=lambda i: spares[i] or 0)
             return f"{start}, but it would be stronger {DIRECTIONS[best][2]}, with supports."
+        if chosen.stand.could_fall:
+            return f"{start}, but it does not stand firmly on the print bed."
         if any(views[i].needs_supports for i in others):
             return f"{start}, and it lies well on the print bed."
         return f"{start}, like in every other direction, and it lies well on the print bed."

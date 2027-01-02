@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { build, chat, checks, hash, lighter } from '../../mock/answers.ts'
+import { MadeUpParts, Refused } from '../../mock/parts-store.ts'
 import { ApiError, type Api } from '../../src/api/client.ts'
 import type { ChatRequest, ChatResult, Job, Recipe, SettingsView } from '../../src/api/schema.ts'
+import { language, setLanguage } from '../../src/i18n/language.ts'
+import { say, sayName, tell } from '../../src/i18n/text.ts'
+import { currentWork, isUnsaved, matches, unsavedSteps } from '../../src/state/library.ts'
 import { sameFeatures, withParameter } from '../../src/state/recipe.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, Session } from '../../src/state/session.ts'
 import { examples, valueOf } from './examples.ts'
@@ -11,11 +15,31 @@ const SETTINGS: SettingsView = {
   checks: { safety_factor_plastic: 3, safety_factor_metal: 2, printer: { nozzle_mm: 0.4, min_wall_mm: 1.2, bed_mm: [220, 220, 250], overhang_deg: 45, unsupported_hole_mm: 8, bridge_mm: 10 } },
   has_key: { anthropic: false, openai_compatible: false },
   other_key_address: null,
+  language: 'en',
 }
 const TIMES = { checksAfter: 1, poll: 1, health: 1, sameMove: 1000 }
 
+/** The errors of the made-up parts look like those that the real client makes. */
+function partsApi(parts: MadeUpParts): Pick<Api, 'parts' | 'part' | 'saveNewPart' | 'savePart' | 'deletePart' | 'restorePart'> {
+  const ask = async <T>(work: () => T): Promise<T> => {
+    try {
+      return work()
+    } catch (error) {
+      throw error instanceof Refused ? new ApiError(error.message, error.code) : error
+    }
+  }
+  return {
+    parts: () => ask(() => parts.all()),
+    part: (id) => ask(() => parts.get(id)),
+    saveNewPart: (part) => ask(() => parts.add(part)),
+    savePart: (id, part) => ask(() => parts.update(id, part)),
+    deletePart: (id) => ask(() => parts.delete(id)),
+    restorePart: (id) => ask(() => parts.restore(id)),
+  }
+}
+
 /** A server in this process. `gate` lets a test decide when a build is ready. */
-function fake(change: Partial<Api> = {}) {
+function fake(change: Partial<Api> = {}, parts = new MadeUpParts()) {
   const jobs = new Map<string, Job>()
   const builds: Recipe[] = []
   let gate: Promise<void> | null = null
@@ -31,7 +55,9 @@ function fake(change: Partial<Api> = {}) {
   const api: Api = {
     health: async () => ({ version: '0.1.0', ready: true }),
     examples: async () => examples.map(({ info }) => info),
+    texts: async (_, texts) => texts,
     example: async (id) => structuredClone(examples.find(({ info }) => info.id === id)!),
+    ...partsApi(parts),
     build: async (recipe) => {
       builds.push(recipe)
       await gate
@@ -53,7 +79,7 @@ function fake(change: Partial<Api> = {}) {
     ...change,
   }
   return {
-    api, builds, jobs,
+    api, builds, jobs, parts,
     hold() {
       let open: () => void = () => undefined
       gate = new Promise((done) => (open = done))
@@ -249,7 +275,7 @@ describe('undo and redo', () => {
     const { session, state } = await started()
     for (const value of [61, 62, 63]) session.setParameter('width', value, true)
     expect(state().steps).toHaveLength(2)
-    expect(state().steps[1]?.note).toBe('Width: 60 mm to 63 mm')
+    expect(tell(state().steps[1]!.note)).toBe('Width: 60 mm to 63 mm')
   })
 
   it('shows the right shape after an undo while the changed part is still being built', async () => {
@@ -551,8 +577,445 @@ it('does not mix up two parts with the same sizes but other names', async () => 
   const { session, state } = await started()
   await settled(session)
   const key = state().built?.key
-  await session.openExample('flange')
+  await session.open({ kind: 'example', id: 'flange' })
   await settled(session)
   expect(state().built?.key).not.toBe(key)
   expect(withParameter(state().live!, 'nothing', { value: 1 })).toEqual(state().live)
+})
+
+describe('saved parts', () => {
+  const width = (state: () => ReturnType<Session['getState']>) => valueOf(state().live, 'width')
+  const ready = async (server = fake(), storage: Storage | null = null) => {
+    const made = await started(server, storage)
+    await settled(made.session)
+    return { ...made, unsaved: () => isUnsaved(made.state()), names: () => server.parts.all().parts.map(({ name }) => name) }
+  }
+  const saved = (state: () => ReturnType<Session['getState']>) => currentWork(state())?.saved ?? null
+
+  it('saves with one click, and saving again updates the same part', async () => {
+    const draw = vi.fn(async () => 'picture')
+    const server = fake()
+    const session = new Session(server.api, { times: TIMES, draw })
+    sessions.push(session)
+    await session.start()
+    const state = () => session.getState()
+    await settled(session)
+    expect(isUnsaved(state())).toBe(false)
+    expect(saved(state)).toBeNull()
+    expect(await session.save()).toBe(true)
+    const first = saved(state)!
+    session.setParameter('width', 85, true)
+    expect(isUnsaved(state())).toBe(true)
+    expect(await session.save()).toBe(true)
+    expect(isUnsaved(state())).toBe(false)
+    expect(saved(state)).toEqual({ id: first.id, version: 2 })
+    expect(server.parts.all().parts).toHaveLength(1)
+    const info = server.parts.all().parts[0]!
+    expect(info.size_mm?.[0]).toBe(85)
+    expect(info.has_picture).toBe(true)
+    expect(valueOf(server.parts.get(first.id).recipe, 'width')).toBe(85)
+    session.undo()
+    expect(isUnsaved(state())).toBe(true)
+    session.redo()
+    expect(isUnsaved(state())).toBe(false)
+  })
+
+  it('opens a saved part like an example, and builds and checks it again', async () => {
+    const { session, state, server, unsaved } = await ready()
+    session.setParameter('width', 85, true)
+    await session.save()
+    const { id } = saved(state)!
+    await session.open({ kind: 'example', id: 'flange' })
+    await settled(session)
+    await session.open({ kind: 'saved', id })
+    expect(state()).toMatchObject({ example: null, chat: [], at: 0 })
+    expect(state().steps).toHaveLength(1)
+    expect(width(state)).toBe(85)
+    expect(unsaved()).toBe(false)
+    await settled(session)
+    expect(JSON.stringify(server.parts.get(id))).not.toContain('safety_factor')
+    session.setParameter('width', 90, true)
+    session.undo()
+    expect(width(state)).toBe(85)
+  })
+
+  it('never throws changes away when another part is opened', async () => {
+    const { session, state, names } = await ready()
+    session.setParameter('width', 85, true)
+    await session.open({ kind: 'example', id: 'flange' })
+    expect(state().leaving).toEqual({ target: { kind: 'example', id: 'flange' }, names: ['Wall bracket'] })
+    expect(width(state)).toBe(85)
+    await session.leave('stay')
+    expect(state().leaving).toBeNull()
+    expect(width(state)).toBe(85)
+
+    await session.open({ kind: 'example', id: 'flange' })
+    await session.leave('save')
+    expect(names()).toEqual(['Wall bracket'])
+    expect(state().example?.info.id).toBe('flange')
+
+    session.setParameter(state().live!.parameters[0]!.id, state().live!.parameters[0]!.max, true)
+    await session.open({ kind: 'saved', id: state().library!.parts[0]!.id })
+    await session.leave('drop')
+    expect(width(state)).toBe(85)
+    expect(names()).toEqual(['Wall bracket'])
+  })
+
+  it('stays when saving before opening does not work', async () => {
+    const { session, state } = await ready(fake({ saveNewPart: async () => { throw new ApiError('The disk is full.', 'no_folder') } }))
+    session.setParameter('width', 85, true)
+    await session.open({ kind: 'example', id: 'flange' })
+    await session.leave('save')
+    expect(state()).toMatchObject({ saveProblem: 'The disk is full.', leaving: null, saving: false })
+    expect(width(state)).toBe(85)
+  })
+
+  it('asks again when the part changes while another one is being fetched', async () => {
+    let answer: () => void = () => undefined
+    const slow = new Promise<void>((done) => (answer = done))
+    const inner = fake()
+    const { session, state } = await ready(fake({ example: async (id) => { if (id === 'flange') await slow; return inner.api.example(id) } }))
+    const opening = session.open({ kind: 'example', id: 'flange' })
+    session.setParameter('width', 85, true)
+    answer()
+    await opening
+    expect(state().leaving?.names).toEqual(['Wall bracket'])
+    expect(width(state)).toBe(85)
+  })
+
+  it('does not save a new part from the chat over the part before', async () => {
+    const { session, state, server, unsaved } = await ready(fake({ chat: async () => ({ kind: 'recipe', message: 'Here.', recipe: examples.find(({ info }) => info.id === 'flange')!.recipe, questions: [], alternative: null, usage: null, changed_parameters: [], changed_requirements: [], action: 'none' }) as unknown as ChatResult }))
+    await session.save()
+    const first = saved(state)!
+    session.setParameter('width', 85, true)
+    await session.chat('a flange', true)
+    expect(saved(state)).toBeNull()
+    expect(unsaved()).toBe(true)
+    await session.save()
+    expect(server.parts.all().parts).toHaveLength(2)
+    expect(server.parts.get(first.id).recipe.name).toBe('Wall bracket')
+    // The changes of the part before are only known to the undo button, so they count as well.
+    await session.open({ kind: 'example', id: 'flange' })
+    expect(state().leaving?.names).toEqual(['Wall bracket'])
+    await session.leave('save')
+    expect(valueOf(server.parts.get(first.id).recipe, 'width')).toBe(85)
+    expect(state().example?.info.id).toBe('flange')
+  })
+
+  it('goes back to the saved part of a step by undo', async () => {
+    const { session, state } = await ready(fake({ chat: async () => ({ kind: 'recipe', message: 'Here.', recipe: examples.find(({ info }) => info.id === 'flange')!.recipe, questions: [], alternative: null, usage: null, changed_parameters: [], changed_requirements: [], action: 'none' }) as unknown as ChatResult }))
+    await session.save()
+    const first = saved(state)
+    await session.chat('a flange', true)
+    session.undo()
+    expect(saved(state)).toEqual(first)
+  })
+
+  it('changes the name, also for the undo button, and saves as a new part', async () => {
+    const { session, state, names, unsaved } = await ready()
+    await session.save({ name: 'Shelf in the hall' })
+    expect(state().live?.name).toBe('Shelf in the hall')
+    expect(unsaved()).toBe(false)
+    await vi.waitFor(() => expect(state().built?.recipe.name).toBe('Shelf in the hall'))
+    const first = saved(state)!
+    session.setParameter('width', 85, true)
+    await session.save({ name: 'Wider shelf', asNew: true })
+    expect(names().sort()).toEqual(['Shelf in the hall', 'Wider shelf'])
+    expect(saved(state)!.id).not.toBe(first.id)
+    session.undo()
+    expect(state().live?.name).toBe('Shelf in the hall')
+    expect(unsaved()).toBe(true)
+  })
+
+  it('keeps a new name when an answer of the AI comes later', async () => {
+    let answer: (result: ChatResult) => void = () => undefined
+    const { session, state } = await ready(fake({ chat: () => new Promise<ChatResult>((done) => (answer = done)) }))
+    const asked = session.chat('wider')
+    await session.save({ name: 'My shelf' })
+    answer({ kind: 'recipe', message: 'Done.', recipe: withParameter(examples[0]!.recipe, 'width', { value: 90 }), questions: [], alternative: null, usage: null, changed_parameters: ['width'], changed_requirements: [], action: 'none' } as unknown as ChatResult)
+    await asked
+    expect(state().live?.name).toBe('My shelf')
+    expect(width(state)).toBe(90)
+  })
+
+  it('asks when another window has saved the same part', async () => {
+    const one = await ready()
+    await one.session.save()
+    const two = await ready(fake({}, one.server.parts))
+    const { id } = saved(one.state)!
+    await two.session.open({ kind: 'saved', id })
+    one.session.setParameter('width', 80, true)
+    await one.session.save()
+    two.session.setParameter('width', 90, true)
+    expect(await two.session.save()).toBe(false)
+    expect(two.state().conflict?.name).toBe('Wall bracket')
+    expect(valueOf(one.server.parts.get(id).recipe, 'width')).toBe(80)
+    await two.session.resolve('new')
+    expect(one.server.parts.all().parts).toHaveLength(2)
+    expect(two.unsaved()).toBe(false)
+    await one.session.save()
+    // The user may also decide that the own version counts.
+    await two.session.open({ kind: 'saved', id })
+    one.session.setParameter('width', 81, true)
+    await one.session.save()
+    two.session.setParameter('width', 91, true)
+    await two.session.save()
+    await two.session.resolve('replace')
+    expect(valueOf(one.server.parts.get(id).recipe, 'width')).toBe(91)
+    expect(two.state().conflict).toBeNull()
+  })
+
+  it('deletes a part and brings it back, while the open part stays', async () => {
+    const { session, state, names } = await ready()
+    session.setParameter('width', 85, true)
+    await session.save()
+    const before = saved(state)
+    const [info] = state().library?.parts ?? (await session.refreshParts(), state().library!.parts)
+    await session.deletePart(info!)
+    expect(names()).toEqual([])
+    expect(state().deleted.map((gone) => gone.info.id)).toEqual([info!.id])
+    expect(width(state)).toBe(85)
+    expect(saved(state)).toBeNull()
+    // It is kept nowhere else now, and the page says so.
+    expect(isUnsaved(state())).toBe(true)
+    await session.restorePart(info!.id)
+    expect(isUnsaved(state())).toBe(false)
+    expect(names()).toEqual(['Wall bracket'])
+    expect(state().deleted).toEqual([])
+    expect(saved(state)).toEqual(before)
+  })
+
+  it('saves a part as a new one when it was deleted in another window', async () => {
+    const { session, state, server, names } = await ready()
+    await session.save()
+    server.parts.delete(saved(state)!.id)
+    session.setParameter('width', 85, true)
+    expect(await session.save()).toBe(true)
+    expect(names()).toEqual(['Wall bracket'])
+    expect(tell(state().notice!)).toContain('was deleted before')
+  })
+
+  it('remembers after a reload where the part is saved', async () => {
+    const items = new Map<string, string>()
+    const storage: Storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => void items.set(key, value), removeItem: (key) => void items.delete(key), clear: () => items.clear(), key: () => null, length: 0 }
+    const first = await ready(fake(), storage)
+    await first.session.save()
+    first.session.setParameter('width', 85, true)
+    const second = await ready(fake({}, first.server.parts), storage)
+    expect(saved(second.state)).toEqual(saved(first.state))
+    expect(second.unsaved()).toBe(true)
+    await second.session.save()
+    expect(first.server.parts.all().parts).toHaveLength(1)
+
+    // A page from before there were saved parts.
+    const old = JSON.parse(items.get('part-whisper.session.1')!) as { works?: unknown; steps: { work?: number }[] }
+    delete old.works
+    for (const step of old.steps) delete step.work
+    items.set('part-whisper.session.1', JSON.stringify(old))
+    const third = await ready(fake(), storage)
+    expect(width(third.state)).toBe(85)
+    expect(third.unsaved()).toBe(true)
+  })
+
+  it('finds parts by a few letters', () => {
+    const part = { name: 'Étagère hook', description: 'Holds a coat, 5 kg' }
+    for (const typed of ['', ' ', 'hoo', 'ETAG', 'coat hook', '5 kg']) expect(matches(part, typed), typed).toBe(true)
+    for (const typed of ['hoax', 'coat shelf']) expect(matches(part, typed), typed).toBe(false)
+  })
+})
+
+describe('the language', () => {
+  afterEach(() => setLanguage('en'))
+  const german = (settings = {}) =>
+    fake({
+      texts: vi.fn(async (to: string, texts: string[]) => texts.map((text) => `${to}: ${text}`)),
+      settings: async () => ({ ...SETTINGS, ...settings }),
+    })
+
+  it('of the settings is used from the first moment', async () => {
+    const { session, state } = await started(german({ language: 'de' }))
+    await settled(session)
+    expect(language()).toBe('de')
+    // Inside, everything stays English. Only the page shows the translation.
+    expect(state().live?.name).toBe('Wall bracket')
+    expect(say(state().live!.name)).toBe('de: Wall bracket')
+  })
+
+  it('changes at once for everything that is on the page, and is kept in the settings', async () => {
+    const saveSettings = vi.fn(async (settings) => ({ ...settings, has_key: SETTINGS.has_key, other_key_address: null }))
+    const server = german()
+    server.api.saveSettings = saveSettings
+    const { session, state } = await started(server)
+    await settled(session)
+    expect(server.api.texts).not.toHaveBeenCalled()
+    await session.chooseLanguage('he')
+    expect(language()).toBe('he')
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ language: 'he' }))
+    expect(saveSettings.mock.calls[0]![0]).not.toHaveProperty('has_key')
+    expect(state().settings?.language).toBe('he')
+    expect(say(state().checks!.result.stress.headline)).toBe(`he: ${state().checks!.result.stress.headline}`)
+  })
+
+  it('does not change what is sent to be built', async () => {
+    const { session, state, server } = await started(german({ language: 'he' }))
+    await settled(session)
+    session.setParameter('width', 75, true)
+    await settled(session)
+    expect(server.builds.at(-1)?.parameters.map(({ label }) => label)).toEqual(examples[0]!.recipe.parameters.map(({ label }) => label))
+    expect(tell(state().steps.at(-1)!.note, 'en')).toBe('Width: 60 mm to 75 mm')
+  })
+})
+
+describe('texts in another language', () => {
+  const texts: Api['texts'] = async (to, wanted) => wanted.map((text) => `${to} ${text}`)
+  const moves = { ...TIMES, sameMove: 0 }
+  /** Texts stay known for all tests of this file, so each test here gets verdicts of its own. */
+  const own = (test: string, api: Partial<Api>) => {
+    const server = fake(api)
+    const { job } = server.api
+    server.api.job = async (id) => {
+      const answer = structuredClone(await job(id))
+      if (answer.checks) answer.checks.stress.headline += ` (${test})`
+      return answer
+    }
+    return server
+  }
+  afterEach(() => setLanguage('en'))
+
+  it('knows the results that an undo brings back after a change of the language', async () => {
+    const { session, state } = await started(own('undo', { texts }), null, moves)
+    await settled(session)
+    const headline = () => state().checks!.result.stress.headline
+    session.setParameter('thickness', 2, true)
+    await settled(session)
+    const weak = headline()
+    session.setParameter('thickness', 8, true)
+    await settled(session)
+    expect(headline()).not.toBe(weak)
+    await session.chooseLanguage('de')
+    session.undo()
+    await settled(session)
+    expect(headline()).toBe(weak)
+    expect(say(weak)).toBe(`de ${weak}`)
+    expect(say(state().built!.result.rows[0]!.asked)).toBe(`de ${state().built!.result.rows[0]!.asked}`)
+  })
+
+  it('knows the results that arrive while the texts are still being fetched', async () => {
+    let open: () => void = () => undefined
+    const gate = new Promise<void>((done) => (open = done))
+    let asked = 0
+    const slow: Api['texts'] = async (to, wanted) => {
+      if (++asked === 1) await gate
+      return texts(to, wanted)
+    }
+    const { session, state } = await started(own('slow', { texts: slow }), null, moves)
+    await settled(session)
+    const before = state().checks!.result.stress.headline
+    const choosing = session.chooseLanguage('he')
+    await vi.waitFor(() => expect(asked).toBe(1))
+    session.setParameter('thickness', 2, true)
+    await settled(session)
+    const { headline } = state().checks!.result.stress
+    expect(headline).not.toBe(before)
+    open()
+    await choosing
+    expect([language(), say(headline)]).toEqual(['he', `he ${headline}`])
+  })
+
+  it('never sends what the user wrote', async () => {
+    const sent: string[] = []
+    const { session, state } = await started(own('words', { texts: async (to, wanted) => (sent.push(...wanted), texts(to, wanted)) }))
+    await settled(session)
+    await session.chat('make it 10 mm wider for my cellar')
+    await session.save({ name: 'Hook', asNew: true })
+    await session.chooseLanguage('de')
+    session.setParameter('width', 62, true)
+    await settled(session)
+    expect(tell(state().steps.find(({ note }) => typeof note === 'object' && note.key === 'note.chat')!.note)).toContain('my cellar')
+    expect(sent).toContain(state().chat.at(-1)!.kind === 'answer' ? (state().chat.at(-1) as { text: string }).text : '')
+    expect(sent.filter((text) => /cellar|Hook/.test(text))).toEqual([])
+    expect(sayName('Hook')).toBe('Hook')
+  })
+
+  it('keeps the newest of two quick choices', async () => {
+    let open: () => void = () => undefined
+    const gate = new Promise<void>((done) => (open = done))
+    const { session } = await started(fake({ texts: async (to, wanted) => (to === 'de' && (await gate), texts(to, wanted)) }))
+    const first = session.chooseLanguage('de')
+    await new Promise((done) => setTimeout(done, 5))
+    await session.chooseLanguage('he')
+    open()
+    await first
+    expect(language()).toBe('he')
+  })
+})
+
+describe('settings of another window', () => {
+  const strict = { ...SETTINGS, ask_above_usd: 0.5, checks: { ...SETTINGS.checks, safety_factor_plastic: 5 } }
+  afterEach(() => setLanguage('en'))
+
+  it('a choice of the language changes nothing else', async () => {
+    let now: SettingsView = SETTINGS
+    const saveSettings = vi.fn<Api['saveSettings']>(async (settings) => (now = { ...now, ...settings }))
+    const { session, state } = await started(fake({ settings: async () => now, saveSettings }))
+    now = strict
+    await session.chooseLanguage('de')
+    expect(saveSettings.mock.calls[0]![0]).toMatchObject({ language: 'de', ask_above_usd: 0.5, checks: { safety_factor_plastic: 5 } })
+    expect(state().settings).toMatchObject({ language: 'de', checks: { safety_factor_plastic: 5 } })
+  })
+
+  it('other limits start the checks again when the settings are read', async () => {
+    let now: SettingsView = SETTINGS
+    const { session, server } = await started(fake({ settings: async () => now }))
+    await settled(session)
+    const before = server.jobs.size
+    await session.refreshSettings()
+    await settled(session)
+    expect(server.jobs.size).toBe(before)
+    now = strict
+    await session.refreshSettings()
+    await vi.waitFor(() => expect(server.jobs.size).toBe(before + 1))
+    await settled(session)
+  })
+})
+
+describe('what a reload keeps', () => {
+  const memory = (): Storage => {
+    const items = new Map<string, string>()
+    return { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value), removeItem: (key: string) => void items.delete(key) } as unknown as Storage
+  }
+  const slow = { ...TIMES, checksAfter: 10_000, sameMove: 0 }
+  const change = (session: Session, count: number) => {
+    for (let i = 0; i < count; i++) session.setParameter('width', 60 + i, true)
+  }
+
+  it('40 changes and 32 undos', async () => {
+    const storage = memory()
+    const { session, state } = await started(fake(), storage, slow)
+    change(session, 40)
+    for (let i = 0; i < 32; i++) session.undo()
+    const width = valueOf(state().live, 'width')!
+    const after = await started(fake(), storage, slow)
+    expect(valueOf(after.state().live!, 'width')).toBe(width)
+    after.session.undo()
+    expect(valueOf(after.state().live!, 'width')).not.toBe(width)
+    after.session.redo()
+    after.session.redo()
+    expect(valueOf(after.state().live!, 'width')).toBe(width + 1)
+  })
+
+  it.each([35, 120])('an unsaved part from before a new one, after %i more changes', async (count) => {
+    const storage = memory()
+    const recipe = examples.find(({ info }) => info.id === 'flange')!.recipe
+    const chat = async () => ({ kind: 'recipe', message: 'Here.', recipe, questions: [], alternative: null, usage: null, changed_parameters: [], changed_requirements: [], action: 'none' }) as unknown as ChatResult
+    const { session, state } = await started(fake({ chat }), storage, slow)
+    change(session, 2)
+    const old = state().steps[state().at]!
+    await session.chat('a flange', true)
+    expect(state().steps[state().at]!.work).not.toBe(old.work)
+    for (let i = 0; i < count; i++) session.setParameter('plate_diameter', 100 + (i % 2), true)
+    const after = await started(fake(), storage, slow)
+    expect(unsavedSteps(after.state()).find(({ work }) => work === old.work)?.recipe).toEqual(old.recipe)
+    expect(after.state().live?.name).toBe(recipe.name)
+  })
 })

@@ -8,6 +8,8 @@ printing.
 
 Developed with Claude (Claude Code).
 
+New to this? Start with the [guide for beginners](docs/GUIDE.md).
+
 | Wall bracket | Phone stand | Electronics box |
 | --- | --- | --- |
 | <img src="docs/visual/pictures/wall_bracket-main.webp" alt="Wall bracket" width="260"> | <img src="docs/visual/pictures/phone_stand-main.webp" alt="Phone stand" width="260"> | <img src="docs/visual/pictures/electronics_box-main.webp" alt="Electronics box" width="260"> |
@@ -39,9 +41,13 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
 - Search for a lighter version that still passes both checks. This works without an AI.
 - Change the part by chat, for example "make it 80 mm wide" or "add a fillet" (a rounded edge). This
   needs an AI. You can undo every change.
-- Save the part as a file: STL (for 3D printing), STEP (the exact shape, for CAD programs and
-  workshops) or a CadQuery script (a Python file that builds the same part). It can also save a
-  one-page report with pictures and check results.
+- Save the part as a file: 3MF (for 3D printing, already lying in the checked print direction), STL
+  (for older printing programs), STEP (the exact shape, for CAD programs and workshops), a PDF drawing
+  (one page to print, with three views and the sizes) or a CadQuery script (a Python file that builds
+  the same part). It can also save a one-page report with pictures and check results.
+- Save your parts on this computer, find them again and open them later, also without an AI.
+- Speak English, German or Hebrew. Choose the language in the settings. Files for CAD programs and
+  printers and the PDF drawing stay in English, and so do most names that the AI gives to a new part.
 
 ### It cannot
 
@@ -49,11 +55,7 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
 - Make real screw threads, gear teeth, figures and other free shapes, or flat patterns for bent sheet
   metal.
 - Open or change existing CAD files, also not the ones it exported.
-- Keep a library of your parts. Export what you want to keep. Your part stays when you reload the
-  page, but is gone when you close the tab.
 - Run online. There is no hosted version and there are no accounts.
-
-The app is in English.
 
 ## Install and start
 
@@ -208,8 +210,10 @@ small sliders are **Settings** and the sheet of paper is **Report**. **Chat**, *
 4. **Check** the results: **Strength**, **Printing** and **What you asked for**. Open **Results**
    for the details. There you also find **Make it lighter**, if you like. The search can take a
    couple of minutes. **Undo** takes back the last change.
-5. **Export.** Press **Export** and choose **STL** for 3D printing. A slicer (the program that
-   prepares a file for your 3D printer) opens STL files.
+5. **Save and export.** **Save** keeps the part in your list on this computer. For 3D printing, press
+   **Export**, choose **3MF** and open the file in a slicer (the program that prepares a file for your
+   3D printer). Choose the material and 100% infill there, because the strength check assumes a solid
+   print.
 
 Values are in millimeters. If you write sizes in inches to the AI, the app shows inches.
 
@@ -227,6 +231,8 @@ at this**, **Not met**, **Could not check** or **Checking**.
 The app calculates the stress (how hard the material is pulled or squeezed) and how far the part
 bends. "Holds 5 kg" means a force of about 49 newtons, straight down, on the outer third of the
 surface that carries the load.
+
+[How the stress check works](docs/HOW_THE_STRESS_CHECK_WORKS.md) explains the method in plain words.
 
 The **safety factor** says how many times the load the part could take, in this calculation.
 
@@ -269,8 +275,8 @@ been printed and load-tested yet.
 The app tries six ways to lay the part on the printer and picks one together with the strength check,
 because a printed part breaks more easily between two layers. Results: **Prints without supports**,
 **Needs supports** (extra material that is printed under overhanging areas and broken off
-afterwards), **Thin walls**, **Too thin to print**, **Too large for the printer**, **Not printed**
-(for metal parts) or **Could not check**.
+afterwards), **Thin walls**, **Could fall over** (tall with a small foot), **Too thin to print**,
+**Too large for the printer**, **Not printed** (for metal parts) or **Could not check**.
 
 It assumes a common printer: 0.4 mm nozzle, walls of at least 1.2 mm and a print area of
 220 x 220 x 250 mm. It also assumes that round holes up to 8 mm and bridges (short spans printed in
@@ -297,7 +303,9 @@ Privacy:
 - Your descriptions leave your computer in two cases only. With a paid AI, what you type in the chat
   and the data of the current part go to that service. And feedback that you choose to send goes to
   GitHub. With Ollama, the chat stays on your computer.
-- Settings are kept in a file on your computer, keys in its password store.
+- Settings are kept in a file on your computer, keys in its password store. Saved parts are files next
+  to the settings. Your browser also remembers up to 200 names that you gave to parts, so that they are
+  not translated.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
@@ -309,8 +317,9 @@ questions, and wishes that the app must refuse. Every part was built and measure
 | | `qwen3.5:9b` | `granite4.2:8b` |
 | --- | --- | --- |
 | **All tasks** | **143 of 145 (99%)** | **121 of 145 (83%)** |
+| All runs, lowest to highest | 138 to 143 | 113 to 121 |
 | Usual parts and questions | 101 of 101 | 90 of 101 |
-| Parts without a tested design | 32 of 34 | 22 of 34 |
+| Less usual parts | 32 of 34 | 22 of 34 |
 | Held back: not looked at during development | 10 of 10 | 9 of 10 |
 | Typical time for one task | 8 seconds | 9 seconds |
 
@@ -331,8 +340,8 @@ Please read these numbers with care:
 - The result changes with every run, because the AI doesn't always answer in the same way. In six runs
   within two days, with small changes to the app in between, `qwen3.5:9b` passed 138 to 143 tasks. This
   was the best one. `granite4.2:8b` passed 113 to 121 in three runs.
-- After this run, only the rules for brackets were changed. The six tasks about brackets and wall holders
-  were repeated, and all passed.
+- After this run, the rules for brackets and two small text rules were changed. The six tasks about
+  brackets and wall holders were repeated, and all passed. Their new answers are not in the files.
 - Measured on a laptop with a graphics card. The tasks are in `evals/cases/`, all answers in
   `evals/results/`. To repeat it: `uv run python -m evals.run --model qwen3.5:9b --build`
 
@@ -362,7 +371,8 @@ all sides, or use a stronger model with your own key.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Changes are
 listed in [CHANGELOG.md](CHANGELOG.md). How the program is built:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/RECIPE.md](docs/RECIPE.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/RECIPE.md](docs/RECIPE.md). Everything a part
+can be made of, with pictures: [docs/FEATURES.md](docs/FEATURES.md).
 
 ## License
 

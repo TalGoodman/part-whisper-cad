@@ -9,11 +9,17 @@ worker processes        build worker: fast, answers sliders
                         check worker: slow, stress, print check, "make it lighter"
 ```
 
-- The browser sends the whole recipe with every request. The server keeps no part, so undo is a list
-  of recipes in the browser.
+- The browser sends the whole recipe with every request. The server does not know which part is open,
+  so undo is a list of recipes in the browser.
+- Saved parts are files next to the settings, one per part (`server/parts.py`). A file holds the recipe,
+  the time, a small picture and the size for the list. Nothing else that was measured or checked is
+  stored: it is made again after opening.
 - CadQuery, Netgen and the stress calculation run only in worker processes with a time limit and a
   memory limit. A crash or a hang ends the worker, not the app.
 - Every result carries the `recipe_hash` it belongs to. A result with another hash is outdated.
+- Everything inside is English: recipes, results and saved parts. The browser asks `POST /api/texts`
+  for the texts of an answer in German or Hebrew and shows them (`i18n/`, `web/src/i18n/`). See
+  docs/TRANSLATING.md.
 
 ## Who owns what
 
@@ -23,7 +29,7 @@ worker processes        build worker: fast, answers sliders
 | `recipe/formula.py`, `geometry/`, `worker/`, `export/` | geometry |
 | `checks/`, `docs/ENGINEERING.md` | engineering-checks |
 | `ai/`, `evals/` | ai-designer |
-| `web/`, `src/part_whisper/web_dist/`, `docs/gallery/`, `docs/visual/` | web-ui |
+| `web/`, `src/part_whisper/web_dist/`, `src/part_whisper/i18n/`, `docs/gallery/`, `docs/visual/` | web-ui |
 | `feedback/`, `.github/ISSUE_TEMPLATE/`, `.github/feedback-replies/`, `.claude/skills/feedback-round/` | feedback-builder |
 | README and the other documents | docs-writer |
 
@@ -39,7 +45,7 @@ Names and signatures are fixed.
 part_whisper.geometry.build_part(recipe: Recipe) -> BuiltPart        # raises BuildError
 part_whisper.geometry.describe(part: BuiltPart) -> BuildResult       # measure, mesh, dimension lines, rows
 part_whisper.geometry.triangulate(part: BuiltPart, tolerance: float = 0.1) -> Triangles
-part_whisper.export.export_part(part: BuiltPart, kind: Literal["step", "stl", "script"]) -> bytes
+part_whisper.export.export_part(part: BuiltPart, kind: Literal["step", "stl", "3mf", "pdf", "script"], printing: PrintResult | None = None) -> bytes
 
 # engineering-checks, inside a worker process
 part_whisper.checks.run_checks(part: BuiltPart, settings: CheckSettings, progress: Progress) -> ChecksResult
@@ -51,7 +57,7 @@ part_whisper.checks.weight_g(volume_mm3: float, material: Material) -> float
 # geometry, called by the server
 part_whisper.worker.Workers.start() / .stop()
 await Workers.build(recipe) -> BuildResult
-await Workers.export(recipe, kind) -> bytes
+await Workers.export(recipe, kind, printing=None) -> bytes   # 3MF needs the finished print check
 await Workers.checks(recipe, settings, progress) -> ChecksResult      # can be cancelled
 await Workers.lighter(recipe, settings, progress) -> LighterResult    # can be cancelled
 

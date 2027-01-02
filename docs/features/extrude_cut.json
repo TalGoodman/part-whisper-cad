@@ -1,0 +1,14 @@
+{
+  "name": "V-block",
+  "summary": "A block with a groove that holds a round bar while you drill it.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 40, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 60, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "height", "label": "Height", "value": 30, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "groove", "label": "Depth of the groove", "value": 12, "min": 3, "max": 25}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "height"]},
+    {"id": "groove", "type": "extrude", "operation": "cut", "plane": "xz", "outline": {"start": [0, "height - groove"], "segments": [{"kind": "line", "to": ["groove", "height"]}, {"kind": "line", "to": ["-groove", "height"]}]}, "length": "depth", "offset": "-depth / 2"}
+  ]
+}

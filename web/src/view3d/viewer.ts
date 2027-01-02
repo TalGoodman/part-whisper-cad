@@ -4,6 +4,7 @@ import { CUT, LEFT_OUT, LOOKS, OVERHANG, STRESS_STEPS, TAPE, type LookName } fro
 import type { DimensionLine } from '../api/schema.ts'
 import { layoutDimensions, type DimensionWish, type DrawnDimension } from './dimensions.ts'
 import { bent, boxOf, center, isHidden, joinBoxes, radius, smoothNormals, type Box, type PartShape, type StressShape, type Vec3 } from './mesh.ts'
+import { t } from '../i18n/text.ts'
 import { drawDimensions, drawNotes, setDimensionFont, type Note } from './overlay.ts'
 import { gridLines, gridStep, matShape, sizeObject, type SizeObject } from './props.ts'
 
@@ -146,6 +147,10 @@ export class Viewer {
   #frame = 0
   #flight = 0
   #stress = stressTexture()
+  /** What `lookFrom` fitted into the free area, until the user moves the camera. */
+  #fitted: { way: THREE.Vector3; room: number } | null = null
+  /** The mouse or a finger holds the camera. */
+  #held = false
   #home = { target: new THREE.Vector3(), radius: 50 }
   #hovered: string | null = null
   #room = { top: 0, bottom: 0 }
@@ -175,8 +180,20 @@ export class Viewer {
     if (!options.still) {
       this.#controls = new OrbitControls(this.#camera, this.canvas)
       this.#controls.enableDamping = false
-      this.#controls.addEventListener('change', () => this.#requestFrame())
-      this.#controls.addEventListener('start', () => cancelAnimationFrame(this.#flight))
+      this.#controls.addEventListener('start', () => {
+        this.#held = true
+        // A flight that is stopped halfway leaves the camera where nothing was fitted.
+        if (this.#flight) this.#fitted = null
+        this.#land()
+      })
+      this.#controls.addEventListener('change', () => {
+        // A click without a movement does not choose another view.
+        if (this.#held) this.#fitted = null
+        this.#requestFrame()
+      })
+      this.#controls.addEventListener('end', () => {
+        this.#held = false
+      })
       this.canvas.addEventListener('pointermove', this.#move)
       this.canvas.addEventListener('pointerleave', this.#leave)
       this.canvas.addEventListener('click', this.#click)
@@ -185,8 +202,9 @@ export class Viewer {
   }
 
   dispose(): void {
+    this.#fitted = null
     cancelAnimationFrame(this.#frame)
-    cancelAnimationFrame(this.#flight)
+    this.#land()
     this.#controls?.dispose()
     this.#clear(this.#content)
     this.#clear(this.#stage)
@@ -211,6 +229,7 @@ export class Viewer {
 
   resize(width: number, height: number, ratio = Math.min(window.devicePixelRatio || 1, 2)): void {
     if (width < 1 || height < 1) return
+    const isNew = this.#width !== width || this.#height !== height
     this.#width = width
     this.#height = height
     this.#ratio = ratio
@@ -219,6 +238,7 @@ export class Viewer {
     this.overlay.width = Math.round(width * ratio)
     this.overlay.height = Math.round(height * ratio)
     this.#frameCamera()
+    if (isNew) this.#fitAgain()
     this.#requestFrame()
   }
 
@@ -227,6 +247,7 @@ export class Viewer {
     if (this.#room.top === top && this.#room.bottom === bottom) return
     this.#room = { top, bottom }
     this.#frameCamera()
+    this.#fitAgain()
     this.#requestFrame()
   }
 
@@ -237,14 +258,29 @@ export class Viewer {
     this.#camera.updateProjectionMatrix()
   }
 
+  /**
+   * The free area has another size: the window, a bar above the view or the controls over it, also when
+   * a font arrives late. The part is fitted into it again, unless the user has moved the camera.
+   */
+  #fitAgain(): void {
+    if (this.#fitted) this.lookFrom(this.#fitted.way.toArray(), this.#flight !== 0, this.#fitted.room)
+  }
+
+  /** Ends a flight of the camera where it is. */
+  #land(): void {
+    cancelAnimationFrame(this.#flight)
+    this.#flight = 0
+  }
+
   /** Looks at the whole part from a direction. Without a direction the current one is kept. */
   lookFrom(direction: Vec3 | null, animate = false, room = 1.28): void {
     const { target, radius: size } = this.#home
     const from = this.#camera.position.clone()
     const oldTarget = this.#controls?.target.clone() ?? target.clone()
-    const way = direction ? new THREE.Vector3(...direction) : from.clone().sub(oldTarget)
+    const way = direction ? new THREE.Vector3(...direction) : (this.#fitted?.way.clone() ?? from.clone().sub(oldTarget))
     if (way.lengthSq() < 1e-9) way.set(...FIRST_VIEW)
     way.normalize()
+    this.#fitted = { way: way.clone(), room }
     // Straight from above the camera needs a hint where the top of the picture is.
     if (Math.abs(way.z) > 0.9999) way.add(new THREE.Vector3(0, -0.0005, 0)).normalize()
     let distance = size * 4
@@ -276,7 +312,7 @@ export class Viewer {
       Object.assign(this.#camera, { left: -wide, right: wide, top: tall, bottom: -tall })
     }
     this.#camera.updateProjectionMatrix()
-    cancelAnimationFrame(this.#flight)
+    this.#land()
     if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return place(to, target)
     const begin = performance.now()
     const fly = (now: number) => {
@@ -290,13 +326,15 @@ export class Viewer {
       const step = a.clone().normalize().applyQuaternion(new THREE.Quaternion().slerp(turn, k))
       const look = oldTarget.clone().lerp(target, k)
       place(look.clone().addScaledVector(step, length), look)
-      if (t < 1) this.#flight = requestAnimationFrame(fly)
+      this.#flight = t < 1 ? requestAnimationFrame(fly) : 0
     }
     this.#flight = requestAnimationFrame(fly)
   }
 
   /** Turns or zooms by keyboard. */
   turn(around: number, up: number, zoom = 1): void {
+    this.#fitted = null
+    this.#land()
     const target = this.#controls?.target ?? this.#home.target
     const way = new THREE.Spherical().setFromVector3(
       this.#camera.position.clone().sub(target).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))),
@@ -420,7 +458,7 @@ export class Viewer {
     mesh.castShadow = true
     this.#partGroup.add(mesh)
     if (scene.part) this.#partGroup.add(factor ? this.#edges(scene.part.edges, 0.75, LOOKS[this.#look].line) : this.#edges(scene.part.edges, 0.55))
-    if (scene.weakSpot && !factor) this.#notes.push({ at: new THREE.Vector3(...scene.weakSpot), text: 'Weakest spot', pin: true })
+    if (scene.weakSpot && !factor) this.#notes.push({ at: new THREE.Vector3(...scene.weakSpot), text: t('weakSpot'), pin: true })
     return factor ? boxOf(positions) : shape.box
   }
 

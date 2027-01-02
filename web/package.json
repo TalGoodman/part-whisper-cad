@@ -18,7 +18,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "pictures": "node tools/pictures.ts",
-    "record": "node tools/record.ts"
+    "record": "node tools/record.ts",
+    "guide": "node tools/guide.ts"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "6.0.1",

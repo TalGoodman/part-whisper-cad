@@ -39,8 +39,8 @@ test('a value outside the range goes to the nearest possible one and says so', a
 })
 
 test('every slider of every example can be moved by one step', async ({ app, page }) => {
-  await page.getByRole('button', { name: 'Choose an example part' }).click()
-  const names = await page.locator('.examples strong').allTextContents()
+  await page.getByRole('button', { name: /^Open a part/ }).click()
+  const names = await page.getByRole('region', { name: 'Examples' }).locator('strong').allTextContents()
   await page.keyboard.press('Escape')
   for (const name of names) {
     await app.open(name)

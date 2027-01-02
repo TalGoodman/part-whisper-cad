@@ -1,4 +1,5 @@
 import type { BuildResult, ChecksResult, Recipe, ReportPicture } from '../api/schema.ts'
+import { t, type Key } from '../i18n/text.ts'
 import type { DimensionWish } from './dimensions.ts'
 import type { DisplayUnit } from '../units.ts'
 import type { LookName } from './colors.ts'
@@ -24,16 +25,17 @@ const FLAT: { name: PictureName; way: Vec3 }[] = [
   { name: 'top', way: [0, 0, 1] },
 ]
 
-export const TITLES: Record<PictureName, string> = {
-  main: 'The part',
-  front: 'From the front',
-  side: 'From the right side',
-  top: 'From above',
-  angle: 'At an angle',
-  stress: 'Stress, darker means more',
-  bending: 'Bending, drawn larger than it is',
-  print: 'Print direction',
-}
+/** What is written below a picture, in the language of the page */
+const TITLES = {
+  main: 'picture.main',
+  front: 'picture.front',
+  side: 'picture.side',
+  top: 'picture.top',
+  angle: 'picture.angle',
+  stress: 'picture.stress',
+  bending: 'picture.bending',
+  print: 'picture.print',
+} as const satisfies Record<PictureName, Key>
 
 /** Every dimension goes into the first flat view in which it can be read and seen, as in a drawing. */
 export function dimensionsPerView(build: BuildResult, unit: DisplayUnit = 'mm', recipe: Recipe | null = null): Record<string, DimensionWish[]> {
@@ -107,5 +109,11 @@ export const pngBase64 = (canvas: HTMLCanvasElement): string => canvas.toDataURL
 export async function reportPictures(build: BuildResult, recipe: Recipe): Promise<ReportPicture[]> {
   const names: PictureName[] = ['front', 'side', 'top', 'angle']
   const drawn = await drawPictures(build, null, names, { look: 'paper', unit: recipe.display_unit, recipe })
-  return names.flatMap((name) => (drawn[name] ? [{ title: TITLES[name], png: pngBase64(drawn[name]) }] : []))
+  return names.flatMap((name) => (drawn[name] ? [{ title: t(TITLES[name]), png: pngBase64(drawn[name]) }] : []))
+}
+
+/** The small picture in the list of saved parts. Twice as large as it is shown, for sharp screens. */
+export async function partPicture(build: BuildResult, recipe: Recipe): Promise<string | null> {
+  const { main } = await drawPictures(build, null, ['main'], { width: 176, height: 132, recipe })
+  return main ? pngBase64(main) : null
 }

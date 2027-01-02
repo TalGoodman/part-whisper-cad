@@ -1,0 +1,13 @@
+{
+  "name": "Locating pin",
+  "summary": "A pin with a beveled end that finds its hole easily.",
+  "parameters": [
+    {"id": "diameter", "label": "Diameter", "value": 12, "min": 4, "max": 40, "measure": {"kind": "diameter", "feature": "pin"}},
+    {"id": "height", "label": "Height", "value": 30, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "bevel", "label": "Bevel", "value": 2, "min": 0.5, "max": 4, "measure": {"kind": "radius", "feature": "tip"}}
+  ],
+  "features": [
+    {"id": "pin", "type": "cylinder", "diameter": "diameter", "length": "height"},
+    {"id": "tip", "type": "chamfer", "edges": [{"kind": "around", "face": "pin.top"}], "size": "bevel"}
+  ]
+}

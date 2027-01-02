@@ -1,0 +1,17 @@
+{
+  "name": "Clamping block",
+  "summary": "A block with two stepped holes for M5 screws with a round head.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 60, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 25, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "thickness", "label": "Thickness", "value": 12, "min": 10, "max": 40, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "screw_hole", "label": "Screw hole", "value": 5.5, "min": 5.3, "max": 6, "measure": {"kind": "diameter", "feature": "holes"}},
+    {"id": "screw_head", "label": "Screw head", "value": 11, "min": 9, "max": 13, "measure": {"kind": "diameter", "feature": "holes", "part": "head"}},
+    {"id": "head_depth", "label": "Depth of the step", "value": 4, "min": 2, "max": 8},
+    {"id": "hole_spacing", "label": "Hole spacing", "value": 36, "min": 15, "max": 180, "measure": {"kind": "spacing", "feature": "holes", "first": 1, "second": 2}}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "thickness"]},
+    {"id": "holes", "type": "hole", "on": "body.top", "at": [["-hole_spacing / 2", 0], ["hole_spacing / 2", 0]], "diameter": "screw_hole", "style": "counterbored", "head_diameter": "screw_head", "head_depth": "head_depth", "for_screw": "M5"}
+  ]
+}

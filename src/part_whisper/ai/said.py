@@ -1190,7 +1190,7 @@ _ONE = re.compile(
 
 
 _HALF_BEFORE = re.compile(r"\b(?:and|und) (?:an? |one |ein\w* )?$", re.IGNORECASE)
-_HALF_AFTER = re.compile(r"\s+(?:and a half|und ein(?:e|en)? halb\w*|וחצי)\b", re.IGNORECASE)
+_HALF_AFTER = re.compile(r"\s+(?:and a half|und ein(?:e|en)? halb\w*|וחצי)\b(?!-)", re.IGNORECASE)
 """ "Two and a half kg" and "a kilo and a half": our code reads only one of the two numbers, so the
 number of the AI stays."""
 

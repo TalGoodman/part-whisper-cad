@@ -41,7 +41,7 @@ from part_whisper.checks.solid import (
     read_surface,
     wall_thickness,
 )
-from part_whisper.contracts import CheckSettings, ChecksResult, LighterResult
+from part_whisper.contracts import CheckSettings, ChecksResult, LighterResult, PrintDirection
 from part_whisper.recipe.schema import Parameter, Recipe
 
 MIN_METAL_WALL_MM = 0.8
@@ -81,6 +81,7 @@ class _Original:
     thinnest: float
     held_wall: float
     needs_supports: bool
+    could_fall: bool
     good_rows: set[str]
 
 
@@ -165,7 +166,10 @@ class _Search:
         up = None
         if view is not None and chosen is not None:
             up = np.array(DIRECTIONS[chosen][1])
-            if view.views[chosen].needs_supports and not before.needs_supports:
+            lies = view.views[chosen]
+            if lies.needs_supports and not before.needs_supports:
+                return None
+            if lies.stand.could_fall and not before.could_fall:
                 return None
         if case.factor(up) < QUICK_MARGIN * case.required:
             return None
@@ -215,6 +219,7 @@ def make_lighter(
         thinnest=thinnest_wall(surface),
         held_wall=held_wall(held, surface),
         needs_supports=_needs_supports(first),
+        could_fall=_could_fall(first),
         good_rows=good_rows(part),
     )
     search = _Search(settings, build, tell, original)
@@ -258,7 +263,8 @@ def make_lighter(
         )
     return nothing(
         f"No lighter version passes. {search.tried} versions were tried, and each of them was too "
-        "weak, too thin to make, needed supports, or broke one of your requirements.",
+        "weak, too thin to make, needed supports, could fall over while printing, or broke one of "
+        "your requirements.",
         search.tried,
         search.passed,
     )
@@ -289,9 +295,18 @@ def _why_not(result: ChecksResult) -> str | None:
     return None
 
 
+def _chosen(result: ChecksResult) -> PrintDirection | None:
+    return next((d for d in result.printing.directions if d.id == result.printing.chosen), None)
+
+
 def _needs_supports(result: ChecksResult) -> bool:
-    chosen = next((d for d in result.printing.directions if d.id == result.printing.chosen), None)
+    chosen = _chosen(result)
     return chosen is not None and chosen.needs_supports
+
+
+def _could_fall(result: ChecksResult) -> bool:
+    chosen = _chosen(result)
+    return chosen is not None and chosen.could_fall
 
 
 def _passes(result: ChecksResult, original: _Original) -> bool:
@@ -300,6 +315,7 @@ def _passes(result: ChecksResult, original: _Original) -> bool:
         and not result.stress.uncertain
         and result.printing.status not in ("not_possible", "could_not_check")
         and (original.needs_supports or not _needs_supports(result))
+        and (original.could_fall or not _could_fall(result))
     )
 
 

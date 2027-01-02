@@ -1,0 +1,17 @@
+{
+  "name": "Tray",
+  "summary": "A small tray for screws.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 80, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "height", "label": "Height", "value": 15, "min": 5, "max": 100, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "pocket_depth", "label": "Inner height", "value": 12, "min": 2, "max": 90, "measure": {"kind": "depth", "feature": "inside"}},
+    {"id": "inner_width", "label": "Inner width", "value": 74, "min": 10, "max": 190, "measure": {"kind": "extent", "feature": "inside", "direction": "length"}},
+    {"id": "inner_depth", "label": "Inner depth, front to back", "value": 44, "min": 10, "max": 190, "measure": {"kind": "extent", "feature": "inside", "direction": "width"}},
+    {"id": "corner", "label": "Inner corners", "value": 6, "min": 0, "max": 8}
+  ],
+  "features": [
+    {"id": "body", "type": "block", "size": ["width", "depth", "height"]},
+    {"id": "inside", "type": "pocket", "on": "body.top", "size": ["inner_width", "inner_depth"], "depth": "pocket_depth", "corner_radius": "corner"}
+  ]
+}

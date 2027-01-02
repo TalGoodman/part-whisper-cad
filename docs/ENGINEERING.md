@@ -483,6 +483,61 @@ Six directions are tried: each of the six sides of the part once at the bottom.
   sides are nearly parallel. Walls thinner than the limit give a warning. Walls thinner than one nozzle width
   can't be printed.
 
+### Parts that could fall over
+
+A tall part on a small foot can come loose while it is printed. The real danger is not its weight: the nozzle
+bumps against the top, for example on plastic that has curled up, and a tall part is a long lever. The
+programs that prepare prints (slicers) react to this, and the makers advise a brim for "tall objects with a
+small base" [52]. A guide for a Bambu Lab printer also names the swaying of a tall part while the bed moves [53].
+
+**No source gives a simple ratio of height to width.** But two slicers have published what they calculate:
+
+- **Bambu Studio and OrcaSlicer** choose the width of a brim from the height and the foot [54] [55] [56]:
+  `b = H² · w / I / 1920 · v`. `H` is the height, `w` the width of the foot, `I` its second moment of area
+  across this width, and `v` the fastest print speed. A brim of less than 5 mm is left out, and none is wider than
+  18 mm.
+- **PrusaSlicer** compares torques [57]: a push of 0.1 N at the top, or up to 0.74 N where plastic has curled
+  up, against the grip on the bed. It uses 0.02 MPa for PLA, 0.1 for ABS and 0.3 for PETG.
+
+**The rule.** The part gets a warning when the first formula gives **5 mm or more**, which is when Bambu Studio
+and OrcaSlicer would add a brim because of the height. `v` is 300 mm/s, the fastest speed in the standard
+profile of Bambu Lab for one nozzle [58]. A slower printer needs a brim later. At 400 mm/s, as with a high-flow
+nozzle, the limits in the table below would be 13% lower.
+
+- **The foot** is the cross-section of the finished solid 0.1 mm above the bed, in the middle of a first layer of
+  0.2 mm [51]. So a round part on its side stands on a narrow strip, and not on nothing. All feet count
+  together: four small feet far apart stand firmly, because `I` is large.
+- **Its width** is taken from the outer outline, across each of its straight sides. The worst of these directions
+  counts, so it does not matter how the part is turned on the bed.
+- **The center of mass.** The part also gets the warning when its center of mass is not above the outer outline of
+  the foot. Then only the grip on the bed holds it. **Own decision**, without a source for a limit.
+
+| Foot | Warning from this height on | The same with the values of PrusaSlicer |
+| --- | --- | --- |
+| Rod, 5 mm | 14 mm | 2.5 mm |
+| Rod, 10 mm | 40 mm | 20 mm |
+| Rod, 20 mm | 112 mm | 160 mm |
+| Wall, 100 × 2 mm | 33 mm | 14 mm |
+| Wall, 100 × 5 mm | 82 mm | 85 mm |
+
+The last column holds for PLA and a push of 0.1 N.
+
+**Where the sources differ**, the more careful value is not always used here. **Own decision:** for small feet,
+such as rods of less than about 16 mm, PrusaSlicer is stricter. With its values, a spacer like the one in the
+examples (9.2 mm wide, 10 mm high) would get a warning from a height of 13.5 mm on. A warning that comes for
+ordinary small parts is soon ignored. The sources also contradict each other for PETG: Bambu Studio makes its
+brim twice as wide, and PrusaSlicer gives it the best grip. So no difference is made between the plastics.
+
+**What the app advises:** a brim with the width of the formula, between 5 and 18 mm. Above 18 mm, it adds that a brim
+may not be enough and that supports should hold the part higher up, as in [53]. When the part stands
+firmly in another direction that needs no supports and has a strength that looks OK, this direction is named too.
+
+**It is a warning only.** It changes neither the strength result nor the row "without supports". For the choice of the
+direction, see below. In their print direction, all 11 printed examples stay below 1 mm in the formula.
+
+Not covered: a thin pole on a wide foot that sways or breaks off, parts that lean out only halfway through the
+print, a dirty or badly leveled bed, warping, and supports, which can hold a part as well.
+
 ### Example
 
 A bracket with its rib in the middle: 0 mm² on its back, about 732 mm² on its side. The bracket of the
@@ -508,7 +563,9 @@ Strength and printing are compared together. **Own decision.** The first differe
 3. Less overhang.
 4. A higher safety factor, in steps of 20% of the wanted one. More than twice the wanted factor is not counted
    as better.
-5. More contact with the bed, then a lower height.
+5. It stands firmly (see "Parts that could fall over"). This comes after strength and supports on purpose: a brim
+   is easily added, but a weak part stays weak.
+6. More contact with the bed, then a lower height.
 
 If the print check fails, the strength is shown for the weakest print direction.
 
@@ -519,7 +576,7 @@ Measured with the tests in `tests/checks/`.
 | Test | Formula | Expected | Calculated |
 | --- | --- | --- | --- |
 | Beam 100 × 20 × 10 mm, 50 N at its end, E = 2,000 MPa: bending | `F L³ / (3 E I)`, `I = b h³ / 12` [41] | 5.0 mm | 4.95 mm (1% less) |
-| The same beam: stress where it is held | `M c / I` [41] | 15 MPa | 15.1 MPa (1% more) |
+| The same beam: stress where it is held | `M c / I` [41] | 15 MPa | 14.5 MPa (3% less) |
 | Twice the load | twice the stress and bending | 2 | 2.00 |
 | Plate with a round hole, pulled | `σ = F / ((W − d) t) · (2 + (1 − d/W)³)` [42] | 16.1 MPa | 15.5 MPa (4% less) |
 | Column 150 × 10 × 6 mm, held at one end: buckling | `π² E I / (4 L²)` [29] | 4.26 | 4.28 |
@@ -561,8 +618,8 @@ stay. This also holds for sizes that use such a slider in a formula:
   allowed, because it does not change the thickness of the rib.
 - When a leg of a rib is a slider of its own that may change, the slider moves too and shows the new size.
 
- A version counts only when it passes every check, needs supports only if the original does, and still
-meets every requirement that was met before. The best version goes through the complete check again, with two
+A version counts only when it passes every check, and still meets every requirement that was met before. It
+may need supports, or fall over while it is printed, only if that was already so for the original. The best version goes through the complete check again, with two
 mesh sizes. If nothing lighter passes, the app says so.
 
 Limits of the search:
@@ -590,6 +647,8 @@ No source was found for these. They were chosen and then tested with the example
 - the advice on other materials for a constant load (section 8),
 - 1.5 degrees and 0.5 mm² of room for overhangs, 0.05 mm as the smallest step, and the order of the print
   directions (section 9),
+- for parts that could fall over: which of the two published rules is used, no difference between the plastics, and
+  the warning when the center of mass is not above the foot (section 9),
 - the limits of the search for a lighter version (section 12).
 
 ## 14. Screws
@@ -740,3 +799,17 @@ Read in December 2026 and January 2027.
     https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.linalg.eigsh.html
 50. MathWorld, Sylvester's inertia law *(extract)*. https://mathworld.wolfram.com/SylvestersInertiaLaw.html
 51. Prusa, layers and perimeters. https://help.prusa3d.com/article/layers-and-perimeters_1748
+52. Prusa, skirt and brim. https://help.prusa3d.com/article/skirt-and-brim_133969
+53. University of Northern British Columbia, SparkLab, tips to avoid model collapse on the Bambu Lab A1 series.
+    https://sparklab.unbc.ca/?p=672
+54. OrcaSlicer wiki, brim, section "Auto".
+    https://www.orcaslicer.com/wiki/print_settings/others/others_settings_brim
+55. OrcaSlicer, source code of the automatic brim, function `configBrimWidthByVolumeGroups`. Only the formula was
+    taken, no code.
+    https://github.com/OrcaSlicer/OrcaSlicer/blob/1de01873ae15566ce4d407a98209bf442380a2cf/src/libslic3r/Brim.cpp
+56. Bambu Studio, the same function.
+    https://github.com/bambulab/BambuStudio/blob/1f57f20db62a13903315df8ac6c4f2388bbe357f/src/libslic3r/Brim.cpp
+57. PrusaSlicer 2.9.0, source code of the stability check. Only the values were read, no code was taken.
+    https://github.com/prusa3d/PrusaSlicer/blob/version_2.9.0/src/libslic3r/SupportSpotsGenerator.hpp
+58. Bambu Studio, standard profile for layers of 0.20 mm: inner walls with 300 mm/s.
+    https://github.com/bambulab/BambuStudio/blob/0c242ddaaa2695cd7a3b8124aee046e7e72c2a77/resources/profiles/BBL/process/fdm_process_single_0.20.json

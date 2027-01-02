@@ -191,6 +191,8 @@ class PrintDirection(Contract):
     height_mm: float
     fits_printer: bool
     needs_supports: bool
+    could_fall: bool = False
+    """Tall and thin: it could fall over while it is printed"""
     strength_factor: float | None = None
 
 

@@ -483,3 +483,9 @@ Written by `scripts/check_licenses.py`. Each package keeps its own license.
 | youch | MIT |
 | youch-core | MIT |
 | zod | MIT |
+
+## Fonts in this repository
+
+| Font | License | Source | License text |
+| --- | --- | --- | --- |
+| Noto Sans Hebrew Regular 3.001, shortened to the Hebrew letters | OFL-1.1 | <https://github.com/notofonts/notofonts.github.io> | [src/part_whisper/export/drawing/fonts/OFL.txt](src/part_whisper/export/drawing/fonts/OFL.txt) |

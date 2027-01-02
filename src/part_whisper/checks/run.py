@@ -622,6 +622,16 @@ def _print_result(
             )
         elif status == "ok":
             status, headline, reason = "warning", "Thin walls", message
+    if best.stand.could_fall:
+        text = [reason, _falls_over(part, best)]
+        other = printing.firmer(chosen, view.views, verdicts, printer)
+        if other is not None:
+            there, here = factors[other], factors[chosen]
+            pair = None if there is None or here is None else (there, here)
+            text.append(words.firmer_text(DIRECTIONS[other][2], pair))
+        reason = " ".join(filter(None, text))
+        if status == "ok":
+            status, headline = "warning", "Could fall over"
     if not printing.fits(best, printer):
         status, headline = "not_possible", "Too large for the printer"
         size = " x ".join(f"{s:.0f}" for s in np.ptp(view.model.points, axis=0))
@@ -665,6 +675,22 @@ def _why_supports(part: BuiltPart, view: Printing, best: Overhang, angle: float)
     return (
         f"{best.area:.0f} mm² of the surface lean over by more than {angle:g} degrees{place}. "
         "Plastic printed there would sag."
+    )
+
+
+def _falls_over(part: BuiltPart, view: Overhang) -> str:
+    """The warning with the numbers of this print direction, and what helps."""
+    stand = view.stand
+    return words.falls_over_text(
+        part.recipe,
+        height=view.height,
+        # Round parts are measured on flat triangles, so more digits would mean nothing.
+        width=round(stand.width, 1),
+        area=round(stand.area) or stand.area,
+        brim=stand.useful_brim,
+        tall=stand.too_tall,
+        leans=stand.leans,
+        brim_is_enough=stand.brim <= printing.LARGEST_BRIM,
     )
 
 

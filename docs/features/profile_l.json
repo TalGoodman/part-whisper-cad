@@ -1,0 +1,13 @@
+{
+  "name": "Corner bracket",
+  "summary": "A wall and a floor in one piece.",
+  "parameters": [
+    {"id": "width", "label": "Width", "value": 40, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "depth", "label": "Depth", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "y"}},
+    {"id": "height", "label": "Height", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "z"}},
+    {"id": "thickness", "label": "Thickness", "value": 4, "min": 2, "max": 10, "measure": {"kind": "distance", "between": ["body.bottom", "body.inner_floor"]}}
+  ],
+  "features": [
+    {"id": "body", "type": "profile", "shape": "l", "width": "width", "depth": "depth", "height": "height", "thickness": "thickness"}
+  ]
+}

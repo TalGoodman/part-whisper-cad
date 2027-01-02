@@ -65,3 +65,18 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-02 | part-inspector | Opus 5.6 | Six brackets from the new designs | none wrong, 2 right, 4 right with a remark |
 | 2027-01-02 | reviewer | Opus 5.6 | Confirming review of the bracket fixes, at `d4a2d32` | ready to merge. 3 medium and 5 low ones, 7 of them planned for the next pull request |
 | 2027-01-02 | security-reviewer | Opus 5.6 | Confirming review of the bracket fixes, at `d4a2d32` | nothing stands against the merge. 3 low ones, planned |
+| 2027-01-02 | reviewer | Opus 5.6 | Last look at the documents and results, at `dea590a` | ready to merge. 5 low remarks about wording |
+| 2027-01-02 | security-reviewer | Opus 5.6 | Last look at the documents and results, at `dea590a` | nothing stands against the merge |
+| 2027-01-02 | main session | Opus 5.6 | Milestone 1 | merged into `main` with pull request 1, commit `ef3dcc4`. The first run on GitHub failed in the type check (12 minutes), the second passed (10 minutes). The gallery is online |
+| 2027-01-02 | reviewer, security-reviewer | Opus 5.6 | The fix for the type check on Linux, at `86e2def` | ready to merge |
+| 2027-01-02 | docs-writer | Sonnet 5.6 | Roadmap R5: guide for people without CAD knowledge | done. The four pictures come from the real app |
+| 2027-01-02 | web-ui | Opus 5.6 | Roadmap R6 and R7: library of saved parts, interface in German and Hebrew | done, 74 browser tests |
+| 2027-01-02 | geometry | Opus 5.6 | Roadmap R8: PDF drawing with dimensions | done |
+| 2027-01-02 | reviewer | Opus 5.6 | Roadmap tasks, calculation side, at `f5ba940` | no blocker or high finding. 4 medium and 3 low ones, fixed |
+| 2027-01-02 | reviewer | Opus 5.6 | Roadmap tasks, web interface, at `f5ba940` | not ready: 2 high, 5 medium and 10 low findings. All fixed but a part of one low one |
+| 2027-01-02 | security-reviewer | Opus 5.6 | Roadmap tasks, at `f5ba940` | no blocker or high finding. 1 medium and 4 low ones, fixed |
+| 2027-01-02 | web-ui | Opus 5.6 | The findings of the interface review, and a 3D view that was sometimes a few pixels off | done, each with a test |
+| 2027-01-02 | geometry | Opus 5.6 | A time limit for the PDF drawing, and sizes that are missing on the finished part | done, all 81 compared drawings are unchanged |
+| 2027-01-02 | reviewer, security-reviewer | Opus 5.6 | Confirmation of the fixes, at `7caea59` | no blocker or high finding. 2 medium and 12 low ones: 11 fixed, 3 stay for a reason that is in the report |
+| 2027-01-02 | main session | Opus 5.6 | All checks on the final version of the roadmap tasks | 11 of 11 local checks and 77 browser tests passed |
+| 2027-01-02 | reviewer, security-reviewer | Opus 5.6 | Last review of the roadmap tasks, at `522c0bb` | ready to merge. 4 low findings are open |

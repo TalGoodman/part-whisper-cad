@@ -1,0 +1,12 @@
+{
+  "name": "Half ring",
+  "summary": "One half of a ring, for example to cover a pipe.",
+  "parameters": [
+    {"id": "outer", "label": "Outer diameter", "value": 50, "min": 20, "max": 200, "measure": {"kind": "size", "axis": "x"}},
+    {"id": "inner", "label": "Inner diameter", "value": 40, "min": 10, "max": 180},
+    {"id": "height", "label": "Height", "value": 15, "min": 3, "max": 100, "measure": {"kind": "size", "axis": "z"}}
+  ],
+  "features": [
+    {"id": "body", "type": "revolve", "axis": "z", "angle": 180, "outline": {"start": ["inner / 2", 0], "segments": [{"kind": "line", "to": ["outer / 2", 0]}, {"kind": "line", "to": ["outer / 2", "height"]}, {"kind": "line", "to": ["inner / 2", "height"]}]}}
+  ]
+}
