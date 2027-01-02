@@ -172,33 +172,17 @@ def _names(value: object) -> set[str]:
 
 def _dimension_row(meter: Meter, number: int, wanted: DimensionRequirement) -> RequirementRow:
     unit = meter.recipe.display_unit
-    count = isinstance(wanted.measure, MeasureCount)
-    target, at_least, at_most = (
-        meter.recipe.parameter(goal).value if isinstance(goal, str) else goal
-        for goal in wanted.goals()
-    )
-
-    def words(value: float) -> str:
-        return count_text(value) if count else length_text(value, unit)
-
-    goals = []
-    if target is not None:
-        goals.append(words(target))
-    if at_least is not None:
-        goals.append(f"at least {words(at_least)}")
-    if at_most is not None:
-        goals.append(f"at most {words(at_most)}")
+    target, at_least, at_most = _goals(meter, wanted)
     row = RequirementRow(
         id=f"dimension_{number}",
-        asked=f"{wanted.label}: {', '.join(goals)}",
+        asked=f"{wanted.label}: {goal_text(meter, wanted)}",
         got="Not found",
         status="not_met",
         target=next(value for value in (target, at_least, at_most) if value is not None),
     )
     said = f"You said “{wanted.said}”." if wanted.said else None
-    goal = target if target is not None else _nearest_goal(at_least, at_most)
     try:
-        reading = meter.measure(wanted.measure, goal)
+        reading = measure_wanted(meter, wanted)
     except NotFound as error:
         _explain(row, error)
         row.detail = _sentences(said, row.detail)
@@ -215,6 +199,37 @@ def _dimension_row(meter: Meter, number: int, wanted: DimensionRequirement) -> R
     row.status = "not_met" if gap else "met"
     row.detail = _sentences(said, gap)
     return row
+
+
+def _goals(
+    meter: Meter, wanted: DimensionRequirement
+) -> tuple[float | None, float | None, float | None]:
+    """Target, smallest and largest value. A goal can follow a slider."""
+    target, at_least, at_most = (
+        meter.recipe.parameter(goal).value if isinstance(goal, str) else goal
+        for goal in wanted.goals()
+    )
+    return target, at_least, at_most
+
+
+def goal_text(meter: Meter, wanted: DimensionRequirement) -> str:
+    """What was asked for: "8 mm" or "at least 8 mm, at most 10 mm"."""
+    words = [
+        f"{before}{count_text(goal)}"
+        if isinstance(wanted.measure, MeasureCount)
+        else f"{before}{length_text(goal, meter.recipe.display_unit)}"
+        for before, goal in zip(("", "at least ", "at most "), _goals(meter, wanted), strict=True)
+        if goal is not None
+    ]
+    return ", ".join(words)
+
+
+def measure_wanted(meter: Meter, wanted: DimensionRequirement) -> Reading:
+    """The size on the finished part. When copies differ, the worst one counts."""
+    target, at_least, at_most = _goals(meter, wanted)
+    return meter.measure(
+        wanted.measure, target if target is not None else _nearest_goal(at_least, at_most)
+    )
 
 
 def _nearest_goal(at_least: float | None, at_most: float | None) -> float:

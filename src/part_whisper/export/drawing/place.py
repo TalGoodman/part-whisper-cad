@@ -5,13 +5,16 @@ shows it in full length, on both sides, at several distances. Each place has a c
 lines that cross. A place where a text would cover another text or a line is never used. A size
 without a good place stays out of the views and is only in the table.
 
+With very many sizes the search would take minutes, so it has a limit. The limit counts tries and
+not seconds, because the same part must give the same sheet on every computer.
+
 Owner: geometry.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from copy import copy
 from dataclasses import dataclass
 from itertools import pairwise
@@ -43,6 +46,13 @@ SMALLEST = 0.7
 """A shorter size is only in the table, because its two ends would look like one line"""
 NOT_DRAWN = 42.0
 """A place that costs more is so bad that the table is better"""
+TRIES = 50_000
+"""So many places are tried for one sheet, about 3 seconds. The examples need less than 4,000.
+
+It counts tries, not seconds, so that the sheet is the same on a slow computer."""
+ONLY_IN_TABLE = "Some sizes are only in the table, not in the views."
+BUNDLE = 16
+"""So many lines are looked at together"""
 _LEADERS = (5.0, 7.5, 10.5, 14.0, 18.0, 23.0, 29.0, 36.0)
 
 
@@ -70,6 +80,23 @@ class Mark:
     """What the lines of the part add to the cost. They stay where they are, so once is enough."""
 
 
+class Lines:
+    """Many short lines in bundles. Most bundles are far away, so their lines need no look."""
+
+    def __init__(self, segments: Array) -> None:
+        missing = -len(segments) % BUNDLE
+        if missing:  # a line without length touches nothing that its neighbor does not touch
+            segments = np.concatenate([segments, np.broadcast_to(segments[-1, 1], (missing, 2, 2))])
+        self._bundles = segments.reshape(-1, BUNDLE, 2, 2)
+        self._low = self._bundles.min(axis=(1, 2), initial=math.inf) - 0.01
+        self._high = self._bundles.max(axis=(1, 2), initial=-math.inf) + 0.01
+
+    def near(self, box: Box) -> Array:
+        """All lines that can touch this box, and a few more."""
+        found = ((self._low <= box[2:]) & (self._high >= box[:2])).all(axis=1)
+        return self._bundles[found].reshape(-1, 2, 2)
+
+
 class Board:
     """One view at one scale, with the sizes that were placed so far."""
 
@@ -81,6 +108,8 @@ class Board:
         self.hidden = _segments([s.along() for s in view.hidden], scale)
         self.seen_ends = _points([*self.seen, *self.smooth])
         self.hidden_ends = _points([*self.hidden])
+        self._seen, self._hidden = Lines(self.seen), Lines(self.hidden)
+        self._smooth = Lines(self.smooth)
         self.centres = np.array(
             [(a, b) for line in centre_lines(view, scale) for a, b in pairwise(line)]
         ).reshape(-1, 2, 2)
@@ -110,6 +139,7 @@ class Board:
             -1, 2, 2
         )
         self._boxes = np.array([mark.box for mark in self.marks]).reshape(-1, 4)
+        self._wider_boxes = self._boxes + np.array([-0.5, -0.5, 0.5, 0.5])
         self.extent = self._extent()
         """Everything that is drawn in this view"""
 
@@ -146,18 +176,16 @@ class Board:
             )
         ):
             return math.inf
-        if _hits(box, self._lines):
+        if _touch(np.array(box), self._lines).any():
             return math.inf
-        cost = mark.cost + mark.fixed
-        for line in mark.lines:
-            own = np.array([line])
-            if any(_hits(_wider(other.box, 0.5), own) for other in self.marks):
-                return math.inf
-            cost += 2.5 * _crossings(line, self._lines)
+        if _touch(self._wider_boxes, np.array(mark.lines)[:, None]).any():
+            return math.inf
         if mark.main is not None:
             for other in self.marks:
                 if other.main is not None and _too_close(mark.main, other.main):
                     return math.inf
+        cost = mark.cost + mark.fixed
+        cost += 2.5 * sum(_crossings(line, self._lines) for line in mark.lines)
         now, later = self.extent, _around(mark)
         growth = sum(
             max(0.0, a)
@@ -173,13 +201,17 @@ class Board:
     def _price_on_part(self, mark: Mark) -> float:
         """The same for the lines of the part alone."""
         box = _wider(mark.box, 0.7)
-        lines = (self.seen, self.hidden, self.smooth)
-        if any(_hits(box, group) for group in lines) or _hits(mark.box, self.centres):
+        for group in (self._seen, self._hidden, self._smooth):
+            if _touch(np.array(box), group.near(box)).any():
+                return math.inf
+        if _touch(np.array(mark.box), self.centres).any():
             return math.inf
-        return sum(
-            0.8 * _crossings(line, self.seen) + 0.4 * _crossings(line, self.hidden)
-            for line in mark.lines
-        )
+        cost = 0.0
+        for line in mark.lines:
+            around = _around_points(line)
+            cost += 0.8 * _crossings(line, self._seen.near(around))
+            cost += 0.4 * _crossings(line, self._hidden.near(around))
+        return cost
 
     # ---- possible places
 
@@ -370,8 +402,8 @@ class Board:
         A hidden line is not as good. With `ways` only lines across these directions count.
         """
         cost = np.full(len(tips), math.inf)
-        cost[_touches(tips, self.hidden, ways)] = 7.0
-        cost[_touches(tips, self.seen, ways)] = 0.0
+        cost[_touches(tips, self._hidden, ways)] = 7.0
+        cost[_touches(tips, self._seen, ways)] = 0.0
         return cost
 
     def _leaders(self, wish: Wish, tips: list[tuple[float, Array, Array]]) -> Iterator[Mark]:
@@ -431,13 +463,19 @@ class Places:
             ]
             self.choices[number] = sorted(found, key=lambda item: item[1].cost)
 
-    def arrange(self, levels: int) -> list[Board]:
-        """Place the sizes, with at most this many dimension lines beside each other."""
+    def arrange(self, levels: int, limit: int) -> tuple[list[Board], int]:
+        """Place the sizes, with at most this many dimension lines beside each other.
+
+        After `limit` tries the sizes that are left stay out. Also returns how many tries it took.
+        """
         boards = [board.fresh() for board in self.empty]
         placed: dict[int, tuple[int, Mark]] = {}
+        tries = 0
         for turn in range(3):
             changed = False
             for number in self.order:
+                if tries >= limit:
+                    return boards, tries
                 before = placed.pop(number, None)
                 if before is not None:
                     boards[before[0]].take(before[1])
@@ -445,7 +483,10 @@ class Places:
                 for place, mark in self.choices[number]:
                     if mark.cost >= price:
                         break
-                    if mark.level < levels and (now := boards[place].price(mark, price)) < price:
+                    if mark.level >= levels or mark.fixed == math.inf:
+                        continue
+                    tries += 3 if mark.fixed is None else 1  # the first look takes longer
+                    if (now := boards[place].price(mark, price)) < price:
                         best, price = (place, mark), now
                 if best is not None:
                     boards[best[0]].put(best[1])
@@ -453,7 +494,7 @@ class Places:
                 changed |= before is None or best is None or before[1] is not best[1]
             if turn and not changed:
                 break
-        return boards
+        return boards, tries
 
 
 def centre_lines(view: View, scale: float) -> list[Array]:
@@ -507,6 +548,11 @@ def _around(mark: Mark) -> Box:
     return min(x), min(y), max(x), max(y)
 
 
+def _around_points(points: Iterable[Point2]) -> Box:
+    x, y = zip(*points, strict=True)
+    return min(x), min(y), max(x), max(y)
+
+
 def _segments(lines: list[Array], scale: float) -> Array:
     pieces = [np.stack([line[:-1], line[1:]], axis=1) for line in lines if len(line) > 1]
     return np.concatenate(pieces) * scale if pieces else np.zeros((0, 2, 2))
@@ -516,56 +562,48 @@ def _points(segments: list[Array]) -> Array:
     return np.array(segments).reshape(-1, 2) if segments else np.zeros((0, 2))
 
 
-def _hits(box: Box, segments: Array) -> bool:
-    """Does one of the segments touch the box?"""
-    if not len(segments):
-        return False
-    left, bottom, right, top = box
-    near = (
-        (segments[:, :, 0].min(axis=1) <= right)
-        & (segments[:, :, 0].max(axis=1) >= left)
-        & (segments[:, :, 1].min(axis=1) <= top)
-        & (segments[:, :, 1].max(axis=1) >= bottom)
-    )
-    if not near.any():
-        return False
-    segments = segments[near]
-    half = (right - left) / 2, (top - bottom) / 2
-    middle = (segments[:, 0] + segments[:, 1]) / 2 - (left + half[0], bottom + half[1])
-    reach = (segments[:, 1] - segments[:, 0]) / 2
-    size = np.abs(reach)
-    cross = np.abs(middle[:, 0] * reach[:, 1] - middle[:, 1] * reach[:, 0])
-    return bool((cross <= half[0] * size[:, 1] + half[1] * size[:, 0] + 1e-9).any())
+def _touch(boxes: Array, segments: Array) -> NDArray[np.bool_]:
+    """Which segments touch the box? Also for many boxes and one segment."""
+    low, high = boxes[..., :2], boxes[..., 2:]
+    start, end = segments[..., 0, :], segments[..., 1, :]
+    half, reach = (high - low) / 2, (end - start) / 2
+    middle = (start + end) / 2 - (low + half)
+    size, away = np.abs(reach), np.abs(middle)
+    near = (away <= half + size + 1e-9).all(axis=-1)
+    across = np.abs(middle[..., 0] * reach[..., 1] - middle[..., 1] * reach[..., 0])
+    limit = half[..., 0] * size[..., 1] + half[..., 1] * size[..., 0] + 1e-9
+    return near & (across <= limit)
 
 
 def _crossings(line: Segment, segments: Array) -> int:
     """How many segments a line goes through. Touching at an end does not count."""
-    if not len(segments):
+    length = math.dist(*line)
+    if length < 0.8 or not len(segments):
         return 0
-    a, b = np.array(line[0]), np.array(line[1])
-    length = math.dist(a, b)
-    if length < 0.8:
-        return 0
-    way = (b - a) / length
-    a, b = a + way * 0.3, b - way * 0.3
+    (ax, ay), (bx, by) = line
+    wx, wy = (bx - ax) / length, (by - ay) / length
+    ax, ay, bx, by = ax + wx * 0.3, ay + wy * 0.3, bx - wx * 0.3, by - wy * 0.3
+    x, y = segments[..., 0], segments[..., 1]
     # Are the two ends of a segment on different sides? A corner exactly on the line counts once.
-    above = (segments - a) @ (-way[1], way[0]) > 1e-6
+    above = (y - ay) * wx - (x - ax) * wy > 1e-6
     across = above[:, 0] != above[:, 1]
     if not across.any():
         return 0
-    c, step = segments[across, 0], segments[across, 1] - segments[across, 0]
-    first, second = (step[:, 0] * (p - c)[:, 1] - step[:, 1] * (p - c)[:, 0] for p in (a, b))
+    (cx, dx), (cy, dy) = x[across].T, y[across].T
+    first = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx)
+    second = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx)
     return int((first * second < 0).sum())
 
 
-def _touches(points: Array, segments: Array, ways: Array | None) -> NDArray[np.bool_]:
-    """Which points lie on one of the segments? With `ways`, only on one that runs across."""
+def _touches(points: Array, lines: Lines, ways: Array | None) -> NDArray[np.bool_]:
+    """Which points lie on one of the lines? With `ways`, only on one that runs across."""
     found = np.zeros(len(points), dtype=bool)
-    if not len(segments):
-        return found
-    start, step = segments[:, 0], segments[:, 1] - segments[:, 0]
-    length = np.maximum(np.linalg.norm(step, axis=1), 1e-9)
     for number, point in enumerate(points):
+        segments = lines.near(_wider((*point, *point), 0.12))
+        if not len(segments):
+            continue
+        start, step = segments[:, 0], segments[:, 1] - segments[:, 0]
+        length = np.maximum(np.linalg.norm(step, axis=1), 1e-9)
         share = ((point - start) * step).sum(axis=1) / length**2
         nearest = start + step * np.clip(share, 0, 1)[:, None]
         near = ((nearest - point) ** 2).sum(axis=1) < 0.12**2
@@ -577,12 +615,13 @@ def _touches(points: Array, segments: Array, ways: Array | None) -> NDArray[np.b
 
 def _too_close(one: Segment, other: Segment) -> bool:
     """Do two dimension lines lie beside each other without room for the number between them?"""
-    a, b = np.array(one[0]), np.array(one[1])
-    way = (b - a) / max(math.dist(a, b), 1e-9)
-    c, d = np.array(other[0]) - a, np.array(other[1]) - a
-    if abs(way[0] * (d - c)[1] - way[1] * (d - c)[0]) > 0.05 * math.dist(c, d):
+    (ax, ay), (bx, by) = one
+    length = math.dist(*one)
+    x, y = (bx - ax) / max(length, 1e-9), (by - ay) / max(length, 1e-9)
+    (cx, cy), (dx, dy) = ((px - ax, py - ay) for px, py in other)
+    if abs(x * (dy - cy) - y * (dx - cx)) > 0.05 * math.dist(*other):
         return False
-    if abs(way[0] * c[1] - way[1] * c[0]) > STEP - 0.5:
+    if abs(x * cy - y * cx) > STEP - 0.5:
         return False
-    low, high = sorted((float(c @ way), float(d @ way)))
-    return low < math.dist(a, b) + 1.5 and high > -1.5
+    low, high = sorted((cx * x + cy * y, dx * x + dy * y))
+    return low < length + 1.5 and high > -1.5

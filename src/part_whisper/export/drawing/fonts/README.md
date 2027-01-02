@@ -5,7 +5,9 @@
 - Source: <https://github.com/notofonts/notofonts.github.io>, commit `40ae54ff25c9e0ad997f62fde48297dd9dfe51c8`,
   file `fonts/NotoSansHebrew/unhinted/ttf/NotoSansHebrew-Regular.ttf`
   (SHA-256 `04272f5600d0ec816d31d0df73b23aa8d3501ea359ebe820da31c11ffcf00853`).
-- License: SIL Open Font License 1.1, in [OFL.txt](OFL.txt). It has no reserved font name.
+- License: SIL Open Font License 1.1, in [OFL.txt](OFL.txt). It has no reserved font name. The text is the file
+  `fonts/LICENSE` of the same commit, which names the year 2022. The font file itself names 2024, so its own
+  line about the copyright stands above.
 - Change: everything but the 27 letters, the three Yiddish pairs, maqaf, geresh, gershayim and the shekel
   sign was left out. This makes it 4 kB instead of 17 kB. The shapes are the same.
 

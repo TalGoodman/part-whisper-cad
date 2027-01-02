@@ -22,13 +22,16 @@ from fontTools.ttLib import TTFont
 import part_whisper
 from part_whisper.contracts import Measurements
 from part_whisper.export import ExportError, export_part
-from part_whisper.export.drawing import drawing_sheet, views
+from part_whisper.export.drawing import drawing_sheet, sheet, views
 from part_whisper.export.drawing.direction import as_drawn, from_the_right
 from part_whisper.export.drawing.pdf import plain, shortened, text_width, wrapped
+from part_whisper.export.drawing.place import ONLY_IN_TABLE, Places
 from part_whisper.export.drawing.sheet import STRENGTH, Sheet, scale_text
 from part_whisper.geometry import BuildError, build_part, describe
 from part_whisper.geometry.areas import SeparatedPart, separate_faces
 from part_whisper.geometry.build import TrackedPart
+from part_whisper.i18n import gaps
+from part_whisper.i18n.catalog import TRANSLATED
 from part_whisper.recipe.schema import Recipe
 from tests.export.test_export import HOSTILE
 from tests.geometry.parts import EXAMPLE_NAMES, example, recipe, slider
@@ -344,6 +347,7 @@ def test_every_example(name: str) -> None:
     # Every size that was measured can also be drawn.
     only_in_table = [row for row in sheet.rows if sheet.drawn_in(row) is None]
     assert all(row.value.endswith(" *") for row in only_in_table), only_in_table
+    assert ONLY_IN_TABLE not in sheet.notes
     words = read.words()
     assert part.recipe.name in words
     assert read.title == part.recipe.name
@@ -380,6 +384,27 @@ def test_an_example_takes_less_than_5_seconds(name: str) -> None:
     start = time.perf_counter()
     export_part(part, "pdf")
     assert time.perf_counter() - start < 5
+
+
+def plate_with_holes(sliders: int) -> dict[str, Any]:
+    """100 holes, and a slider for the place of each of the first ones"""
+    at: list[list[Any]] = [[20 * (n % 10) - 90, 20 * (n // 10) - 90] for n in range(100)]
+    places = []
+    for n in range(sliders):
+        measure = {"kind": "to_face", "feature": "h", "position": n + 1, "face": "body.left"}
+        places.append(slider(f"p{n}", at[n][0] + 100, measure, label=f"Hole {n + 1}"))
+        at[n][0] = f"p{n} - 100"
+    plate = {"id": "body", "type": "block", "size": [200, 200, 5]}
+    hole = {"id": "h", "type": "hole", "on": "body.top", "at": at, "diameter": 8}
+    return recipe(plate, hole, sliders=places)
+
+
+@pytest.mark.speed
+def test_very_many_sizes_take_less_than_15_seconds() -> None:
+    part = build_part(Recipe.model_validate(plate_with_holes(60)))
+    start = time.perf_counter()
+    export_part(part, "pdf")
+    assert time.perf_counter() - start < 15
 
 
 # --------------------------------------------------------------------------- what it says
@@ -460,6 +485,59 @@ def test_a_hole_that_is_missing_shows_up() -> None:
     assert sheet.drawn_in(row) is None
 
 
+POCKET = {"id": "cut", "type": "pocket", "on": "body.top", "at": [[0, 0]], "size": [20, 20]}
+
+
+@pytest.mark.parametrize(
+    ("goal", "words"),
+    [
+        ({"target": 8}, "8 mm"),
+        ({"at_least": 8}, "at least 8 mm"),
+        ({"at_most": 8}, "at most 8 mm"),
+        ({"at_least": 8, "at_most": 9}, "at least 8 mm, at most 9 mm"),
+    ],
+)
+def test_a_size_that_was_asked_for_and_is_missing_shows_up(
+    goal: dict[str, float], words: str
+) -> None:
+    """A pocket has cut the hole away. A workshop may see only this sheet."""
+    plate = {"id": "body", "type": "block", "size": [60, 40, 10]}
+    hole = {"id": "opening", "type": "hole", "on": "body.top", "diameter": 8}
+    hole["at"] = [[0, 0]]
+    measure = {"kind": "diameter", "feature": "opening"}
+    wanted = {"dimensions": [{"label": "Opening", "measure": measure, **goal}]}
+    width = slider("w", 60, {"kind": "size", "axis": "x"}, label="Width")
+    data = recipe(plate, hole, {**POCKET, "depth": 11}, sliders=[width], requirements=wanted)
+    sheet, read = checked(data)
+    row = sheet.rows[1]
+    assert (row.label, row.value) == ("Opening", f"Not found (asked for {words})")
+    assert sheet.drawn_in(row) is None
+    text = read.words().replace(" | ", " ")
+    assert row.value in text
+    explained = "“Not found” means that the finished part does not have this size."
+    assert explained in text
+    assert "All other sizes were measured on the finished part." in text
+    for language in TRANSLATED:
+        assert not gaps(row.value, language)
+        assert not gaps(explained, language)
+        assert not gaps(ONLY_IN_TABLE, language)
+
+
+def test_a_size_that_was_asked_for_but_is_not_clear_shows_up() -> None:
+    """A hole runs into the slot, so the slot has no clear length."""
+    plate = {"id": "body", "type": "block", "size": [60, 40, 10]}
+    slot = {"id": "s", "type": "slot", "on": "body.top", "at": [[0, 0]], "length": 20, "width": 6}
+    hole = {"id": "h", "type": "hole", "on": "body.top", "at": [[9, 0]], "diameter": 9}
+    measure = {"kind": "extent", "feature": "s", "direction": "length"}
+    wanted = {"dimensions": [{"label": "Slot", "measure": measure, "target": 20}]}
+    width = slider("w", 60, {"kind": "size", "axis": "x"}, label="Width")
+    sheet, read = checked(recipe(plate, slot, hole, sliders=[width], requirements=wanted))
+    assert sheet.rows[1].value == "Not measured (asked for 20 mm)"
+    assert "All other sizes were measured on the finished part." in read.words()
+    assert not any("Not found" in note for note in sheet.notes)
+    assert not any(gaps(sheet.rows[1].value, language) for language in TRANSLATED)
+
+
 def test_inches() -> None:
     _, read = checked(block(50.8, 25.4, 3.175, display_unit="in"))
     words = read.words()
@@ -501,6 +579,31 @@ def test_a_plate_with_very_many_holes() -> None:
     _, read = checked(data)
     assert "50 x Ø4" in read.within("TopSizes")
     assert {"(100)", "(50)", "(5)"} <= {text.text for text in read.texts}
+
+
+def test_a_long_search_for_places_stops_and_the_sheet_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The limit counts tries, so the sheet is the same on a slow and on a fast computer."""
+    search, used = Places.arrange, []
+
+    def counted(self: Places, levels: int, limit: int) -> Any:
+        boards, tries = search(self, levels, limit)
+        used.append((tries, limit))
+        return boards, tries
+
+    monkeypatch.setattr(Places, "arrange", counted)
+    monkeypatch.setattr(sheet, "TRIES", 400)
+    found, read = check(built("hook"))
+    assert used[0][1] == 200
+    assert used[0][0] >= 200
+    assert sum(tries for tries, _ in used) < 1000
+    drawn = [found.drawn_in(row) is not None for row in found.rows]
+    assert any(drawn)
+    assert not all(drawn)
+    assert len(found.rows) == len(example("hook").parameters)
+    assert ONLY_IN_TABLE in read.words()
+    assert drawing_sheet(built("hook"), DAY)[0].notes == found.notes
 
 
 def test_sixty_sliders_with_long_names_fit_on_the_page() -> None:
@@ -655,6 +758,13 @@ def test_the_same_part_on_the_same_day_gives_the_same_file() -> None:
     first = drawing_sheet(part, DAY)[1]
     assert drawing_sheet(part, DAY)[1] == first
     assert drawing_sheet(part, date(2027, 1, 2))[1] != first
+
+
+def test_the_font_comes_with_its_license() -> None:
+    license_text = (FONT.parent / "OFL.txt").read_text(encoding="utf-8")
+    with TTFont(FONT) as font:
+        assert license_text.startswith(f"{font['name'].getDebugName(0)}\n")
+    assert "SIL OPEN FONT LICENSE Version 1.1" in license_text
 
 
 def test_the_lines_that_only_the_checks_need_are_not_drawn() -> None:

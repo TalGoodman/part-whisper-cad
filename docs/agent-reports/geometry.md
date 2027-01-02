@@ -430,3 +430,72 @@ once, which moved a number to a better place on three example sheets.
   which every slider change of such a part needs too. This was so before and was not changed.
 - No paper was printed. The sheets were only looked at on a screen, with the PDF reader of Windows.
 - The suggested file name leaves out Hebrew letters, as for all other exports ("30-m4.pdf"). This was so before.
+
+## 2027-01-02: The drawing with many sizes, missing sizes, and the license of its font
+
+**Model:** Claude Opus 5.6 (`claude-opus-5-6`), as in the agent file.
+
+**Goal:** three points from the security review and the code review of the PDF drawing. The drawing was slow with
+many sizes, and the sliders waited for it. A size that was asked for and is missing in the part was left out. The
+license text of the font named another year than the font.
+
+### What it does now
+
+- **The search for places has a limit.** It stops after 50,000 tries for one sheet, which takes about 3 seconds.
+  It counts tries, not seconds, so the sheet does not depend on how busy the computer is. Sizes that are left
+  stand in the table as "Only here", and the sheet says "Some sizes are only in the table, not in the views."
+  This sentence also appears when sizes did not fit before the limit. Before, the sheet did not say that.
+- **Simple things were slow, and were fixed first.** The measuring made a new checker of the whole part for
+  every point. Now there is one per part, which also helps every slider change. The search compared every try
+  with every line of the view. Now it looks only at lines that are near, and skips places that can't work.
+- **A missing size has a row**: "Not found (asked for 8 mm)". If it can't be measured clearly, the row is
+  "Not measured (asked for 20 mm)". The notes explain "Not found" and say that all *other* sizes were measured.
+- **The license text** is now the file from the same commit as the font. That file names 2022 for the whole
+  project. The font file names 2024, so its own copyright line stands above. Both lines stay.
+
+### Times
+
+A plate with 100 holes and a slider for the place of each measured hole, on the same quiet computer, in seconds:
+
+| Sizes | Before | After | Only in the table, before | After |
+| --- | --- | --- | --- | --- |
+| 0 | 2.1 | 1.4 | 0 | 0 |
+| 10 | 2.5 | 1.4 | 0 | 0 |
+| 20 | 4.0 | 1.7 | 0 | 0 |
+| 30 | 13.9 | 3.9 | 14 | 6 |
+| 40 | 22.8 | 4.1 | 32 | 32 |
+| 60 | 34.9 | 4.2 | 60 | 60 |
+
+The review measured longer times (7 s for 10 sizes), because its computer was busy. Measuring this plate for the
+table of the app took 1.9 s and now takes 1.1 s. Seven other parts with 15 to 100 sizes took 2.0 to 4.7 s.
+
+### How it was checked
+
+- 81 drawings (the 12 examples, each also with 3 random settings, and others) are byte for byte the same as in the
+  reviewed state `f5ba940`.
+- The shared checker gave the same answer as a new one for 6,000 random points and 760 points of the measuring.
+- Five mistakes were made on purpose: no limit, no sentence, no row, a wrong note, the old year. The new tests
+  noticed each of them.
+- Sheets with 30 and 60 sizes and the one with the missing size were looked at as pictures.
+- After `roadmap-1` (`8598e50`) was merged, all 687 tests of the exports, the geometry and the languages pass, with
+  2 workers. The worker tests passed before the merge, and were not run again. The full suite, the server tests and the
+  browser tests were not run.
+- Format, lint, types (also for Linux), licenses and private data pass.
+
+### Files changed
+
+`export/drawing/place.py`, `sheet.py`, `sizes.py` and `fonts/`, `geometry/kernel.py`, `geometry/rows.py` (the words
+of a goal are a function now, which the drawing uses too), `i18n/texts/geometry.txt`, `tests/export/test_drawing.py`.
+
+### Open issues
+
+- **The sheet prints English only**, as before. The new sentences and rows have German and Hebrew texts in the
+  catalog, but nothing shows them yet.
+- **With 40 sizes or more, most or all of them are only in the table.** The long table takes the paper that the
+  views need. This was so before and has nothing to do with the limit. Now the sheet says it.
+- **The same part can give different files.** The search for hidden lines gives its lines in a changing order. The
+  example `hollow_closed` gave 3 different files in 40 builds. The 12 examples gave the same file 5 times out of
+  5. This was so before. A fix was tried and works (about 10 lines and a test), but it changes the bytes of the 12
+  examples, so it was left out. They look the same with it.
+- **A screw hole that is gone** is not named in the notes about screw holes. The app shows it as "No hole found".
+  About 5 lines and a test.

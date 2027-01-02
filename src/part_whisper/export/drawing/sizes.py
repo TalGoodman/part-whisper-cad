@@ -24,7 +24,7 @@ from part_whisper.export.files import one_line
 from part_whisper.geometry.describe import DIFFERS, read_sizes
 from part_whisper.geometry.kernel import _Surface
 from part_whisper.geometry.measure import AXES, HoleAt, Meter, NotFound, Reading, Unclear
-from part_whisper.geometry.rows import reading_text
+from part_whisper.geometry.rows import goal_text, measure_wanted, reading_text
 from part_whisper.geometry.units import angle_text, count_text, length_text
 from part_whisper.recipe.schema import (
     Hole,
@@ -80,6 +80,11 @@ class Sizes:
     short_names: bool = False
     """True when a label has letters that the sheet can't show, and the short name stands there"""
     not_measured: bool = False
+    """True when a row shows a value that was only set"""
+    not_found: bool = False
+    """True when a row says that the part does not have the size"""
+    unclear: bool = False
+    """True when a row says that a size that was asked for could not be measured"""
 
 
 def collect(meter: Meter) -> Sizes:
@@ -101,6 +106,7 @@ def collect(meter: Meter) -> Sizes:
             row.wish = _add(found, _wish(meter, slider.measure, reading))
         elif slider.id in missing and not isinstance(missing[slider.id], Unclear):
             row.value = f"Not found (set to {row.value})"
+            found.not_found = True
         else:
             row.value += f" {NOT_MEASURED}"
             found.not_measured = True
@@ -109,12 +115,19 @@ def collect(meter: Meter) -> Sizes:
         if wanted.measure in shown:
             continue
         shown.append(wanted.measure)
-        try:
-            reading = meter.measure(wanted.measure)
-        except NotFound:
-            continue  # the table of the app says why
         label, complete = _label(wanted.label, "size that was asked for")
         found.short_names |= not complete
+        try:
+            reading = measure_wanted(meter, wanted)
+        except NotFound as error:  # the table of the app says why
+            unclear = isinstance(error, Unclear)
+            found.unclear |= unclear
+            found.not_found |= not unclear
+            value = (
+                f"Not {'measured' if unclear else 'found'} (asked for {goal_text(meter, wanted)})"
+            )
+            found.rows.append(Row(label, value))
+            continue
         if any(row.label == label for row in found.rows):
             label += " (on the part)"  # such as a pipe of 25 mm in a clamp of 25.4 mm
         wish = _add(found, _wish(meter, wanted.measure, reading))
