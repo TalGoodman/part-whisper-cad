@@ -165,7 +165,7 @@ export const en = {
   'chat.describeExample': 'A wall bracket holding 5 kg, with two M4 screw holes',
   'chat.sayExample': 'Make the shelf 10 mm deeper',
   'chat.send': 'Send',
-  'chat.left': '{count} characters left',
+  'chat.left': '{count#1 character left|# characters left}',
 
   // The sliders
   'source.user': 'You said so',

@@ -120,7 +120,8 @@ async function json<T>(method: string, path: string, body?: unknown, signal?: Ab
   const response = await send(method, path, body, signal)
   const answer = (await response.json()) as T
   // Before the page gets it, so that no English sentence flashes up.
-  await learn(answer, texts)
+  // The user can choose another language in the meantime, and then its texts are needed too.
+  for (let to = null as Language | null; to !== language(); ) await learn(answer, texts, (to = language()))
   return answer
 }
 

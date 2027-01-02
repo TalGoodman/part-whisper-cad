@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { learn, textsIn, translated } from '../../src/i18n/answers.ts'
 import { arrowStep, browserLanguage, isRightToLeft, LANGUAGES, language, setLanguage, type Language } from '../../src/i18n/language.ts'
-import { CATALOGS, direction, FORMS, local, pickForm, said, say, t, tell, unmarked, type Key } from '../../src/i18n/text.ts'
+import { CATALOGS, direction, FORMS, local, pickForm, said, say, sayName, t, tell, unmarked, type Key } from '../../src/i18n/text.ts'
+import { rememberTyped } from '../../src/i18n/typed.ts'
 import { explainable, GLOSSARIES } from '../../src/glossary.ts'
 import { dateText, fieldText, readNumber, readPlain } from '../../src/units.ts'
 
@@ -53,7 +54,26 @@ describe('the catalogs', () => {
   })
 })
 
+it('a part that is called like a button keeps its name', async () => {
+  await learn({ name: 'Save' }, async (_, texts) => texts, 'de')
+  await learn({ name: 'Wall bracket' }, async () => ['Wandhalter'], 'de')
+  setLanguage('de')
+  expect([say('Save'), sayName('Save'), sayName('Wall bracket')]).toEqual(['Speichern', 'Save', 'Wandhalter'])
+  expect(tell(said('save.done', { name: { name: 'Save' } }))).toContain('Save')
+})
+
 describe('plural forms', () => {
+  it.each([
+    ['en', 1, '1 character left'],
+    ['en', 2, '2 characters left'],
+    ['de', 1, 'Noch 1 Zeichen'],
+    ['he', 1, 'נותר תו אחד'],
+    ['he', 2, 'נותרו שני תווים'],
+  ] as const)('of the letters that are left in %s: %i', (to, count, text) => {
+    setLanguage(to)
+    expect(unmarked(t('chat.left', { count }))).toBe(text)
+  })
+
   it.each([
     ['en', 1, '1 version tried, 1 passed the checks.'],
     ['en', 5, '5 versions tried, 1 passed the checks.'],
@@ -140,6 +160,27 @@ describe('texts of the server', () => {
   it('are found in an answer, without lists of numbers and ids', () => {
     const answer = { id: 'wall', verdict: 'looks_ok', headline: 'Looks OK', rows: [{ id: 'x', asked: 'Holds 5 kg', got: '12' }], mesh: { name: 'no' }, warnings: ['One', 'Two'] }
     expect([...textsIn(answer)]).toEqual(['Looks OK', 'Holds 5 kg', 'One', 'Two'])
+  })
+
+  it('leave out what the user wrote', () => {
+    const page = {
+      chat: [
+        { kind: 'user', text: 'My words' },
+        { kind: 'user', text: 'Recorded words', recorded: true },
+        { kind: 'user', text: 'Small, Large', labels: ['Small', 'Large'] },
+        { kind: 'answer', text: 'An answer' },
+      ],
+      steps: [{ note: said('note.chat', { text: 'My words' }) }, { note: said('note.moved', { name: { say: 'Width' }, before: { size: '1 mm' }, after: { size: '2 mm' } }) }],
+    }
+    expect([...textsIn(page)]).toEqual(['Recorded words', 'Small', 'Large', 'An answer', 'Width'])
+  })
+
+  it('leave out a name that the user typed, but not the same name of an example', async () => {
+    rememberTyped('Clamp')
+    expect([...textsIn({ recipe: { name: 'Clamp' }, names: ['Clamp', 'Tray'] })]).toEqual(['Tray'])
+    await learn({ name: 'Clamp', category: 'Workshop' }, async (_, texts) => texts.map((text) => `de: ${text}`), 'de')
+    setLanguage('de')
+    expect([sayName('Clamp'), say('Clamp')]).toEqual(['Clamp', 'de: Clamp'])
   })
 
   it('are asked for once', async () => {

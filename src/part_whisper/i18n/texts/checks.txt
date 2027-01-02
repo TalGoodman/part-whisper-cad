@@ -388,7 +388,7 @@ he: הם נושאים עומסים שונים, והגדול ביותר הוא {m
 
 en: Printed this way, the part is {height} high, but the area it stands on is only {width} wide ({area}). If the nozzle bumps against its top, the part can come loose and fall over.
 de: So gedruckt ist das Teil {height} hoch, aber die Fläche, auf der es steht, ist nur {width} breit ({area}). Wenn die Düse oben anstößt, kann sich das Teil lösen und umfallen.
-he: בהדפסה בצורה הזאת גובה החלק הוא {height}, אבל רוחב השטח שהוא עומד עליו הוא רק {width} ({area}). אם הפיה נתקלת בחלק העליון, החלק עלול להשתחרר וליפול.
+he: בהדפסה בצורה הזאת גובה החלק הוא {height}, אבל רוחב השטח שהוא עומד עליו הוא רק {width} ({area}). אם הנחיר נתקל בחלק העליון, החלק עלול להשתחרר וליפול.
 
 en: It also leans out over this area, so its own weight pulls it down.
 de: Außerdem ragt es über diese Fläche hinaus, sodass sein eigenes Gewicht es nach unten zieht.
@@ -400,7 +400,7 @@ he: החלק נוטה מעבר לשטח שהוא עומד עליו, שרוחבו
 
 en: Use a brim of about {brim}. That is a thin, wide edge that the slicer (the program that prepares the print) adds around the foot. You cut it off later.
 de: Verwenden Sie einen Brim von etwa {brim}. Das ist ein dünner, breiter Rand, den der Slicer (das Programm, das den Druck vorbereitet) um den Fuß legt. Sie schneiden ihn später ab.
-he: כדאי להשתמש ב־Brim ברוחב {brim} בערך. זהו שוליים דקים ורחבים שתוכנת הפריסה (Slicer, התוכנה שמכינה את ההדפסה) מוסיפה סביב הבסיס. חותכים אותם אחר כך.
+he: כדאי להשתמש ב־Brim ברוחב {brim} בערך. זהו שוליים דקים ורחבים שתוכנת החיתוך (Slicer, התוכנה שמכינה את ההדפסה) מוסיפה סביב הבסיס. חותכים אותם אחר כך.
 
 en: For this shape a brim may not be enough, so let supports hold it higher up too.
 de: Für diese Form reicht ein Brim vielleicht nicht. Stützen Sie sie deshalb auch weiter oben mit Stützmaterial.
@@ -786,7 +786,7 @@ de: Berechnungen mit größeren und kleineren Elementen weichen um mehr als {per
 he: חישובים עם אלמנטים גדולים וקטנים נבדלים ביותר מ־{percent}. מוצגת התוצאה הפחות טובה.
 
 en: it could not be calculated if a thin wall gives way to the side (buckling). That can happen long before the material breaks.
-de: Es konnte nicht berechnet werden, ob eine dünne Wand zur Seite ausweicht (Beulen). Das kann lange passieren, bevor das Material bricht.
+de: Es konnte nicht berechnet werden, ob eine dünne Wand zur Seite ausweicht (Beulen). Das kann passieren, lange bevor das Material bricht.
 he: לא ניתן היה לחשב אם דופן דקה תתעקם הצידה (קריסה). זה יכול לקרות הרבה לפני שהחומר נשבר.
 
 [advice]

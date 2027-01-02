@@ -92,18 +92,22 @@ function LanguageChoice({ onProblem }: { onProblem: (problem: string) => void })
   )
 }
 
+/** What the user has not touched follows the newest settings. */
+function follow<T>(draft: T, known: T, next: T): T {
+  if (JSON.stringify(draft) === JSON.stringify(known)) return next
+  if (draft === null || typeof draft !== 'object' || Array.isArray(draft)) return draft
+  const [before, after] = [known, next] as Record<string, unknown>[]
+  return Object.fromEntries(Object.entries(draft).map(([name, value]) => [name, follow<unknown>(value, before![name], after![name])])) as T
+}
+
+const ownSettings = ({ provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks, language }: SettingsView): AppSettings => ({
+  provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks, language,
+})
+
 function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) {
   const session = useSession()
-  const [draft, setDraft] = useState<AppSettings>(() => ({
-    provider: start.provider,
-    model: start.model,
-    base_url: start.base_url,
-    ask_above_usd: start.ask_above_usd,
-    price_input_usd: start.price_input_usd,
-    price_output_usd: start.price_output_usd,
-    checks: start.checks,
-    language: start.language,
-  }))
+  const [draft, setDraft] = useState(() => ownSettings(start))
+  const [known, setKnown] = useState(start)
   const other = start.other_key_address
   const [hasKey, setHasKey] = useState(() => (other ? { ...start.has_key, openai_compatible: true } : start.has_key))
   const [keyFor, setKeyFor] = useState(other ?? start.base_url)
@@ -111,6 +115,13 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
   const [status, setStatus] = useState<ProviderStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The newest settings are read when this dialog opens, because another window may have changed them.
+  if (start !== known) {
+    setKnown(start)
+    setDraft(follow(draft, ownSettings(known), ownSettings(start)))
+    setHasKey(other ? { ...start.has_key, openai_compatible: true } : start.has_key)
+    setKeyFor(other ?? start.base_url)
+  }
   const { provider } = draft
   const paid = provider === 'anthropic' || provider === 'openai_compatible'
   // A key belongs to one address. For another one it is not used, so it does not count as stored.

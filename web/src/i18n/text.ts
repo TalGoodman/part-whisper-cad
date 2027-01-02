@@ -3,6 +3,7 @@ import { en } from './en.ts'
 import { he } from './he.ts'
 import { language, LANGUAGES, type Language } from './language.ts'
 import { translated } from './answers.ts'
+import { isTyped } from './typed.ts'
 
 export type Key = keyof typeof en
 export type Texts = Record<Key, string>
@@ -23,9 +24,9 @@ type Rest<K extends Key, Value> = [Names<(typeof en)[K]>] extends [never] ? [] :
 /**
  * What can stand in a hole: words as they are, a number, a size in English writing such as
  * "4.5 mm", a file name or the like that always runs from left to right, or an English text of the
- * server that is translated too.
+ * server or the name of a part, which are translated too.
  */
-export type Value = string | number | { size: string } | { code: string } | { say: string }
+export type Value = string | number | { size: string } | { code: string } | { say: string } | { name: string }
 
 /** A text that is kept, for example for the undo button. It is written out when it is shown. */
 export interface Said {
@@ -92,8 +93,9 @@ function written(value: Value, to: Language): string {
   if (typeof value === 'string') return to === 'he' || HEBREW.test(value) ? apart(value, OWN_DIRECTION) : value
   if ('size' in value) return local(value.size, to)
   if ('code' in value) return to === 'he' ? apart(value.code, LEFT_TO_RIGHT) : value.code
-  const text = say(value.say, to)
-  return to === 'he' && text === value.say ? apart(text, OWN_DIRECTION) : text
+  const english = 'name' in value ? value.name : value.say
+  const text = 'name' in value ? sayName(english, to) : say(english, to)
+  return to === 'he' && text === english ? apart(text, OWN_DIRECTION) : text
 }
 
 const HOLE = /\{(\w+)(?:#([^{}]*))?\}/g
@@ -127,6 +129,12 @@ export function direction(text: string): 'ltr' | 'rtl' | undefined {
 export const t = <K extends Key>(key: K, ...[values]: Rest<K, Value>): string => fill(CATALOGS[language()][key], values ?? {}, language())
 
 export const said = <K extends Key>(key: K, ...[values]: Rest<K, Value>): Said => ({ key, values: values ?? {} })
+
+/**
+ * The name of a part. A part called "Save" is not our button, so the texts of the interface don't
+ * count here. A name is translated when the server knows it as its own and the user did not type it.
+ */
+export const sayName = (name: string, to: Language = language()): string => (to === 'en' || isTyped(name) ? name : translated(name, to))
 
 /** Writes out a kept text. */
 export const tell = (words: Words, to: Language = language()): string =>

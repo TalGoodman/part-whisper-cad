@@ -49,7 +49,7 @@ const GERMAN: Record<Term, Entry> = {
   supports: ['Stützmaterials?', 'Zusätzliches Material, das ein 3D-Drucker unter Überhängen aufbaut. Man bricht es danach ab.'],
   'print direction': ['Druckrichtung(?:en)?', 'Welche Seite des Teils auf dem Drucker liegt. Davon hängt ab, wo Stützmaterial nötig ist und wo das Teil schwächer ist.'],
   layer: ['Schicht(?:en)?', 'Ein 3D-Drucker baut ein Teil aus dünnen Schichten, wie einen Stapel Papier. Zwischen zwei Schichten bricht das Teil leichter.'],
-  'print bed': ['Druckplatten?', 'Die flache Platte eines 3D-Druckers, auf der das Teil entsteht.'],
+  'print bed': ['Druckbett(?:s|es|en)?', 'Die flache Platte eines 3D-Druckers, auf der das Teil entsteht.'],
   nozzle: ['Düsen?', 'Die kleine Öffnung eines 3D-Druckers, aus der der geschmolzene Kunststoff kommt.'],
   bridge: ['Brücken?', 'Ein kurzes Stück, das von einer Seite zur anderen gedruckt wird und nichts unter sich hat.'],
   'safety factor': ['Sicherheitsfaktors?', 'Wievielmal mehr das Teil in dieser Rechnung tragen könnte, bevor das Material nachgibt. 3 heißt: die dreifache Last.'],

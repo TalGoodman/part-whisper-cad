@@ -24,8 +24,9 @@ import { learn } from '../i18n/answers.ts'
 import { en } from '../i18n/en.ts'
 import { browserLanguage, language, setLanguage, type Language } from '../i18n/language.ts'
 import { said, type Words } from '../i18n/text.ts'
+import { rememberTyped } from '../i18n/typed.ts'
 import { valueText } from '../units.ts'
-import { unsavedSteps, type Work } from './library.ts'
+import { shorten, unsavedSteps, type Work } from './library.ts'
 import { changedParameters, keepNewerValues, partKey, sameFeatures, withParameter } from './recipe.ts'
 
 export interface Step {
@@ -44,6 +45,7 @@ export interface Step {
 export type Target = { kind: 'example' | 'saved'; id: string }
 
 export interface SaveWish {
+  /** A name that the user typed */
   name?: string
   /** Leaves the saved part as it is and makes another one. */
   asNew?: boolean
@@ -162,6 +164,8 @@ const EMPTY: State = {
 }
 
 const MAX_STEPS = 100
+/** How many of them are kept for a reload of the page */
+const KEPT_STEPS = 30
 const KEEP_RESULTS = 40
 const SAVED = 'part-whisper.session.1'
 /** The server keeps a deleted part longer than this. */
@@ -194,6 +198,9 @@ class Recent<T> {
     this.#items.set(key, item)
     if (this.#items.size > KEEP_RESULTS) this.#items.delete(this.#items.keys().next().value!)
   }
+  all(): T[] {
+    return [...this.#items.values()]
+  }
   clear(): void {
     this.#items.clear()
   }
@@ -223,8 +230,9 @@ export class Session {
   readonly #storage: Storage | null
   readonly #draw: DrawPart | null
   /** Where the steps of a deleted part were saved, in case the part comes back. */
-  readonly #cut = new Map<string, { work: number; saved: Work['saved'] }[]>()
+  readonly #cut = new Map<string, { work: number; before: Work }[]>()
   #openRun = 0
+  #speakRun = 0
   readonly #listeners = new Set<() => void>()
   readonly #builds = new Recent<BuildResult>()
   readonly #checks = new Recent<ChecksResult>()
@@ -316,9 +324,9 @@ export class Session {
   // ------------------------------------------------------------------ keeping the work after a reload
 
   #keep(): void {
-    const { steps, at, chat, example, recordedAt, works } = this.#state
+    const { chat, example, recordedAt, works } = this.#state
     try {
-      this.#storage?.setItem(SAVED, JSON.stringify({ steps: steps.slice(-30), at: at - Math.max(0, steps.length - 30), chat, example, recordedAt, works }))
+      this.#storage?.setItem(SAVED, JSON.stringify({ ...shorten(this.#state, KEPT_STEPS), chat, example, recordedAt, works }))
     } catch {
       // The storage is full or turned off. The work is then only kept until the page is closed.
     }
@@ -405,7 +413,7 @@ export class Session {
   }
 
   /** Adds a step that can be undone. */
-  #commit(recipe: Recipe, note: Words, slider?: string, newWork?: number): void {
+  #commit(recipe: Recipe, note: Words, { slider, newWork }: { slider?: string; newWork?: number } = {}): void {
     const now = Date.now()
     const { steps, at } = this.#state
     const last = steps[at]
@@ -416,8 +424,7 @@ export class Session {
     if (slider && before && last?.slider === slider && now - last.at < this.#times.sameMove) {
       kept[kept.length - 1] = { ...step, note: this.#moveNote(before.recipe, recipe, slider) }
     } else kept.push(step)
-    const shortened = kept.slice(-MAX_STEPS)
-    this.#set({ steps: shortened, at: shortened.length - 1 })
+    this.#set(shorten({ steps: kept, at: kept.length - 1, works: this.#state.works }, MAX_STEPS))
     this.#show(recipe)
     this.#keep()
   }
@@ -441,7 +448,7 @@ export class Session {
     const recipe = moved ? withParameter(live, id, { value, source: 'user' }) : live
     if (!done) {
       if (moved) this.#show(recipe)
-    } else if (changedParameters(before, recipe).length) this.#commit(recipe, this.#moveNote(before, recipe, id), id)
+    } else if (changedParameters(before, recipe).length) this.#commit(recipe, this.#moveNote(before, recipe, id), { slider: id })
     else if (live !== before) this.#show(before)
   }
 
@@ -498,6 +505,7 @@ export class Session {
 
   /** Saves the part that is open. Returns false when it was not saved. */
   async save(wish: SaveWish = {}): Promise<boolean> {
+    if (wish.name !== undefined) rememberTyped(wish.name)
     const step = this.#state.steps[this.#state.at]
     return step !== undefined && this.#store(step, wish)
   }
@@ -505,23 +513,23 @@ export class Session {
   async #store(step: Step, { name = step.recipe.name, asNew = false, replace = false }: SaveWish = {}): Promise<boolean> {
     const known = asNew ? null : (this.#state.works[step.work]?.saved ?? null)
     if (this.#state.saving) return false
-    this.#set({ saving: true })
+    this.#set({ saving: true, saveProblem: null })
     const recipe = name === step.recipe.name ? step.recipe : { ...step.recipe, name }
     try {
       const request: SavePartRequest = { recipe, version: replace || !known ? null : known.version, ...(await this.#likeness(recipe)) }
-      let text = said('save.done', { name: { say: name } })
+      let text = said('save.done', { name: { name } })
       let info: SavedPartInfo
       try {
         info = known ? await this.#api.savePart(known.id, request) : await this.#api.saveNewPart(request)
       } catch (error) {
         if (!known || !(error instanceof ApiError) || error.code !== 'not_found') throw error
         info = await this.#api.saveNewPart({ ...request, version: null })
-        text = said('save.wasDeleted', { name: { say: name } })
+        text = said('save.wasDeleted', { name: { name } })
       }
       // The sliders may have moved in the meantime. The base is what was really saved.
       this.#set({ works: { ...this.#state.works, [step.work]: { saved: { id: info.id, version: info.version }, base: recipe } }, notice: text })
       const now = this.#state.steps[this.#state.at]
-      if (now?.work === step.work && now.recipe.name !== name) this.#commit({ ...now.recipe, name }, said('note.name', { before: { say: now.recipe.name }, after: { say: name } }))
+      if (now?.work === step.work && now.recipe.name !== name) this.#commit({ ...now.recipe, name }, said('note.name', { before: { name: now.recipe.name }, after: { name } }))
       this.#keep()
       void this.refreshParts()
       return true
@@ -570,11 +578,11 @@ export class Session {
         return
       }
     }
-    // The part may still be open. It stays, and "Save" makes a new one.
+    // The part may still be open. It stays, but now it is kept nowhere else, and "Save" makes a new one.
     const works = { ...this.#state.works }
-    const cut = Object.entries(works).filter(([, { saved }]) => saved?.id === info.id)
-    for (const [work, { base }] of cut) works[Number(work)] = { saved: null, base }
-    this.#cut.set(info.id, cut.map(([work, { saved }]) => ({ work: Number(work), saved })))
+    const cut = Object.entries(works).flatMap(([work, before]) => (before.saved?.id === info.id ? [{ work: Number(work), before }] : []))
+    for (const { work } of cut) works[work] = { saved: null, base: null }
+    this.#cut.set(info.id, cut)
     this.#set({ works })
     this.#keep()
     await this.refreshParts()
@@ -589,7 +597,7 @@ export class Session {
       return
     }
     const works = { ...this.#state.works }
-    for (const { work, saved } of this.#cut.get(id) ?? []) if (works[work]?.saved === null) works[work] = { ...works[work], saved }
+    for (const { work, before } of this.#cut.get(id) ?? []) if (works[work]?.saved === null) works[work] = before
     this.#cut.delete(id)
     this.#set({ works })
     this.#keep()
@@ -875,7 +883,7 @@ export class Session {
       else {
         const work = this.#nextId++
         this.#set({ partNumber: this.#state.partNumber + 1, example: null, recordedAt: 0, works: { ...this.#state.works, [work]: { saved: null, base: null } } })
-        this.#commit(recipe, note, undefined, work)
+        this.#commit(recipe, note, { newWork: work })
       }
     }
     return true
@@ -907,24 +915,43 @@ export class Session {
 
   // ------------------------------------------------------------------ settings
 
-  /** Everything inside stays English. Only what the page shows is fetched in the new language. */
-  async #speak(next: Language, shown: object = this.#state): Promise<void> {
-    if (next !== language()) await learn(shown, this.#api.texts, next)
+  /**
+   * Everything inside stays English. What the page shows is fetched in the new language, and so are the
+   * results that an undo brings back. New answers can arrive in the meantime, so it looks again.
+   */
+  async #speak(next: Language, more: object = {}): Promise<void> {
+    const run = ++this.#speakRun
+    const fetchTexts = () => learn([this.#state, more, this.#builds.all(), this.#checks.all()], this.#api.texts, next)
+    if (next !== language()) for (let i = 0; i < 5 && (await fetchTexts()); i++);
+    if (run !== this.#speakRun) return
     setLanguage(next)
+    // An answer that was under way during the change did not know the new language yet.
+    await wait(0)
+    if (run === this.#speakRun && (await fetchTexts())) this.#set({})
   }
 
-  /** Keeps the choice and shows it at once. */
+  /**
+   * Keeps the choice and shows it at once. Another window may have changed the other settings, so they
+   * are read first.
+   */
   async chooseLanguage(next: Language): Promise<void> {
-    const { settings } = this.#state
-    if (!settings) return
-    const { provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks } = settings
+    const { provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks } = await this.#api.settings()
     await this.saveSettings({ provider, model, base_url, ask_above_usd, price_input_usd, price_output_usd, checks, language: next })
     await this.#speak(next)
   }
 
   async saveSettings(settings: AppSettings): Promise<void> {
+    this.#useSettings(await this.#api.saveSettings(settings))
+  }
+
+  /** Reads what another window may have changed. */
+  async refreshSettings(): Promise<void> {
+    this.#useSettings(await this.#api.settings())
+  }
+
+  #useSettings(saved: SettingsView): void {
     const before = this.#state.settings
-    const saved = await this.#api.saveSettings(settings)
+    if (JSON.stringify(before) === JSON.stringify(saved)) return
     this.#set({ settings: saved })
     if (JSON.stringify(before?.checks) !== JSON.stringify(saved.checks)) {
       // Other limits give other results, so nothing that was checked before counts any more.
@@ -932,10 +959,6 @@ export class Session {
       this.#set({ checks: null })
       if (partIsCurrent(this.#state)) this.#startChecksSoon()
     }
-  }
-
-  async refreshSettings(): Promise<void> {
-    this.#set({ settings: await this.#api.settings() })
   }
 
   notify(notice: Words | null): void {

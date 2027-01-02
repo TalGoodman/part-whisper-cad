@@ -709,7 +709,7 @@ he: החלק הזה עשוי ממתכת ולא מודפס, ולכן אין לו 
 
 en: The print check found no print direction for this part, so there is no 3MF file. Use STL, and turn the part in your slicer.
 de: Die Druckprüfung hat für dieses Teil keine Druckrichtung gefunden, deshalb gibt es keine 3MF-Datei. Verwenden Sie STL und drehen Sie das Teil in Ihrem Slicer.
-he: בדיקת ההדפסה לא מצאה כיוון הדפסה לחלק הזה, ולכן אין קובץ 3MF. אפשר להשתמש ב־STL ולסובב את החלק בתוכנת הפריסה (Slicer).
+he: בדיקת ההדפסה לא מצאה כיוון הדפסה לחלק הזה, ולכן אין קובץ 3MF. אפשר להשתמש ב־STL ולסובב את החלק בתוכנת החיתוך (Slicer).
 
 en: The PDF drawing could not be made, because the lines of this part can't be found. Change a size a little and try again, or save the STEP file.
 de: Die PDF-Zeichnung konnte nicht erstellt werden, weil die Linien dieses Teils nicht gefunden wurden. Ändern Sie ein Maß ein wenig und versuchen Sie es noch einmal, oder speichern Sie die STEP-Datei.
