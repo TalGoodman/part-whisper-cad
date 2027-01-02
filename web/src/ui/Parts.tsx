@@ -3,7 +3,7 @@ import { pictureAddress } from '../api/client.ts'
 import type { SavedPartInfo } from '../api/schema.ts'
 import { direction, local, say, sayName, t, unmarked } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
-import { currentWork, isUnsaved, matches } from '../state/library.ts'
+import { currentWork, isUnsaved, matches, showsExample } from '../state/library.ts'
 import { dateText, sizeText } from '../units.ts'
 import { Dialog } from './dialog.tsx'
 import { Icon } from './icons.tsx'
@@ -15,7 +15,7 @@ export type Naming = 'name' | 'copy'
 export function PartsMenu({ onNaming }: { onNaming: (what: Naming) => void }) {
   const state = useSessionState()
   const { example, live } = state
-  const isExample = example !== null && !currentWork(state)?.saved
+  const isExample = example !== null && showsExample(state)
   const unsaved = isUnsaved(state)
   return (
     <Menu
@@ -257,6 +257,12 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
   const field = useRef<HTMLInputElement>(null)
   const help = useId()
   useEffect(() => field.current?.select(), [])
+  // After "Cancel" the save goes on. Its end must not close the dialog that is open by then.
+  const open = useRef(false)
+  useEffect(() => {
+    open.current = true
+    return () => void (open.current = false)
+  }, [])
   const copy = what === 'copy'
   const save = (event: FormEvent) => {
     event.preventDefault()
@@ -265,7 +271,7 @@ export function NameDialog({ what, onClose }: { what: Naming; onClose: () => voi
     // A name of ours that was only translated for the page stays the same name.
     void session.save({ ...(text === before ? {} : { name: text }), asNew: copy }).then((saved) => {
       // After a problem the name that was typed stays here. A question about another window knows it too.
-      if (saved || session.getState().conflict) onClose()
+      if (open.current && (saved || session.getState().conflict)) onClose()
     })
   }
   const close = () => {

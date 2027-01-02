@@ -472,6 +472,19 @@ it('keeps the typed name when saving failed', async () => {
   rerender(<></>)
 })
 
+it('closes no other dialog when a save ends after "Cancel"', async () => {
+  const onClose = vi.fn()
+  const { save, unmount } = show(<NameDialog what="name" onClose={onClose} />)
+  let end: (saved: boolean) => void = () => undefined
+  save.mockReturnValue(new Promise<boolean>((done) => (end = done)))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  unmount()
+  end(true)
+  await save.mock.results[0]!.value
+  await Promise.resolve()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
 it('takes over newer settings, but not in a field that was already changed', () => {
   let state = ready()
   const listeners = new Set<() => void>()

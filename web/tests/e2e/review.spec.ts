@@ -72,6 +72,20 @@ test('closing the tab asks only while something is not saved', async ({ app, pag
   expect(asked).toEqual(['beforeunload'])
 })
 
+test('closing the tab asks when a number is only typed so far', async ({ app, page }) => {
+  const asked: string[] = []
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type())
+    void dialog.accept()
+  })
+  await app.built()
+  await width(page).fill('85')
+  await page.reload()
+  await app.built()
+  expect(asked).toEqual(['beforeunload'])
+  await expect(width(page)).toHaveValue('85')
+})
+
 test('the focus goes from one question into the next, and a failed save keeps the name', async ({ app, page }) => {
   await app.checked()
   await width(page).fill('85')

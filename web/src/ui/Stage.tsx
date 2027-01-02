@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { arrowStep, useLanguage } from '../i18n/language.ts'
 import { direction as directionOf, local, say, sayName, t, type PlainKey } from '../i18n/text.ts'
 import { useSession, useSessionState } from '../state/context.ts'
+import { showsExample } from '../state/library.ts'
 import { cannotBeBuilt, checksAreCurrent, partIsCurrent, type Built } from '../state/session.ts'
 import { lengthText, plain, sizeText, weightText } from '../units.ts'
 import { LEFT_OUT, STRESS_STEPS } from '../view3d/colors.ts'
@@ -173,8 +174,11 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
 
   const measured = built?.result.measurements
   const problem = buildProblems.find((other) => other.level === 'error')
+  // An example keeps its translated name, also when the user gave the same name to an own part.
+  const ours = showsExample(state)
+  const name = built && (ours ? say(built.recipe.name) : sayName(built.recipe.name))
   const description = measured
-    ? t('stage.label', { name: { name: built.recipe.name }, size: sized(sizeText(measured.size, unit)) })
+    ? t('stage.label', { name: ours ? { say: built.recipe.name } : { name: built.recipe.name }, size: sized(sizeText(measured.size, unit)) })
     : t('stage.building')
 
   return (
@@ -183,7 +187,7 @@ export function Stage({ mode, onMode, active, changed, onPoint }: Props) {
         <div className="part-facts">
           {measured && (
             <>
-              <strong dir={directionOf(sayName(built.recipe.name))}>{sayName(built.recipe.name)}</strong>
+              <strong dir={directionOf(name!)}>{name}</strong>
               <span>
                 {local(sizeText(measured.size, unit))}
                 {built.result.weight_g !== null && `, ${local(weightText(built.result.weight_g))}`}

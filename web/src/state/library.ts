@@ -21,6 +21,9 @@ const same = (one: Recipe, other: Recipe): boolean => one === other || JSON.stri
 
 export const currentWork = ({ steps, at, works }: Steps): Work | null => works[steps[at]?.work ?? -1] ?? null
 
+/** True for an example that was opened, until it is saved as an own part. */
+export const showsExample = (state: Steps & { example: unknown }): boolean => state.example !== null && !currentWork(state)?.saved
+
 /** True when the part has changes, or is new, and is not saved like this. */
 export function isUnsaved(state: Steps): boolean {
   const step = state.steps[state.at]

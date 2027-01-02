@@ -28,7 +28,7 @@ export function App() {
   useLanguage()
   const session = useSession()
   const state = useSessionState()
-  const { live, server, notice, chat, buildProblems, steps, at, works } = state
+  const { live, server, notice, chat, buildProblems, steps, at } = state
   const [panel, setPanel] = useState<Panel>('adjust')
   const [mode, setMode] = useState<ViewMode>('normal')
   const [active, setActive] = useState<string | null>(null)
@@ -83,13 +83,14 @@ export function App() {
   }, [session])
 
   // The browser asks in its own words. It is only told when something would really be lost.
-  const wouldLose = useMemo(() => unsavedSteps({ steps, at, works }).length > 0, [steps, at, works])
   useEffect(() => {
-    if (!wouldLose) return
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    const ask = (event: BeforeUnloadEvent) => {
+      handOver()
+      if (unsavedSteps(session.getState()).length > 0) event.preventDefault()
+    }
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
-  }, [wouldLose])
+  }, [session])
 
   useEffect(() => {
     if (!notice) return

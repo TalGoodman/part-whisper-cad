@@ -221,7 +221,7 @@ export function checks(recipe: Recipe, settings: SettingsView): ChecksResult {
   if (!isBracket && 'bore_diameter' in part.measured) part.surface.faces.forEach((face, i) => part.surface.names[face] === 'plate.bottom' && i % 2 === 0 && overhang.push(i))
   const { size } = part.surface.measure()
   const direction = (id: PrintDirection['id'], up: [number, number, number], label: string, area: number, height: number): PrintDirection => ({
-    id, up, label, overhang_mm2: area, bed_contact_mm2: 1150, height_mm: round(height), fits_printer: height <= settings.checks.printer.bed_mm[2], needs_supports: area > 0, strength_factor: null,
+    id, up, label, overhang_mm2: area, bed_contact_mm2: 1150, height_mm: round(height), fits_printer: height <= settings.checks.printer.bed_mm[2], needs_supports: area > 0, could_fall: false, strength_factor: null,
   })
   const directions = [
     direction('x+', [1, 0, 0], 'lying on its left side', isBracket ? 0 : 310, size[0]),

@@ -51,6 +51,31 @@ test('the part fits again when the window grows, also while the camera is moving
   expect(await view(page) === wanted).toBe(true)
 })
 
+test('a click without a movement chooses no view', async ({ app, page }) => {
+  await app.checked()
+  // The fitted picture of another window size. In the first size, a camera that stood still looks fitted too.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  const smaller = await view(page)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const wanted = await view(page)
+  await page.locator('.stage-frame').click({ position: { x: 40, y: 160 } })
+  await page.setViewportSize({ width: 1280, height: 600 })
+  expect(await view(page) === smaller).toBe(true)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // Turning with the mouse does choose one.
+  const stage = (await page.locator('.stage-frame').boundingBox())!
+  await page.mouse.move(stage.x + 40, stage.y + 160)
+  await page.mouse.down()
+  await page.mouse.move(stage.x + 140, stage.y + 210, { steps: 5 })
+  await page.mouse.up()
+  const chosen = await view(page)
+  expect(chosen === wanted).toBe(false)
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.waitForTimeout(300)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  expect(await view(page) === chosen).toBe(true)
+})
+
 test('a view that the user has chosen stays', async ({ app, page }) => {
   await app.checked()
   const fitted = await view(page)

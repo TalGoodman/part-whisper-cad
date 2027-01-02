@@ -149,6 +149,8 @@ export class Viewer {
   #stress = stressTexture()
   /** What `lookFrom` fitted into the free area, until the user moves the camera. */
   #fitted: { way: THREE.Vector3; room: number } | null = null
+  /** The mouse or a finger holds the camera. */
+  #held = false
   #home = { target: new THREE.Vector3(), radius: 50 }
   #hovered: string | null = null
   #room = { top: 0, bottom: 0 }
@@ -178,10 +180,19 @@ export class Viewer {
     if (!options.still) {
       this.#controls = new OrbitControls(this.#camera, this.canvas)
       this.#controls.enableDamping = false
-      this.#controls.addEventListener('change', () => this.#requestFrame())
       this.#controls.addEventListener('start', () => {
-        this.#fitted = null
+        this.#held = true
+        // A flight that is stopped halfway leaves the camera where nothing was fitted.
+        if (this.#flight) this.#fitted = null
         this.#land()
+      })
+      this.#controls.addEventListener('change', () => {
+        // A click without a movement does not choose another view.
+        if (this.#held) this.#fitted = null
+        this.#requestFrame()
+      })
+      this.#controls.addEventListener('end', () => {
+        this.#held = false
       })
       this.canvas.addEventListener('pointermove', this.#move)
       this.canvas.addEventListener('pointerleave', this.#leave)
