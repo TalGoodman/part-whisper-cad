@@ -280,7 +280,7 @@ def test_a_weight_with_a_half_is_never_lost_without_a_word() -> None:
     assert not weights_left_out(text, more.load)
 
 
-@pytest.mark.parametrize("text", ["A hook that holds 99999999 kg", "A hook for 9999999 N"])
+@pytest.mark.parametrize("text", ["A hook that holds 99999999 kg", "A hook that holds 999999999 N"])
 def test_a_senseless_load_gets_a_clear_answer(text: str) -> None:
     result = ask(text, facts(shape="hook"))
     assert (result.kind, result.message) == ("not_understood", replies.LOAD_TOO_LARGE)
