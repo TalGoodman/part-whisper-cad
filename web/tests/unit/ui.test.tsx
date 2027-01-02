@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type Api } from '../../src/api/client.ts'
 import { build, checks } from '../../mock/answers.ts'
@@ -452,6 +452,62 @@ it('saves under the name that was typed', () => {
   fireEvent.change(field, { target: { value: ' Shelf ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(save).toHaveBeenCalledWith({ name: 'Shelf', asNew: true })
+})
+
+it('keeps the typed name when saving failed', async () => {
+  const onClose = vi.fn()
+  const { save, rerender } = show(<NameDialog what="name" onClose={onClose} />, ready({ saveProblem: 'The disk is full.' }))
+  save.mockResolvedValue(false)
+  const field = screen.getByLabelText<HTMLInputElement>('Name')
+  fireEvent.change(field, { target: { value: 'Shelf' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await save.mock.results[0]!.value
+  await Promise.resolve()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(field.value).toBe('Shelf')
+  expect(screen.getByRole('alert').textContent).toContain('The disk is full.')
+  save.mockResolvedValue(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  rerender(<></>)
+})
+
+it('takes over newer settings, but not in a field that was already changed', () => {
+  let state = ready()
+  const listeners = new Set<() => void>()
+  const session = { getState: () => state, subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)) } as unknown as Session
+  render(
+    <SessionContext value={session}>
+      <SettingsDialog onClose={() => undefined} />
+    </SessionContext>,
+  )
+  const nozzle = screen.getByLabelText<HTMLInputElement>(/nozzle/i)
+  const plastic = screen.getByLabelText<HTMLInputElement>(/plastic/i)
+  fireEvent.change(nozzle, { target: { value: '0.6' } })
+  fireEvent.blur(nozzle)
+  const { printer } = SETTINGS.checks
+  act(() => {
+    state = { ...state, settings: { ...SETTINGS, checks: { ...SETTINGS.checks, safety_factor_plastic: 4.5, printer: { ...printer, nozzle_mm: 0.8 } } } }
+    for (const listener of listeners) listener()
+  })
+  expect([plastic.value, nozzle.value]).toEqual(['4.5', '0.6'])
+})
+
+it('closes the list of parts when the focus goes elsewhere, but not without a next place', () => {
+  show(
+    <>
+      <PartsMenu onNaming={() => undefined} />
+      <SaveButton />
+    </>,
+  )
+  const button = screen.getByRole('button', { name: /^Open a part/ })
+  fireEvent.click(button)
+  const inside = screen.getByRole('button', { name: /^Flange/ })
+  fireEvent.blur(inside, { relatedTarget: null })
+  fireEvent.blur(inside, { relatedTarget: button })
+  expect(button.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.blur(inside, { relatedTarget: screen.getByRole('button', { name: /^Save this part|^This part is saved/ }) })
+  expect(button.getAttribute('aria-expanded')).toBe('false')
 })
 
 describe('in other languages', () => {

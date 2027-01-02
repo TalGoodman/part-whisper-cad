@@ -15,6 +15,18 @@ const { values: options } = parseArgs({
 })
 mkdirSync(options.output, { recursive: true })
 
+// A language that was chosen in the settings wins over the one of the browser, and the names of the
+// buttons below are English.
+const settings = await fetch(new URL('/api/settings', options.url)).then((answer) => answer.json() as Promise<{ language: string | null }>).catch(() => null)
+if (!settings) {
+  console.error(`PartWhisper does not answer at ${options.url}. Start it first.`)
+  process.exit(1)
+}
+if (settings.language !== null && settings.language !== 'en') {
+  console.error('PartWhisper is set to another language, and the pictures of the guide are English. Choose English in its settings, then start this again.')
+  process.exit(1)
+}
+
 const browser = await chromium.launch()
 const blank = await browser.newPage()
 

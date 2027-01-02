@@ -43,6 +43,17 @@ export function unsavedSteps<S extends Steps['steps'][number]>({ steps, at, work
   return [...newest.values()].filter((step) => differs(step, works))
 }
 
+/**
+ * The steps around the current one, when there are too many. The newest step of a part that is not
+ * saved is never dropped, because it may be the only place where that part still is.
+ */
+export function shorten<S extends Steps['steps'][number]>(state: { steps: S[]; at: number; works: Steps['works'] }, count: number): { steps: S[]; at: number } {
+  const { steps, at } = state
+  const from = Math.max(0, Math.min(at - Math.floor(count / 2), steps.length - count))
+  const older = unsavedSteps(state).filter((step) => steps.indexOf(step) < from)
+  return { steps: [...older, ...steps.slice(from, from + count)], at: at - from + older.length }
+}
+
 const simple = (text: string): string => text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
 
 /** True when every word that was typed is somewhere in the name or the description. */

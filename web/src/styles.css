@@ -326,8 +326,22 @@ button.term:hover:not(:disabled) {
 }
 
 .top > button,
-.top > .undo {
+.top > .undo,
+.top .end {
   flex: none;
+}
+
+.top > button,
+.top > div > button,
+.top .menu > button {
+  white-space: nowrap;
+}
+
+/* Only the name of the part gives way. The buttons stay whole. */
+.top > .menu {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .brand {
@@ -358,7 +372,7 @@ button.term:hover:not(:disabled) {
 }
 
 .picker {
-  max-width: 330px;
+  max-width: min(330px, 100%);
 }
 
 .picker-text {
@@ -1735,15 +1749,36 @@ button.source:hover:not(:disabled) {
 /* ------------------------------------------------------------ smaller windows */
 
 /* The long German words need more room. Undo and redo are known by their signs. */
-@media (max-width: 1340px) {
+@media (max-width: 1440px) {
   :lang(de) .undo .wide-only {
     display: none;
   }
+
+  /* "Not saved" stands below the name, so that the name keeps its room. */
+  .picker:has(.picker-state) {
+    padding-block: 0;
+  }
+
+  /* Together as high as one line with its padding, so that nothing moves at the first change. */
+  .picker-text:has(.picker-state) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    line-height: 1.1;
+  }
+
+  .picker-name {
+    max-width: 100%;
+  }
 }
 
-@media (min-width: 721px) and (max-width: 780px) {
-  :lang(de) .save-word {
+@media (min-width: 721px) and (max-width: 820px) {
+  .save-word {
     display: none;
+  }
+
+  .save {
+    min-width: 0;
   }
 }
 
@@ -1823,17 +1858,6 @@ button.source:hover:not(:disabled) {
     padding: 1px 8px;
   }
 
-  .picker-text {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    line-height: 1.2;
-  }
-
-  .picker-name {
-    max-width: 100%;
-  }
-
   .save-word {
     display: none;
   }
@@ -1892,9 +1916,17 @@ button.source:hover:not(:disabled) {
 }
 
 @media (max-width: 480px) {
-  /* The name of the part and the save button need the room. */
+  /* The name of the part and the save button get a row of their own. */
   .brand {
     display: none;
+  }
+
+  .top {
+    flex-wrap: wrap;
+  }
+
+  .top > .menu {
+    flex: 1 1 calc(100% - 60px);
   }
 }
 

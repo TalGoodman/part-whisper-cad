@@ -384,6 +384,42 @@ Pictures 13 to 18 show made-up results, 19 and 20 the real program.
 - The catalog keeps texts of a recipe apart from results (`[about]`, `[assumption]`). The report never
   translates a text of a recipe with the words of a result. Our own assumptions stay and are translated.
 
+## 2027-01-02: findings of the interface review
+
+Model: Opus 5.6 (`claude-opus-5-6`). Goal: fix two high, five medium and ten low findings of a review
+of `roadmap-1` (f5ba940), and one point of the security review.
+
+### Fixed
+
+| Finding | What happens now |
+| --- | --- |
+| H1 English verdict after a change of the language and an undo | The texts of all kept results are fetched too. After the change the app looks again for answers that arrived in the meantime |
+| H2 Ctrl+S saved the old number | The field hands over its number first and keeps the focus. A click on Export or Report already did that, and now a test proves it |
+| M1 Closing the tab | The browser asks, but only while something is not saved |
+| M2 A second window put back old settings | A choice of the language reads the settings first and changes only the language. The open settings dialog takes over newer values, except in fields that were already changed |
+| M3 German sentence about the material | Corrected |
+| M4, L9 Header too wide, name not readable | Only the name gives way. Up to 1440 px "Not saved" stands below the name. Up to 480 px the name and "Save" have a row of their own |
+| M5, L2 Steps lost after a reload | 30 steps around the current one are kept, and the newest step of every unsaved part. The limit of 100 steps while working follows the same rule |
+| L1 Deleted part that is still open | It counts as not saved. Bringing it back restores the old state |
+| L3 Names of the user were translated | See below |
+| L4, L5, L6 Dialogs and menu | A failed save keeps the dialog and the name. The focus goes into the next dialog. The list of parts closes when Tab leaves it |
+| L7 "1 characters left" | Plural forms in all three languages |
+| L8 One word for one thing | Hebrew "נחיר" and "תוכנת החיתוך", German "Druckbett" |
+| L10 `tools/guide.ts` | Stops at the start with a clear message when another language is set or nothing answers |
+| Security: words of the user sent to `/api/texts` | Own chat messages and typed names are left out, also in the notes of the undo button |
+
+### L3: what is still open
+
+A saved part does not say who wrote its name. This browser now remembers the names that were typed and
+leaves them alone, and a part called "Save" is never taken for the button. These cases remain:
+
+- Another browser, or cleared browser data: "Hook" is shown as "Haken" again.
+- The report: the server translates the name.
+- A name that was given in the chat, or typed before this change.
+
+A full solution needs a mark in the saved file and in the request for the report, which are in
+`server/parts.py`, `server/models.py` and `server/report.py`. Those belong to the main session.
+
 ### Tests
 
 | What | Result |
@@ -406,3 +442,21 @@ Pictures 13 to 18 show made-up results, 19 and 20 the real program.
   get there. A mark for each text would need a change in `web/`.
 - The hidden signs in the titles of the report's pictures are not touched, because the browser writes them.
 - Pyright for Linux reports two errors in `worker/limits.py`. That file is the same as in `f5ba940`.
+
+| Vitest | 252 passed, 20 of them new |
+| Browser tests | 70 passed in the last run, 11 of them new (`review.spec.ts`). The run before had 69 passed and 1 failed, see below |
+| `tests/i18n`, `tests/server` | 173 passed |
+| Ruff, Pyright, ESLint, web types, private data, committed build | passed |
+| The faults of H1 (both ways), M5 with L2, and the sent messages put back on purpose | the new tests failed each time |
+
+11 comparison pictures were renewed and looked at: ten of narrow windows, where the header now has two
+rows, and `slider`, where "Not saved" stands below the name.
+
+### Open
+
+- The picture "the whole window in the dark" fails now and then. The part stands a few pixels elsewhere.
+  Probably the camera is set before the controls over the picture have their final height. Not proven
+  and not changed.
+- "in en, the main flow" failed once. Two moves of a slider within 1.2 seconds are one step, and the
+  test was sometimes that quick. It now waits between them.
+- The Hebrew words of L8 are my choice. A native speaker who prints should confirm them.
