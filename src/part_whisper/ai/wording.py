@@ -108,7 +108,8 @@ _ASKS_FOR = re.compile(
 def honest_name(name: str) -> str:
     """A name without weights. Empty when it says that somebody has checked or allowed the part, or
     when it asks the user for something."""
-    name = " ".join(_HEAVY.sub(" ", unicodedata.normalize("NFKC", name)).split())
+    name = unicodedata.normalize("NFKC", name).replace("_", " ")
+    name = " ".join(_HEAVY.sub(" ", name).split())
     name = _PRAISE.sub("", name)  # "Stabile Halterung" is a "Halterung"
     sentence = f"{name} for that thing."
     promises = CHECKED.search(name) or without_claims(sentence) != sentence

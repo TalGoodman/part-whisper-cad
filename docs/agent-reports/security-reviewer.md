@@ -200,3 +200,21 @@ dependencies.
 Checked: four kinds of hidden texts in all text fields of the AI, 11 new text patterns, 45 hostile chats,
 25,000 random changes and about 40,000 random texts for new parts. No load was lost or changed without a
 word. Not checked: a real AI or paid service, the page in a browser, macOS and Linux.
+
+## 2027-01-02: review of the last text rules and the bracket designs
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commits:** `ff9e39a` and `550245d`, compared with `0471783`
+- **Result:** from the security side nothing stands against the merge. The broken test file (see the code
+  review) had to be fixed first.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| Y2 | low | With underscores instead of spaces, a name can still ask for a key or promise something | fixed |
+| Y3 | low | "Twelve and a half kg" is passed over without a word when the AI passes over it too | fixed: the answer asks for a plain number |
+| Y4 | low | The thickness of a shelf bracket has no limits | fixed |
+| Y5 | low | A negative length stops the answer with a general error | fixed for the shelf bracket |
+
+Checked: 11 patterns with texts of 4,000 characters, 52 hostile chats through both brackets, about 89,000
+random texts, and every frame of the animation. No private data was found. Not checked: a real AI, the page,
+macOS and Linux.

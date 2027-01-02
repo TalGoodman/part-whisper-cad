@@ -1195,23 +1195,35 @@ _HALF_AFTER = re.compile(r"\s+(?:and a half|und ein(?:e|en)? halb\w*|וחצי)\b
 number of the AI stays."""
 
 
-def _half_of_more(text: str, start: int, value: float) -> bool:
+_Spot = tuple[int, int, float, str]
+
+
+def _with_a_half(text: str, spot: _Spot) -> bool:
     """ "Two and a half kg", but not "a 3 kg board and a 0.5 kg lamp"."""
+    start, end, value, _ = spot
     in_words = value == 0.5 and not text[start].isdigit()
-    return in_words and _HALF_BEFORE.search(text[max(0, start - 20) : start]) is not None
+    before = in_words and _HALF_BEFORE.search(text[max(0, start - 20) : start])
+    return bool(before or _HALF_AFTER.match(text, end))
+
+
+def _spots(text: str) -> list[_Spot]:
+    spots = [(m.start, m.end, m.value, m.measure) for m in mentions(text) if m.measure in _NEWTONS]
+    for match in _ONE.finditer(text):
+        if named := _MEASURE.match(text, match.end()):
+            spots.append((match.start(), named.end(), 1.0, _measure_of(named)))
+    return spots
+
+
+def has_half_a_weight(text: str) -> bool:
+    """Whether the text has a weight such as "two and a half kg", which `weights` leaves out."""
+    return any(_with_a_half(text, spot) for spot in _spots(text))
 
 
 @lru_cache(maxsize=32)
 def weights(text: str) -> tuple[Weight, ...]:
     """Every weight and force that the text names, each one once. Of a range such as "3 to 8 kg"
     only the highest one counts. What the part itself may weigh is no load."""
-    spots = [(m.start, m.end, m.value, m.measure) for m in mentions(text) if m.measure in _NEWTONS]
-    for match in _ONE.finditer(text):
-        if named := _MEASURE.match(text, match.end()):
-            spots.append((match.start(), named.end(), 1.0, _measure_of(named)))
-    spots = [s for s in spots if not _half_of_more(text, s[0], s[2])]
-    spots = [s for s in spots if not _HALF_AFTER.match(text, s[1])]
-    spots.sort(key=lambda spot: spot[:2])
+    spots = sorted((s for s in _spots(text) if not _with_a_half(text, s)), key=lambda s: s[:2])
     grams = {s: max(v for _, v in pairs) for s, pairs in groupby(
         ((s, v) for s, _, v, u in spots if u == "g"), key=lambda pair: pair[0])}  # fmt: skip
     found: list[Weight] = []

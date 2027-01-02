@@ -76,11 +76,6 @@ _HEBREW = re.compile(
     rf"(?:ו?[בהלמכש]{{0,2}})(?:{_TEXTS['hebrew_kinds']}|{_TEXTS['hebrew_things']})", re.IGNORECASE
 )
 
-_A_THING = re.compile(
-    rf"(?:{_THINGS})(?:'s)?|(?:{_DINGE})|[בהלמכשו]{{0,2}}(?:{_TEXTS['hebrew_things']})",
-    re.IGNORECASE,
-)
-
 _PRINTED = re.compile(r"\b3[- ]?D(?=[- ]?(?:print|druck|gedruckt))", re.IGNORECASE)
 _NO = _regex("no")
 _OBJECT = _regex("object")
@@ -128,15 +123,20 @@ def words_left(facts: Understanding, text: str) -> list[str]:
     return left
 
 
-def things_named(text: str, *known: str) -> list[str]:
-    """Things around the house in the text, such as "lamp", but none of the known ones."""
-    return [
-        word
-        for word in _WORD.findall(text)
-        if _A_THING.fullmatch(word)
-        and not _KIND.fullmatch(word)
-        and not any(re.search(pattern, word, re.IGNORECASE) for pattern in known)
-    ]
+_PLAIN_BRACKET = frozenset(_TEXTS["plain_bracket"].split())
+_BRACKET_PHRASES = _regex("plain_bracket_phrases")
+
+
+def more_than_a_bracket(text: str) -> list[str]:
+    """Every word that says more than "a bracket of this size that holds so much". For a bracket,
+    small words such as "over" or "side" decide about the shape. So here all words must be known."""
+    rest = SUPPORT_WISH.sub(" ", _PRINTED.sub(" ", text))
+    rest = _BRACKET_PHRASES.sub(" ", rest)
+    for size in said.screw_sizes(text):
+        rest = rest.replace(size.name, " ")
+    rest = re.sub(rf"(?:{_AMOUNT.pattern})(?:{_AFTER_A_NUMBER.pattern})?", " ", rest, flags=re.I)
+    words = (word.lower() for word in _WORD.findall(rest))
+    return [w for w in words if w not in _PLAIN_BRACKET and not said.names_number(w)]
 
 
 _ADDED, _ALSO, _STOP = _regex("added"), _regex("also"), _regex("stop")
@@ -248,6 +248,9 @@ def left_out(
     return missing + weights_left_out(text, recipe.requirements.load)
 
 
+HALF_A_WEIGHT = "the weight with “and a half” (please write it as one number, such as 2.5 kg)"
+
+
 def weights_left_out(text: str, load: LoadRequirement | None) -> list[Missing]:
     """Each weight of the text is the load of the check, or stands in the answer. So a weight that
     PartWhisper reads in another way than the user never goes lost without a word."""
@@ -255,6 +258,8 @@ def weights_left_out(text: str, load: LoadRequirement | None) -> list[Missing]:
     weights = said.weights(text)
     if weights and load is None and not own:
         found.append(Missing("", f"a check with {weights[0]} (PartWhisper found no load in it)"))
+    elif load is None and said.has_half_a_weight(text):
+        found.append(Missing("", HALF_A_WEIGHT))
     return found
 
 

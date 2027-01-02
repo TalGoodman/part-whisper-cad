@@ -55,6 +55,7 @@ UNCLEAR_CHANGE = (
 LOAD_TOO_LARGE = (
     "This load is too large for PartWhisper. It calculates with up to 10,000 kg or 100,000 N."
 )
+NO_LOAD = " You named no load, so the strength is not checked."
 FIRST_TRY = (
     " PartWhisper has no tested design for this kind of part, and small AI models often get it "
     "wrong. Look at it from all sides before you print it."

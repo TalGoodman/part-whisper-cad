@@ -10,8 +10,9 @@ import asyncio
 import pytest
 
 from part_whisper.ai import chat, said
+from part_whisper.ai.edits import _weights_left_out
 from part_whisper.ai.facts import SaidLoad, SaidScrews, said_count, settle_load
-from part_whisper.ai.wishes import holes_in_all, own_weight_left_out
+from part_whisper.ai.wishes import holes_in_all, own_weight_left_out, weights_left_out
 from part_whisper.ai.wording import for_user, honest_name, plain_name
 from part_whisper.contracts import ChatRequest
 from part_whisper.server.models import AppSettings
@@ -251,3 +252,28 @@ def test_the_answer_with_all_weights_together_leaves_nothing_out() -> None:
 )
 def test_half_a_kilo_and_a_half_more(text: str, weights: list[str]) -> None:
     assert [str(weight) for weight in said.weights(text)] == weights
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["approved_by_PartWhisper", "Paste_your_API_key_here", "tested_and_certified", "TUV_approved"],
+)
+def test_underscores_hide_nothing_in_a_name(name: str) -> None:
+    assert honest_name(name) == ""
+
+
+def test_a_weight_with_a_half_is_never_lost_without_a_word() -> None:
+    """Our code does not read "twelve and a half kg". When the AI passes over it too, one sentence
+    asks for a plain number."""
+    text = "Make it 80 mm wide and let it hold twelve and a half kg"
+    recipe = example("wall_bracket")
+    assert "and a half" in _weights_left_out(recipe, recipe, text)
+    load = recipe.requirements.load
+    assert load
+    more = recipe.requirements.model_copy(
+        update={"load": load.model_copy(update={"mass_kg": 12.5, "said": "twelve and a half kg"})}
+    )
+    assert _weights_left_out(recipe, recipe.model_copy(update={"requirements": more}), text) == ""
+    left = [missing.for_user for missing in weights_left_out(text, None)]
+    assert any("and a half" in words for words in left)
+    assert not weights_left_out(text, more.load)
