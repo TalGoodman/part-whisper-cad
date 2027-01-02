@@ -1061,11 +1061,6 @@ en: groove all around
 de: einer umlaufenden Nut
 he: תעלה היקפית
 
-# The plural as describe.py writes it today, and as it should be
-en: groove all arounds
-de: umlaufenden Nuten
-he: תעלות היקפיות
-
 en: grooves all around
 de: umlaufenden Nuten
 he: תעלות היקפיות

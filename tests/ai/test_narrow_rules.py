@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from part_whisper.ai import chat, ends, said
-from part_whisper.ai.describe import describe, part_name
+from part_whisper.ai.describe import _plural, describe, part_name
 from part_whisper.ai.draft import DraftParameter, to_parameter
 from part_whisper.ai.edits import used_load
 from part_whisper.ai.facts import SaidScrews, said_count
@@ -660,3 +660,16 @@ def test_a_clear_small_load_needs_no_question(text: str) -> None:
 )
 def test_the_width_of_a_hole_or_of_the_thing_in_it(text: str, width: float, expected: bool) -> None:
     assert said.is_hole_size(width, text) is expected
+
+
+@pytest.mark.parametrize(
+    ("count", "word", "expected"),
+    [
+        (1, "groove all around", "a groove all around"),
+        (2, "groove all around", "2 grooves all around"),
+        (2, "round recess", "2 round recesses"),
+        (3, "shelf", "3 shelves"),
+    ],
+)
+def test_several_things_have_the_right_plural(count: int, word: str, expected: str) -> None:
+    assert _plural(count, word) == expected

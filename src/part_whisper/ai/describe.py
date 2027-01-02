@@ -62,6 +62,8 @@ def _plural(count: int, word: str) -> str:
         "recess": "recesses",
         "cross": "crosses",
     }
+    if word == "groove all around":
+        return f"{count} grooves all around"
     head, _, last = word.rpartition(" ")
     last = many.get(last, last if last.endswith("s") else f"{last}s")
     return f"{count} {head} {last}".replace("  ", " ") if head else f"{count} {last}"

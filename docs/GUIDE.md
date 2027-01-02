@@ -36,12 +36,7 @@ The first picture is a **wall bracket**, a shelf holder for the wall. It is a re
 
 ## 3. First steps, without an AI
 
-<img src="visual/pictures/wall_bracket-main.webp" alt="The wall bracket example: a flat back plate with two screw holes, a shelf at the bottom, and a slanted stiffening wall on one side" width="360">
-
-<!-- SCREENSHOT 1: whole window in a wide browser window (about 1280 x 800), English, the wall
-bracket example as it opens, after the checks are done. Visible: the top bar (name of the part, Save,
-Undo, Export), the chat panel on the left, the 3D view in the middle with its view buttons at the
-bottom, and the Adjust tab on the right with the three result lines and the first sliders. -->
+<img src="visual/guide/window.webp" alt="The PartWhisper window: the chat on the left, the wall bracket in the middle, and the sliders with three green results on the right" width="720">
 
 The window has three areas. On the left is the **chat**. In the middle is the **3D view**. On the
 right are the tabs **Adjust** and **Results**. In a narrower window, **Chat** is a third tab on the
@@ -66,9 +61,7 @@ Now try this:
 5. **Take it back.** Press **Undo** at the top. The bracket is 5 mm thick again. **Redo** repeats the
    step.
 
-<!-- SCREENSHOT 2: wall bracket example with Thickness typed as 3, checks finished, the Results tab
-open, scrolled to the top. Visible: the table "What you asked for, what you got" with the row
-"Thickness: 3 mm" (Met) and the row "Holds 5 kg" (Not met, Likely too weak). -->
+<img src="visual/guide/results.webp" alt="The Results tab after the thickness was set to 3 mm. The thickness is met, and &quot;Holds 5 kg&quot; is not met" width="720">
 
 Feel free to try things. If a picture looks strange, press **Undo**.
 
@@ -153,9 +146,7 @@ buttons. This happens when something important is missing. For `a holder for my 
 program then goes on by itself. If no button fits, write the whole description again with that
 information, mark **New part** again and send it.
 
-<!-- SCREENSHOT 3: chat panel with an AI set up, after sending "a holder for my things" as a new
-part, showing the two questions "What should it hold?" and "How should it be attached?" with their
-buttons. -->
+<img src="visual/guide/questions.webp" alt="PartWhisper asks &quot;What should it hold?&quot; and &quot;How should it be attached?&quot;, with buttons for the answers" width="720">
 
 A part that needs several pieces, real screw threads, gear teeth or a figure is not possible. The
 program says so.
@@ -242,9 +233,7 @@ test part with less infill must not carry any weight.
 **Print service:** send the 3MF file and tell them the material and 100% infill. If they take only
 STL, export **STL** instead. If the text under **STL** says to turn the part, tell them that too.
 
-<!-- SCREENSHOT 4: wall bracket example, checks finished, the Export menu open, so that the entry
-"3MF" with its full sentence (print direction, material, 100% infill) and the entry "STL" with its
-sentence are readable. -->
+<img src="visual/guide/export.webp" alt="The open Export menu with the entries 3MF, STL, STEP, PDF drawing and CadQuery script" width="720">
 
 <img src="visual/pictures/wall_bracket-print.webp" alt="The wall bracket lying on its side on the flat plate of a 3D printer" width="360">
 

@@ -148,7 +148,7 @@ def test_a_name_from_a_user_has_no_entry_by_chance() -> None:
         "Plate, 80 x 60 x 8 mm, with 2 triangular openings, 20 x 17.3 mm and a round recess, "
         "12 mm wide.",
         "Wheel, 60 x 60 x 12 mm, with a groove all around, 3 mm wide.",
-        "Wheel, 60 x 60 x 12 mm, with 2 groove all arounds, 3 mm wide.",
+        "Wheel, 60 x 60 x 12 mm, with 2 grooves all around, 3 mm wide.",
         "Plate, 80 x 60 x 8 mm, with a cutout, 30 x 20 mm.",
         "The holes for M4 screws have to stay, because you asked for it. Say a new value if it "
         "should change.",
