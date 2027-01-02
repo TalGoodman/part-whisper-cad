@@ -44,6 +44,9 @@ approved yet. Size: S is small, M is medium, L is large.
 | Sentences that are not read yet | M | The nine sentences marked with `gap` in `tests/ai/data/sentences.json` pass, such as "one M5 screw in each leg", and no other sentence breaks |
 | "3 by 2" and other counts as sizes | S | A wall of 2 mm is "assumed", when the 2 in the text only counts compartments |
 | Names that the user typed stay in their language | S | A part that was named "Hook" in the chat or in another browser is still called "Hook" in German, in the page and in the report |
+| PDF drawing of parts with many sizes | M | A part with 60 sizes shows at least 30 of them in the views, for example on a second page. Today the long table takes that space |
+| PDF drawing in German and Hebrew | S | The texts on the sheet follow the language of the interface |
+| Missing screw holes in the PDF drawing | S | A screw hole that is not in the finished part is named on the sheet. Today only the app says "No hole found" |
 | Names from the AI in your language | S | A part that is described in German or Hebrew gets a name in that language, or one that the app can translate |
 | Loads in rare spellings | S | "2½ kg", "2x5 kg", "zweieinhalb kg" and "3 stone" are read, or the answer asks for a plain number. |
 | Long descriptions | S | A description of 4,000 characters gives a recipe or a clear message |

@@ -24,6 +24,10 @@ en: This example does not exist.
 de: Dieses Beispiel gibt es nicht.
 he: הדוגמה הזאת לא קיימת.
 
+en: A saved part.
+de: Ein gespeichertes Teil.
+he: חלק שמור.
+
 en: This part has no picture.
 de: Dieses Teil hat kein Bild.
 he: לחלק הזה אין תמונה.

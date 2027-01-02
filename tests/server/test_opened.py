@@ -59,9 +59,11 @@ def test_an_assumption_can_not_look_like_a_result(text: str) -> None:
 
 
 def test_a_name_stays_as_it_was_typed() -> None:
-    for name in ("Strong hook", "Breakfast tray", "Halter für Omas Uhr", "מדף של דנה"):
+    for name in ("Strong hook", "Breakfast tray", "Halter für Omas Uhr", "מדף של דנה", RESULT[:60]):
         recipe = honest_recipe(changed(name=name, summary=RESULT))
-        assert (recipe.name, recipe.summary) == (name, f"{name}.")
+        assert (recipe.name, recipe.summary) == (name, "A saved part.")
+        assert honest_recipe(recipe) is recipe
+    assert translate("A saved part.", "de") == "Ein gespeichertes Teil."
 
 
 def test_nothing_else_of_the_part_changes() -> None:
@@ -107,7 +109,7 @@ def test_a_stored_part_is_read_without_its_promises(tmp_path: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
     again = started(tmp_path)
     (listed,) = again.get("/api/parts").json()["parts"]
-    assert (listed["name"], listed["description"]) == ("Tested bracket", "Tested bracket.")
+    assert (listed["name"], listed["description"]) == ("Tested bracket", "A saved part.")
     opened = again.get(f"/api/parts/{saved['id']}").json()["recipe"]
     assert opened["assumptions"] == [OURS]
 

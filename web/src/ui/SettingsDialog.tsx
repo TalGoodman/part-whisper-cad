@@ -117,8 +117,11 @@ function Form({ start, onClose }: { start: SettingsView; onClose: () => void }) 
   const [error, setError] = useState<string | null>(null)
   // The newest settings are read when this dialog opens, because another window may have changed them.
   if (start !== known) {
+    const next = follow(draft, ownSettings(known), ownSettings(start))
     setKnown(start)
-    setDraft(follow(draft, ownSettings(known), ownSettings(start)))
+    setDraft(next)
+    // A key that is being typed belongs to the service that was on the page. It must not go to another one.
+    if (next.provider !== draft.provider || next.base_url !== draft.base_url) setKey('')
     setHasKey(other ? { ...start.has_key, openai_compatible: true } : start.has_key)
     setKeyFor(other ?? start.base_url)
   }

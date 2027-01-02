@@ -15,12 +15,14 @@ from part_whisper.recipe.schema import Recipe
 
 LONGEST_SENTENCE = 300
 """As many characters as a recipe allows"""
+NOTHING_LEFT = "A saved part."
+"""Not the name, because that could be such a sentence itself"""
 
 
 def honest_recipe(recipe: Recipe) -> Recipe:
     """The same part. What decides about its shape and its checks is not touched."""
     texts = {
-        "summary": _honest(recipe.summary) or f"{recipe.name}.",
+        "summary": _honest(recipe.summary) or NOTHING_LEFT,
         "assumptions": [text for old in recipe.assumptions if (text := _honest(old))],
     }
     same = all(getattr(recipe, field) == value for field, value in texts.items())

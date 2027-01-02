@@ -47,7 +47,7 @@ PartWhisper runs on your own computer and you use it in your web browser. You do
   the same part). It can also save a one-page report with pictures and check results.
 - Save your parts on this computer, find them again and open them later, also without an AI.
 - Speak English, German or Hebrew. Choose the language in the settings. Files for CAD programs and
-  printers stay in English, and so do most names that the AI gives to a new part.
+  printers and the PDF drawing stay in English, and so do most names that the AI gives to a new part.
 
 ### It cannot
 
@@ -304,7 +304,8 @@ Privacy:
   and the data of the current part go to that service. And feedback that you choose to send goes to
   GitHub. With Ollama, the chat stays on your computer.
 - Settings are kept in a file on your computer, keys in its password store. Saved parts are files next
-  to the settings.
+  to the settings. Your browser also remembers up to 200 names that you gave to parts, so that they are
+  not translated.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 

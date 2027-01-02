@@ -506,6 +506,35 @@ it('takes over newer settings, but not in a field that was already changed', () 
   expect([plastic.value, nozzle.value]).toEqual(['4.5', '0.6'])
 })
 
+it('never keeps a typed key when another window chooses another service', () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+  let state = ready()
+  const listeners = new Set<() => void>()
+  const session = { getState: () => state, subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)) } as unknown as Session
+  const change = (settings: Partial<typeof SETTINGS>) =>
+    act(() => {
+      state = { ...state, settings: { ...SETTINGS, ...settings } }
+      for (const listener of listeners) listener()
+    })
+  change({ provider: 'anthropic' })
+  render(
+    <SessionContext value={session}>
+      <SettingsDialog onClose={() => undefined} />
+    </SessionContext>,
+  )
+  const key = () => screen.getByLabelText<HTMLInputElement>('Key')
+  const type = () => fireEvent.change(key(), { target: { value: 'made-up-key' } })
+  type()
+  change({ provider: 'anthropic', ask_above_usd: 2 })
+  expect(key().value).toBe('made-up-key')
+  change({ provider: 'openai_compatible', base_url: 'https://one.example/v1' })
+  expect(key().value).toBe('')
+  type()
+  change({ provider: 'openai_compatible', base_url: 'https://two.example/v1' })
+  expect(key().value).toBe('')
+  vi.unstubAllGlobals()
+})
+
 it('closes the list of parts when the focus goes elsewhere, but not without a next place', () => {
   show(
     <>

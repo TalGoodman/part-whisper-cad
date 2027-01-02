@@ -259,10 +259,28 @@ patterns with texts of 4,000 characters (12 ms at most). Not checked: a real AI,
 | --- | --- | --- | --- |
 | M1 | medium | A short text with the same sentence many times keeps the translation busy for minutes, and a report then freezes the server | fixed |
 | L1 | low | A hidden direction mark in a name or label turns sizes around | fixed |
-| L2 | low | The PDF drawing gets slow with many sizes, and the sliders wait for it | fixed |
+| L2 | low | The PDF drawing gets slow with many sizes, and the sliders wait for it | fixed in the drawing (`943171e`) |
 | L3 | low | A 3MF export starts its own full check | fixed |
 | L4 | low | Text in a part file can look like a result of ours and is translated like one | fixed in the report. A label in the page can still look like a result |
 
 Checked: 14 hostile ids, 7 wrong origins, 15 damaged files and 1,500 files for the saved parts; 6,000 names
 in 3MF and PDF; HTML in every text of page and report; built files, dependencies and private data. Not
 checked: a real AI, real slicers and PDF programs, macOS and Linux.
+
+## 2027-01-02: confirmation of the roadmap tasks, at `7caea59`
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Goal:** check that the findings at `f5ba940` are fixed, and look at what is new since then.
+- **Result:** no blocker and no high finding. One new medium finding, and a rest of a low one.
+- **Earlier findings:** M1 (slow translation), L1 and L3 are fixed. A text that took 142 seconds now takes
+  0.007, and the slowest of 52,048 random texts took 0.064. L2 was not part of this commit.
+- **Private data:** nothing in the lines, messages, authors and pictures of the 10 commits. The built app
+  and gallery are identical to a new build.
+- **Tests:** 144 tests in four files, all passed, and own hostile texts.
+
+| # | Severity | Place | Finding | State |
+| --- | --- | --- | --- | --- |
+| K1 | medium | `web/src/ui/SettingsDialog.tsx` | With two windows open, a key that was typed for one AI service could be stored for another one | fixed, with a test |
+| L4, rest | low | `src/part_whisper/server/opened.py` | When nothing of a description was left, the name took its place, and a name can look like a result | fixed, a fixed sentence is used |
+| L4, rest | low | `src/part_whisper/server/app.py` | The page translates a name that looks like a result of ours | stays: the same name can be read in English too, and it stands where the name of a part stands. The report does not translate it |
+| Note | | README.md | The browser remembers names that the user typed | now in the privacy part of the README |

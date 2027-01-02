@@ -400,3 +400,20 @@ noticed. Not checked: a real slicer, a real AI, macOS and Linux.
 Checked: 232 unit tests, 43 browser tests, 14 kinds of typed numbers in each language, all German and Hebrew
 texts of the page and of the checks, two windows, a full library, and the exports right after a slider move.
 Not checked: the real server, a real screen reader and browsers other than Chromium.
+
+## 2027-01-02: confirmation of the web interface, at `7caea59`
+
+- **Model:** Claude Opus 5.6 (`claude-opus-5-6`)
+- **Goal:** check that the findings of the interface review at `f5ba940` are fixed, and that the fixes broke
+  nothing.
+- **Result:** may be merged from the side of the web interface. H1, H2, M1 to M5 and L1 to L10 are fixed,
+  apart from the part of L3 that is in the roadmap on purpose.
+- **Tests:** four unit test files, 176 tests, all passed. No browser tests, because another agent was
+  measuring at the same time.
+
+| # | Severity | Place | Finding | State |
+| --- | --- | --- | --- | --- |
+| N1 | low | `web/src/view3d/viewer.ts` | A plain click also counted as moving the camera, so the part was no longer fitted when the window changed | fixed, with a test |
+| N2 | low | `web/src/ui/Parts.tsx` | A save that ended after the name dialog was closed could close the settings | fixed, with a test |
+| N3 | low | `web/src/ui/App.tsx` | A number that was only typed so far did not count as unsaved when the tab was closed | fixed, with a test |
+| N4 | low | `web/src/ui/Stage.tsx` | An example kept its English name over the 3D view when the user had given the same name to a part | fixed |
