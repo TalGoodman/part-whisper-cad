@@ -63,3 +63,5 @@ One line per task and per merge. Each agent has its own report file in this fold
 | 2027-01-02 | reviewer | Opus 5.6 | Review of the bracket designs, at `550245d` | not ready. 1 blocker and 1 high finding, 6 smaller ones, all fixed afterwards |
 | 2027-01-02 | security-reviewer | Opus 5.6 | Review of the bracket designs, at `550245d` | no blocker, high or medium security finding. 4 low ones, all fixed afterwards |
 | 2027-01-02 | part-inspector | Opus 5.6 | Six brackets from the new designs | none wrong, 2 right, 4 right with a remark |
+| 2027-01-02 | reviewer | Opus 5.6 | Confirming review of the bracket fixes, at `d4a2d32` | ready to merge. 3 medium and 5 low ones, 7 of them planned for the next pull request |
+| 2027-01-02 | security-reviewer | Opus 5.6 | Confirming review of the bracket fixes, at `d4a2d32` | nothing stands against the merge. 3 low ones, planned |

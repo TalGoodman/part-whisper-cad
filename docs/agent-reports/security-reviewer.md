@@ -211,10 +211,26 @@ word. Not checked: a real AI or paid service, the page in a browser, macOS and L
 | # | Severity | Finding | State |
 | --- | --- | --- | --- |
 | Y2 | low | With underscores instead of spaces, a name can still ask for a key or promise something | fixed |
-| Y3 | low | "Twelve and a half kg" is passed over without a word when the AI passes over it too | fixed: the answer asks for a plain number |
+| Y3 | low | "Twelve and a half kg" is passed over without a word when the AI passes over it too | fixed for "and a half", other spellings are in the roadmap |
 | Y4 | low | The thickness of a shelf bracket has no limits | fixed |
 | Y5 | low | A negative length stops the answer with a general error | fixed for the shelf bracket |
 
 Checked: 11 patterns with texts of 4,000 characters, 52 hostile chats through both brackets, about 89,000
 random texts, and every frame of the animation. No private data was found. Not checked: a real AI, the page,
 macOS and Linux.
+
+## 2027-01-02: confirming review of the bracket fixes
+
+- **Model:** Opus 5.6 (`claude-opus-5-6`)
+- **Reviewed commit:** `d4a2d32`, compared with `550245d`
+- **Result:** nothing stands against the merge from the security side. No blocker, high or medium finding is
+  open.
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| Z1 | low | Loads in rare spellings, such as "2½ kg" or "3 stone", are passed over without a word when the AI misses them too | roadmap |
+| Z2 | low | The answer can say "You named no load" although the user named one | next pull request |
+| Z3 | low | "A hook that holds 99999999 kg" can end in a general error message | roadmap |
+
+Checked: 424 chats and about 50 spellings of a load through the new brackets, 1,155 odd sizes, and the new
+patterns with texts of 4,000 characters (12 ms at most). Not checked: a real AI, the page, macOS and Linux.
