@@ -1416,6 +1416,15 @@ button.on-stage[aria-pressed='false'] .icon {
   background: none;
 }
 
+/* The button lies over the results, so it must stay clear. The strip behind them shows the mouse. */
+.summary button:hover:not(:disabled) {
+  background: none;
+}
+
+.summary:hover {
+  background: var(--press);
+}
+
 .summary button:focus-visible {
   outline-offset: -3px;
 }
