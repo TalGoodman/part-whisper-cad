@@ -287,7 +287,7 @@ form on GitHub in your browser. Your text reaches GitHub when that page opens, a
 only when you submit the form there. GitHub is **public** and needs a free account. Your part is added
 only if you tick the box.
 
-<!-- PENDING: anonymous feedback link -->
+An anonymous form that needs no GitHub account is built, but not online yet.
 
 Privacy:
 
